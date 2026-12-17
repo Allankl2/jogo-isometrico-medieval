@@ -2,7 +2,7 @@ import numpy as np
 from PIL import Image
 OUT=(29,23,36)
 def hx(h): h=h.lstrip('#'); return tuple(int(h[i:i+2],16) for i in (0,2,4))
-def make(draw):
+def make(draw, contorno_forte=False):
     a=np.zeros((32,32,4),np.uint8)
     def p(x,y,c):
         if 0<=x<32 and 0<=y<32: a[y,x]=(*hx(c),255)
@@ -16,7 +16,8 @@ def make(draw):
     # second outline ring for readability over the map
     m2=a[:,:,3]>0; pad=np.pad(m2,1)
     nb=pad[:-2,1:-1]|pad[2:,1:-1]|pad[1:-1,:-2]|pad[1:-1,2:]
-    a[nb&~m2]=(29,23,36,110)
+    # contorno_forte: segundo anel opaco (para icones claros e finos, como as espadas)
+    a[nb&~m2]=(29,23,36,255 if contorno_forte else 110)
     return Image.fromarray(a,'RGBA')
 def martelo(p,r):
     # cabo
@@ -31,7 +32,9 @@ def espadas(p,r):
     for flip in (False,True):
         for i in range(17):
             x=6+i if not flip else 25-i; y=4+i
-            p(x,y,'#E6E9F0'); p(x+(1 if not flip else -1),y,'#AEB4C2')
+            d=1 if not flip else -1
+            # lamina de 3 px: fio claro, meio e sombra (mais grossa para ler sobre o mapa)
+            p(x-d,y,'#FFFFFF'); p(x,y,'#E6E9F0'); p(x+d,y,'#8C93A3')
         # guarda e cabo
         gx= 22 if not flip else 9
         for k in range(-3,4): p(gx+k, 21-k if not flip else 21+k ,'#F2C14E')
@@ -47,5 +50,5 @@ def bandeira(p,r):
             wave=(x+y)%6==0
             p(x,y,'#C23B2E' if not wave else '#A32E23')
     r(12,7,5,5,'#F2C14E'); p(14,9,'#C23B2E')
-for nome,f in [('construir',martelo),('tropas',espadas),('atacar',bandeira)]:
-    im=make(f); im.save(f'assets/ui/icones/{nome}.png')
+for nome,f,forte in [('construir',martelo,False),('tropas',espadas,True),('atacar',bandeira,False)]:
+    im=make(f,forte); im.save(f'assets/ui/icones/{nome}.png')
