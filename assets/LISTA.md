@@ -56,3 +56,6 @@ Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torr
 |---|---|---|---|
 | 1. Base navegável | mapa 24x24 (TileMapLayer iso), castelo, 15 árvores, 6 pedras, grade de ocupação, câmera (arrastar, pinça, rodinha, limites), toque na casa com destaque e balão, recursos (autoload Jogo), HUD | pronta para testar | _preview/etapa1.png, _preview/etapa1.gif |
 | 2. Coleta | — | a fazer | — |
+
+**Regras de interface**
+- Botões de ação do HUD: só ícone em pixel art, sem fundo, com área de toque mínima de 48x48 px. Ícones novos saem de tools/ui_icones_botoes.py.

@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://ui/hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://ui/tema.tres" id="2_tema"]
@@ -6,6 +6,9 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icones/madeira.png" id="4_madeira"]
 [ext_resource type="Texture2D" path="res://assets/ui/icones/pedra.png" id="5_pedra"]
 [ext_resource type="Texture2D" path="res://assets/ui/icones/comida.png" id="6_comida"]
+[ext_resource type="Texture2D" path="res://assets/ui/icones/construir.png" id="7_construir"]
+[ext_resource type="Texture2D" path="res://assets/ui/icones/tropas.png" id="8_tropas"]
+[ext_resource type="Texture2D" path="res://assets/ui/icones/atacar.png" id="9_atacar"]
 
 [sub_resource type="StyleBoxFlat" id="fundo_topo"]
 content_margin_left = 14.0
@@ -126,30 +129,48 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -276.0
-offset_top = -92.0
+offset_left = -196.0
+offset_top = -72.0
 offset_right = -16.0
 offset_bottom = -16.0
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 0
-theme_override_constants/separation = 8
+theme_override_constants/separation = 12
 alignment = 2
 
 [node name="Construir" type="Button" parent="Raiz/Botoes"]
-custom_minimum_size = Vector2(80, 76)
+custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/icon_disabled_color = Color(1, 1, 1, 0.9)
+tooltip_text = "Construir"
 disabled = true
-text = "Construir"
+icon = ExtResource("7_construir")
+flat = true
+icon_alignment = 1
+expand_icon = true
 
 [node name="Tropas" type="Button" parent="Raiz/Botoes"]
-custom_minimum_size = Vector2(80, 76)
+custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/icon_disabled_color = Color(1, 1, 1, 0.9)
+tooltip_text = "Tropas"
 disabled = true
-text = "Tropas"
+icon = ExtResource("8_tropas")
+flat = true
+icon_alignment = 1
+expand_icon = true
 
 [node name="Atacar" type="Button" parent="Raiz/Botoes"]
-custom_minimum_size = Vector2(80, 76)
+custom_minimum_size = Vector2(56, 56)
 layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/icon_disabled_color = Color(1, 1, 1, 0.9)
+tooltip_text = "Atacar"
 disabled = true
-text = "Atacar"
+icon = ExtResource("9_atacar")
+flat = true
+icon_alignment = 1
+expand_icon = true

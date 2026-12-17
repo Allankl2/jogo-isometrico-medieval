@@ -417,6 +417,34 @@ func _testes_camera() -> void:
 		_dedo(0, (alvos[nome] as Control).get_global_rect().get_center(), false)
 		await process_frame
 		checar("toque com o dedo em %s nao emite toque_no_mundo" % nome, toques.size() == antes, "emitiu")
+
+	# espaco entre dois icones (separacao do container Botoes, que esta em hud_bloqueia)
+	var botoes: Control = hud.get_node("Raiz/Botoes")
+	var nomes := ["Construir", "Tropas", "Atacar"]
+	for i in nomes.size() - 1:
+		var r1: Rect2 = (alvos[nomes[i]] as Control).get_global_rect()
+		var r2: Rect2 = (alvos[nomes[i + 1]] as Control).get_global_rect()
+		var meio := Vector2((r1.end.x + r2.position.x) / 2.0, r1.get_center().y)
+		var valido := r2.position.x - r1.end.x >= 1.0 and botoes.get_global_rect().has_point(meio) \
+			and not r1.has_point(meio) and not r2.has_point(meio)
+		checar("ponto entre %s e %s fica no vao (teste valido)" % [nomes[i], nomes[i + 1]], valido,
+			"vao de %s px em %s" % [r2.position.x - r1.end.x, meio])
+		var antes := toques.size()
+		await _clique(meio, 0)
+		checar("clique entre %s e %s nao emite toque_no_mundo" % [nomes[i], nomes[i + 1]],
+			toques.size() == antes, "emitiu (pos %s)" % meio)
+		antes = toques.size()
+		_dedo(0, meio, true)
+		_dedo(0, meio, false)
+		await process_frame
+		checar("toque com o dedo entre %s e %s nao emite toque_no_mundo" % [nomes[i], nomes[i + 1]],
+			toques.size() == antes, "emitiu (pos %s)" % meio)
+
+	for nome in nomes:
+		var bt: Button = alvos[nome]
+		checar("botao %s continua desativado" % nome, bt.disabled)
+		checar("botao %s tem area de toque de pelo menos 48x48" % nome,
+			bt.size.x >= 48.0 and bt.size.y >= 48.0, "tamanho %s" % bt.size)
 	cam.toque_no_mundo.disconnect(guardar)
 
 
