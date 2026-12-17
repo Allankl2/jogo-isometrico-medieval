@@ -23,7 +23,7 @@ Godot (use o executável `_console` pelo terminal):
 - Nomes de arquivos e pastas em `snake_case`, minúsculos, em português sem acento.
 - GDScript seguindo o guia oficial: tipagem estática, comentários `##` nas funções públicas, sinais no passado (`recursos_mudaram`).
 - Ao mover arquivos, mova junto o `.uid`/`.import`, atualize os caminhos `res://` e rode os testes.
-- Mensagens de commit em português, curtas, sem acento.
+- **Commit a cada lote de alterações aprovado** (um commit por etapa/fase, como no histórico), com os testes passando. Mensagens em português, curtas, sem acento.
 
 ## Documentos
 

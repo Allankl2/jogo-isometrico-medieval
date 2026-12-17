@@ -60,4 +60,6 @@ Funcionalidades novas ganham pasta própria na raiz (ex.: `construcoes/`, `batal
 | [`docs/exportar-android.md`](docs/exportar-android.md) | Como gerar e instalar o APK |
 | [`assets/LISTA.md`](assets/LISTA.md) | Situação, tamanho e origem de cada arte |
 | [`testes/roteiro_celular.md`](testes/roteiro_celular.md) | Teste manual no celular |
+| [`docs/arquitetura.md`](docs/arquitetura.md) | Como o código está montado: cenas, coordenadas isométricas, toque, y_sort |
+| [`CHANGELOG.md`](CHANGELOG.md) | Histórico de versões (cada APK leva uma) |
 | [`CLAUDE.md`](CLAUDE.md) | Regras de trabalho para o Claude Code |

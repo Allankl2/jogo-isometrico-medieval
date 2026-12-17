@@ -1,0 +1,94 @@
+# Arquitetura do jogo
+
+Como o código está montado e as regras técnicas que valem para o projeto todo. Para o design (o que o jogo é), veja o [GDD](GDD.md).
+
+Atualizado em 17/12/2026 (Etapa 1: base navegável).
+
+## Visão geral
+
+```
+Jogo (autoload)  ──recursos_mudaram──►  HUD (ui/hud)
+                                         ▲ instanciado dentro de
+Base (base/base.tscn)
+├── Chao        TileMapLayer iso 24x24 (base/chao.tres)
+├── Selecao     losango da casa tocada (atrás dos objetos)
+├── Objetos     Node2D com y_sort: castelo, árvores, pedras
+├── SelecaoFrente  mesmo losango, por cima, 50% transparente
+├── Balao       nome do objeto tocado (temporário)
+├── Camera      base/camera_base.gd ──toque_no_mundo──► mapa_base.gd
+└── HUD         ui/hud.tscn
+```
+
+| Peça | Arquivo | Responsabilidade |
+| --- | --- | --- |
+| Jogo | `autoload/jogo.gd` | Estado global da partida. Hoje: recursos (`tem`, `gastar`, `adicionar`) e o sinal `recursos_mudaram`. |
+| Base | `base/mapa_base.gd` | Gera o chão, coloca castelo, árvores e pedras, guarda a grade de ocupação, converte tela ↔ casa e reage ao toque. |
+| Câmera | `base/camera_base.gd` | Arrastar, zoom (pinça, rodinha, teclado), limites do mapa e decide se um gesto foi toque ou arrasto. |
+| HUD | `ui/hud.gd` | Mostra os recursos e os botões; respeita a área segura do celular. |
+| Tropa | `tropas/tropa.gd` | Animação e direção de uma tropa (ainda só usada na cena de teste). |
+
+**Regra de comunicação:** de baixo para cima por **sinais**, de cima para baixo por **chamada de função**. O HUD não conhece o mapa; o mapa não conhece o HUD. Quem precisa de recursos fala com o autoload `Jogo`.
+
+## Coordenadas isométricas
+
+É a parte que mais gera bug em jogo isométrico. Três sistemas de coordenadas convivem:
+
+| Sistema | Tipo | Exemplo | Onde aparece |
+| --- | --- | --- | --- |
+| **Tela** | `Vector2` | posição do dedo | eventos de toque e mouse |
+| **Mundo** | `Vector2` | posição de um Sprite2D | nós, câmera |
+| **Casa** (tile) | `Vector2i` | `(11, 12)` | grade de ocupação, TileMapLayer |
+
+- Tile: **32 x 16 px** (losango 2:1), TileSet `Diamond Down`. Mapa de 24 x 24 casas.
+- **Tela → mundo:** só pela câmera, `camera.tela_para_mundo(pos_tela)` (considera zoom, posição e a escala do stretch).
+- **Mundo → casa:** `mapa.casa_da_posicao(pos_mundo)`.
+- **Casa → mundo:** `mapa.centro_da_casa(casa)` devolve o **centro do losango**.
+- Nunca faça a conta isométrica à mão; use sempre essas funções.
+- Direções das tropas seguem os eixos do mapa: direita-baixo = sudeste, esquerda-baixo = sudoeste, direita-cima = nordeste, esquerda-cima = noroeste.
+
+## Ponto de apoio, offset e y_sort
+
+Quem fica na frente é decidido pelo `y_sort` do nó `Objetos`: **quem tem o `y` maior é desenhado por cima**. Para isso funcionar, a posição de cada nó tem que ser o **ponto onde ele pisa no chão**, não o canto da imagem.
+
+- Sprites usam `centered = false` e `offset = -(ponto de apoio)`. O ponto de apoio de cada arte está em [`assets/LISTA.md`](../assets/LISTA.md).
+- Assim, `position` = centro da casa onde o objeto pisa.
+- Construção 2x2 (castelo): a posição é o meio das 4 casas, e a grade de ocupação marca as 4.
+- Em empate de `y`, vale a ordem na árvore de nós.
+
+## Grade de ocupação
+
+`mapa_base.gd` guarda `ocupacao: Dictionary` de `Vector2i` (casa) → nó que está nela.
+
+- Uma casa está **livre** se está dentro do mapa, não está na `ocupacao` e não é água (`esta_livre`).
+- Todo objeto colocado no mapa **precisa** ser registrado na `ocupacao` e ter os metadados `nome` e `casa`.
+- Na Etapa 2 (construir), mover e remover construções vai passar por aqui: é o ponto central para testar.
+
+## Toque: HUD × mapa × arrasto
+
+1. A câmera recebe todo evento de toque e mouse.
+2. Se o toque começou num controle do grupo **`hud_bloqueia`** (barra de cima, botões), a câmera ignora: o HUD trata.
+3. Se o dedo andou mais de `LIMIAR_TOQUE` (10 px de tela) entre apertar e soltar, foi **arrasto**: move a câmera e não seleciona nada.
+4. Dois dedos = **pinça**: zoom, e também não seleciona.
+5. Senão, foi **toque**: a câmera emite `toque_no_mundo(pos_mundo)`.
+6. O mapa usa `casa_tocada()`: se o ponto cai num **pixel visível** de um objeto (ex.: copa da árvore), seleciona a casa do objeto; senão, a casa do chão. Objetos são checados de frente para trás.
+
+Painel novo do HUD que deve bloquear o toque no mapa: adicione ao grupo `hud_bloqueia`.
+
+## Pixel art nítida
+
+- Filtro **Nearest** no projeto inteiro (`default_texture_filter=0`).
+- Zoom da câmera: durante o gesto pode ter valor quebrado, mas ao soltar **encaixa em 2, 3 ou 4** (`ZOOM_MIN`, `ZOOM_MAX`). Nunca deixe zoom quebrado parado.
+- Tela base 1280 x 720, stretch `canvas_items` com aspecto `expand`; orientação `sensor_landscape` (paisagem para os dois lados).
+- HUD afastado do recorte da câmera do celular pela área segura (`DisplayServer.get_display_safe_area`), refeito ao girar.
+
+## Dados do jogo
+
+- Recursos iniciais: `autoload/jogo.gd`.
+- Animações das tropas: `tropas/animacoes/<nome>.tres` (gerados por `tools/gera_spriteframes.py`).
+- **Próximo passo (Etapa 2):** custos, tempos, vida e dano das construções e tropas vão para arquivos de dados (`Resource` `.tres`) dentro da pasta de cada funcionalidade, para o código e os testes lerem do mesmo lugar. O GDD continua sendo a referência de design.
+
+## Testes
+
+- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, mapa, câmera e as correções já feitas. Sai com código 1 se algo falhar.
+- `testes/cenas/teste_mapa.tscn` é uma cena de vitrine (mapa 12x12 com construções e tropas, para conferir o `y_sort`) usada em prévias; não faz parte do jogo.
+- `base/mapa_base.gd` tem um modo `--demo` (simula mouse) para gravar prévias: `godot --path . -- --demo`.

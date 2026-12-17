@@ -1,0 +1,19 @@
+# Histórico de versões
+
+Cada APK de teste leva a versão daqui. Ao gerar um APK novo para testar no celular, suba a versão, anote o que mudou e aumente o `version/code` da predefinição Android em `export_presets.cfg`. A versão em si fica só em `config/version` no `project.godot`: o `version/name` da predefinição está vazio de propósito, para o APK usar a do projeto.
+
+Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; CORREÇÃO sobe em ajustes e correções dentro da etapa.
+
+## [Sem versão ainda]
+
+- Pastas reorganizadas por funcionalidade (`base/`, `tropas/`, `ui/`, `testes/cenas/`).
+- Documentação: README, CLAUDE.md, arquitetura, este histórico; `assets/LISTA.md` como fonte única da arte.
+
+## 0.1.0 — 17/12/2026 — Etapa 1: base navegável
+
+- Mapa isométrico 24x24 com castelo, 15 árvores, 6 pedras e grade de ocupação.
+- Câmera: arrastar, pinça, rodinha, teclado, limites e zoom inteiro (2x, 3x, 4x).
+- Toque seleciona a casa certa, inclusive tocando na copa da árvore.
+- Recursos (autoload `Jogo`) e HUD com botões só de ícone, respeitando o recorte da câmera do celular.
+- Testes automáticos (60).
+- Primeiro APK de teste para Android.
