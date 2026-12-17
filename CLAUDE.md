@@ -1,0 +1,40 @@
+# Regras para o Claude neste projeto
+
+## Aprovação (regra principal)
+
+**Nunca faça nada sem aprovação do usuário.** Antes de criar, editar, mover ou apagar arquivos, rodar comandos que mudam algo, gerar arte ou som (PixelLab, ElevenLabs), fazer commit ou push: diga o que pretende fazer e espere o "ok". Uma aprovação vale só para a ação aprovada. Ler arquivos para responder perguntas é permitido.
+
+- Push para o GitHub só quando o usuário pedir.
+- Responda e escreva documentação em português do Brasil, em linguagem simples.
+
+## Comandos
+
+Godot (use o executável `_console` pelo terminal):
+`C:\Users\Allan\Desktop\Godot_v4.7\Godot_v4.7-stable_mono_win64_console.exe`
+
+- Testes: `<godot> --headless --path . -s res://testes/rodar_testes.gd` → precisa terminar com `0 FALHOU`. Rode antes e depois de qualquer mudança no jogo.
+- Reimportar depois de mover arquivos: `<godot> --headless --path . --import`
+- APK: ver `docs/exportar-android.md`. O `--export-debug` termina em ~15 s mas o terminal não volta (o adb segura a saída): rode em segundo plano, confira o APK e feche só os processos que você abriu.
+- Prévia em vídeo/GIF: `--write-movie <pasta>/f.png --fixed-fps 30 --quit-after N` e depois ffmpeg. Prévias vão para `assets/_preview/` (fora do git).
+
+## Estrutura e convenções
+
+- Pastas **por funcionalidade** (`base/`, `tropas/`, `ui/`…); veja o README. Funcionalidade nova = pasta nova na raiz.
+- Nomes de arquivos e pastas em `snake_case`, minúsculos, em português sem acento.
+- GDScript seguindo o guia oficial: tipagem estática, comentários `##` nas funções públicas, sinais no passado (`recursos_mudaram`).
+- Ao mover arquivos, mova junto o `.uid`/`.import`, atualize os caminhos `res://` e rode os testes.
+- Mensagens de commit em português, curtas, sem acento.
+
+## Documentos
+
+- `docs/GDD.md` é **cópia** do GDD oficial no Claude Docs. Não edite aqui; mudanças de design são feitas no oficial e copiadas.
+- `assets/LISTA.md` é a fonte única sobre a arte (situação, tamanho, ponto de apoio, como gerar). Atualize ao criar ou mudar arte.
+- Andamento do projeto: seção "Ordem de trabalho" do GDD.
+
+## Arte
+
+- Tiles e natureza: PixelLab (créditos limitados; pergunte antes de gerar).
+- Tropas, construções e ícones: desenhados em código (`tools/*.py`, Pillow). Nunca edite os PNGs à mão; mude o script e gere de novo.
+- Tropa nova: dicionário `CH` em `tools/tropas_mini.py`, depois `python tools/tropas_mini.py` e `python tools/gera_spriteframes.py .`
+- Na Godot: `centered = false` e `offset` = menos o ponto de apoio (pé), para pisar no tile e o `y_sort` funcionar.
+- Pixel art: filtro Nearest e zoom só em números inteiros.

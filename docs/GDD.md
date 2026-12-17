@@ -1,0 +1,189 @@
+# GDD — Jogo isométrico pixel art (nome provisório)
+
+> Cópia do GDD oficial (Claude Docs): https://claude.ai/artifact/MX6QPpJKLKDiWNs7aNfqek
+> Atualizada em 17/12/2026. Não edite aqui: as mudanças são feitas no documento oficial e copiadas para cá.
+
+## Visão geral
+
+Jogo 2D isométrico em pixel art no estilo Social Wars: o jogador constrói a base, junta recursos, treina tropas e ataca acampamentos de monstros. De tempos em tempos, a própria base é atacada. Foco no celular deitado (Android), com versão para PC, e joga sem internet.
+
+**Frase do jogo:** erga sua fortaleza, monte seu exército e limpe o reino dos monstros.
+
+**Pilares** (toda decisão de design passa por eles):
+
+1. **Base que cresce:** cada construção nova muda a cara da base e libera algo novo.
+2. **Batalha que se assiste:** o jogador escolhe onde soltar as tropas e elas lutam sozinhas.
+3. **Sempre tem motivo para voltar:** construir e treinar levam tempo real; o jogador volta para coletar e atacar de novo.
+4. **Feito do zero:** mundo, personagens e história são nossos, sem copiar outro jogo.
+
+**Referência de estilo:** Social Wars (Facebook) e Clash of Clans, no tema fantasia medieval mágica.
+
+**Público:** quem joga casual no celular e curte construir base e estratégia leve.
+
+**Nome:** em aberto. Tema: fantasia medieval mágica, com goblins, esqueletos e outras criaturas.
+
+## Loop de jogo
+
+O jogador alterna entre cuidar da base e atacar acampamentos. No protótipo, uma volta completa leva de 3 a 5 minutos.
+
+**Loop:** Coletar → Construir → Treinar → Atacar acampamento → (saque: ouro, madeira e pedra) → volta a Coletar.
+A cada 2 batalhas: Monstros atacam a base → as defesas lutam sozinhas.
+
+O saque das batalhas paga as construções novas, que liberam tropas mais fortes. A cada 2 batalhas, uma onda de monstros ataca a base, e as defesas lutam sozinhas.
+
+## Mundo e mapa
+
+O jogo tem três lugares: a base do jogador, o mapa do reino e o acampamento inimigo onde acontece a batalha.
+
+- **Base:** grade isométrica de 24 x 24 tiles. Começa com o castelo no centro e árvores e pedras em volta, que o jogador limpa para ter espaço (e ganha madeira e pedra com isso).
+- **Mapa do reino:** tela simples com 5 acampamentos em ordem de dificuldade. Toca num acampamento para atacar.
+- **Acampamento:** mapa de batalha com as construções e defesas dos monstros. O jogador vence se destruir o totem central em até 3 minutos.
+- **Tile:** 32 x 16 pixels no chão (proporção 2:1, padrão do isométrico em pixel art).
+- **Chão:** grama e terra (constrói), água e rocha (não constrói, bloqueia caminho).
+
+## Construções, tropas e inimigos
+
+Como no Social Wars, não há herói controlado: o jogador comanda a base e solta as tropas. Lista mínima do protótipo; nomes, custos e tempos são ponto de partida para testar.
+
+| Tipo | Nome provisório | O que faz | Custo | Tempo |
+| --- | --- | --- | --- | --- |
+| Construção | Castelo | Coração da base; o nível dele libera construções e tropas | 200 ouro por nível | 30 s |
+| Construção | Serraria | Produz madeira com o tempo | 50 ouro | 10 s |
+| Construção | Fazenda | Produz comida para treinar tropas | 30 madeira | 10 s |
+| Construção | Pedreira | Produz pedra | 50 ouro + 20 madeira | 10 s |
+| Construção | Mina de ouro | Produz ouro | 40 madeira + 20 pedra | 15 s |
+| Construção | Quartel | Treina as tropas | 60 madeira + 40 pedra | 20 s |
+| Construção | Torre de arqueiros | Defende a base sozinha | 40 madeira + 40 pedra | 20 s |
+| Construção | Muro | Segura e desvia os inimigos | 5 pedra | na hora |
+| Tropa | Soldado | Corpo a corpo e resistente; ataca o que estiver mais perto | 10 comida | 5 s |
+| Tropa | Arqueiro | Ataca de longe, pouca vida | 15 comida | 8 s |
+| Tropa | Mago | Dano em área, lento para treinar | 30 comida + 10 ouro | 15 s |
+| Inimigo | Esqueleto | Fraco, vem em grupo | — | — |
+| Inimigo | Goblin | Rápido, vai atrás dos recursos | — | — |
+| Inimigo | Ogro | Muita vida, quebra muro | — | — |
+
+No jogo final os tempos sobem para minutos e horas, para o jogador voltar ao longo do dia.
+
+**Visual das tropas:** estilo mini chibi (cabeção, contorno escuro, poucas cores), quadros de 24x24 px (ogro 32x32). Cada uma tem parado (2 quadros), andar (4), atacar (3) e morrer (4), nas 4 direções. São desenhadas em código por `tools/tropas_mini.py`; o soldado grande antigo foi aposentado.
+
+## Recursos e progressão
+
+Quatro recursos: **ouro**, **madeira**, **pedra** e **comida**. As construções de produção enchem com o tempo e o jogador toca nelas para coletar. O saque das batalhas é a outra fonte, e a maior.
+
+**Progressão no protótipo:**
+
+1. Castelo nível 1: serraria, fazenda e quartel com soldados. Acampamentos 1 e 2 (esqueletos).
+2. Castelo nível 2: pedreira, mina, torre e arqueiros. Acampamentos 3 e 4 (goblins).
+3. Castelo nível 3: mago. Acampamento 5, o forte do ogro. Vencer ele é "zerar" o protótipo.
+
+**Ataques à base:** a cada 2 batalhas, uma onda de monstros ataca a base. Se o castelo cair, o jogador perde parte dos recursos guardados, mas não perde o jogo.
+
+**Salvar:** o progresso fica salvo no aparelho, sem conta nem login.
+
+## Controles e interface
+
+O jogo é pensado para o toque com o celular deitado (paisagem); o PC é versão secundária.
+
+| Ação | Celular | PC |
+| --- | --- | --- |
+| Construir | Botão Construir → escolhe → toca no tile → confirma | Mesmo fluxo com clique |
+| Mover construção | Segura e arrasta | Clica e arrasta |
+| Coletar recurso | Toca na construção cheia | Clica nela |
+| Treinar tropas | Toca no quartel → escolhe a tropa | Clica no quartel |
+| Atacar | Botão Atacar → escolhe o acampamento | Mesmo fluxo com clique |
+| Soltar tropas | Escolhe a tropa na barra e toca na borda do mapa | Clica na borda |
+| Mover a câmera | Arrasta com um dedo | Arrasta com o mouse |
+| Zoom | Pinça com dois dedos | Rodinha do mouse |
+
+**Tela da base (HUD):**
+
+- Topo: ouro, madeira, pedra e comida; nível do castelo no canto.
+- Embaixo à direita: botões só com ícone, sem fundo — martelo (Construir), espadas cruzadas (Tropas) e bandeira (Atacar) —, com área de toque mínima de 48x48 px.
+- Construção em obra ou tropa em treino mostra uma barra de tempo em cima.
+- Ao posicionar, o tile mostra verde (pode) ou vermelho (não pode).
+
+**Tela de batalha:** barra de tropas embaixo, cronômetro de 3 minutos e porcentagem destruída em cima.
+
+**Telas do protótipo:** menu inicial, base, loja de construções, quartel, mapa do reino, batalha, resultado da batalha e pausa.
+
+## Arte e som
+
+Pixel art isométrica com paleta limitada, luz de cima à esquerda e contorno escuro, para tudo combinar e ficar leve no celular.
+
+| Peça | Tamanho | Como é feita |
+| --- | --- | --- |
+| Tiles de chão (grama, terra, água, rocha, piso de pedra) | 32x32, topo do losango 32x16 | PixelLab |
+| Árvore e pedra grande | 64x64 | PixelLab |
+| Construções de 1 casa (torre de arqueiros, muro) | 64x96 e 64x64 | Código: `tools/construcoes.py` e `tools/torre_arqueiros.py` |
+| Construções de 2x2 casas (castelo, quartel, serraria) | 128x128 a 128x150 | Código: `tools/construcoes.py` |
+| Tropas e monstros | 24x24 (ogro 32x32) | Código: `tools/tropas_mini.py` |
+| Ícones do HUD | 32x32 | Código: `tools/ui_icones.py` e `tools/ui_icones_botoes.py` |
+
+- **Cores:** tropas do jogador em azul; monstros em verde, roxo e osso. Telhados do castelo e da torre em azul; quartel em vermelho.
+- **Fonte:** Pixelify Sans (licença OFL).
+- **Na tela:** filtro Nearest e zoom só em números inteiros (2x, 3x, 4x), para o pixel não tremer.
+- **Ainda faltam:** fazenda, pedreira, mina de ouro e o acampamento goblin (cabana, torre de vigia, totem).
+- **Som:** uma música para a base e uma para a batalha, mais efeitos curtos (construir, coletar, golpe, flecha, monstro, alerta de ataque).
+
+## Escopo do protótipo
+
+O protótipo está pronto quando dá para começar do zero, subir o castelo até o nível 3 e vencer o forte do ogro no celular, e saber se o jogo é divertido.
+
+**Entra:**
+
+- [ ] Base 24 x 24 com construir, mover, limpar terreno e coletar
+- [ ] 8 construções com tempos curtos de obra
+- [ ] Quartel com 3 tropas
+- [ ] Mapa do reino com 5 acampamentos
+- [ ] Batalha: soltar tropas, tropas e defesas lutando sozinhas, vitória e derrota
+- [ ] Ataques de monstros à base
+- [ ] HUD, menus e progresso salvo no aparelho
+- [ ] Música da base, música de batalha e efeitos básicos
+
+**Fica para depois:** atacar bases de outros jogadores (online), contas, ranking, clãs, loja com dinheiro real e história.
+
+## Ferramentas
+
+O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop\project\game`, com o **Claude Code** programando e o Claude daqui cuidando de arte, telas e revisão.
+
+| Etapa | Ferramenta | Onde fica |
+| --- | --- | --- |
+| Documento do jogo | Este GDD | Cópia em `game/docs/GDD.md`, sempre atualizada |
+| Telas (mockup) | Claude Design | [Telas do jogo](https://claude.ai/artifact/UDdkuMVhvCHZTDTG2ugxgx) |
+| Tiles e natureza | PixelLab (gerações grátis) | `game/assets/tiles` e `game/assets/natureza` |
+| Construções, tropas e ícones | Scripts Python feitos pelo Claude | `game/tools` |
+| Engine | Godot 4.7 (GDScript) | `game/` |
+| Testes automáticos | Script próprio, sem plugin | `game/testes/rodar_testes.gd` |
+| Lista de arte | Situação de cada peça | `game/assets/LISTA.md` |
+| Celular | APK de teste de Android (OpenJDK 17 + Android SDK) | `game/builds/android` |
+
+**Publicação:** com foco no celular, o caminho é exportar como app Android (APK) e testar direto no aparelho. Para gerar app de iPhone a Godot exige um Mac; fica para depois.
+
+## Decisões em aberto e próximos passos
+
+**Decisões tomadas (16/12/2026):**
+
+- Engine: Godot 4.7
+- Tema: fantasia medieval mágica (goblins, esqueletos e outras criaturas)
+- Tela: celular deitado (paisagem), foco no celular
+- Estilo: construção de base e ataque, na pegada do Social Wars
+- Combate: contra acampamentos do próprio jogo; atacar outros jogadores fica para depois
+- Batalha: o jogador solta as tropas e elas lutam sozinhas
+- Tempo real: obras e treinos levam tempo, curto no protótipo
+- A base também é atacada por monstros de tempos em tempos
+- Sem herói controlado (assumido; confirmar)
+- Tropas no estilo mini chibi (24x24), desenhadas em código, original e inspirado na Minifantasy (17/12/2026)
+- Construções desenhadas em código, no mesmo estilo da torre de arqueiros (16/12/2026)
+- Botões de ação do HUD só com ícone, sem fundo (17/12/2026)
+- Zoom da câmera só em números inteiros, para a pixel art não tremer (17/12/2026)
+
+**Ordem de trabalho:**
+
+1. ~~Arte do chão, natureza, construções principais e tropas~~ — pronta.
+2. ~~Etapa 1: câmera, mapa da base, toque na casa certa, recursos e HUD~~ — pronta, com testes automáticos.
+3. APK de teste no celular e roteiro de teste manual (`game/testes/roteiro_celular.md`) — em andamento.
+4. Etapa 2: construir (ficha das construções, modo construção, obra com tempo, produção e coleta, limpar terreno).
+5. Etapa 3: tropas (quartel, comportamento, caminho).
+6. Etapa 4: batalha (mapa do reino, soltar tropas, totem, saque). Aqui o jogo já é jogável.
+7. Etapa 5: ataques à base, níveis do castelo, salvar, menus, sons e APK final.
+8. Arte que falta: fazenda, pedreira, mina e acampamento goblin, em paralelo.

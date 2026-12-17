@@ -1,0 +1,63 @@
+# Jogo Isométrico Medieval (nome provisório)
+
+Jogo 2D isométrico em pixel art: o jogador constrói a base, junta recursos, treina tropas e ataca acampamentos de monstros. Foco no celular deitado (Android), com versão para PC, e joga sem internet.
+
+O design completo está em [`docs/GDD.md`](docs/GDD.md).
+
+## Requisitos
+
+| Programa | Versão | Para quê |
+| --- | --- | --- |
+| Godot (editor **Mono**) | 4.7 | Abrir, rodar e exportar o jogo (o código é só GDScript) |
+| Python + Pillow | 3.x + Pillow 12 | Só para gerar a arte desenhada em código (`tools/`) |
+| JDK 17 + Android SDK | ver guia | Só para gerar o APK |
+
+Instalar o Pillow: `pip install -r tools/requirements.txt`
+
+## Como rodar
+
+- **No editor:** abra a Godot, importe o `project.godot` e aperte F5. A cena inicial é `base/base.tscn`.
+- **Testes automáticos** (precisam passar antes de cada commit):
+
+```powershell
+& "C:\Users\Allan\Desktop\Godot_v4.7\Godot_v4.7-stable_mono_win64_console.exe" --headless --path . -s res://testes/rodar_testes.gd
+```
+
+Mostra `TOTAL: N OK, 0 FALHOU` e sai com código 1 se algum teste falhar.
+
+- **APK de teste para Android:** siga [`docs/exportar-android.md`](docs/exportar-android.md). O APK sai em `builds/android/`.
+
+## Pastas
+
+O projeto é organizado **por funcionalidade**: cada parte do jogo tem cena, script e dados juntos.
+
+```
+game/
+├── autoload/   Estado global (Jogo: recursos)
+├── base/       Tela da base: cena, mapa, câmera e TileSet do chão
+├── tropas/     Script da tropa e animações (SpriteFrames em animacoes/)
+├── ui/         HUD e tema visual
+├── assets/     Arte final usada pelo jogo (situação de cada peça em assets/LISTA.md)
+├── testes/     Testes automáticos, cenas de teste e roteiro manual do celular
+├── tools/      Scripts Python que desenham tropas, construções e ícones
+├── docs/       GDD e guias
+└── builds/     APKs gerados (fora do git)
+```
+
+Funcionalidades novas ganham pasta própria na raiz (ex.: `construcoes/`, `batalha/`). O que é compartilhado por várias partes fica em `assets/`, `ui/` ou `autoload/`.
+
+## Arte
+
+- **Tiles e natureza:** gerados no PixelLab.
+- **Tropas, construções e ícones:** desenhados em código pelos scripts de `tools/`. Para mudar, edite o script e rode de novo; não edite o PNG à mão.
+- Tamanhos, pontos de apoio e como gerar cada peça: [`assets/LISTA.md`](assets/LISTA.md).
+
+## Documentos
+
+| Documento | Conteúdo |
+| --- | --- |
+| [`docs/GDD.md`](docs/GDD.md) | Design do jogo e ordem de trabalho (cópia do GDD oficial) |
+| [`docs/exportar-android.md`](docs/exportar-android.md) | Como gerar e instalar o APK |
+| [`assets/LISTA.md`](assets/LISTA.md) | Situação, tamanho e origem de cada arte |
+| [`testes/roteiro_celular.md`](testes/roteiro_celular.md) | Teste manual no celular |
+| [`CLAUDE.md`](CLAUDE.md) | Regras de trabalho para o Claude Code |

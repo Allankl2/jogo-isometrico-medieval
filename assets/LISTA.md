@@ -26,6 +26,9 @@ Era gerado por `tools/soldado.py`, quadros 32x32. Removido; continua no históri
 
 Script: `tools/tropas_mini.py`. Cada arquivo é uma tira horizontal: parado 2 quadros, andar 4, atacar 3, morrer 4. Direções: sudeste, sudoeste, nordeste, noroeste.
 SpriteFrames prontos em `tropas/animacoes/<nome>.tres` (gerados por `python tools/gera_spriteframes.py .`): parado 3 fps, andar 8, atacar 10, morrer 8 sem loop. Na Godot: `centered = false` e offset = menos o pé.
+Cada pasta também tem `folha.png`, que junta todas as animações do personagem (só para conferir, o jogo não usa).
+
+**Gerar de novo ou criar personagem:** edite o dicionário `CH` em `tools/tropas_mini.py`, rode `python tools/tropas_mini.py` e depois `python tools/gera_spriteframes.py .` (na pasta `game/`).
 
 | Nome | Arquivos | Quadro | Pé (offset) | Data | Situação |
 |---|---|---|---|---|---|
@@ -38,7 +41,9 @@ SpriteFrames prontos em `tropas/animacoes/<nome>.tres` (gerados por `python tool
 
 ## Construções (desenhadas em código)
 
-Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torre_arqueiros.py`. Na Godot: `centered = false` e offset = menos o ponto de apoio.
+Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torre_arqueiros.py`. Na Godot: `centered = false` e offset = menos o ponto de apoio, para a construção pisar certinho no tile e o `y_sort` funcionar.
+
+**Gerar de novo:** `python tools/construcoes.py` e `python tools/torre_arqueiros.py` (este ainda tem caminhos fixos da prévia no fim do script; ajuste antes de rodar).
 
 | Nome | Arquivo | Tamanho | Ponto de apoio | Data | Situação |
 |---|---|---|---|---|---|
@@ -50,12 +55,6 @@ Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torr
 | muro reto B | construcoes/muro/muro_reto_b.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
 | muro poste | construcoes/muro/muro_poste.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
 
-## Desenvolvimento
+## Interface
 
-| Etapa | O que tem | Status | Prova |
-|---|---|---|---|
-| 1. Base navegável | mapa 24x24 (TileMapLayer iso), castelo, 15 árvores, 6 pedras, grade de ocupação, câmera (arrastar, pinça, rodinha, limites), toque na casa com destaque e balão, recursos (autoload Jogo), HUD | pronta para testar | _preview/etapa1.png, _preview/etapa1.gif |
-| 2. Coleta | — | a fazer | — |
-
-**Regras de interface**
 - Botões de ação do HUD: só ícone em pixel art, sem fundo, com área de toque mínima de 48x48 px. Ícones novos saem de tools/ui_icones_botoes.py.
