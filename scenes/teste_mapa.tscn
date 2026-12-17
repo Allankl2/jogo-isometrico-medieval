@@ -1,0 +1,106 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/teste_mapa.gd" id="1_mapa"]
+[ext_resource type="TileSet" path="res://tilesets/chao.tres" id="2_chao"]
+[ext_resource type="Texture2D" path="res://assets/natureza/arvore/arvore.png" id="3_arvore"]
+[ext_resource type="Texture2D" path="res://assets/natureza/pedra_grande/pedra_grande.png" id="4_pedra"]
+[ext_resource type="Script" path="res://scripts/tropa.gd" id="5_tropa"]
+[ext_resource type="SpriteFrames" path="res://resources/tropas/soldado.tres" id="6_soldado"]
+[ext_resource type="SpriteFrames" path="res://resources/tropas/arqueiro.tres" id="7_arqueiro"]
+[ext_resource type="SpriteFrames" path="res://resources/tropas/goblin.tres" id="8_goblin"]
+[ext_resource type="Texture2D" path="res://assets/construcoes/castelo/castelo.png" id="9_castelo"]
+[ext_resource type="Texture2D" path="res://assets/construcoes/quartel/quartel.png" id="10_quartel"]
+[ext_resource type="Texture2D" path="res://assets/construcoes/serraria/serraria.png" id="11_serraria"]
+[ext_resource type="Texture2D" path="res://assets/construcoes/torre_arqueiros/torre_arqueiros.png" id="12_torre"]
+
+[node name="TesteMapa" type="Node2D"]
+script = ExtResource("1_mapa")
+
+[node name="Chao" type="TileMapLayer" parent="."]
+y_sort_enabled = true
+tile_set = ExtResource("2_chao")
+
+[node name="Objetos" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Arvore1" type="Sprite2D" parent="Objetos"]
+texture = ExtResource("3_arvore")
+offset = Vector2(0, -24)
+
+[node name="Arvore2" type="Sprite2D" parent="Objetos"]
+texture = ExtResource("3_arvore")
+offset = Vector2(0, -24)
+
+[node name="Pedra" type="Sprite2D" parent="Objetos"]
+texture = ExtResource("4_pedra")
+offset = Vector2(0, -18)
+
+[node name="Castelo" type="Sprite2D" parent="Objetos"]
+texture = ExtResource("9_castelo")
+centered = false
+offset = Vector2(-64, -118)
+
+[node name="Quartel" type="Sprite2D" parent="Objetos"]
+texture = ExtResource("10_quartel")
+centered = false
+offset = Vector2(-60, -104)
+
+[node name="Serraria" type="Sprite2D" parent="Objetos"]
+texture = ExtResource("11_serraria")
+centered = false
+offset = Vector2(-64, -104)
+
+[node name="TorreArqueiros" type="Sprite2D" parent="Objetos"]
+texture = ExtResource("12_torre")
+centered = false
+offset = Vector2(-32, -84)
+
+[node name="Soldado1" type="AnimatedSprite2D" parent="Objetos"]
+sprite_frames = ExtResource("6_soldado")
+centered = false
+offset = Vector2(-11, -21)
+script = ExtResource("5_tropa")
+estado = "andar"
+
+[node name="Soldado2" type="AnimatedSprite2D" parent="Objetos"]
+sprite_frames = ExtResource("6_soldado")
+centered = false
+offset = Vector2(-11, -21)
+script = ExtResource("5_tropa")
+estado = "andar"
+
+[node name="Soldado3" type="AnimatedSprite2D" parent="Objetos"]
+sprite_frames = ExtResource("6_soldado")
+centered = false
+offset = Vector2(-11, -21)
+script = ExtResource("5_tropa")
+estado = "andar"
+
+[node name="Soldado4" type="AnimatedSprite2D" parent="Objetos"]
+sprite_frames = ExtResource("6_soldado")
+centered = false
+offset = Vector2(-11, -21)
+script = ExtResource("5_tropa")
+estado = "andar"
+
+[node name="Arqueiro1" type="AnimatedSprite2D" parent="Objetos"]
+sprite_frames = ExtResource("7_arqueiro")
+centered = false
+offset = Vector2(-11, -21)
+script = ExtResource("5_tropa")
+
+[node name="Arqueiro2" type="AnimatedSprite2D" parent="Objetos"]
+sprite_frames = ExtResource("7_arqueiro")
+centered = false
+offset = Vector2(-11, -21)
+script = ExtResource("5_tropa")
+
+[node name="Goblin" type="AnimatedSprite2D" parent="Objetos"]
+sprite_frames = ExtResource("8_goblin")
+centered = false
+offset = Vector2(-11, -21)
+script = ExtResource("5_tropa")
+estado = "atacar"
+
+[node name="Camera2D" type="Camera2D" parent="."]
+zoom = Vector2(2.5, 2.5)

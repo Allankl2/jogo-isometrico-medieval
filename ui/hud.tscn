@@ -1,0 +1,155 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://ui/hud.gd" id="1_hud"]
+[ext_resource type="Theme" path="res://ui/tema.tres" id="2_tema"]
+[ext_resource type="Texture2D" path="res://assets/ui/icones/ouro.png" id="3_ouro"]
+[ext_resource type="Texture2D" path="res://assets/ui/icones/madeira.png" id="4_madeira"]
+[ext_resource type="Texture2D" path="res://assets/ui/icones/pedra.png" id="5_pedra"]
+[ext_resource type="Texture2D" path="res://assets/ui/icones/comida.png" id="6_comida"]
+
+[sub_resource type="StyleBoxFlat" id="fundo_topo"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.13, 0.1, 0.1, 0.82)
+border_width_bottom = 3
+border_color = Color(0.36, 0.25, 0.18, 1)
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="Raiz" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_tema")
+
+[node name="Topo" type="PanelContainer" parent="Raiz" groups=["hud_bloqueia"]]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 48.0
+grow_horizontal = 2
+mouse_filter = 0
+theme_override_styles/panel = SubResource("fundo_topo")
+
+[node name="Linha" type="HBoxContainer" parent="Raiz/Topo"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Castelo" type="Label" parent="Raiz/Topo/Linha"]
+layout_mode = 2
+text = "Castelo Nv. 1"
+
+[node name="Espaco" type="Control" parent="Raiz/Topo/Linha"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Ouro" type="HBoxContainer" parent="Raiz/Topo/Linha"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Icone" type="TextureRect" parent="Raiz/Topo/Linha/Ouro"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_ouro")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Valor" type="Label" parent="Raiz/Topo/Linha/Ouro"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "0"
+
+[node name="Madeira" type="HBoxContainer" parent="Raiz/Topo/Linha"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Icone" type="TextureRect" parent="Raiz/Topo/Linha/Madeira"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("4_madeira")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Valor" type="Label" parent="Raiz/Topo/Linha/Madeira"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "0"
+
+[node name="Pedra" type="HBoxContainer" parent="Raiz/Topo/Linha"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Icone" type="TextureRect" parent="Raiz/Topo/Linha/Pedra"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("5_pedra")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Valor" type="Label" parent="Raiz/Topo/Linha/Pedra"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "0"
+
+[node name="Comida" type="HBoxContainer" parent="Raiz/Topo/Linha"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Icone" type="TextureRect" parent="Raiz/Topo/Linha/Comida"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("6_comida")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Valor" type="Label" parent="Raiz/Topo/Linha/Comida"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "0"
+
+[node name="Botoes" type="HBoxContainer" parent="Raiz" groups=["hud_bloqueia"]]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -276.0
+offset_top = -92.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 0
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="Construir" type="Button" parent="Raiz/Botoes"]
+custom_minimum_size = Vector2(80, 76)
+layout_mode = 2
+disabled = true
+text = "Construir"
+
+[node name="Tropas" type="Button" parent="Raiz/Botoes"]
+custom_minimum_size = Vector2(80, 76)
+layout_mode = 2
+disabled = true
+text = "Tropas"
+
+[node name="Atacar" type="Button" parent="Raiz/Botoes"]
+custom_minimum_size = Vector2(80, 76)
+layout_mode = 2
+disabled = true
+text = "Atacar"

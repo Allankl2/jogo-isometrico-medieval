@@ -1,0 +1,58 @@
+# Lista de assets
+
+Prévias: `assets/_preview/lote1.png`, `assets/_preview/soldado_folha.png`, `assets/_preview/soldado_animado.gif`, `assets/_preview/teste_mapa.png`, `assets/_preview/teste_mapa.gif`, `assets/_preview/teste_mapa_mini.png`, `assets/_preview/teste_mapa_mini.gif`
+
+| Nome | Arquivo | Pedido usado | Tamanho | Data | Situação |
+|---|---|---|---|---|---|
+| grama | tiles/grama/grama.png | bright saturated green grass with tiny yellow and white flowers on top of brown dirt, medieval fantasy, warm colors, light from top-left (thick tile, lineless, basic shading) | 32x32 | 2026-12-16 | aprovado (REFERÊNCIA DE ESTILO para todos os tiles) |
+| terra | tiles/terra/terra.png | packed brown dirt path with small pebbles on top of darker dirt, medieval fantasy, warm saturated colors, light from top-left (thick tile) | 32x32 | 2026-12-16 | aprovado |
+| agua | tiles/agua/agua.png | flat deep blue water surface covering the entire top face edge to edge, seamless, no rim, no border, no stone edge, small white wave highlights, brown dirt sides, medieval fantasy, light from top-left (thick tile, lineless, basic shading) | 32x32 | 2026-12-16 | aguardando aprovação (versão com borda guardada em _antigos/agua_com_borda.png) |
+| piso_pedra | tiles/piso_pedra/piso_pedra.png | rough jagged grey stone rock surface with cracks, solid bedrock, on top of grey stone sides, medieval fantasy, light from top-left (thick tile) | 32x32 | 2026-12-16 | guardado para o chão do castelo |
+| rocha | tiles/rocha/rocha.png | rough natural grey rock outcrop, uneven jagged surface, dark cracks, warm grey tones, brown dirt sides, not bricks, not tiles, medieval fantasy, light from top-left (thick tile, lineless, basic shading; mesmos ajustes da grama) | 32x32 | 2026-12-16 | aguardando aprovação |
+| arvore | natureza/arvore/arvore.png | single leafy green oak tree with brown trunk, round chibi cartoon shape, isometric view, medieval fantasy, warm saturated colors, light from top-left, shadow to bottom-right (high top-down, contorno 1 cor) | 64x64 | 2026-12-16 | aprovado |
+| pedra_grande | natureza/pedra_grande/pedra_grande.png | single large grey boulder rock with a few cracks and small moss spots, minable stone, isometric view, medieval fantasy, light from top-left, shadow to bottom-right (high top-down, contorno 1 cor) | 64x64 | 2026-12-16 | aprovado |
+
+## Personagens (desenhados em código, sem IA, sem custo)
+
+### Soldado grande (antigo)
+
+Era gerado por `tools/soldado.py` (agora em `tools/_antigos/soldado.py`), quadros 32x32.
+
+| Nome | Arquivos | Data | Situação |
+|---|---|---|---|
+| soldado grande (parado, andar, atacar, morrer) | _antigos/soldado_grande/<animação>_<direção>.png | 2026-12-16 | substituído pelas tropas mini, guardado em _antigos |
+
+### Tropas mini
+
+Script: `tools/tropas_mini.py`. Cada arquivo é uma tira horizontal: parado 2 quadros, andar 4, atacar 3, morrer 4. Direções: sudeste, sudoeste, nordeste, noroeste.
+SpriteFrames prontos em `resources/tropas/<nome>.tres` (gerados por `python tools/gera_spriteframes.py .`): parado 3 fps, andar 8, atacar 10, morrer 8 sem loop. Na Godot: `centered = false` e offset = menos o pé.
+
+| Nome | Arquivos | Quadro | Pé (offset) | Data | Situação |
+|---|---|---|---|---|---|
+| soldado | tropas_mini/soldado/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
+| arqueiro | tropas_mini/arqueiro/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
+| mago | tropas_mini/mago/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
+| goblin | tropas_mini/goblin/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
+| esqueleto | tropas_mini/esqueleto/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
+| ogro | tropas_mini/ogro/<animação>_<direção>.png | 32x32 | x 15, y 29 | 2026-12-17 | aprovado |
+
+## Construções (desenhadas em código)
+
+Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torre_arqueiros.py`. Na Godot: `centered = false` e offset = menos o ponto de apoio.
+
+| Nome | Arquivo | Tamanho | Ponto de apoio | Data | Situação |
+|---|---|---|---|---|---|
+| castelo | construcoes/castelo/castelo.png | 128x150 (2x2 tiles) | x 64, y 118 | 2026-12-17 | aprovado |
+| quartel | construcoes/quartel/quartel.png | 128x128 (2x2 tiles) | x 60, y 104 | 2026-12-17 | aprovado |
+| serraria | construcoes/serraria/serraria.png | 128x128 (2x2 tiles) | x 64, y 104 | 2026-12-17 | aprovado |
+| torre de arqueiros | construcoes/torre_arqueiros/torre_arqueiros.png | 64x96 (1 tile) | x 32, y 84 | 2026-12-17 | aprovado |
+| muro reto A | construcoes/muro/muro_reto_a.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
+| muro reto B | construcoes/muro/muro_reto_b.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
+| muro poste | construcoes/muro/muro_poste.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
+
+## Desenvolvimento
+
+| Etapa | O que tem | Status | Prova |
+|---|---|---|---|
+| 1. Base navegável | mapa 24x24 (TileMapLayer iso), castelo, 15 árvores, 6 pedras, grade de ocupação, câmera (arrastar, pinça, rodinha, limites), toque na casa com destaque e balão, recursos (autoload Jogo), HUD | pronta para testar | _preview/etapa1.png, _preview/etapa1.gif |
+| 2. Coleta | — | a fazer | — |

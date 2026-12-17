@@ -1,0 +1,42 @@
+[gd_resource type="TileSet" load_steps=11 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/grama/grama.png" id="1_grama"]
+[ext_resource type="Texture2D" path="res://assets/tiles/terra/terra.png" id="2_terra"]
+[ext_resource type="Texture2D" path="res://assets/tiles/agua/agua.png" id="3_agua"]
+[ext_resource type="Texture2D" path="res://assets/tiles/rocha/rocha.png" id="4_rocha"]
+[ext_resource type="Texture2D" path="res://assets/tiles/piso_pedra/piso_pedra.png" id="5_piso"]
+
+[sub_resource type="TileSetAtlasSource" id="src_grama"]
+texture = ExtResource("1_grama")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_terra"]
+texture = ExtResource("2_terra")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_agua"]
+texture = ExtResource("3_agua")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_rocha"]
+texture = ExtResource("4_rocha")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_piso"]
+texture = ExtResource("5_piso")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[resource]
+tile_shape = 1
+tile_layout = 5
+tile_size = Vector2i(32, 16)
+sources/0 = SubResource("src_grama")
+sources/1 = SubResource("src_terra")
+sources/2 = SubResource("src_agua")
+sources/3 = SubResource("src_rocha")
+sources/4 = SubResource("src_piso")

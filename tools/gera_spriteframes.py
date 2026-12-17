@@ -1,0 +1,22 @@
+import os, sys
+root = sys.argv[1]
+TROPAS = ["soldado","arqueiro","mago","goblin","esqueleto","ogro"]
+ANIMS = [("parado",2,3.0,True),("andar",4,8.0,True),("atacar",3,10.0,True),("morrer",4,8.0,False)]
+DIRS = ["sudeste","sudoeste","nordeste","noroeste"]
+os.makedirs(os.path.join(root,"resources","tropas"), exist_ok=True)
+for t in TROPAS:
+    q = 32 if t=="ogro" else 24
+    ext, sub, anims = [], [], []
+    for a,n,fps,loop in ANIMS:
+        for d in DIRS:
+            nm=f"{a}_{d}"; eid=f"{len(ext)+1}_{nm}"
+            ext.append(f'[ext_resource type="Texture2D" path="res://assets/tropas_mini/{t}/{nm}.png" id="{eid}"]')
+            fr=[]
+            for i in range(n):
+                sid=f"{nm}_{i}"
+                sub.append(f'[sub_resource type="AtlasTexture" id="{sid}"]\natlas = ExtResource("{eid}")\nregion = Rect2({i*q}, 0, {q}, {q})\n')
+                fr.append(f'{{"duration": 1.0, "texture": SubResource("{sid}")}}')
+            anims.append(f'{{"frames": [{", ".join(fr)}], "loop": {"true" if loop else "false"}, "name": &"{nm}", "speed": {fps}}}')
+    txt=f'[gd_resource type="SpriteFrames" load_steps={len(ext)+len(sub)+1} format=3]\n\n'+"\n".join(ext)+"\n\n"+"\n".join(sub)+"\n[resource]\nanimations = ["+", ".join(anims)+"]\n"
+    open(os.path.join(root,"resources","tropas",t+".tres"),"w",newline="\n").write(txt)
+    print(t, len(anims), "animacoes")
