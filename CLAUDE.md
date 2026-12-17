@@ -25,6 +25,12 @@ Godot (use o executável `_console` pelo terminal):
 - Ao mover arquivos, mova junto o `.uid`/`.import`, atualize os caminhos `res://` e rode os testes.
 - **Commit a cada lote de alterações aprovado** (um commit por etapa/fase, como no histórico), com os testes passando. Mensagens em português, curtas, sem acento.
 
+## Regras técnicas (sempre)
+
+- **Ficha é só leitura:** nada altera um `.tres` de `construcoes/fichas/` ou `tropas/fichas/` em tempo de execução. Estado que muda fica no nó ou no `Jogo`; copie (`duplicate()`) antes de alterar um Dictionary vindo de ficha.
+- Número que o GDD não define: valor provisório + nome do campo em `provisorios` da ficha. Não invente sem marcar.
+- Arte que ainda não existe: `textura` vazia, sem imagem provisória.
+
 ## Documentos
 
 - `docs/GDD.md` é **cópia** do GDD oficial no Claude Docs. Não edite aqui; mudanças de design são feitas no oficial e copiadas.

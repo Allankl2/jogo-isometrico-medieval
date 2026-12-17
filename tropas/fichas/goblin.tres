@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DadosTropa" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tropas/dados_tropa.gd" id="1_script"]
+[ext_resource type="SpriteFrames" path="res://tropas/animacoes/goblin.tres" id="2_animacoes"]
+
+[resource]
+script = ExtResource("1_script")
+id = "goblin"
+nome = "Goblin"
+custo = {}
+tempo_treino = 0
+vida = 50
+dano = 6
+alcance = 1.0
+velocidade = 45.0
+intervalo_ataque = 0.8
+animacoes = ExtResource("2_animacoes")
+provisorios = PackedStringArray("vida", "dano", "alcance", "velocidade", "intervalo_ataque")

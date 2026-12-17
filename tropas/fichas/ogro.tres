@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DadosTropa" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tropas/dados_tropa.gd" id="1_script"]
+[ext_resource type="SpriteFrames" path="res://tropas/animacoes/ogro.tres" id="2_animacoes"]
+
+[resource]
+script = ExtResource("1_script")
+id = "ogro"
+nome = "Ogro"
+custo = {}
+tempo_treino = 0
+vida = 300
+dano = 25
+alcance = 1.0
+velocidade = 20.0
+intervalo_ataque = 2.0
+animacoes = ExtResource("2_animacoes")
+provisorios = PackedStringArray("vida", "dano", "alcance", "velocidade", "intervalo_ataque")

@@ -30,6 +30,8 @@ func _rodar() -> void:
 
 	print("\n=== RECURSOS ===")
 	_testes_recursos()
+	print("\n=== FICHAS ===")
+	preload("res://testes/testes_fichas.gd").new().rodar(self, jogo)
 	print("\n=== MAPA ===")
 	_testes_mapa()
 	print("\n=== CAMERA ===")

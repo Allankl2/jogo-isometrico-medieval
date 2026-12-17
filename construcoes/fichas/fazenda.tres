@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DadosConstrucao" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://construcoes/dados_construcao.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "fazenda"
+nome = "Fazenda"
+custo = {"madeira": 30}
+tempo_obra = 10
+tamanho = Vector2i(2, 2)
+vida = 300
+dano = 0
+alcance = 0.0
+intervalo_ataque = 0.0
+producao_tipo = "comida"
+producao_por_minuto = 6.0
+capacidade = 60
+ponto_apoio = Vector2(0, 0)
+provisorios = PackedStringArray("tamanho", "vida", "producao_por_minuto", "capacidade", "textura", "ponto_apoio")

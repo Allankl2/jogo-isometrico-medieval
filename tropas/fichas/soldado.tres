@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DadosTropa" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tropas/dados_tropa.gd" id="1_script"]
+[ext_resource type="SpriteFrames" path="res://tropas/animacoes/soldado.tres" id="2_animacoes"]
+
+[resource]
+script = ExtResource("1_script")
+id = "soldado"
+nome = "Soldado"
+custo = {"comida": 10}
+tempo_treino = 5
+vida = 100
+dano = 10
+alcance = 1.0
+velocidade = 30.0
+intervalo_ataque = 1.0
+animacoes = ExtResource("2_animacoes")
+provisorios = PackedStringArray("vida", "dano", "velocidade", "intervalo_ataque")

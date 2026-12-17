@@ -81,14 +81,31 @@ Painel novo do HUD que deve bloquear o toque no mapa: adicione ao grupo `hud_blo
 - Tela base 1280 x 720, stretch `canvas_items` com aspecto `expand`; orientação `sensor_landscape` (paisagem para os dois lados).
 - HUD afastado do recorte da câmera do celular pela área segura (`DisplayServer.get_display_safe_area`), refeito ao girar.
 
-## Dados do jogo
+## Fichas de dados
 
-- Recursos iniciais: `autoload/jogo.gd`.
-- Animações das tropas: `tropas/animacoes/<nome>.tres` (gerados por `tools/gera_spriteframes.py`).
-- **Próximo passo (Etapa 2):** custos, tempos, vida e dano das construções e tropas vão para arquivos de dados (`Resource` `.tres`) dentro da pasta de cada funcionalidade, para o código e os testes lerem do mesmo lugar. O GDD continua sendo a referência de design.
+Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: arquivos `.tres` de um `Resource` com `class_name`. O código e os testes leem do mesmo lugar; para balancear, mude a ficha, não o código. O GDD continua sendo a referência de design.
+
+| Ficha | Script | Arquivos |
+| --- | --- | --- |
+| Construção | `construcoes/dados_construcao.gd` (`DadosConstrucao`) | `construcoes/fichas/<id>.tres`: castelo, serraria, fazenda, quartel, torre_arqueiros |
+| Tropa e monstro | `tropas/dados_tropa.gd` (`DadosTropa`) | `tropas/fichas/<id>.tres`: soldado, arqueiro, mago, goblin, esqueleto, ogro |
+
+**Campos de `DadosConstrucao`:** `id`, `nome`, `custo` (ex.: `{"ouro": 50}`), `tempo_obra` (s), `tamanho` (1x1 ou 2x2); combate: `vida`, `dano`, `alcance` (casas), `intervalo_ataque` (s) — `dano` 0 = não ataca; produção: `producao_tipo`, `producao_por_minuto`, `capacidade`; visual: `textura`, `ponto_apoio`.
+
+**Campos de `DadosTropa`:** `id`, `nome`, `custo` (vazio nos monstros), `tempo_treino` (s), `vida`, `dano`, `alcance` (casas; 1 = corpo a corpo), `velocidade` (px/s), `intervalo_ataque` (s), `animacoes` (SpriteFrames de `tropas/animacoes/`).
+
+**Regra de ouro: ficha é só leitura.** A Godot carrega cada `.tres` uma vez e entrega **a mesma cópia** para todo mundo; se o código mudasse a vida na ficha do goblin, todos os goblins mudariam. Por isso:
+
+- Nada altera uma ficha em tempo de execução. Vida atual, obra em andamento, produção guardada ficam no nó ou no estado do `Jogo`.
+- Para usar um valor que vai mudar, copie: `var vida := ficha.vida`. Para dicionários, `ficha.custo.duplicate()` antes de alterar.
+- O teste "fichas continuam iguais ao disco" roda as operações e compara cada ficha com uma cópia lida de novo do disco.
+
+**Valores provisórios:** o que o GDD ainda não define tem valor de partida e o nome do campo listado em `provisorios` na própria ficha. Fica num campo, e não num comentário, porque o editor da Godot apaga comentários ao salvar um `.tres`. Arte que ainda não existe (hoje: a fazenda) deixa `textura` vazia e `"textura"` em `provisorios`.
+
+**Animações das tropas:** `tropas/animacoes/<id>.tres`, gerados por `tools/gera_spriteframes.py`. Recursos iniciais: `autoload/jogo.gd`.
 
 ## Testes
 
-- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, mapa, câmera e as correções já feitas. Sai com código 1 se algo falhar.
+- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), mapa, câmera e as correções já feitas. Sai com código 1 se algo falhar.
 - `testes/cenas/teste_mapa.tscn` é uma cena de vitrine (mapa 12x12 com construções e tropas, para conferir o `y_sort`) usada em prévias; não faz parte do jogo.
 - `base/mapa_base.gd` tem um modo `--demo` (simula mouse) para gravar prévias: `godot --path . -- --demo`.

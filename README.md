@@ -35,7 +35,8 @@ O projeto é organizado **por funcionalidade**: cada parte do jogo tem cena, scr
 game/
 ├── autoload/   Estado global (Jogo: recursos)
 ├── base/       Tela da base: cena, mapa, câmera e TileSet do chão
-├── tropas/     Script da tropa e animações (SpriteFrames em animacoes/)
+├── construcoes/ Fichas das construções (fichas/*.tres) e o script delas
+├── tropas/     Script da tropa, fichas (fichas/*.tres) e animações (animacoes/)
 ├── ui/         HUD e tema visual
 ├── assets/     Arte final usada pelo jogo (situação de cada peça em assets/LISTA.md)
 ├── testes/     Testes automáticos, cenas de teste e roteiro manual do celular
@@ -44,7 +45,7 @@ game/
 └── builds/     APKs gerados (fora do git)
 ```
 
-Funcionalidades novas ganham pasta própria na raiz (ex.: `construcoes/`, `batalha/`). O que é compartilhado por várias partes fica em `assets/`, `ui/` ou `autoload/`.
+Funcionalidades novas ganham pasta própria na raiz (ex.: `batalha/`). O que é compartilhado por várias partes fica em `assets/`, `ui/` ou `autoload/`.
 
 ## Arte
 

@@ -8,6 +8,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 - Pastas reorganizadas por funcionalidade (`base/`, `tropas/`, `ui/`, `testes/cenas/`).
 - Documentação: README, CLAUDE.md, arquitetura, este histórico; `assets/LISTA.md` como fonte única da arte.
+- Lote 1 (fundação da Etapa 2): fichas de dados `DadosConstrucao` e `DadosTropa`; fichas de 5 construções e 6 tropas com os números do GDD e campos provisórios marcados; teste de que as fichas são só leitura (81 testes).
 
 ## 0.1.0 — 17/12/2026 — Etapa 1: base navegável
 
