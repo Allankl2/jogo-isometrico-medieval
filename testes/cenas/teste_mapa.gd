@@ -16,7 +16,7 @@ const MAPA := [
 	"RGGGGGGGGGPP",
 	"RRGGGGGGGGPP",
 ]
-# id da fonte no TileSet (tilesets/chao.tres)
+# id da fonte no TileSet (base/chao.tres)
 const FONTE := {"G": 0, "T": 1, "A": 2, "R": 3, "P": 4}
 
 # cantos do circuito dos soldados (celulas do mapa)

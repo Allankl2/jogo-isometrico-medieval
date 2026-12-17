@@ -1,11 +1,11 @@
 [gd_scene load_steps=9 format=3]
 
-[ext_resource type="Script" path="res://scripts/mapa_base.gd" id="1_mapa"]
-[ext_resource type="TileSet" path="res://tilesets/chao.tres" id="2_chao"]
+[ext_resource type="Script" path="res://base/mapa_base.gd" id="1_mapa"]
+[ext_resource type="TileSet" path="res://base/chao.tres" id="2_chao"]
 [ext_resource type="Texture2D" path="res://assets/construcoes/castelo/castelo.png" id="3_castelo"]
 [ext_resource type="Texture2D" path="res://assets/ui/selecao.png" id="4_selecao"]
 [ext_resource type="Theme" path="res://ui/tema.tres" id="5_tema"]
-[ext_resource type="Script" path="res://scripts/camera_base.gd" id="6_camera"]
+[ext_resource type="Script" path="res://base/camera_base.gd" id="6_camera"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="7_hud"]
 
 [sub_resource type="StyleBoxFlat" id="fundo_balao"]

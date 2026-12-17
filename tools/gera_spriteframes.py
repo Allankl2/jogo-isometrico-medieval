@@ -3,7 +3,7 @@ root = sys.argv[1]
 TROPAS = ["soldado","arqueiro","mago","goblin","esqueleto","ogro"]
 ANIMS = [("parado",2,3.0,True),("andar",4,8.0,True),("atacar",3,10.0,True),("morrer",4,8.0,False)]
 DIRS = ["sudeste","sudoeste","nordeste","noroeste"]
-os.makedirs(os.path.join(root,"resources","tropas"), exist_ok=True)
+os.makedirs(os.path.join(root,"tropas","animacoes"), exist_ok=True)
 for t in TROPAS:
     q = 32 if t=="ogro" else 24
     ext, sub, anims = [], [], []
@@ -18,5 +18,5 @@ for t in TROPAS:
                 fr.append(f'{{"duration": 1.0, "texture": SubResource("{sid}")}}')
             anims.append(f'{{"frames": [{", ".join(fr)}], "loop": {"true" if loop else "false"}, "name": &"{nm}", "speed": {fps}}}')
     txt=f'[gd_resource type="SpriteFrames" load_steps={len(ext)+len(sub)+1} format=3]\n\n'+"\n".join(ext)+"\n\n"+"\n".join(sub)+"\n[resource]\nanimations = ["+", ".join(anims)+"]\n"
-    open(os.path.join(root,"resources","tropas",t+".tres"),"w",newline="\n").write(txt)
+    open(os.path.join(root,"tropas","animacoes",t+".tres"),"w",newline="\n").write(txt)
     print(t, len(anims), "animacoes")

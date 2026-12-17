@@ -18,3 +18,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Previas de arte (geradas, ficam so no PC)
+/assets/_preview/

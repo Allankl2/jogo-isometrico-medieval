@@ -4,7 +4,7 @@ extends Node2D
 
 const LARGURA := 24
 const ALTURA := 24
-# ids das fontes no TileSet (tilesets/chao.tres)
+# ids das fontes no TileSet (base/chao.tres)
 const GRAMA := 0
 const TERRA := 1
 const AGUA := 2

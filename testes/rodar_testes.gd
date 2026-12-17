@@ -19,7 +19,7 @@ func _initialize() -> void:
 
 
 func _rodar() -> void:
-	mapa = load("res://scenes/base.tscn").instantiate()
+	mapa = load("res://base/base.tscn").instantiate()
 	root.add_child(mapa)
 	current_scene = mapa
 	await process_frame

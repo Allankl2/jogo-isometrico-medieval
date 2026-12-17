@@ -1,6 +1,6 @@
 extends AnimatedSprite2D
 ## Tropa mini (soldado, arqueiro, mago, goblin, esqueleto, ogro).
-## As animacoes vem do SpriteFrames em resources/tropas/<nome>.tres
+## As animacoes vem do SpriteFrames em tropas/animacoes/<nome>.tres
 ## (nomes "<animacao>_<direcao>"). O no fica no pe da tropa:
 ## centered = false e offset = -(pe do quadro), entao o y_sort funciona.
 

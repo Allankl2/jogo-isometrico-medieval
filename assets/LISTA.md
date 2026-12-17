@@ -1,12 +1,12 @@
 # Lista de assets
 
-Prévias: `assets/_preview/lote1.png`, `assets/_preview/soldado_folha.png`, `assets/_preview/soldado_animado.gif`, `assets/_preview/teste_mapa.png`, `assets/_preview/teste_mapa.gif`, `assets/_preview/teste_mapa_mini.png`, `assets/_preview/teste_mapa_mini.gif`
+Prévias (só no PC, fora do git): `assets/_preview/lote1.png`, `assets/_preview/soldado_folha.png`, `assets/_preview/soldado_animado.gif`, `assets/_preview/teste_mapa.png`, `assets/_preview/teste_mapa.gif`, `assets/_preview/teste_mapa_mini.png`, `assets/_preview/teste_mapa_mini.gif`
 
 | Nome | Arquivo | Pedido usado | Tamanho | Data | Situação |
 |---|---|---|---|---|---|
 | grama | tiles/grama/grama.png | bright saturated green grass with tiny yellow and white flowers on top of brown dirt, medieval fantasy, warm colors, light from top-left (thick tile, lineless, basic shading) | 32x32 | 2026-12-16 | aprovado (REFERÊNCIA DE ESTILO para todos os tiles) |
 | terra | tiles/terra/terra.png | packed brown dirt path with small pebbles on top of darker dirt, medieval fantasy, warm saturated colors, light from top-left (thick tile) | 32x32 | 2026-12-16 | aprovado |
-| agua | tiles/agua/agua.png | flat deep blue water surface covering the entire top face edge to edge, seamless, no rim, no border, no stone edge, small white wave highlights, brown dirt sides, medieval fantasy, light from top-left (thick tile, lineless, basic shading) | 32x32 | 2026-12-16 | aguardando aprovação (versão com borda guardada em _antigos/agua_com_borda.png) |
+| agua | tiles/agua/agua.png | flat deep blue water surface covering the entire top face edge to edge, seamless, no rim, no border, no stone edge, small white wave highlights, brown dirt sides, medieval fantasy, light from top-left (thick tile, lineless, basic shading) | 32x32 | 2026-12-16 | aguardando aprovação |
 | piso_pedra | tiles/piso_pedra/piso_pedra.png | rough jagged grey stone rock surface with cracks, solid bedrock, on top of grey stone sides, medieval fantasy, light from top-left (thick tile) | 32x32 | 2026-12-16 | guardado para o chão do castelo |
 | rocha | tiles/rocha/rocha.png | rough natural grey rock outcrop, uneven jagged surface, dark cracks, warm grey tones, brown dirt sides, not bricks, not tiles, medieval fantasy, light from top-left (thick tile, lineless, basic shading; mesmos ajustes da grama) | 32x32 | 2026-12-16 | aguardando aprovação |
 | arvore | natureza/arvore/arvore.png | single leafy green oak tree with brown trunk, round chibi cartoon shape, isometric view, medieval fantasy, warm saturated colors, light from top-left, shadow to bottom-right (high top-down, contorno 1 cor) | 64x64 | 2026-12-16 | aprovado |
@@ -16,16 +16,16 @@ Prévias: `assets/_preview/lote1.png`, `assets/_preview/soldado_folha.png`, `ass
 
 ### Soldado grande (antigo)
 
-Era gerado por `tools/soldado.py` (agora em `tools/_antigos/soldado.py`), quadros 32x32.
+Era gerado por `tools/soldado.py`, quadros 32x32. Removido; continua no histórico do git.
 
 | Nome | Arquivos | Data | Situação |
 |---|---|---|---|
-| soldado grande (parado, andar, atacar, morrer) | _antigos/soldado_grande/<animação>_<direção>.png | 2026-12-16 | substituído pelas tropas mini, guardado em _antigos |
+| soldado grande (parado, andar, atacar, morrer) | (removido) | 2026-12-16 | substituído pelas tropas mini |
 
 ### Tropas mini
 
 Script: `tools/tropas_mini.py`. Cada arquivo é uma tira horizontal: parado 2 quadros, andar 4, atacar 3, morrer 4. Direções: sudeste, sudoeste, nordeste, noroeste.
-SpriteFrames prontos em `resources/tropas/<nome>.tres` (gerados por `python tools/gera_spriteframes.py .`): parado 3 fps, andar 8, atacar 10, morrer 8 sem loop. Na Godot: `centered = false` e offset = menos o pé.
+SpriteFrames prontos em `tropas/animacoes/<nome>.tres` (gerados por `python tools/gera_spriteframes.py .`): parado 3 fps, andar 8, atacar 10, morrer 8 sem loop. Na Godot: `centered = false` e offset = menos o pé.
 
 | Nome | Arquivos | Quadro | Pé (offset) | Data | Situação |
 |---|---|---|---|---|---|
