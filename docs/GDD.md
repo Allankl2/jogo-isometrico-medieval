@@ -5,14 +5,14 @@
 
 ## Visão geral
 
-Jogo 2D isométrico em pixel art no estilo Social Wars: o jogador constrói a base, junta recursos, treina tropas e ataca acampamentos de monstros. De tempos em tempos, a própria base é atacada. Foco no celular deitado (Android), com versão para PC, e joga sem internet.
+Jogo 2D isométrico em pixel art no estilo Social Wars: o jogador anda pela base com o seu herói, constrói, junta recursos, treina tropas e ataca acampamentos de monstros lutando junto com elas. De tempos em tempos, a própria base é atacada. Foco no celular deitado (Android), com versão para PC, e joga sem internet.
 
 **Frase do jogo:** erga sua fortaleza, monte seu exército e limpe o reino dos monstros.
 
 **Pilares** (toda decisão de design passa por eles):
 
 1. **Base que cresce:** cada construção nova muda a cara da base e libera algo novo.
-2. **Batalha que se assiste:** o jogador escolhe onde soltar as tropas e elas lutam sozinhas.
+2. **Batalha com herói:** o jogador solta as tropas, que lutam sozinhas, e entra na luta controlando o herói.
 3. **Sempre tem motivo para voltar:** construir e treinar levam tempo real; o jogador volta para coletar e atacar de novo.
 4. **Feito do zero:** mundo, personagens e história são nossos, sem copiar outro jogo.
 
@@ -36,6 +36,7 @@ O saque das batalhas paga as construções novas, que liberam tropas mais fortes
 O jogo tem três lugares: a base do jogador, o mapa do reino e o acampamento inimigo onde acontece a batalha.
 
 - **Base:** grade isométrica de 24 x 24 tiles. Começa com o castelo no centro e árvores e pedras em volta, que o jogador limpa para ter espaço (e ganha madeira e pedra com isso).
+- **Fora da base:** o herói sai da base andando e, no futuro, enfrenta inimigos lá fora. Por enquanto essa área serve só para andar; o foco é deixar a base completa primeiro.
 - **Mapa do reino:** tela simples com 5 acampamentos em ordem de dificuldade. Toca num acampamento para atacar.
 - **Acampamento:** mapa de batalha com as construções e defesas dos monstros. O jogador vence se destruir o totem central em até 3 minutos.
 - **Tile:** 32 x 16 pixels no chão (proporção 2:1, padrão do isométrico em pixel art).
@@ -43,7 +44,7 @@ O jogo tem três lugares: a base do jogador, o mapa do reino e o acampamento ini
 
 ## Construções, tropas e inimigos
 
-Como no Social Wars, não há herói controlado: o jogador comanda a base e solta as tropas. Lista mínima do protótipo; nomes, custos e tempos são ponto de partida para testar.
+O jogador controla um herói próprio, na base e na batalha; tropas e defesas lutam sozinhas. Lista mínima do protótipo; nomes, custos e tempos são ponto de partida para testar.
 
 | Tipo | Nome provisório | O que faz | Custo | Tempo |
 | --- | --- | --- | --- | --- |
@@ -66,6 +67,17 @@ No jogo final os tempos sobem para minutos e horas, para o jogador voltar ao lon
 
 **Visual das tropas:** estilo mini chibi (cabeção, contorno escuro, poucas cores), quadros de 24x24 px (ogro 32x32). Cada uma tem parado (2 quadros), andar (4), atacar (3) e morrer (4), nas 4 direções. São desenhadas em código por `tools/tropas_mini.py`; o soldado grande antigo foi aposentado.
 
+**Herói e torre de comando** (decidido em 17/12/2026):
+
+- **Herói:** personagem novo e próprio, no estilo mini chibi. Anda pela base com joystick virtual flutuante e a câmera segue ele.
+- **Torre de comando:** fica no centro da base, onde a tela abre, com o visual da torre de arqueiros. Quando o herói sobe nela, a câmera se afasta e fica livre (arrastar e pinça). É o modo construção. Em isométrico 2D o ângulo não muda: a visão de cima é a câmera mais longe.
+- **Construir e mover:** só na visão da torre. **Coletar:** nas duas visões.
+- **Batalha:** o herói entra na luta e o jogador controla ele com o mesmo joystick.
+- **Classe:** no começo o herói luta corpo a corpo. Depois entram as classes à distância e magia, e o jogador escolhe a classe do herói.
+- **Derrota:** se o herói cair, a batalha acaba. Ela também acaba quando um lado é destruído: o acampamento (vitória) ou as tropas do jogador (derrota).
+- **Vida:** por enquanto, o herói volta com a vida cheia depois de cada batalha. Curandeiro, poção e curandeiros da base ficam para depois.
+- **Aldeões:** moram na base e não vão para a batalha. O que fazem na base ainda está em aberto.
+
 ## Recursos e progressão
 
 Quatro recursos: **ouro**, **madeira**, **pedra** e **comida**. As construções de produção enchem com o tempo e o jogador toca nelas para coletar. O saque das batalhas é a outra fonte, e a maior.
@@ -86,14 +98,16 @@ O jogo é pensado para o toque com o celular deitado (paisagem); o PC é versão
 
 | Ação | Celular | PC |
 | --- | --- | --- |
-| Construir | Botão Construir → escolhe → toca no tile → confirma | Mesmo fluxo com clique |
+| Construir | Na torre: botão Construir → escolhe → toca no tile → confirma | Mesmo fluxo com clique |
 | Mover construção | Segura e arrasta | Clica e arrasta |
 | Coletar recurso | Toca na construção cheia | Clica nela |
 | Treinar tropas | Toca no quartel → escolhe a tropa | Clica no quartel |
 | Atacar | Botão Atacar → escolhe o acampamento | Mesmo fluxo com clique |
 | Soltar tropas | Escolhe a tropa na barra e toca na borda do mapa | Clica na borda |
-| Mover a câmera | Arrasta com um dedo | Arrasta com o mouse |
+| Mover a câmera | Na torre: arrasta com um dedo. No chão, a câmera segue o herói | Arrasta com o mouse |
 | Zoom | Pinça com dois dedos | Rodinha do mouse |
+
+**Herói:** joystick flutuante, que aparece onde o dedo encosta no lado esquerdo da tela e some ao soltar (no PC, WASD ou setas). Para entrar no modo construção, o herói anda até a torre de comando e o jogador toca nela.
 
 **Tela da base (HUD):**
 
@@ -102,7 +116,7 @@ O jogo é pensado para o toque com o celular deitado (paisagem); o PC é versão
 - Construção em obra ou tropa em treino mostra uma barra de tempo em cima.
 - Ao posicionar, o tile mostra verde (pode) ou vermelho (não pode).
 
-**Tela de batalha:** barra de tropas embaixo, cronômetro de 3 minutos e porcentagem destruída em cima.
+**Tela de batalha:** barra de tropas embaixo, joystick do herói à esquerda, vida do herói, cronômetro de 3 minutos e porcentagem destruída em cima.
 
 **Telas do protótipo:** menu inicial, base, loja de construções, quartel, mapa do reino, batalha, resultado da batalha e pausa.
 
@@ -122,7 +136,7 @@ Pixel art isométrica com paleta limitada, luz de cima à esquerda e contorno es
 - **Cores:** tropas do jogador em azul; monstros em verde, roxo e osso. Telhados do castelo e da torre em azul; quartel em vermelho.
 - **Fonte:** Pixelify Sans (licença OFL).
 - **Na tela:** filtro Nearest e zoom só em números inteiros (2x, 3x, 4x), para o pixel não tremer.
-- **Ainda faltam:** fazenda, pedreira, mina de ouro e o acampamento goblin (cabana, torre de vigia, totem).
+- **Ainda faltam:** herói (corpo a corpo), fazenda, pedreira, mina de ouro e o acampamento goblin (cabana, torre de vigia, totem).
 - **Som:** uma música para a base e uma para a batalha, mais efeitos curtos (construir, coletar, golpe, flecha, monstro, alerta de ataque).
 
 ## Escopo do protótipo
@@ -135,7 +149,7 @@ O protótipo está pronto quando dá para começar do zero, subir o castelo até
 - [ ] 8 construções com tempos curtos de obra
 - [ ] Quartel com 3 tropas
 - [ ] Mapa do reino com 5 acampamentos
-- [ ] Batalha: soltar tropas, tropas e defesas lutando sozinhas, vitória e derrota
+- [ ] Batalha: soltar tropas, herói controlado, tropas e defesas lutando sozinhas, vitória e derrota
 - [ ] Ataques de monstros à base
 - [ ] HUD, menus e progresso salvo no aparelho
 - [ ] Música da base, música de batalha e efeitos básicos
@@ -168,10 +182,17 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 - Tela: celular deitado (paisagem), foco no celular
 - Estilo: construção de base e ataque, na pegada do Social Wars
 - Combate: contra acampamentos do próprio jogo; atacar outros jogadores fica para depois
-- Batalha: o jogador solta as tropas e elas lutam sozinhas
+- Batalha: o jogador solta as tropas, que lutam sozinhas, e controla o herói (17/12/2026)
 - Tempo real: obras e treinos levam tempo, curto no protótipo
 - A base também é atacada por monstros de tempos em tempos
-- Sem herói controlado (assumido; confirmar)
+- Herói próprio controlado com joystick virtual flutuante, na base e na batalha; a câmera segue o herói (17/12/2026)
+- Subir na torre de comando = modo construção (câmera afastada e livre); construir só lá, coletar nas duas visões (17/12/2026)
+- Torre de comando no centro da base, onde a tela abre, com o visual da torre de arqueiros (17/12/2026)
+- Herói corpo a corpo no começo; classes à distância e magia depois, escolhidas pelo jogador (17/12/2026)
+- A batalha acaba se o herói cair ou quando um lado é destruído: acampamento (vitória) ou tropas do jogador (derrota) (17/12/2026)
+- Por enquanto o herói volta com a vida cheia depois de cada batalha; curandeiro e poção ficam para depois (17/12/2026)
+- Aldeões moram na base e não vão para a batalha (17/12/2026)
+- O herói pode sair da base; por enquanto a área de fora é só para andar, e o foco é a base (17/12/2026)
 - Tropas no estilo mini chibi (24x24), desenhadas em código, original e inspirado na Minifantasy (17/12/2026)
 - Construções desenhadas em código, no mesmo estilo da torre de arqueiros (16/12/2026)
 - Botões de ação do HUD só com ícone, sem fundo (17/12/2026)
@@ -182,8 +203,8 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 1. ~~Arte do chão, natureza, construções principais e tropas~~ — pronta.
 2. ~~Etapa 1: câmera, mapa da base, toque na casa certa, recursos e HUD~~ — pronta, com testes automáticos.
 3. APK de teste no celular e roteiro de teste manual (`game/testes/roteiro_celular.md`) — em andamento.
-4. Etapa 2: construir (ficha das construções, modo construção, obra com tempo, produção e coleta, limpar terreno).
+4. Etapa 2: herói e construir (herói com joystick e câmera seguindo, torre de comando = modo construção, obra com tempo, produção e coleta, limpar terreno). Fichas de dados das construções e tropas: prontas.
 5. Etapa 3: tropas (quartel, comportamento, caminho).
-6. Etapa 4: batalha (mapa do reino, soltar tropas, totem, saque). Aqui o jogo já é jogável.
+6. Etapa 4: batalha (mapa do reino, soltar tropas, herói na luta, totem, saque). Aqui o jogo já é jogável.
 7. Etapa 5: ataques à base, níveis do castelo, salvar, menus, sons e APK final.
-8. Arte que falta: fazenda, pedreira, mina e acampamento goblin, em paralelo.
+8. Arte que falta: herói, fazenda, pedreira, mina e acampamento goblin, em paralelo.
