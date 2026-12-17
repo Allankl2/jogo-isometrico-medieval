@@ -24,6 +24,7 @@ func gastar(custo: Dictionary) -> bool:
 	return true
 
 
+## Soma (ou tira, com qtd negativa) sem nunca deixar o recurso abaixo de 0.
 func adicionar(tipo: String, qtd: int) -> void:
-	recursos[tipo] = recursos.get(tipo, 0) + qtd
+	recursos[tipo] = maxi(0, recursos.get(tipo, 0) + qtd)
 	recursos_mudaram.emit()

@@ -5,9 +5,11 @@ extends Camera2D
 
 signal toque_no_mundo(pos_mundo: Vector2)
 
-const ZOOM_MIN := 1.5
+const ZOOM_MIN := 2.0
 const ZOOM_MAX := 4.0
-const ZOOM_INICIAL := 2.5
+const ZOOM_INICIAL := 3.0
+const TEMPO_ENCAIXE := 0.15     ## s: tween ate o zoom inteiro ao fim do gesto
+const PAUSA_GESTO := 0.15       ## s sem rodinha/pinca do sistema = gesto acabou
 const LIMIAR_TOQUE := 10.0      ## px de tela
 const PASSO_RODA := 1.1         ## zoom por clique da rodinha
 const VEL_TECLADO := 320.0      ## px de tela por segundo (WASD / setas)
@@ -21,7 +23,14 @@ var _dedo_inicio := Vector2.ZERO
 var _dedo_andou := 0.0
 var _dedo_vale_toque := false
 var _pinca_dist := 0.0
-var _ultimo_magnify := -10.0    ## segundos; se o SO manda pinca, ignora a pinca manual
+## Quem controla o zoom nesta sequencia de 2 dedos: "" (ninguem ainda), "manual" ou
+## "sistema" (InputEventMagnifyGesture). Nunca os dois na mesma sequencia.
+var _modo_pinca := ""
+
+# zoom inteiro ao fim do gesto
+var _fim_gesto: Timer
+var _foco_zoom := Vector2.ZERO  ## ponto da tela que fica parado no encaixe
+var _tween_zoom: Tween
 
 # mouse
 var _mouse_apertado := false
@@ -31,6 +40,11 @@ var _mouse_andou := 0.0
 
 func _ready() -> void:
 	zoom = Vector2.ONE * ZOOM_INICIAL
+	_fim_gesto = Timer.new()
+	_fim_gesto.one_shot = true
+	_fim_gesto.wait_time = PAUSA_GESTO
+	_fim_gesto.timeout.connect(_encaixar_zoom)
+	add_child(_fim_gesto)
 	get_viewport().size_changed.connect(_aplicar_limites)
 
 
@@ -87,13 +101,39 @@ func _prender() -> void:
 	position = p
 
 
-## Zoom mantendo parado o ponto do mundo que esta embaixo de pos_tela.
+## Zoom de gesto (rodinha, pinca): multiplica, mantendo parado o ponto embaixo de
+## pos_tela. Pode passar por valores quebrados; ao fim do gesto vai para o inteiro.
 func _zoom_em(fator: float, pos_tela: Vector2) -> void:
+	if _tween_zoom:
+		_tween_zoom.kill()
+	_definir_zoom(zoom.x * fator, pos_tela)
+	_foco_zoom = pos_tela
+
+
+func _definir_zoom(z: float, pos_tela: Vector2) -> void:
 	var antes := position + (pos_tela - _tamanho_tela() / 2.0) / zoom.x
-	var z := clampf(zoom.x * fator, ZOOM_MIN, ZOOM_MAX)
+	z = clampf(z, ZOOM_MIN, ZOOM_MAX)
 	zoom = Vector2(z, z)
 	position = antes - (pos_tela - _tamanho_tela() / 2.0) / z
 	_prender()
+
+
+## Fim do gesto: vai suavemente para o inteiro mais proximo (2, 3 ou 4).
+func _encaixar_zoom() -> void:
+	if _dedos.size() >= 2:
+		return  # ainda pinçando; encaixa quando soltar
+	_ir_para_zoom(roundf(zoom.x), _foco_zoom)
+
+
+func _ir_para_zoom(alvo: float, pos_tela: Vector2) -> void:
+	alvo = clampf(alvo, ZOOM_MIN, ZOOM_MAX)
+	if _tween_zoom:
+		_tween_zoom.kill()
+	if is_equal_approx(zoom.x, alvo):
+		_definir_zoom(alvo, pos_tela)
+		return
+	_tween_zoom = create_tween()
+	_tween_zoom.tween_method(_definir_zoom.bind(pos_tela), zoom.x, alvo, TEMPO_ENCAIXE)
 
 
 func _sobre_hud(pos_tela: Vector2) -> bool:
@@ -121,8 +161,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		_arrasto_dedo(event)
 	elif event is InputEventMagnifyGesture:
-		_ultimo_magnify = Time.get_ticks_msec() / 1000.0
+		if _modo_pinca == "manual":
+			return  # esta sequencia ja esta usando a pinca manual
+		if _dedos.size() >= 2:
+			_modo_pinca = "sistema"
 		_zoom_em(event.factor, event.position)
+		_fim_gesto.start()
 	elif event is InputEventMouseButton:
 		# mouse "emulado" a partir do toque vem com device -1: o toque ja foi tratado acima
 		if event.device != InputEvent.DEVICE_ID_EMULATION:
@@ -136,17 +180,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		var centro := _tamanho_tela() / 2.0
 		match event.keycode:
 			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD, KEY_E:
-				_zoom_em(PASSO_RODA, centro)
+				_ir_para_zoom(roundf(zoom.x) + 1.0, centro)
 			KEY_MINUS, KEY_KP_SUBTRACT, KEY_Q:
-				_zoom_em(1.0 / PASSO_RODA, centro)
+				_ir_para_zoom(roundf(zoom.x) - 1.0, centro)
 
 
 func _botao_mouse(e: InputEventMouseButton) -> void:
 	match e.button_index:
-		MOUSE_BUTTON_WHEEL_UP:
-			if e.pressed: _zoom_em(PASSO_RODA, e.position)
-		MOUSE_BUTTON_WHEEL_DOWN:
-			if e.pressed: _zoom_em(1.0 / PASSO_RODA, e.position)
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+			if e.pressed:
+				var f := PASSO_RODA if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / PASSO_RODA
+				_zoom_em(f, e.position)
+				_fim_gesto.start()
 		MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				if _sobre_hud(e.position):
@@ -172,12 +217,18 @@ func _toque(e: InputEventScreenTouch) -> void:
 			_dedo_vale_toque = true
 		else:
 			_dedo_vale_toque = false  # dois dedos = pinca, nunca toque
+			if _dedos.size() == 2:
+				_modo_pinca = ""  # nova sequencia de pinca
 			_pinca_dist = _distancia_pinca()
 	elif _dedos.has(e.index):
 		_dedos.erase(e.index)
 		_dedo_andou = maxf(_dedo_andou, e.position.distance_to(_dedo_inicio))
 		if _dedos.is_empty() and _dedo_vale_toque and not e.canceled and _dedo_andou < LIMIAR_TOQUE:
 			toque_no_mundo.emit(tela_para_mundo(e.position))
+		if _dedos.size() == 1:  # acabou a pinca
+			_modo_pinca = ""
+			_foco_zoom = _dedos.values()[0]
+			_encaixar_zoom()
 		_pinca_dist = _distancia_pinca()
 
 
@@ -195,8 +246,9 @@ func _arrasto_dedo(e: InputEventScreenDrag) -> void:
 		# pinca manual (reserva para quando o SO nao manda InputEventMagnifyGesture)
 		var nova := _distancia_pinca()
 		var meio := _meio_pinca()
-		var usa_manual := Time.get_ticks_msec() / 1000.0 - _ultimo_magnify > 0.3
-		if usa_manual and _pinca_dist > 0.0 and nova > 0.0:
+		if _modo_pinca != "sistema" and _pinca_dist > 0.0 and nova > 0.0 \
+				and not is_equal_approx(nova, _pinca_dist):
+			_modo_pinca = "manual"
 			_zoom_em(nova / _pinca_dist, meio)
 		# os dois dedos andando juntos tambem arrastam o mapa
 		position -= (e.position - antes) / 2.0 / zoom.x

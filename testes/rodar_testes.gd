@@ -1,0 +1,489 @@
+extends SceneTree
+## Testes automaticos da etapa 1 (sem plugin).
+## Rodar:  godot --headless --path . -s res://testes/rodar_testes.gd
+## Sai com codigo 1 se algum teste falhar.
+
+const GRAMA := 0
+const AGUA := 2
+
+var _ok := 0
+var _falhas := 0
+var mapa
+var cam
+var jogo
+var vp: Viewport
+
+
+func _initialize() -> void:
+	_rodar()
+
+
+func _rodar() -> void:
+	mapa = load("res://scenes/base.tscn").instantiate()
+	root.add_child(mapa)
+	current_scene = mapa
+	await process_frame
+	await process_frame
+	vp = root
+	cam = mapa.get_node("Camera")
+	jogo = root.get_node_or_null("Jogo")
+
+	print("\n=== RECURSOS ===")
+	_testes_recursos()
+	print("\n=== MAPA ===")
+	_testes_mapa()
+	print("\n=== CAMERA ===")
+	await _testes_camera()
+	print("\n=== EXTRAS (correcoes) ===")
+	await _testes_extras()
+
+	print("\n=== TOTAL: %d OK, %d FALHOU ===" % [_ok, _falhas])
+	quit(1 if _falhas > 0 else 0)
+
+
+func checar(nome: String, cond: bool, motivo := "") -> void:
+	if cond:
+		_ok += 1
+		print("  OK      ", nome)
+	else:
+		_falhas += 1
+		print("  FALHOU  ", nome, "  -> ", motivo)
+
+
+# ======================================================================= RECURSOS
+
+func _testes_recursos() -> void:
+	if jogo == null:
+		checar("autoload Jogo existe", false, "nao achei /root/Jogo")
+		return
+	var original: Dictionary = jogo.recursos.duplicate()
+	var sinais := [0]
+	var contar := func(): sinais[0] += 1
+	jogo.recursos_mudaram.connect(contar)
+
+	jogo.recursos = {"ouro": 100, "madeira": 50, "pedra": 0, "comida": 10}
+	checar("tem() com saldo suficiente", jogo.tem({"ouro": 100, "madeira": 50}))
+	checar("tem() com saldo insuficiente", not jogo.tem({"ouro": 101}))
+	checar("tem() com recurso que nao existe", not jogo.tem({"diamante": 1}))
+
+	sinais[0] = 0
+	var deu: bool = jogo.gastar({"ouro": 30, "madeira": 10})
+	checar("gastar() com saldo desconta", deu and jogo.recursos.ouro == 70 and jogo.recursos.madeira == 40,
+		"deu=%s recursos=%s" % [deu, jogo.recursos])
+	checar("gastar() emite recursos_mudaram", sinais[0] == 1, "emitiu %d vezes" % sinais[0])
+
+	var antes: Dictionary = jogo.recursos.duplicate()
+	deu = jogo.gastar({"ouro": 10, "madeira": 999})
+	checar("gastar() sem saldo devolve false e nao muda nada", not deu and jogo.recursos == antes,
+		"deu=%s recursos=%s" % [deu, jogo.recursos])
+
+	sinais[0] = 0
+	jogo.adicionar("ouro", 5)
+	checar("adicionar() soma", jogo.recursos.ouro == 75, "ouro=%s" % jogo.recursos.ouro)
+	checar("adicionar() emite recursos_mudaram", sinais[0] == 1, "emitiu %d vezes" % sinais[0])
+
+	jogo.adicionar("comida", -50)
+	jogo.adicionar("pedra", -1)
+	checar("adicionar() negativo nunca deixa abaixo de 0",
+		jogo.recursos.comida == 0 and jogo.recursos.pedra == 0,
+		"comida=%s pedra=%s" % [jogo.recursos.comida, jogo.recursos.pedra])
+
+	jogo.recursos_mudaram.disconnect(contar)
+	jogo.recursos = original
+	jogo.recursos_mudaram.emit()
+
+
+# ======================================================================= MAPA
+
+func _testes_mapa() -> void:
+	var largura: int = mapa.LARGURA
+	var altura: int = mapa.ALTURA
+	var chao: TileMapLayer = mapa.get_node("Chao")
+
+	# ida e volta casa -> centro -> casa
+	var erradas := []
+	for y in altura:
+		for x in largura:
+			var c := Vector2i(x, y)
+			if mapa.casa_da_posicao(mapa.centro_da_casa(c)) != c:
+				erradas.append(c)
+	checar("casa_da_posicao(centro_da_casa(c)) == c nas %d casas" % (largura * altura),
+		erradas.is_empty(), "%d erradas, ex.: %s" % [erradas.size(), erradas.slice(0, 5)])
+
+	# pontos dentro do losango (ate 6 px na horizontal e 3 px na vertical)
+	erradas = []
+	for y in altura:
+		for x in largura:
+			var c := Vector2i(x, y)
+			var centro: Vector2 = mapa.centro_da_casa(c)
+			for dx in range(-6, 7):
+				for dy in range(-3, 4):
+					if mapa.casa_da_posicao(centro + Vector2(dx, dy)) != c:
+						erradas.append([c, Vector2(dx, dy)])
+	checar("pontos a ate 6x3 px do centro caem na mesma casa", erradas.is_empty(),
+		"%d pontos errados, ex.: %s" % [erradas.size(), erradas.slice(0, 3)])
+
+	# bordas
+	var casos := {
+		Vector2i(-1, 0): false, Vector2i(0, -1): false, Vector2i(0, 0): true,
+		Vector2i(23, 23): true, Vector2i(24, 0): false, Vector2i(0, 24): false,
+		Vector2i(23, 0): true, Vector2i(0, 23): true, Vector2i(24, 24): false,
+		Vector2i(-1, -1): false,
+	}
+	var errados := []
+	for c in casos:
+		if mapa.dentro_do_mapa(c) != casos[c]:
+			errados.append(c)
+	checar("dentro_do_mapa nas bordas (-1, 0, 23, 24)", errados.is_empty(), "errado em %s" % [errados])
+
+	# esta_livre: agua
+	var agua_livre := []
+	var qtd_agua := 0
+	for c in chao.get_used_cells():
+		if chao.get_cell_source_id(c) == AGUA:
+			qtd_agua += 1
+			if mapa.esta_livre(c):
+				agua_livre.append(c)
+	checar("esta_livre falso na agua (%d casas)" % qtd_agua, qtd_agua > 0 and agua_livre.is_empty(),
+		"livres: %s" % [agua_livre])
+
+	# esta_livre: castelo
+	var castelo: Node = mapa.get_node("Objetos/Castelo")
+	var casas_castelo := []
+	for c in mapa.ocupacao:
+		if mapa.ocupacao[c] == castelo:
+			casas_castelo.append(c)
+	var castelo_livre := casas_castelo.filter(func(c): return mapa.esta_livre(c))
+	checar("esta_livre falso nas 4 casas do castelo", casas_castelo.size() == 4 and castelo_livre.is_empty(),
+		"casas do castelo=%s livres=%s" % [casas_castelo, castelo_livre])
+
+	# arvores e pedras
+	var arvores := []
+	var pedras := []
+	for n in mapa.get_node("Objetos").get_children():
+		match n.get_meta("nome", ""):
+			"Árvore": arvores.append(n)
+			"Pedra": pedras.append(n)
+	checar("exatamente 15 arvores e 6 pedras", arvores.size() == 15 and pedras.size() == 6,
+		"%d arvores, %d pedras" % [arvores.size(), pedras.size()])
+
+	var casas_obj := {}
+	var repetidos := []
+	var fora_da_grama := []
+	var ocupacao_errada := []
+	var livres := []
+	for o in arvores + pedras:
+		var c: Vector2i = mapa.casa_da_posicao(o.global_position)
+		if casas_obj.has(c):
+			repetidos.append(c)
+		casas_obj[c] = o
+		if chao.get_cell_source_id(c) != GRAMA:
+			fora_da_grama.append([o.name, c, chao.get_cell_source_id(c)])
+		if mapa.ocupacao.get(c) != o:
+			ocupacao_errada.append(o.name)
+		if mapa.esta_livre(c):
+			livres.append(o.name)
+	checar("esta_livre falso em casas com arvore ou pedra", livres.is_empty(), "livres: %s" % [livres])
+	checar("nenhuma arvore/pedra em terra, agua, piso ou rocha", fora_da_grama.is_empty(), str(fora_da_grama))
+	checar("nenhum objeto repetido na mesma casa", repetidos.is_empty(), "repetidas: %s" % [repetidos])
+	checar("grade de ocupacao aponta para o objeto certo", ocupacao_errada.is_empty(), str(ocupacao_errada))
+
+	# ninguem encostado (8 vizinhas)
+	var encostados := []
+	var lista := casas_obj.keys()
+	for i in lista.size():
+		for j in range(i + 1, lista.size()):
+			var a: Vector2i = lista[i]
+			var b: Vector2i = lista[j]
+			if maxi(absi(a.x - b.x), absi(a.y - b.y)) <= 1:
+				encostados.append([a, b])
+	checar("nenhuma arvore/pedra encostada em outra (8 vizinhas)", encostados.is_empty(),
+		"%d pares, ex.: %s" % [encostados.size(), encostados.slice(0, 4)])
+
+
+# ======================================================================= CAMERA
+
+func _tela() -> Vector2:
+	return vp.get_visible_rect().size
+
+
+func _botao(pos: Vector2, apertado: bool, botao := MOUSE_BUTTON_LEFT) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = botao
+	e.pressed = apertado
+	e.position = pos
+	e.global_position = pos
+	if botao == MOUSE_BUTTON_LEFT and apertado:
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	vp.push_input(e, true)
+
+
+func _mover_mouse(de: Vector2, ate: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = ate
+	e.global_position = ate
+	e.relative = ate - de
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	vp.push_input(e, true)
+
+
+func _clique(pos: Vector2, andar: float) -> void:
+	_botao(pos, true)
+	var fim := pos + Vector2(andar, 0)
+	if andar > 0:
+		_mover_mouse(pos, fim)
+	_botao(fim, false)
+	await process_frame
+
+
+func _rodinha(aproximar: bool, pos: Vector2) -> void:
+	var b := MOUSE_BUTTON_WHEEL_UP if aproximar else MOUSE_BUTTON_WHEEL_DOWN
+	_botao(pos, true, b)
+	_botao(pos, false, b)
+
+
+func _dedo(indice: int, pos: Vector2, apertado: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = indice
+	e.position = pos
+	e.pressed = apertado
+	vp.push_input(e, true)
+
+
+func _arrastar_dedo(indice: int, de: Vector2, ate: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = indice
+	e.position = ate
+	e.relative = ate - de
+	e.screen_relative = ate - de
+	vp.push_input(e, true)
+
+
+func _magnify(fator: float, pos: Vector2) -> void:
+	var e := InputEventMagnifyGesture.new()
+	e.factor = fator
+	e.position = pos
+	vp.push_input(e, true)
+
+
+func _esperar(s: float) -> void:
+	await create_timer(s).timeout
+
+
+func _zoom_inteiro() -> bool:
+	var z: float = cam.zoom.x
+	return is_equal_approx(z, roundf(z)) and roundf(z) in [2.0, 3.0, 4.0]
+
+
+func _testes_camera() -> void:
+	var tela := _tela()
+	var centro := tela / 2.0
+	var meio_mapa: Vector2 = mapa.centro_da_casa(Vector2i(12, 12))
+
+	# limites
+	var fora := []
+	for z in [2.0, 2.5, 3.0, 3.5, 4.0]:
+		for p in [Vector2(99999, 99999), Vector2(-99999, -99999)]:
+			cam.zoom = Vector2(z, z)
+			cam.position = p
+			cam._prender()
+			var meia: Vector2 = tela / 2.0 / z
+			var vis := Rect2(cam.position - meia, meia * 2.0)
+			var lim := Rect2(cam.limit_left, cam.limit_top,
+				cam.limit_right - cam.limit_left, cam.limit_bottom - cam.limit_top)
+			if not lim.grow(0.5).encloses(vis):
+				fora.append("zoom %s pos %s -> visivel %s limites %s" % [z, p, vis, lim])
+	checar("camera em (+-99999) fica com a area visivel dentro dos limites", fora.is_empty(), str(fora.slice(0, 2)))
+
+	# rodinha: limites de zoom
+	cam.zoom = Vector2(3, 3)
+	cam.position = meio_mapa
+	var maior := 0.0
+	for i in 50:
+		_rodinha(true, centro)
+		maior = maxf(maior, cam.zoom.x)
+	checar("50 cliques de rodinha para dentro: zoom nao passa de 4.0", maior <= 4.0001, "chegou a %s" % maior)
+	await _esperar(0.5)
+	checar("depois da rodinha (aproximar) o zoom fica inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
+	var menor := 99.0
+	for i in 50:
+		_rodinha(false, centro)
+		menor = minf(menor, cam.zoom.x)
+	checar("50 cliques de rodinha para fora: zoom nao fica abaixo de 1.5", menor >= 1.4999, "chegou a %s" % menor)
+	await _esperar(0.5)
+	checar("depois da rodinha (afastar) o zoom fica inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
+
+	# poucos cliques de rodinha (valor quebrado no meio) -> inteiro no fim
+	cam.zoom = Vector2(3, 3)
+	_rodinha(true, centro + Vector2(100, 40))
+	_rodinha(true, centro + Vector2(100, 40))
+	await _esperar(0.5)
+	checar("2 cliques de rodinha terminam num zoom inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
+
+	# pinca (magnify do sistema) -> inteiro no fim
+	cam.zoom = Vector2(3, 3)
+	for i in 3:
+		_magnify(0.93, centro)
+	await _esperar(0.5)
+	checar("pinca (MagnifyGesture) termina num zoom inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
+
+	# pinca manual (2 dedos) -> inteiro ao soltar
+	cam.zoom = Vector2(3, 3)
+	var a := centro - Vector2(60, 0)
+	var b := centro + Vector2(60, 0)
+	_dedo(0, a, true)
+	_dedo(1, b, true)
+	_arrastar_dedo(1, b, b + Vector2(40, 0))
+	_dedo(1, b + Vector2(40, 0), false)
+	_dedo(0, a, false)
+	await _esperar(0.5)
+	checar("pinca manual (2 dedos) termina num zoom inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
+
+	# pinca: nao aplicar manual e magnify na mesma sequencia
+	cam.zoom = Vector2(3, 3)
+	cam.position = meio_mapa
+	_dedo(0, a, true)
+	_dedo(1, b, true)
+	_magnify(1.1, centro)
+	await _esperar(0.4)  # o sistema parou de mandar magnify, mas os dedos continuam na tela
+	var z1: float = cam.zoom.x
+	_arrastar_dedo(1, b, b + Vector2(60, 0))  # a pinca manual daria x1.5
+	var z2: float = cam.zoom.x
+	_dedo(1, b + Vector2(60, 0), false)
+	_dedo(0, a, false)
+	checar("pinca: manual e MagnifyGesture nunca na mesma sequencia", is_equal_approx(z1, z2),
+		"zoom antes do arrasto %s, depois %s" % [z1, z2])
+	await _esperar(0.5)
+
+	# tela -> mundo e mundo -> tela
+	var erros := []
+	for z in [2.0, 3.0, 4.0]:
+		for p in [meio_mapa, meio_mapa + Vector2(90, 40), meio_mapa - Vector2(120, 30)]:
+			cam.zoom = Vector2(z, z)
+			cam.position = p
+			cam._prender()
+			cam.force_update_scroll()
+			var centro_cam: Vector2 = cam.get_screen_center_position()
+			for s in [Vector2(10, 10), centro, Vector2(tela.x - 20, tela.y - 30), Vector2(333, 222)]:
+				var w: Vector2 = cam.tela_para_mundo(s)
+				var volta: Vector2 = vp.get_canvas_transform() * w
+				var esperado: Vector2 = (w - centro_cam) * z + tela / 2.0
+				if volta.distance_to(s) > 0.01 or esperado.distance_to(s) > 0.51:
+					erros.append("z %s cam %s tela %s -> mundo %s -> %s" % [z, p, s, w, volta])
+	checar("tela_para_mundo e o inverso de mundo->tela (3 zooms x 3 posicoes)", erros.is_empty(), str(erros.slice(0, 2)))
+
+	# toque x arrasto com o mouse
+	cam.zoom = Vector2(3, 3)
+	cam.position = meio_mapa
+	cam._prender()
+	var toques := []
+	var guardar := func(pw): toques.append(pw)
+	cam.toque_no_mundo.connect(guardar)
+	await _clique(centro, 5)
+	checar("clique movendo 5 px emite toque_no_mundo", toques.size() == 1, "emitiu %d" % toques.size())
+	toques.clear()
+	await _clique(centro, 30)
+	checar("clique movendo 30 px nao emite (arrasto)", toques.is_empty(), "emitiu %d" % toques.size())
+
+	# 2 dedos
+	toques.clear()
+	_dedo(0, centro, true)
+	_dedo(1, centro + Vector2(3, 0), true)
+	_dedo(1, centro + Vector2(3, 0), false)
+	_dedo(0, centro, false)
+	await process_frame
+	_dedo(0, centro, true)
+	_dedo(1, centro + Vector2(50, 0), true)
+	_dedo(0, centro, false)
+	_dedo(1, centro + Vector2(50, 0), false)
+	await process_frame
+	checar("toque com 2 dedos nunca emite toque_no_mundo", toques.is_empty(), "emitiu %d" % toques.size())
+	await _esperar(0.4)
+
+	# HUD
+	toques.clear()
+	var hud: Node = mapa.get_node("HUD")
+	var alvos := {"barra de cima": hud.get_node("Raiz/Topo")}
+	for nome in ["Construir", "Tropas", "Atacar"]:
+		alvos[nome] = hud.get_node("Raiz/Botoes/" + nome)
+	for nome in alvos:
+		var antes := toques.size()
+		await _clique((alvos[nome] as Control).get_global_rect().get_center(), 0)
+		checar("clique em %s nao emite toque_no_mundo" % nome, toques.size() == antes,
+			"emitiu (pos %s)" % (alvos[nome] as Control).get_global_rect().get_center())
+		# dedo tambem
+		antes = toques.size()
+		_dedo(0, (alvos[nome] as Control).get_global_rect().get_center(), true)
+		_dedo(0, (alvos[nome] as Control).get_global_rect().get_center(), false)
+		await process_frame
+		checar("toque com o dedo em %s nao emite toque_no_mundo" % nome, toques.size() == antes, "emitiu")
+	cam.toque_no_mundo.disconnect(guardar)
+
+
+# ======================================================================= EXTRAS
+
+func _testes_extras() -> void:
+	checar("zoom inicial e 3", is_equal_approx(cam.ZOOM_INICIAL, 3.0), "ZOOM_INICIAL=%s" % cam.ZOOM_INICIAL)
+	checar("ZOOM_MIN = 2 e ZOOM_MAX = 4", is_equal_approx(cam.ZOOM_MIN, 2.0) and is_equal_approx(cam.ZOOM_MAX, 4.0),
+		"%s / %s" % [cam.ZOOM_MIN, cam.ZOOM_MAX])
+	var orient = ProjectSettings.get_setting("display/window/handheld/orientation", 0)
+	checar("orientacao = sensor_landscape", orient == DisplayServer.SCREEN_SENSOR_LANDSCAPE, "valor=%s" % orient)
+
+	# tocar na copa da arvore seleciona a casa da arvore
+	var arvore: Sprite2D = null
+	for n in mapa.get_node("Objetos").get_children():
+		if n.get_meta("nome", "") == "Árvore":
+			arvore = n
+			break
+	var casa_arvore: Vector2i = mapa.casa_da_posicao(arvore.global_position)
+	# pixel opaco no alto da copa (linha mais alta com pixel opaco, coluna do meio)
+	var img := arvore.texture.get_image()
+	var copa := Vector2(-1, -1)
+	for y in img.get_height():
+		var x := img.get_width() / 2
+		if img.get_pixel(x, y).a > 0.5:
+			copa = Vector2(x, y + 4)
+			break
+	var local := copa - img.get_size() / 2.0 + arvore.offset
+	var mundo: Vector2 = arvore.to_global(local)
+	cam.zoom = Vector2(3, 3)
+	cam.position = arvore.global_position
+	cam._prender()
+	cam.force_update_scroll()
+	await process_frame
+	var tela_pos: Vector2 = vp.get_canvas_transform() * mundo
+	await _clique(tela_pos, 0)
+	var sel: Sprite2D = mapa.get_node("Selecao")
+	checar("copa da arvore fica fora da casa dela (teste valido)", mapa.casa_da_posicao(mundo) != casa_arvore)
+	checar("tocar na copa da arvore seleciona a casa da arvore",
+		sel.visible and sel.global_position.is_equal_approx(mapa.centro_da_casa(casa_arvore)),
+		"selecionou %s, arvore em %s" % [mapa.casa_da_posicao(sel.global_position), casa_arvore])
+	var frente: Node = mapa.get_node_or_null("SelecaoFrente")
+	checar("destaque por cima do objeto com 50% de transparencia",
+		frente != null and frente.visible and is_equal_approx(frente.modulate.a, 0.5)
+		and frente.global_position.is_equal_approx(sel.global_position),
+		"no SelecaoFrente %s" % ("nao existe" if frente == null else "visivel=%s alfa=%s" % [frente.visible, frente.modulate.a]))
+
+	# tocar no chao vazio esconde o destaque da frente
+	var vazio := Vector2i(-1, -1)
+	for y in range(2, 22):
+		for x in range(2, 22):
+			var c := Vector2i(x, y)
+			var perto := false
+			for dy in range(-3, 4):
+				for dx in range(-3, 4):
+					if mapa.ocupacao.has(c + Vector2i(dx, dy)):
+						perto = true
+			if not perto:
+				vazio = c
+				break
+		if vazio.x >= 0:
+			break
+	cam.position = mapa.centro_da_casa(vazio)
+	cam._prender()
+	cam.force_update_scroll()
+	await process_frame
+	await _clique(vp.get_canvas_transform() * mapa.centro_da_casa(vazio), 0)
+	checar("tocar no chao vazio seleciona a casa e sem destaque da frente",
+		sel.global_position.is_equal_approx(mapa.centro_da_casa(vazio)) and (frente == null or not frente.visible),
+		"selecionou %s, esperado %s" % [mapa.casa_da_posicao(sel.global_position), vazio])
