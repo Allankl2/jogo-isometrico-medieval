@@ -64,7 +64,7 @@ Quem fica na frente é decidido pelo `y_sort` do nó `Objetos`: **quem tem o `y`
 | `INICIO_BASE` | 20 | primeira casa (x e y) da base |
 | `TAMANHO_BASE` | 24 | casas de lado da base (casas 20 a 43) |
 | `CENTRO_BASE` | 32 | o castelo ocupa 31..32 x 31..32 |
-| `CASA_TORRE_COMANDO` | (33, 32) | torre de comando, colada na face de baixo à direita do castelo |
+| `CASA_TORRE_COMANDO` | (34, 32) | torre de comando, 1 casa afastada da face de baixo à direita do castelo (colada, se misturava com o desenho dele) |
 
 - **Nunca use número solto** para tamanho ou posição do mapa: use as constantes e as funções `dentro_do_mapa()` (terreno), `dentro_da_base()` (onde se constrói), `na_divisa()` e `no_caminho()`.
 - **Chão:** piso de pedra 6x6 em volta do castelo; caminhos de terra em cruz cruzando o terreno todo pelo meio (x ou y = 31, 32); **divisa** = anel de terra logo fora da base (casas 19 e 44), para não ocupar espaço de construção; lagoa dentro da base; rochas na borda do terreno.

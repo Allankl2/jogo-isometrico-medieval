@@ -19,8 +19,9 @@ const QTD_PEDRAS := 6
 const QTD_ARVORES_FORA := 140    ## fora da base
 const QTD_PEDRAS_FORA := 45
 const FICHA_TORRE_COMANDO := preload("res://construcoes/fichas/torre_comando.tres")
-## Casa da torre de comando: colada na face de baixo a direita do castelo.
-const CASA_TORRE_COMANDO := Vector2i(CENTRO_BASE + 1, CENTRO_BASE)
+## Casa da torre de comando: 1 casa afastada da face de baixo a direita do castelo
+## (colada, ela se misturava com o desenho do castelo), ainda no piso de pedra.
+const CASA_TORRE_COMANDO := Vector2i(CENTRO_BASE + 2, CENTRO_BASE)
 const TEX_ARVORE := preload("res://assets/natureza/arvore/arvore.png")
 const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png")
 
