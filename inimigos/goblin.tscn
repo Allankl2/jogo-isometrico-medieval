@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://inimigos/goblin.gd" id="1_goblin"]
+
+[node name="Goblin" type="Node2D"]
+script = ExtResource("1_goblin")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+centered = false
+offset = Vector2(-11, -21)

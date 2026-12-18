@@ -94,4 +94,5 @@ Peças que ainda não têm arte e são desenhadas com `_draw()` no código. Quan
 | bolinha de ataque | `ui/bolinha_ataque.gd` | círculo escuro de 120 px, borda dourada e uma espada inclinada |
 | seta da ponte | `ui/seta_borda.gd` | triângulo dourado com contorno escuro e o texto "Ponte para a base" |
 | número de dano | `combate/numero_dano.gd` | texto branco com contorno escuro que sobe e some |
+| moeda | `inimigos/moeda.gd` | losango dourado pequeno com sombra e brilho piscando |
 

@@ -44,7 +44,15 @@ const TEX_PEDRA: Array[Texture2D] = [
 const OFFSET_ARVORE := Vector2(0, -24)
 const OFFSET_PEDRA := Vector2(0, -18)
 
+## Desmaio (vida 0 na rua)
+const TEXTO_DESMAIO := "Você desmaiou… o saque se perdeu"
+const TEMPO_ESCURECER := 0.8   ## s
+const TEMPO_DESMAIO := 2.5     ## s ate voltar para a base
+const ESCURO := 0.75           ## opacidade da tela escura
+
 var bioma: RefCounted
+var goblins: Node            ## inimigos/gerador_goblins.gd
+var tela_desmaio: ColorRect
 var seta_ponte: Control      ## ui/seta_borda.gd: aponta a ponte quando ela sai da tela
 var _niveis := PackedByteArray()
 var _caminho := {}           ## Vector2i -> true
@@ -67,10 +75,40 @@ func _ready() -> void:
 	heroi.camera.make_current()
 	heroi.camera.reset_smoothing()
 	hud.bolinha_ataque.golpe_pedido.connect(heroi.atacar)
+	heroi.desmaiou.connect(_ao_desmaiar)
+	goblins = preload("res://inimigos/gerador_goblins.gd").new()
+	goblins.name = "Goblins"
+	add_child(goblins)
+	goblins.configurar(self, heroi)
 	seta_ponte = preload("res://ui/seta_borda.gd").new()
 	seta_ponte.name = "SetaPonte"
 	hud.get_node("Raiz").add_child(seta_ponte)
 	seta_ponte.configurar(centro_da_casa(CASA_SAIDA_PONTE), "Ponte para a base")
+
+
+## Heroi com vida 0: escurece, mostra o aviso e volta para a base sem o saque.
+func _ao_desmaiar() -> void:
+	joystick.definir_ativo(false)
+	hud.bolinha_ataque.definir_ativo(false)
+	tela_desmaio = ColorRect.new()
+	tela_desmaio.name = "TelaDesmaio"
+	tela_desmaio.color = Color(0, 0, 0, 0)
+	tela_desmaio.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud.add_child(tela_desmaio)
+	tela_desmaio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var texto := Label.new()
+	texto.text = TEXTO_DESMAIO
+	texto.add_theme_font_size_override("font_size", 26)
+	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	texto.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	texto.modulate.a = 0.0
+	tela_desmaio.add_child(texto)
+	texto.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var t := create_tween()
+	t.tween_property(tela_desmaio, "color:a", ESCURO, TEMPO_ESCURECER)
+	t.tween_property(texto, "modulate:a", 1.0, 0.3)
+	t.tween_interval(TEMPO_DESMAIO - TEMPO_ESCURECER - 0.3)
+	t.tween_callback(func(): Telas.ir_para("base", "desmaio"))
 
 
 func nome_cena() -> String:

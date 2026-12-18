@@ -83,6 +83,31 @@ func pode_andar(casa: Vector2i) -> bool:
 	return esta_livre(casa) and not _chao_bloqueia_passo(chao.get_cell_source_id(casa))
 
 
+## true se um corpo de meia largura "raio" (casas) cabe em p: os 4 cantos em casas
+## onde se pode andar. sem_ponte: a ponte nao conta (os monstros nao atravessam).
+func cabe(p: Vector2, raio: float, sem_ponte := false) -> bool:
+	for canto in [Vector2(-raio, -raio), Vector2(raio, -raio), Vector2(-raio, raio), Vector2(raio, raio)]:
+		var c := Vector2i(roundi(p.x + canto.x), roundi(p.y + canto.y))
+		if not pode_andar(c) or (sem_ponte and c in casas_ponte):
+			return false
+	return true
+
+
+## Anda de p por m (casas) com colisao: se bater, escorrega so por um eixo do mapa
+## de cada vez (x, depois y). Devolve a posicao nova (p, se nao der para andar).
+func deslizar(p: Vector2, m: Vector2, raio: float, sem_ponte := false) -> Vector2:
+	for tentativa in [m, Vector2(m.x, 0.0), Vector2(0.0, m.y)]:
+		if tentativa != Vector2.ZERO and cabe(p + tentativa, raio, sem_ponte):
+			return p + tentativa
+	return p
+
+
+## Posicao no mundo (pixels) de uma posicao em casas (fracionada).
+func mundo_de(p: Vector2) -> Vector2:
+	var o := centro_da_casa(Vector2i.ZERO)
+	return o + (centro_da_casa(Vector2i(1, 0)) - o) * p.x + (centro_da_casa(Vector2i(0, 1)) - o) * p.y
+
+
 ## Objeto (arvore, pedra, construcao) cujo desenho cobre esse ponto do mundo: retangulo
 ## do Sprite2D e pixel nao transparente, checando de frente para tras (ordem do y_sort).
 func objeto_na_posicao(pos_mundo: Vector2) -> Sprite2D:

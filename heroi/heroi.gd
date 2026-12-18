@@ -5,6 +5,9 @@ extends Node2D
 ## O no fica no pe do heroi (y_sort). A posicao vai para Jogo.heroi so quando muda de
 ## casa ou quando para virado para outro lado; quem grava e o Save, no tempo dele.
 
+## Vida chegou a 0 (na rua): o mapa mostra o desmaio e leva de volta para a base.
+signal desmaiou
+
 ## Casas por segundo, medidas no chao: andar na diagonal da tela ou reto da a mesma
 ## velocidade no mapa. Valor provisorio (o GDD nao define).
 @export var velocidade := 2.5
@@ -25,6 +28,7 @@ var ativo := true           ## false no modo "torre": nao le joystick nem teclad
 var pos_mapa := Vector2.ZERO  ## posicao em casas (fracionada); a casa e o arredondamento
 var direcao := "sudeste"
 var andando := false
+var desmaiado := false      ## vida 0: nao anda, nao ataca, nao leva mais dano
 
 var _eixos := Transform2D()  ## mapa (casas) -> mundo (pixels)
 var _invencivel := 0.0      ## s que faltam sem levar dano
@@ -70,7 +74,7 @@ func definir_ativo(valor: bool) -> void:
 
 func _process(delta: float) -> void:
 	_invencivel = maxf(_invencivel - delta, 0.0)
-	if not ativo:
+	if not ativo or desmaiado:
 		return
 	var entrada := Vector2.ZERO
 	if joystick != null:
@@ -113,11 +117,7 @@ func pode_pisar(casa: Vector2i) -> bool:
 
 ## true se o pe inteiro (os 4 cantos) cabe em casas livres com o heroi em p.
 func pode_ficar(p: Vector2) -> bool:
-	for canto in [Vector2(-RAIO_PE, -RAIO_PE), Vector2(RAIO_PE, -RAIO_PE),
-			Vector2(-RAIO_PE, RAIO_PE), Vector2(RAIO_PE, RAIO_PE)]:
-		if not pode_pisar(casa_de(p + canto)):
-			return false
-	return true
+	return mapa.cabe(p, RAIO_PE)
 
 
 ## Casa livre mais perto (procura em aneis); se nada servir, devolve a propria.
@@ -144,14 +144,7 @@ func passo(entrada: Vector2, dt: float) -> void:
 	if andando:
 		if not espada.golpeando:
 			direcao = preload("res://tropas/tropa.gd").direcao_de(_eixos.basis_xform(m))
-		var novo := pos_mapa + m
-		if not pode_ficar(novo):
-			novo = pos_mapa + Vector2(m.x, 0.0)
-			if not pode_ficar(novo):
-				novo = pos_mapa + Vector2(0.0, m.y)
-				if not pode_ficar(novo):
-					novo = pos_mapa
-		pos_mapa = novo
+		pos_mapa = mapa.deslizar(pos_mapa, m, RAIO_PE)
 		position = mundo_de(pos_mapa)
 	_animar()
 	if andando or parou:
@@ -159,7 +152,7 @@ func passo(entrada: Vector2, dt: float) -> void:
 
 
 func _animar() -> void:
-	if espada.golpeando:
+	if espada.golpeando or desmaiado:
 		return  # a animacao do golpe vai ate o fim
 	var nome := "%s_%s" % ["andar" if andando else "parado", direcao]
 	if sprite.animation != nome or not sprite.is_playing():
@@ -170,6 +163,8 @@ func _animar() -> void:
 
 ## Pede um golpe ("estocada", "horizontal", "vertical"). false se ainda em recarga.
 func atacar(golpe: String) -> bool:
+	if desmaiado:
+		return false
 	return espada.atacar(golpe)
 
 
@@ -180,14 +175,28 @@ func voltar_a_andar() -> void:
 
 ## Leva dano de um inimigo. false se estava invencivel (logo depois de apanhar).
 func receber_dano(dano: int) -> bool:
-	if _invencivel > 0.0 or Jogo.heroi.get("vida", 0) <= 0:
+	if _invencivel > 0.0 or desmaiado or Jogo.heroi.get("vida", 0) <= 0:
 		return false
-	Jogo.ferir_heroi(dano)
+	if Jogo.ferir_heroi(dano) <= 0:
+		desmaiar()
+		return true
 	_invencivel = INVENCIBILIDADE
 	sprite.modulate = COR_APANHOU
 	var t := create_tween()
 	t.tween_property(sprite, "modulate", Color.WHITE, PISCA_APANHOU)
 	return true
+
+
+## Vida 0: para tudo, toca "morrer" e avisa (sinal desmaiou).
+func desmaiar() -> void:
+	if desmaiado:
+		return
+	espada.cancelar()
+	desmaiado = true
+	andando = false
+	sprite.modulate = Color.WHITE
+	sprite.play("morrer_" + direcao)
+	desmaiou.emit()
 
 
 ## true durante o tempo sem levar dano depois de apanhar.

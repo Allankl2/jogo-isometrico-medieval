@@ -63,6 +63,16 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Golpe vertical** treme um pouco a tela; os outros não.
 - [ ] **Sensação**: o golpe parece forte? A recarga parece justa? Anotar: ______
 
+## Goblins (lote R4)
+- [ ] **Goblins na parte roxa**, 3 a 5, passeando; vêm atrás do herói quando ele chega perto.
+- [ ] **No máximo 2 batem ao mesmo tempo**; os outros ficam em volta esperando.
+- [ ] **Goblin pisca em branco** e vai um pouco para trás ao levar golpe; morre depois de alguns golpes.
+- [ ] **Moedas** caem do goblin morto; passar por cima dá "+N ouro" e aumenta o selo do saque.
+- [ ] **Voltar pela ponte** com saque: o ouro do topo aumenta e o saque zera.
+- [ ] **Desmaiar** (deixar os goblins baterem): tela escura, "Você desmaiou… o saque se perdeu", volta para a base ao lado da torre com vida cheia.
+- [ ] **Dificuldade**: a luta está justa? Muito fácil ou difícil? Anotar: ______
+- [ ] **FPS na rua com 5 goblins** (3 dedos): ______
+
 ## Desempenho
 - [ ] **Encostar 3 dedos** mostra o contador (FPS, ms, nós); 3 dedos de novo esconde.
 - [ ] **FPS perto de 60** andando com o herói e na torre: anotar ______ (chão) e ______ (torre, afastada).

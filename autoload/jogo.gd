@@ -153,6 +153,26 @@ func ferir_heroi(dano: int) -> int:
 	return vida
 
 
+## Ouro juntado na rua (moedas). So vira ouro de verdade ao entrar na base pela ponte.
+func somar_saque(qtd: int) -> void:
+	if qtd <= 0:
+		return
+	saque_saida += qtd
+	estado_mudou.emit()
+
+
+## O heroi desmaiou na rua: perde o saque, volta para a base (ao lado da torre) com a
+## vida cheia, no modo chao. Nao grava: quem chama (o Telas) grava logo depois.
+func voltar_desmaiado() -> void:
+	saque_saida = 0
+	heroi["vida"] = VIDA_MAXIMA_HEROI
+	var casa: Vector2i = Mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)
+	heroi.posicoes["base"] = {"casa": [casa.x, casa.y], "direcao": "sudeste"}
+	cena_atual = "base"
+	modo_camera = "chao"
+	estado_mudou.emit()
+
+
 ## Vida cheia de novo.
 func curar_heroi() -> void:
 	heroi["vida"] = VIDA_MAXIMA_HEROI

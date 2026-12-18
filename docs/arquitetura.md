@@ -2,7 +2,7 @@
 
 Como o código está montado e as regras técnicas que valem para o projeto todo. Para o design (o que o jogo é), veja o [GDD](GDD.md).
 
-Atualizado em 18/12/2026 (Rua e combate, lote R3: combate do herói).
+Atualizado em 18/12/2026 (Rua e combate, lote R4: goblins, ouro e desmaio).
 
 ## Visão geral
 
@@ -30,8 +30,9 @@ Base (base/base.tscn) — mapa_base.gd herda de mundo/mapa_iso.gd
 Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 ├── Chao        48x48 (rua/chao_rua.tres), fosso nas colunas x = 0 e 1, tiles pelo nível
 ├── Ponte       volta para a base
-├── Objetos     (y_sort) árvores, pedras e o Heroi
-└── HUD         o mesmo ui/hud.tscn: selo do saque, sem Subir/Tropas/Atacar
+├── Objetos     (y_sort) árvores, pedras, o Heroi, goblins (inimigos/goblin.tscn) e moedas
+├── Goblins     inimigos/gerador_goblins.gd: nascer, renascer, vez de atacar, moedas
+└── HUD         o mesmo ui/hud.tscn: selo do saque, bolinha de ataque, sem Subir/Tropas/Atacar
     └── Raiz/SetaPonte  ui/seta_borda.gd ("Ponte para a base" quando ela sai da tela)
 ```
 
@@ -47,6 +48,8 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 | Golpes | `combate/golpes.gd` | Regras puras do combate: qual golpe o gesto pede, tabela dos golpes e quem a área acerta. |
 | Espada | `heroi/espada.gd` | Faz o golpe do herói (animação, quadros de dano, rastro, empurrão, pausa de impacto, tremida). |
 | Bolinha de ataque | `ui/bolinha_ataque.gd` | Botão de ataque da rua: lê o gesto e pede o golpe. |
+| Goblin | `inimigos/goblin.gd` | Máquina de estados do goblin (parado, vagando, perseguir, atacar, voltar, morrer), com os números da ficha. |
+| Bando | `inimigos/gerador_goblins.gd` | Faz nascer e renascer os goblins, decide quem pode atacar (máx. 2) e cuida das moedas. |
 | Bioma | `rua/bioma.gd` | Nível de corrupção de cada casa (função pura `nivel_corrupcao`). |
 | Seta | `ui/seta_borda.gd` | Seta na borda da tela apontando um ponto do mundo fora da tela. |
 | Ponte | `mundo/ponte.gd` | Desenha as tábuas da ponte em código (provisório, até haver arte). |
@@ -241,6 +244,29 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 
 **Vida do herói:** `Jogo.heroi.vida` (100, provisório), mudada só por `Jogo.ferir_heroi()` / `curar_heroi()`. `heroi.receber_dano()` pisca em vermelho e dá **0,5 s sem levar dano** (`INVENCIBILIDADE`). Não regenera na rua. A barra do retrato mostra a vida.
 
+## Goblins, ouro e desmaio
+
+**Goblin** (`inimigos/goblin.gd`, ficha `tropas/fichas/goblin.tres`: vida 30, dano 6, alcance 1, velocidade 36 px/s ≈ 2 casas/s, intervalo 0,8 s, todos provisórios). Estados (`enum` + `match`):
+
+| Estado | O que faz | Sai quando |
+| --- | --- | --- |
+| parado / vagando | espera 1 a 3 s e passeia até 3 casas de onde nasceu (meia velocidade) | herói a até 5 casas → perseguir |
+| perseguir | anda direto até o herói (colisão do mapa, escorrega; não entra na ponte) | a 1 casa e com vez → atacar; herói a mais de 9 casas → voltar |
+| atacar | animação `atacar`, **dano no quadro 2**, um ataque a cada 0,8 s | herói se afasta → perseguir |
+| voltar | volta para onde nasceu | chegou → parado; herói a até 5 casas → perseguir |
+| morrer | animação `morrer`, sai do grupo `inimigos`, solta moedas, some depois de 1 s | — |
+
+- Procura o herói a cada 0,2 s (`pensar()`), com horários alternados entre os goblins; o movimento roda todo quadro.
+- **No máximo 2 atacam ao mesmo tempo** (`pedir_vez` / `soltar_vez` no bando); os outros esperam a uns 1,8 casa.
+- Levando golpe: perde vida (a ficha não muda), pisca em branco, é empurrado com colisão e passa a perseguir.
+- Goblins não se empilham: se afastam um pouco uns dos outros.
+
+**Bando** (`inimigos/gerador_goblins.gd`): a rua abre com 3 a 5 goblins em casas de nível 2, a 8 casas ou mais do herói; no máximo 5 vivos; cada morto renasce 120 s depois. Cada morte solta 3 a 5 **moedas** (desenhadas em código, `inimigos/moeda.gd`); o herói pega passando a até 0,6 casa: 5 de ouro cada, somado ao saque (`Jogo.somar_saque`) com "+N ouro" dourado. As moedas somem depois de 60 s. **Goblins e moedas não vão para o save**: a rua sempre abre com um bando novo. Por isso os tempos do bando (renascer, moedas) usam o relógio do próprio bando (tempo de jogo), e não a hora do sistema.
+
+**Desmaio:** vida 0 → `heroi.desmaiar()` (animação `morrer`, não anda, não ataca, não leva dano) e o sinal `desmaiou`. A rua escurece, mostra "Você desmaiou… o saque se perdeu" e, depois de 2,5 s, chama `Telas.ir_para("base", "desmaio")`: o `Jogo.voltar_desmaiado()` zera o saque, enche a vida e põe o herói ao lado da torre; o Telas grava.
+
+**Desempenho (18/12/2026, PC com GTX 1050 Ti, janela, sem vsync):** os números no PC variaram demais entre rodadas (335 FPS com 5 goblins numa rodada; 12 a 49 FPS em outras, até sem goblins), por causa da janela do Windows (foco, segundo plano, editor aberto), e não servem de referência. Com vsync ficou em 60 FPS. **O número que vale é o do celular:** contador de desempenho (3 dedos) na rua com 5 goblins; está no roteiro.
+
 ## Grade de ocupação
 
 `mundo/mapa_iso.gd` (base e rua) guarda `ocupacao: Dictionary` de `Vector2i` (casa) → nó que está nela.
@@ -325,6 +351,7 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 ## Testes
 
 - `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), estado e tempo real (`testes_estado.gd`), salvamento (`testes_save.gd`), mapa, câmera da torre, as correções já feitas o herói, o joystick e os modos da câmera (`testes_heroi.gd`) e o HUD de cada modo, Subir/Descer e o contador de desempenho (`testes_hud.gd`). **Por último**, a seção PONTE E RUA atravessa a ponte de verdade (base → rua → base) pelo `Telas`.
+- **Scripts de teste:** os arquivos `testes/testes_*.gd` são carregados na hora (`load`, não `preload`) e conferidos no começo (seção SCRIPTS DE TESTE): se um não compilar, aparece FALHOU, em vez de os testes dele sumirem em silêncio.
 - **Vigia:** se os testes passarem de 180 s (por exemplo, um erro dentro de um `await`), o executor imprime FALHOU e sai com código 1 em vez de ficar parado.
 - `testes/roteiro_celular.md`: o que testar à mão no celular a cada APK. Sai com código 1 se algo falhar.
 - `testes/cenas/teste_mapa.tscn` é uma cena de vitrine (mapa 12x12 com construções e tropas, para conferir o `y_sort`) usada em prévias; não faz parte do jogo.

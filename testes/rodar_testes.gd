@@ -45,14 +45,16 @@ func _rodar() -> void:
 	cam = mapa.get_node("Camera")
 	jogo = root.get_node_or_null("Jogo")
 
+	print("\n=== SCRIPTS DE TESTE ===")
+	_conferir_scripts()
 	print("\n=== RECURSOS ===")
 	_testes_recursos()
 	print("\n=== FICHAS ===")
-	preload("res://testes/testes_fichas.gd").new().rodar(self, jogo)
+	_script_de_teste("testes_fichas").new().rodar(self, jogo)
 	print("\n=== ESTADO E TEMPO REAL ===")
-	preload("res://testes/testes_estado.gd").new().rodar(self, jogo, mapa)
+	_script_de_teste("testes_estado").new().rodar(self, jogo, mapa)
 	print("\n=== SALVAMENTO ===")
-	preload("res://testes/testes_save.gd").new().rodar(self, jogo, root.get_node("Save"))
+	_script_de_teste("testes_save").new().rodar(self, jogo, root.get_node("Save"))
 	print("\n=== MAPA ===")
 	_testes_mapa()
 	print("\n=== CAMERA ===")
@@ -62,14 +64,28 @@ func _rodar() -> void:
 	print("\n=== EXTRAS (correcoes) ===")
 	await _testes_extras()
 	print("\n=== HEROI, JOYSTICK E MODO DA CAMERA ===")
-	await preload("res://testes/testes_heroi.gd").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	await _script_de_teste("testes_heroi").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	print("\n=== HUD, TORRE E DESEMPENHO ===")
-	await preload("res://testes/testes_hud.gd").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	await _script_de_teste("testes_hud").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	print("\n=== PONTE E RUA (troca de cena de verdade; por ultimo) ===")
 	await _testes_ponte()
 
 	print("\n=== TOTAL: %d OK, %d FALHOU ===" % [_ok, _falhas])
 	quit(1 if _falhas > 0 else 0)
+
+
+## Todo testes/testes_*.gd precisa compilar: um erro de digitacao num deles nao pode
+## fazer os testes dele sumirem em silencio (e o total sair "0 FALHOU").
+func _conferir_scripts() -> void:
+	for arq in DirAccess.get_files_at("res://testes"):
+		if arq.begins_with("testes_") and arq.ends_with(".gd"):
+			var s: GDScript = load("res://testes/" + arq)
+			checar("compila: " + arq, s != null and s.can_instantiate())
+
+
+## Script de teste carregado na hora (e nao preload): se nao compilar, so ele falha.
+func _script_de_teste(nome: String) -> GDScript:
+	return load("res://testes/%s.gd" % nome)
 
 
 func checar(nome: String, cond: bool, motivo := "") -> void:
@@ -705,10 +721,15 @@ func _testes_ponte() -> void:
 		and not rua.hud.get_node("Raiz/Botoes/Tropas").visible)
 	checar("rua: fosso de agua na borda e ponte por cima", not rua.pode_andar(Vector2i(0, rua.LINHA_PONTE + 1))
 		and rua.pode_andar(rua.CASA_SAIDA_PONTE) and rua.pode_andar(rua.CASA_CHEGADA_PONTE))
+	print("\n=== GOBLINS: BANDO INICIAL ===")
+	var tg = _script_de_teste("testes_goblins").new()
+	tg.nascimento(self, jogo, rua)
 	print("\n=== RUA: BIOMA E HUD ===")
-	await preload("res://testes/testes_rua.gd").new().rodar(self, jogo, rua)
+	await _script_de_teste("testes_rua").new().rodar(self, jogo, rua)
 	print("\n=== COMBATE DO HEROI ===")
-	await preload("res://testes/testes_combate.gd").new().rodar(self, jogo, rua)
+	await _script_de_teste("testes_combate").new().rodar(self, jogo, rua)
+	print("\n=== GOBLINS, MOEDAS E RENASCER ===")
+	await tg.rodar(self, jogo, rua)
 
 	# rua -> base com saque
 	jogo.saque_saida = 7
@@ -734,3 +755,7 @@ func _testes_ponte() -> void:
 		ok = await _esperar_troca(base)
 		checar("abriu na rua, onde o jogo foi salvo", ok and current_scene.nome_cena() == "rua")
 	checar("abrir_cena_salva so vale uma vez (depois nao troca mais)", not telas.abrir_cena_salva("base"))
+
+	if current_scene.nome_cena() == "rua":
+		print("\n=== DESMAIO NA RUA ===")
+		await _script_de_teste("testes_goblins").new().desmaio(self, jogo, current_scene)

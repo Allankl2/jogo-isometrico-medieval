@@ -36,6 +36,7 @@ func _ready() -> void:
 
 ## Vai para a cena "nome" ("base" ou "rua"). entrada = "ponte": atravessou a ponte (o
 ## Jogo poe o heroi na chegada e, na base, deposita o saque) e grava antes de sair.
+## entrada = "desmaio": o heroi desmaiou na rua (perde o saque, vida cheia) e grava.
 ## entrada = "salvo": so abre a cena da partida salva. Devolve false se ja estiver
 ## trocando ou se a cena nao existir.
 func ir_para(nome: String, entrada := "ponte") -> bool:
@@ -44,6 +45,9 @@ func ir_para(nome: String, entrada := "ponte") -> bool:
 	trocando = true
 	if entrada == "ponte":
 		Jogo.entrar_pela_ponte(nome)
+		Save.salvar_agora()
+	elif entrada == "desmaio":
+		Jogo.voltar_desmaiado()
 		Save.salvar_agora()
 	_nome = nome
 	_caminho = CENAS[nome]
