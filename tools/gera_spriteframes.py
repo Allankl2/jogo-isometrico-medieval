@@ -4,7 +4,8 @@ TROPAS = ["heroi","soldado","arqueiro","mago","goblin","esqueleto","ogro"]
 ANIMS = [("parado",2,3.0,True),("andar",4,8.0,True),("atacar",3,10.0,True),("morrer",4,8.0,False)]
 DIRS = ["sudeste","sudoeste","nordeste","noroeste"]
 # animacoes a mais de alguns personagens (golpes do heroi: sem loop)
-EXTRAS = {"heroi": [("golpe_horizontal",4,12.0,False),("golpe_vertical",4,10.0,False)]}
+EXTRAS = {"heroi": [("golpe_horizontal",4,12.0,False),("golpe_vertical",4,10.0,False),
+                    ("golpe_horizontal_invertido",4,12.0,False),("golpe_vertical_subindo",4,10.0,False)]}
 os.makedirs(os.path.join(root,"tropas","animacoes"), exist_ok=True)
 for t in TROPAS:
     q = 32 if t=="ogro" else 24

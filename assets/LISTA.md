@@ -34,6 +34,7 @@ Cada pasta também tem `folha.png`, que junta todas as animações do personagem
 |---|---|---|---|---|---|
 | heroi | tropas_mini/heroi/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado (corpo a corpo; capa vermelha, tiara dourada) |
 | heroi: golpes | tropas_mini/heroi/golpe_horizontal_<direção>.png e golpe_vertical_<direção>.png (4 quadros, sem loop) | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
+| heroi: golpes no outro sentido | tropas_mini/heroi/golpe_horizontal_invertido_<direção>.png e golpe_vertical_subindo_<direção>.png (4 quadros, sem loop) | 24x24 | x 11, y 21 | 2026-12-18 | aprovado (recebidos prontos no zip golpes_novos; não estão no `tropas_mini.py`, não gerar de novo) |
 | soldado | tropas_mini/soldado/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | arqueiro | tropas_mini/arqueiro/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | mago | tropas_mini/mago/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
@@ -63,6 +64,8 @@ Script: `tools/efeitos.py`. Rastro da espada do herói, tiras de 3 quadros de 48
 |---|---|---|---|---|---|
 | rastro horizontal | efeitos/rastro_horizontal_<direção>.png | 48x48 | x 24, y 40 | 2026-12-17 | aprovado |
 | rastro vertical | efeitos/rastro_vertical_<direção>.png | 48x48 | x 24, y 40 | 2026-12-17 | aprovado |
+| rastro horizontal invertido | efeitos/rastro_horizontal_invertido_<direção>.png | 48x48 | x 24, y 40 | 2026-12-18 | aprovado (recebido pronto no zip golpes_novos; não está no `efeitos.py`) |
+| rastro vertical subindo | efeitos/rastro_vertical_subindo_<direção>.png | 48x48 | x 24, y 40 | 2026-12-18 | aprovado (recebido pronto no zip golpes_novos; não está no `efeitos.py`) |
 
 ## Construções (desenhadas em código)
 

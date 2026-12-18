@@ -38,8 +38,8 @@ func _gesto() -> void:
 	var casos := [
 		[Vector2(5, 5), 100, "estocada"], [Vector2(19, 0), 249, "estocada"],
 		[Vector2(20, 0), 100, "horizontal"], [Vector2(5, 2), 400, "horizontal"],
-		[Vector2(30, 10), 300, "horizontal"], [Vector2(-60, 20), 200, "horizontal"],
-		[Vector2(10, -40), 200, "vertical"], [Vector2(0, 30), 100, "vertical"],
+		[Vector2(30, 10), 300, "horizontal"], [Vector2(-60, 20), 200, "horizontal_invertido"],
+		[Vector2(10, -40), 200, "vertical_subindo"], [Vector2(0, 30), 100, "vertical"],
 		[Vector2(15, 15), 300, "vertical"],
 	]
 	var erros := []
@@ -47,6 +47,41 @@ func _gesto() -> void:
 		if Golpes.classificar_gesto(c[0], c[1]) != c[2]:
 			erros.append(c)
 	r.checar("gesto: toque curto = estocada; de lado = horizontal; cima/baixo = vertical",
+		erros.is_empty(), str(erros))
+
+	# 4 sentidos x 4 direcoes: o golpe sai para o lado do dedo
+	var direita := {"sudeste": "horizontal", "nordeste": "horizontal",
+		"sudoeste": "horizontal_invertido", "noroeste": "horizontal_invertido"}
+	var esquerda := {"sudeste": "horizontal_invertido", "nordeste": "horizontal_invertido",
+		"sudoeste": "horizontal", "noroeste": "horizontal"}
+	erros.clear()
+	for d in Golpes.FRENTE:
+		var pedido := {
+			"direita": Golpes.classificar_gesto(Vector2(50, 5), 200, d),
+			"esquerda": Golpes.classificar_gesto(Vector2(-50, 5), 200, d),
+			"baixo": Golpes.classificar_gesto(Vector2(5, 50), 200, d),
+			"cima": Golpes.classificar_gesto(Vector2(5, -50), 200, d),
+		}
+		var certo := {"direita": direita[d], "esquerda": esquerda[d],
+			"baixo": "vertical", "cima": "vertical_subindo"}
+		if pedido != certo:
+			erros.append([d, pedido])
+	r.checar("gesto: 4 sentidos x 4 direcoes (espelhado em sudoeste/noroeste)", erros.is_empty(), str(erros))
+
+	# os golpes novos copiam os numeros do original; a arte existe nas 4 direcoes
+	var pares := [[Golpes.HORIZONTAL_INVERTIDO, Golpes.HORIZONTAL], [Golpes.VERTICAL_SUBINDO, Golpes.VERTICAL]]
+	erros.clear()
+	for p in pares:
+		for k in ["dano", "alcance", "meio_angulo", "max_alvos", "recarga", "quadros_dano"]:
+			if Golpes.GOLPES[p[0]][k] != Golpes.GOLPES[p[1]][k]:
+				erros.append([p[0], k])
+		for d in Golpes.FRENTE:
+			var g: Dictionary = Golpes.GOLPES[p[0]]
+			if not heroi.sprite.sprite_frames.has_animation("%s_%s" % [g.animacao, d]):
+				erros.append("animacao %s_%s" % [g.animacao, d])
+			if not ResourceLoader.exists("res://assets/efeitos/rastro_%s_%s.png" % [g.rastro, d]):
+				erros.append("rastro %s_%s" % [g.rastro, d])
+	r.checar("golpes invertido/subindo: mesmos numeros, animacao e rastro nas 4 direcoes",
 		erros.is_empty(), str(erros))
 
 
@@ -209,6 +244,27 @@ func _espada() -> void:
 	r.checar("de costas (nordeste) o rastro fica atras do heroi", rastro.get_index() < heroi.sprite.get_index()
 		and rastro.texture.resource_path.ends_with("rastro_vertical_nordeste.png"))
 	_zerar_espada()
+	_limpar()
+	heroi.direcao = "sudoeste"
+	var s1 := _alvo(Vector2(0, 1.0))
+	heroi.atacar("vertical_subindo")
+	espada.processar_quadro(1)
+	r.checar("vertical_subindo: animacao e rastro proprios, mesmo dano (12)",
+		heroi.sprite.animation == "golpe_vertical_subindo_sudoeste"
+		and rastro.texture.resource_path.ends_with("rastro_vertical_subindo_sudoeste.png") and s1.golpes == [12],
+		"%s %s" % [heroi.sprite.animation, s1.golpes])
+	_zerar_espada()
+	_limpar()
+	heroi.direcao = "noroeste"
+	var s2 := _alvo(Vector2(-1.0, 0))
+	heroi.atacar("horizontal_invertido")
+	espada.processar_quadro(1)
+	r.checar("horizontal_invertido: animacao e rastro proprios, mesmo dano (5)",
+		heroi.sprite.animation == "golpe_horizontal_invertido_noroeste"
+		and rastro.texture.resource_path.ends_with("rastro_horizontal_invertido_noroeste.png") and s2.golpes == [5],
+		"%s %s" % [heroi.sprite.animation, s2.golpes])
+	_zerar_espada()
+	_limpar()
 	await r.create_timer(0.1, true, false, true).timeout
 
 	# animacao de verdade: o golpe acaba sozinho
@@ -270,15 +326,19 @@ func _bolinha() -> void:
 		pedidos == ["estocada"] and rua.joystick.em_uso(), str(pedidos))
 	r._dedo(0, Vector2(200, 500), false)
 	pedidos.clear()
-	for caso in [[Vector2(50, 8), "horizontal"], [Vector2(-6, -45), "vertical"]]:
+	var dir_antes: String = heroi.direcao
+	heroi.direcao = "sudoeste"  # espelhada: arrastar para a esquerda = horizontal
+	for caso in [[Vector2(-50, 8), "horizontal"], [Vector2(-6, -45), "vertical_subindo"],
+			[Vector2(4, 45), "vertical"]]:
 		r._dedo(2, c, true)
 		var ev := InputEventScreenDrag.new()
 		ev.index = 2
 		ev.position = c + caso[0]
 		r.root.push_input(ev, true)
 		r._dedo(2, c + caso[0], false)
-	r.checar("arrastar de lado = horizontal; para cima = vertical", pedidos == ["horizontal", "vertical"],
-		str(pedidos))
+	heroi.direcao = dir_antes
+	r.checar("bolinha usa a direcao do heroi: esquerda (sudoeste) = horizontal; cima = subindo; baixo = vertical",
+		pedidos == ["horizontal", "vertical_subindo", "vertical"], str(pedidos))
 	pedidos.clear()
 	r._dedo(3, c + Vector2(80, -80), true)
 	r._dedo(3, c + Vector2(80, -80), false)

@@ -1,7 +1,8 @@
 extends Control
 ## Bolinha de ataque (canto de baixo a direita, so na rua). O golpe e decidido ao
 ## soltar o dedo (regra em combate/golpes.gd, classificar_gesto):
-## toque curto = estocada; arrasto mais de lado = horizontal; mais para cima/baixo = vertical.
+## toque curto = estocada; arrasto de lado = horizontal (o golpe sai para o lado do dedo);
+## para baixo = vertical; para cima = vertical_subindo. Para isso le a direcao do "heroi".
 ## Segue so o dedo que comecou nela (index), para funcionar junto com o joystick.
 ## Mouse tambem funciona (PC); o mouse que a Godot cria a partir do toque e ignorado.
 
@@ -17,6 +18,7 @@ const COR_CABO := Color("8a5a35")
 const DEDO_MOUSE := -100   ## "index" usado quando quem aperta e o mouse
 
 var ativo := true
+var heroi: Node2D = null   ## quem vai golpear (a rua liga); sem heroi vale "sudeste"
 var _dedo := -1            ## -1 = ninguem apertando
 var _inicio := Vector2.ZERO
 var _ponta := Vector2.ZERO
@@ -71,7 +73,9 @@ func _tocar(dedo: int, pos: Vector2, apertado: bool, cancelado: bool) -> void:
 		queue_redraw()
 		get_viewport().set_input_as_handled()
 		if not cancelado:
-			golpe_pedido.emit(Golpes.classificar_gesto(pos - _inicio, Time.get_ticks_msec() - _inicio_ms))
+			var direcao: String = heroi.direcao if heroi != null else "sudeste"
+			golpe_pedido.emit(Golpes.classificar_gesto(pos - _inicio,
+				Time.get_ticks_msec() - _inicio_ms, direcao))
 
 
 func _draw() -> void:

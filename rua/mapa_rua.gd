@@ -79,6 +79,7 @@ func _ready() -> void:
 		Jogo.mudar_modo_camera("chao")  # na rua nao ha torre
 	heroi.camera.make_current()
 	heroi.camera.reset_smoothing()
+	hud.bolinha_ataque.heroi = heroi
 	hud.bolinha_ataque.golpe_pedido.connect(heroi.atacar)
 	heroi.desmaiou.connect(_ao_desmaiar)
 	goblins = preload("res://inimigos/gerador_goblins.gd").new()

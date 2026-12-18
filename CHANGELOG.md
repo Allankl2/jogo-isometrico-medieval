@@ -6,7 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
-- (nada ainda)
+- Golpe pelo sentido do arrasto: o golpe sai para o lado em que o dedo foi (direita, esquerda, cima, baixo), com 2 golpes novos (horizontal invertido e vertical subindo, mesmos números) e a arte deles (16 PNG recebidos prontos).
 
 ## 0.3.0 — 18/12/2026 — Rua e combate
 

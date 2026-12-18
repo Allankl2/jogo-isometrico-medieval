@@ -5,8 +5,14 @@ extends RefCounted
 ## Distancias em casas, medidas no mapa (pos_mapa).
 
 const ESTOCADA := "estocada"
-const HORIZONTAL := "horizontal"
-const VERTICAL := "vertical"
+const HORIZONTAL := "horizontal"                      ## espada passa da esquerda para a direita da tela
+const HORIZONTAL_INVERTIDO := "horizontal_invertido"  ## ...e da direita para a esquerda
+const VERTICAL := "vertical"                          ## espada desce
+const VERTICAL_SUBINDO := "vertical_subindo"          ## espada sobe
+
+## Direcoes em que a arte do "horizontal" corta para a esquerda da tela (espelhadas):
+## nelas o sentido do arrasto de lado se inverte.
+const DIRECOES_ESPELHADAS := ["sudoeste", "noroeste"]
 
 ## Gesto na bolinha de ataque
 const GESTO_TOQUE_PX := 20.0     ## arrasto menor que isso...
@@ -23,8 +29,14 @@ const GOLPES := {
 		"max_alvos": 1, "recarga": 0.35, "rastro": "", "quadros_dano": [1]},
 	HORIZONTAL: {"animacao": "golpe_horizontal", "dano": 5, "alcance": 1.6, "meio_angulo": 90.0,
 		"max_alvos": 3, "recarga": 0.6, "rastro": "horizontal", "quadros_dano": [1, 2, 3]},
+	HORIZONTAL_INVERTIDO: {"animacao": "golpe_horizontal_invertido", "dano": 5, "alcance": 1.6,
+		"meio_angulo": 90.0, "max_alvos": 3, "recarga": 0.6, "rastro": "horizontal_invertido",
+		"quadros_dano": [1, 2, 3]},
 	VERTICAL: {"animacao": "golpe_vertical", "dano": 12, "alcance": 2.0, "meio_angulo": 25.0,
 		"max_alvos": 1, "recarga": 0.8, "rastro": "vertical", "quadros_dano": [1, 2, 3]},
+	VERTICAL_SUBINDO: {"animacao": "golpe_vertical_subindo", "dano": 12, "alcance": 2.0,
+		"meio_angulo": 25.0, "max_alvos": 1, "recarga": 0.8, "rastro": "vertical_subindo",
+		"quadros_dano": [1, 2, 3]},
 }
 
 ## Frente de cada direcao da arte, no mapa (casas).
@@ -34,13 +46,19 @@ const FRENTE := {
 }
 
 
-## Que golpe o gesto pede. arrasto: do toque ate soltar (px de tela); duracao em ms.
-static func classificar_gesto(arrasto: Vector2, duracao_ms: int) -> String:
+## Que golpe o gesto pede. arrasto: do toque ate soltar (px de tela); duracao em ms;
+## direcao: para onde o heroi olha. O golpe sai para o lado em que o dedo foi:
+## de lado = horizontal (sentido trocado nas DIRECOES_ESPELHADAS);
+## para baixo = vertical, para cima = vertical_subindo (em qualquer direcao).
+static func classificar_gesto(arrasto: Vector2, duracao_ms: int, direcao := "sudeste") -> String:
 	if arrasto.length() < GESTO_TOQUE_PX and duracao_ms < GESTO_TOQUE_MS:
 		return ESTOCADA
 	if absf(arrasto.x) > absf(arrasto.y):
-		return HORIZONTAL
-	return VERTICAL
+		var para_direita := arrasto.x > 0.0
+		if direcao in DIRECOES_ESPELHADAS:
+			para_direita = not para_direita
+		return HORIZONTAL if para_direita else HORIZONTAL_INVERTIDO
+	return VERTICAL if arrasto.y > 0.0 else VERTICAL_SUBINDO
 
 
 ## true se um alvo em "alvo" esta na area do golpe dado de "origem" olhando para "frente".

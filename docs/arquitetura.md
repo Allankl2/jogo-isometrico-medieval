@@ -222,7 +222,7 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 
 ## Combate do herói
 
-**Bolinha de ataque** (`ui/bolinha_ataque.gd`, 120 px, canto de baixo à direita, só na rua): segue só o dedo que começou nela (`index`), então funciona junto com o joystick. O golpe é decidido **ao soltar**, por `Golpes.classificar_gesto(arrasto, ms)`: arrasto < 20 px e < 250 ms = estocada; senão, mais de lado = horizontal; mais para cima/baixo = vertical. O mouse funciona no PC (o mouse "de mentira" que a Godot cria do toque é ignorado). Sinal `golpe_pedido` → `heroi.atacar()`.
+**Bolinha de ataque** (`ui/bolinha_ataque.gd`, 120 px, canto de baixo à direita, só na rua): segue só o dedo que começou nela (`index`), então funciona junto com o joystick. O golpe é decidido **ao soltar**, por `Golpes.classificar_gesto(arrasto, ms, direcao)`: arrasto < 20 px e < 250 ms = estocada; senão o golpe **sai para o lado em que o dedo foi**. Mais de lado: virado para sudeste/nordeste, direita = horizontal e esquerda = horizontal_invertido; em sudoeste/noroeste (`DIRECOES_ESPELHADAS`) é o contrário. Mais para cima/baixo: baixo = vertical, cima = vertical_subindo, em qualquer direção. A bolinha lê a direção do `heroi` que a rua entrega a ela. O mouse funciona no PC (o mouse "de mentira" que a Godot cria do toque é ignorado). Sinal `golpe_pedido` → `heroi.atacar()`.
 
 **Golpes** (`combate/golpes.gd`, constantes provisórias):
 
@@ -231,6 +231,8 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 | Estocada | `atacar_*` | 6 | 1 casa, ±45° | 1 | 0,35 s | não |
 | Horizontal | `golpe_horizontal_*` | 5 | 1,6 casa, meio-círculo (±90°) | até 3 | 0,6 s | sim |
 | Vertical | `golpe_vertical_*` | 12 | 2 casas, cone estreito (±25°) | 1 | 0,8 s | sim |
+| Horizontal invertido | `golpe_horizontal_invertido_*` | igual ao horizontal | | | | sim |
+| Vertical subindo | `golpe_vertical_subindo_*` | igual ao vertical (também treme a tela) | | | | sim |
 
 - Distâncias medidas no mapa (casas); o corpo do alvo conta com `RAIO_ALVO` = 0,3 casa. A frente é a direção da arte (`heroi.direcao`).
 - **Dano num quadro da animação**, nunca por tempo solto: estocada no quadro 2; horizontal e vertical nos quadros 2 a 4.
