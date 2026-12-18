@@ -344,13 +344,17 @@ func _joystick(livre: Vector2i) -> void:
 	# toque rapido na metade esquerda vira toque no mundo
 	r._dedo(0, esq, true)
 	r._dedo(0, esq, false)
+	# a casa e calculada no instante do toque: depois de andar a camera do heroi ainda
+	# desliza (suavizacao) e um quadro depois o mesmo ponto da tela ja e outra casa
+	var w: Vector2 = cam.tela_para_mundo(esq)
 	await r.process_frame
 	r.checar("toque rapido na esquerda vira toque no mundo (1 vez, sem passar pela camera)",
 		rapidos.size() == 1 and mundo.is_empty(), "rapidos %d, camera %d" % [rapidos.size(), mundo.size()])
 	var sel: Sprite2D = mapa.selecao
-	var w: Vector2 = cam.tela_para_mundo(esq)
 	r.checar("toque rapido seleciona a casa embaixo do dedo",
-		sel.visible and sel.global_position.is_equal_approx(mapa.centro_da_casa(mapa.casa_tocada(w))))
+		sel.visible and sel.global_position.is_equal_approx(mapa.centro_da_casa(mapa.casa_tocada(w))),
+		"visivel %s, casa %s, dentro %s, sel %s, heroi %s" % [sel.visible, mapa.casa_tocada(w),
+		mapa.dentro_do_mapa(mapa.casa_tocada(w)), sel.global_position, heroi.pos_mapa])
 
 	# segurar parado nao e toque
 	rapidos.clear()
