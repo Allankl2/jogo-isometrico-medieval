@@ -2,14 +2,14 @@
 
 Como o código está montado e as regras técnicas que valem para o projeto todo. Para o design (o que o jogo é), veja o [GDD](GDD.md).
 
-Atualizado em 17/12/2026 (Etapa 2A, lote B: estado da partida e tempo real).
+Atualizado em 17/12/2026 (Etapa 2A, lote C: salvamento).
 
 ## Visão geral
 
 ```
 Jogo (autoload) ──recursos_mudaram──► HUD (ui/hud)
   │  estado da partida      ──segundo_passou──► construções (1 Timer só)
-  │  tempo real             ──estado_mudou──► (Save, no lote C)
+  │  tempo real             ──estado_mudou──► Save (autoload) ──► user://save.json
   ▼ lido por
 Base (base/base.tscn)
 ├── Chao        TileMapLayer iso 64x64 (base/chao.tres), base 24x24 no meio
@@ -24,6 +24,7 @@ Base (base/base.tscn)
 | Peça | Arquivo | Responsabilidade |
 | --- | --- | --- |
 | Jogo | `autoload/jogo.gd` | A "foto" da partida (recursos, construções, herói, modo da câmera, contador de batalhas) e as contas de tempo real. **Não** desenha nada, **não** grava arquivo e **não** conhece o mapa. |
+| Save | `autoload/save.gd` | Grava e carrega o arquivo `user://save.json`. **Não** sabe as regras do jogo: pede a foto ao `Jogo` (`exportar_estado`) e devolve (`aplicar_estado`). |
 | Construção | `construcoes/construcao.gd` | Mostra uma construção: lê a entrada de `Jogo.construcoes` e a ficha. Fica meio transparente enquanto a obra não termina. |
 | Base | `base/mapa_base.gd` | Gera o chão, monta as construções a partir de `Jogo.construcoes`, coloca árvores e pedras, guarda a grade de ocupação, converte tela ↔ casa e reage ao toque. |
 | Câmera | `base/camera_base.gd` | Arrastar, zoom (pinça, rodinha, teclado), limites do mapa e decide se um gesto foi toque ou arrasto. |
@@ -78,6 +79,44 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 - `recursos_mudaram` só é emitido quando um valor muda de verdade (somar 0, gastar custo vazio ou tirar de quem já está em 0 não emite). O HUD atualiza na hora quando ele chega: compra e coleta são raras.
 - `estado_mudou` avisa que há algo para salvar; **não** grava nada (ver Salvamento, lote C). Para mudanças fora das funções do `Jogo`, chame `Jogo.marcar_mudanca()`.
 - **Um único Timer** (`Jogo/Segundo`, 1 s) emite `segundo_passou`: o que muda com o tempo (obra, produção, contagem) se atualiza nele. Nunca um Timer por construção, nunca `_process` para isso.
+
+## Salvamento
+
+**Arquivo:** `user://save.json` (pasta privada do app; no PC, `%APPDATA%\Godot\app_userdata\Jogo Isometrico Medieval\`). Só JSON com dados simples, nunca `.tres` nem `store_var` de objetos (um `.tres` vindo de fora pode carregar código).
+
+```json
+{
+	"versao": 1,
+	"recursos": {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50},
+	"construcoes": [
+		{"id_unico": 1, "tipo": "castelo", "casa": [31, 31], "fim_obra": 1765990000, "ultima_coleta": 1765990000},
+		{"id_unico": 2, "tipo": "torre_comando", "casa": [34, 32], "fim_obra": 1765990000, "ultima_coleta": 1765990000}
+	],
+	"heroi": {"casa": [34, 33], "direcao": "sudeste"},
+	"modo_camera": "chao",
+	"batalhas_desde_ataque": 0,
+	"proximo_id": 3,
+	"hora_maxima": 1765990000
+}
+```
+
+**Gravação segura:** escreve `save.tmp` e depois renomeia para `save.json` (o renomear substitui o antigo). Se o app for cortado no meio da escrita, o `save.json` anterior continua inteiro.
+
+**Quando grava — nunca a cada mudança:**
+
+| Quando | Como |
+| --- | --- |
+| Mudança importante (subir/descer da torre; no futuro, construir e voltar da batalha) | quem fez a mudança chama `Save.salvar_agora()` |
+| App vai para segundo plano (celular), fecha (PC) ou recebe o "Voltar" do Android | `NOTIFICATION_APPLICATION_PAUSED`, `NOTIFICATION_WM_CLOSE_REQUEST`, `NOTIFICATION_WM_GO_BACK_REQUEST` (o "Voltar" fecha o jogo por padrão) — só se houver mudança pendente |
+| Fora disso | no tique de 1 s do `Jogo`, só se houver mudança e se a última gravação foi há 10 s ou mais |
+
+O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do herói nunca dispara gravação imediata:** ele muda a cada passo e entra só pelo agrupamento de 10 s (ou ao pausar/fechar).
+
+**Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro): guarda uma cópia em `save.corrompido.json`, começa um jogo novo e registra um aviso, sem travar.
+
+**Versão:** `Save.VERSAO` (hoje 1). Ao mudar o formato, suba a versão e converta os arquivos antigos no `_validar`, para não apagar o progresso de quem já joga.
+
+**Testes:** usam `user://save_teste.json` e começam de um jogo novo; nunca mexem no save de verdade.
 
 ## Tempo real
 

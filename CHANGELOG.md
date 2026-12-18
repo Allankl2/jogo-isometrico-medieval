@@ -12,6 +12,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 - Arte do herói (corpo a corpo, 4 direções) e GDD com herói, torre de comando e área de fora.
 - Lote A (Etapa 2A): terreno 64x64 com a base 24x24 no meio, divisa de terra, caminhos em cruz, árvores e pedras fora da base, torre de comando 1 casa afastada do castelo, na casa (34, 32) (ficha `torre_comando`); fichas ganham `construivel`, `movivel` e `maximo_por_base` (95 testes).
 - Lote B (Etapa 2A): estado da partida no `Jogo` (construções, herói, modo da câmera, contador de batalhas) em dados simples; jogo novo com castelo e torre; tempo real pela hora do sistema (obra, produção, coleta) com correção do relógio voltando; `recursos_mudaram` só com mudança; um único Timer de 1 s; mapa monta as construções a partir do estado (119 testes).
+- Lote C (Etapa 2A): salvamento em `user://save.json` (autoload `Save`) com versão, gravação segura (.tmp + renomear), gravação agrupada (10 s, pausa, fechar, Voltar do Android, `salvar_agora`), validação com volta para jogo novo se o arquivo estiver ruim (135 testes).
 
 ## 0.1.0 — 17/12/2026 — Etapa 1: base navegável
 

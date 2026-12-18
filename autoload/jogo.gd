@@ -84,6 +84,28 @@ func adicionar_construcao(tipo: String, casa: Vector2i, pronta := false) -> Dict
 	return c
 
 
+## A foto da partida para gravar (copia; so dados simples).
+func exportar_estado() -> Dictionary:
+	return {
+		"recursos": recursos.duplicate(), "construcoes": construcoes.duplicate(true),
+		"heroi": heroi.duplicate(true), "modo_camera": modo_camera,
+		"batalhas_desde_ataque": batalhas_desde_ataque, "proximo_id": proximo_id,
+		"hora_maxima": hora_maxima,
+	}
+
+
+## Troca a partida pela foto carregada (ja validada pelo Save).
+func aplicar_estado(d: Dictionary) -> void:
+	recursos = d.recursos
+	construcoes = d.construcoes
+	heroi = d.heroi
+	modo_camera = d.modo_camera
+	batalhas_desde_ataque = d.batalhas_desde_ataque
+	proximo_id = d.proximo_id
+	hora_maxima = d.hora_maxima
+	recursos_mudaram.emit()
+
+
 ## Avisa que algo da foto mudou sem passar pelas funcoes acima (ex.: o heroi andou).
 ## Nao grava nada: o Save decide quando gravar.
 func marcar_mudanca() -> void:

@@ -3,6 +3,7 @@ extends SceneTree
 ## Rodar:  godot --headless --path . -s res://testes/rodar_testes.gd
 ## Sai com codigo 1 se algum teste falhar.
 
+const CAMINHO_SAVE_TESTE := "user://save_teste.json"
 const GRAMA := 0
 const TERRA := 1
 const AGUA := 2
@@ -21,6 +22,12 @@ func _initialize() -> void:
 
 
 func _rodar() -> void:
+	# os testes nunca mexem no save de verdade: arquivo proprio e jogo novo
+	var save: Node = root.get_node("Save")
+	save.caminho = CAMINHO_SAVE_TESTE
+	for arq in [CAMINHO_SAVE_TESTE, "user://save_teste.tmp", "user://save_teste.corrompido.json"]:
+		DirAccess.remove_absolute(arq)
+	root.get_node("Jogo").novo_jogo()
 	mapa = load("res://base/base.tscn").instantiate()
 	root.add_child(mapa)
 	current_scene = mapa
@@ -36,6 +43,8 @@ func _rodar() -> void:
 	preload("res://testes/testes_fichas.gd").new().rodar(self, jogo)
 	print("\n=== ESTADO E TEMPO REAL ===")
 	preload("res://testes/testes_estado.gd").new().rodar(self, jogo, mapa)
+	print("\n=== SALVAMENTO ===")
+	preload("res://testes/testes_save.gd").new().rodar(self, jogo, root.get_node("Save"))
 	print("\n=== MAPA ===")
 	_testes_mapa()
 	print("\n=== CAMERA ===")

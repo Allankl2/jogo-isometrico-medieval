@@ -33,7 +33,7 @@ O projeto é organizado **por funcionalidade**: cada parte do jogo tem cena, scr
 
 ```
 game/
-├── autoload/   Jogo: estado da partida (recursos, construções, herói) e tempo real
+├── autoload/   Jogo (estado da partida e tempo real) e Save (grava em user://save.json)
 ├── base/       Tela da base: cena, mapa, câmera e TileSet do chão
 ├── construcoes/ Fichas das construções (fichas/*.tres) e a cena que mostra cada uma
 ├── tropas/     Script da tropa, fichas (fichas/*.tres) e animações (animacoes/)
