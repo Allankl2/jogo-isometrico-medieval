@@ -12,8 +12,13 @@ const TAMANHO := 48          ## casas de lado (provisorio)
 const SEMENTE := 2027        ## mesma rua toda vez
 const LARGURA_FOSSO := 2     ## o fosso fica nas colunas x = 0 e 1
 const LINHA_PONTE := TAMANHO / 2
-const CASAS_PONTE: Array[Vector2i] = [Vector2i(0, LINHA_PONTE), Vector2i(1, LINHA_PONTE)]
-const CASA_SAIDA_PONTE := Vector2i(0, LINHA_PONTE)  ## fim da ponte: volta para a base
+## Ponte 2x2: 2 casas de largura (linhas 24 e 25) por 2 de fosso.
+const LARGURA_PONTE := 2
+const CASAS_PONTE: Array[Vector2i] = [Vector2i(0, LINHA_PONTE), Vector2i(1, LINHA_PONTE),
+	Vector2i(0, LINHA_PONTE + 1), Vector2i(1, LINHA_PONTE + 1)]
+## Fim da ponte (as 2 casas da ponta): volta para a base.
+const CASAS_SAIDA_PONTE: Array[Vector2i] = [Vector2i(0, LINHA_PONTE), Vector2i(0, LINHA_PONTE + 1)]
+const CASA_SAIDA_PONTE := Vector2i(0, LINHA_PONTE)
 ## Onde o heroi aparece ao sair da base: logo depois da ponte, virado para longe dela.
 const CASA_CHEGADA_PONTE := Vector2i(LARGURA_FOSSO, LINHA_PONTE)
 const DIRECAO_CHEGADA_PONTE := "sudeste"
@@ -65,7 +70,7 @@ func _ready() -> void:
 	bioma = Bioma.new(SEMENTE)
 	_calcular_niveis()
 	_gerar_chao()
-	_montar_ponte(CASAS_PONTE, CASA_SAIDA_PONTE, "base")
+	_montar_ponte(CASAS_PONTE, CASAS_SAIDA_PONTE, "base")
 	_espalhar(TEX_ARVORE, OFFSET_ARVORE, "Árvore", QTD_ARVORES)
 	_espalhar(TEX_PEDRA, OFFSET_PEDRA, "Pedra", QTD_PEDRAS)
 	_criar_heroi()
@@ -83,7 +88,8 @@ func _ready() -> void:
 	seta_ponte = preload("res://ui/seta_borda.gd").new()
 	seta_ponte.name = "SetaPonte"
 	hud.get_node("Raiz").add_child(seta_ponte)
-	seta_ponte.configurar(centro_da_casa(CASA_SAIDA_PONTE), "Ponte para a base")
+	seta_ponte.configurar((centro_da_casa(CASAS_SAIDA_PONTE[0]) + centro_da_casa(CASAS_SAIDA_PONTE[1])) / 2.0,
+		"Ponte para a base")
 
 
 ## Heroi com vida 0: escurece, mostra o aviso e volta para a base sem o saque.
@@ -162,6 +168,8 @@ func _gerar_chao() -> void:
 	var y := LINHA_PONTE
 	for x in range(LARGURA_FOSSO, TAMANHO):
 		_caminho[Vector2i(x, y)] = true
+		if x - LARGURA_FOSSO < CAMINHO_RETO:
+			_caminho[Vector2i(x, LINHA_PONTE + 1)] = true  # largo como a ponte no comeco
 		if x - LARGURA_FOSSO >= CAMINHO_RETO and _rng.randf() < 0.3:
 			var novo := clampi(y + (1 if _rng.randf() < 0.5 else -1), CAMINHO_MIN_Y, CAMINHO_MAX_Y)
 			if novo != y:

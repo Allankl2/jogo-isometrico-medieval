@@ -67,7 +67,7 @@ func rodar(executor, j: Node, mapa_rua: Node) -> void:
 
 func _achar_area() -> void:
 	for y in range(6, rua.TAMANHO - 6):
-		for x in range(12, rua.TAMANHO - 6):
+		for x in range(6, rua.TAMANHO - 6):
 			var ok := true
 			for dy in range(-5, 6):
 				for dx in range(-5, 6):

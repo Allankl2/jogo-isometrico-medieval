@@ -227,13 +227,14 @@ func _testes_mapa() -> void:
 		and mapa.na_divisa(mapa.CASA_CHEGADA_PONTE) and mapa.CASA_CHEGADA_PONTE == fim_caminho + Vector2i(1, 0))
 
 	# ponte
-	checar("ponte com 2 casas atravessando o fosso, a ultima leva para a rua", mapa.CASAS_PONTE.size() == 2
-		and mapa.CASAS_PONTE.all(func(c): return mapa.no_fosso(c) and mapa.pode_andar(c))
-		and mapa.CASA_SAIDA_PONTE == Vector2i(b, mapa.LINHA_PONTE) and mapa.destino_saida == "rua")
+	checar("ponte 2x2 atravessando o fosso, alinhada com o caminho; a ponta leva para a rua",
+		mapa.CASAS_PONTE.size() == 4 and mapa.CASAS_PONTE.all(func(c): return mapa.no_fosso(c) and mapa.pode_andar(c))
+		and mapa.casas_saida == [Vector2i(b, mapa.LINHA_PONTE), Vector2i(b, mapa.LINHA_PONTE + 1)]
+		and mapa.no_caminho(Vector2i(b - 3, mapa.LINHA_PONTE + 1)) and mapa.destino_saida == "rua")
 	checar("ponte desenhada perto da torre, no lado de baixo/direita da tela",
 		mapa.centro_da_casa(mapa.CASA_SAIDA_PONTE).x > mapa.centro_da_casa(mapa.CASA_TORRE_COMANDO).x
 		and mapa.centro_da_casa(mapa.CASA_SAIDA_PONTE).y > mapa.centro_da_casa(mapa.CASA_TORRE_COMANDO).y
-		and mapa.get_node("Ponte")._centros.size() == 2)
+		and mapa.get_node("Ponte")._centros.size() == 4)
 	# a unica saida da base e a ponte: inundacao a partir da torre, andando so por onde o heroi pisa
 	var visto := {mapa.casa_inicial_heroi(): true}
 	var fila := [mapa.casa_inicial_heroi()]
@@ -248,7 +249,9 @@ func _testes_mapa() -> void:
 				visto[v] = true
 				fila.append(v)
 	sai_por.sort()
-	checar("andando, a unica saida da base e a ponte", sai_por == mapa.CASAS_PONTE, str(sai_por))
+	var ponte_ordenada: Array = mapa.CASAS_PONTE.duplicate()
+	ponte_ordenada.sort()
+	checar("andando, a unica saida da base e a ponte", sai_por == ponte_ordenada, str(sai_por))
 
 	# esta_livre: agua
 	var agua_livre := []
@@ -719,7 +722,8 @@ func _testes_ponte() -> void:
 	checar("na rua: camera do heroi ativa, modo chao, sem Subir/Tropas/Atacar",
 		rua.heroi.camera.is_current() and jogo.modo_camera == "chao" and not rua.hud.get_node("Raiz/Subir").visible
 		and not rua.hud.get_node("Raiz/Botoes/Tropas").visible)
-	checar("rua: fosso de agua na borda e ponte por cima", not rua.pode_andar(Vector2i(0, rua.LINHA_PONTE + 1))
+	checar("rua: fosso de agua na borda e ponte 2x2 por cima", not rua.pode_andar(Vector2i(0, rua.LINHA_PONTE + 2))
+		and not rua.pode_andar(Vector2i(1, rua.LINHA_PONTE - 1)) and rua.pode_andar(Vector2i(1, rua.LINHA_PONTE + 1))
 		and rua.pode_andar(rua.CASA_SAIDA_PONTE) and rua.pode_andar(rua.CASA_CHEGADA_PONTE))
 	print("\n=== GOBLINS: BANDO INICIAL ===")
 	var tg = _script_de_teste("testes_goblins").new()

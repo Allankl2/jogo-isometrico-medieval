@@ -113,7 +113,7 @@ func _cena() -> void:
 			erros.append("%s -> mapa %s, heroi %s" % [p, mapa.casa_da_posicao(heroi.mundo_de(p)), heroi.casa_de(p)])
 	r.checar("conta de casas do heroi bate com a do mapa", erros.is_empty(), str(erros))
 	r.checar("pode_andar: fosso bloqueia o heroi, a ponte deixa passar",
-		not mapa.pode_andar(Vector2i(mapa.ULTIMA_CASA, mapa.LINHA_PONTE + 1))
+		not mapa.pode_andar(Vector2i(mapa.ULTIMA_CASA, mapa.LINHA_PONTE + 2))
 		and mapa.pode_andar(mapa.CASA_SAIDA_PONTE))
 
 
@@ -202,7 +202,7 @@ func _colisao() -> void:
 		_colocar(Vector2(ponte))
 		ok = _andar(_tela_de(lado), 1.0)
 		r.checar("na ponte, andando para o lado %s nao cai na agua" % lado, ok
-			and heroi.casa_de(heroi.pos_mapa) == ponte, "pos %s" % heroi.pos_mapa)
+			and heroi.casa_de(heroi.pos_mapa) in mapa.CASAS_PONTE, "pos %s" % heroi.pos_mapa)
 	mapa._saindo = false
 
 

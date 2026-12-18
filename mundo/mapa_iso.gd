@@ -20,8 +20,8 @@ var heroi: Node2D  ## criado a partir da posicao salva em Jogo.heroi (por cena)
 var ocupacao: Dictionary = {}
 ## Casas da ponte: andaveis mesmo sendo agua.
 var casas_ponte: Array[Vector2i] = []
-## Pisar nesta casa (o fim da ponte) leva para destino_saida, pelo autoload Telas.
-var casa_saida := Vector2i(-9999, -9999)
+## Pisar numa destas casas (o fim da ponte) leva para destino_saida, pelo autoload Telas.
+var casas_saida: Array[Vector2i] = []
 var destino_saida := ""
 
 var _rng := RandomNumberGenerator.new()
@@ -143,9 +143,9 @@ func casa_tocada(pos_mundo: Vector2) -> Vector2i:
 # ---------------------------------------------------------------- montagem
 
 ## Marca as casas da ponte (andaveis) e desenha as tabuas sobre a agua.
-func _montar_ponte(casas: Array[Vector2i], saida: Vector2i, destino: String) -> void:
+func _montar_ponte(casas: Array[Vector2i], saidas: Array[Vector2i], destino: String) -> void:
 	casas_ponte = casas
-	casa_saida = saida
+	casas_saida = saidas
 	destino_saida = destino
 	ponte.desenhar(casas.map(func(c): return centro_da_casa(c)),
 		centro_da_casa(Vector2i(1, 0)) - centro_da_casa(Vector2i.ZERO),
@@ -205,5 +205,5 @@ func _process(_delta: float) -> void:
 func _verificar_saida() -> void:
 	if _saindo or destino_saida == "" or heroi == null or not heroi.ativo:
 		return
-	if heroi.casa_de(heroi.pos_mapa) == casa_saida:
+	if heroi.casa_de(heroi.pos_mapa) in casas_saida:
 		_saindo = Telas.ir_para(destino_saida)

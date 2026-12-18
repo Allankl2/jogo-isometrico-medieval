@@ -180,7 +180,7 @@ Obra, produção e treino contam pela **hora do sistema** (`Jogo.agora()`, que u
 | `PRIMEIRA_CASA` / `ULTIMA_CASA` | 17 / 46 | limites do mapa da base |
 | `CENTRO_BASE` | 32 | o castelo ocupa 31..32 x 31..32 |
 | `CASA_TORRE_COMANDO` | (34, 32) | torre de comando, 1 casa afastada da face de baixo à direita do castelo |
-| `CASAS_PONTE` | (45, 31), (46, 31) | ponte sobre o fosso, no caminho que sai para baixo/direita na tela, perto da torre |
+| `CASAS_PONTE` | (45..46, 31..32) | ponte 2x2 sobre o fosso (2 casas de largura, as mesmas linhas do caminho), no caminho que sai para baixo/direita na tela, perto da torre |
 
 - **Nunca use número solto** para tamanho ou posição do mapa: use as constantes e as funções `dentro_do_mapa()` (base + borda), `dentro_da_base()` (onde se constrói), `na_divisa()`, `no_fosso()` e `no_caminho()`.
 - **Chão:** piso de pedra 6x6 em volta do castelo; caminhos de terra em cruz pelo meio da base (x ou y = 31, 32) até a divisa; **divisa** = anel de terra logo fora da base (casas 19 e 44); **fosso** = 2 casas de água em volta (17-18 e 45-46); lagoa dentro da base. Sem muro: só a água separa a base da rua.
@@ -192,14 +192,14 @@ Obra, produção e treino contam pela **hora do sistema** (`Jogo.agora()`, que u
 
 A base e a rua são **cenas separadas**; só uma fica carregada. A ponte é o único caminho entre elas.
 
-1. O mapa (`mapa_iso.gd`) confere a cada quadro se o herói está na **casa de saída** (a última da ponte). Se está, chama `Telas.ir_para(destino)` uma vez só.
+1. O mapa (`mapa_iso.gd`) confere a cada quadro se o herói está numa das **casas de saída** (as 2 casas da ponta da ponte, `CASAS_SAIDA_PONTE`). Se está, chama `Telas.ir_para(destino)` uma vez só.
 2. `Telas.ir_para()` chama `Jogo.entrar_pela_ponte(cena)`: guarda a posição de chegada do herói na outra cena (logo depois da ponte, virado para longe dela), muda `cena_atual`, volta ao modo chão e, **se for a base, deposita o saque** em ouro. Depois `Save.salvar_agora()`.
 3. Mostra a tela "Carregando…" (bloqueia toques), pede a cena com `ResourceLoader.load_threaded_request` e, quando ela fica pronta, `change_scene_to_packed`. Ao terminar, esconde a tela e emite `cena_trocada(nome)`.
 4. **Abrir o jogo:** a cena principal é sempre a base. No `_ready`, o mapa pergunta `Telas.abrir_cena_salva()`; se a partida foi salva na rua, o Telas troca (só na primeira cena do jogo) e a base nem se monta.
 
 | Constante | Base | Rua |
 | --- | --- | --- |
-| `CASA_SAIDA_PONTE` (leva para a outra cena) | (46, 31) | (0, 24) |
+| `CASAS_SAIDA_PONTE` (levam para a outra cena) | (46, 31) e (46, 32) | (0, 24) e (0, 25) |
 | `CASA_CHEGADA_PONTE` (onde o herói aparece) | (44, 31), virado para noroeste | (2, 24), virado para sudeste |
 
 **Regra:** nunca use `get_tree().change_scene_*` direto; peça ao `Telas`.

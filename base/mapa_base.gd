@@ -31,8 +31,14 @@ const DISTANCIA_SUBIR_TORRE := 1.5
 ## Ponte: na linha do caminho de cima da cruz (a de baixo passa pela torre), saindo
 ## pela direita-baixo da tela, atravessando as 2 casas do fosso.
 const LINHA_PONTE := CENTRO_BASE - 1
-const CASAS_PONTE: Array[Vector2i] = [Vector2i(ULTIMA_CASA - 1, LINHA_PONTE), Vector2i(ULTIMA_CASA, LINHA_PONTE)]
-const CASA_SAIDA_PONTE := Vector2i(ULTIMA_CASA, LINHA_PONTE)  ## fim da ponte: vai para a rua
+## Ponte 2x2: 2 casas de largura (linhas 31 e 32, as mesmas do caminho) por 2 de fosso.
+const LARGURA_PONTE := 2
+const CASAS_PONTE: Array[Vector2i] = [
+	Vector2i(ULTIMA_CASA - 1, LINHA_PONTE), Vector2i(ULTIMA_CASA, LINHA_PONTE),
+	Vector2i(ULTIMA_CASA - 1, LINHA_PONTE + 1), Vector2i(ULTIMA_CASA, LINHA_PONTE + 1)]
+## Fim da ponte (as 2 casas da ponta): vai para a rua.
+const CASAS_SAIDA_PONTE: Array[Vector2i] = [Vector2i(ULTIMA_CASA, LINHA_PONTE), Vector2i(ULTIMA_CASA, LINHA_PONTE + 1)]
+const CASA_SAIDA_PONTE := Vector2i(ULTIMA_CASA, LINHA_PONTE)
 ## Onde o heroi aparece ao voltar da rua: na divisa, na ponta da ponte, virado para dentro.
 const CASA_CHEGADA_PONTE := Vector2i(INICIO_BASE + TAMANHO_BASE, LINHA_PONTE)
 const DIRECAO_CHEGADA_PONTE := "noroeste"
@@ -60,7 +66,7 @@ func _ready() -> void:
 	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES)
 	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS)
 	_montar_construcoes(false)
-	_montar_ponte(CASAS_PONTE, CASA_SAIDA_PONTE, "rua")
+	_montar_ponte(CASAS_PONTE, CASAS_SAIDA_PONTE, "rua")
 
 	selecao.hide()
 	selecao_frente.hide()
