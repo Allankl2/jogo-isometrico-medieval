@@ -70,7 +70,7 @@ No jogo final os tempos sobem para minutos e horas, para o jogador voltar ao lon
 **Herói e torre de comando** (decidido em 17/12/2026):
 
 - **Herói:** personagem novo e próprio, no estilo mini chibi (24x24): cabelo castanho, tiara dourada, túnica azul, capa vermelha e espada de punho dourado. Arte aprovada em 17/12/2026, em assets/tropas\_mini/heroi. Anda pela base com joystick virtual flutuante e a câmera segue ele.
-- **Torre de comando:** fica no centro da base, onde a tela abre, com o visual da torre de arqueiros. Quando o herói sobe nela, a câmera se afasta e fica livre (arrastar e pinça). É o modo construção. Em isométrico 2D o ângulo não muda: a visão de cima é a câmera mais longe.
+- **Torre de comando:** fica no centro da base, onde a tela abre, a uma casa do castelo, com o visual da torre de arqueiros. Quando o herói sobe nela, a câmera se afasta e fica livre (arrastar e pinça). É o modo construção. Em isométrico 2D o ângulo não muda: a visão de cima é a câmera mais longe.
 - **Construir e mover:** só na visão da torre. **Coletar:** nas duas visões.
 - **Batalha:** o herói entra na luta e o jogador controla ele com o mesmo joystick.
 - **Classe:** no começo o herói luta corpo a corpo. Depois entram as classes à distância e magia, e o jogador escolhe a classe do herói.
@@ -203,7 +203,7 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 1. ~~Arte do chão, natureza, construções principais e tropas~~ — pronta.
 2. ~~Etapa 1: câmera, mapa da base, toque na casa certa, recursos e HUD~~ — pronta, com testes automáticos.
 3. APK de teste no celular e roteiro de teste manual (`game/testes/roteiro_celular.md`) — em andamento.
-4. Etapa 2: herói e construir (herói com joystick e câmera seguindo, torre de comando = modo construção, obra com tempo, produção e coleta, limpar terreno). Fichas de dados das construções e tropas: prontas.
+4. Etapa 2A: herói com joystick e câmera seguindo, torre de comando, terreno de 64x64 com a base no meio, estado da partida e salvamento — pronta, com 239 testes automáticos; falta o teste no celular. Etapa 2B: construir na torre (loja, posicionar, obra com tempo, produção e coleta, limpar terreno).
 5. Etapa 3: tropas (quartel, comportamento, caminho).
 6. Etapa 4: batalha (mapa do reino, soltar tropas, herói na luta, totem, saque). Aqui o jogo já é jogável.
 7. Etapa 5: ataques à base, níveis do castelo, salvar, menus, sons e APK final.
