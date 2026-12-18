@@ -69,7 +69,7 @@ No jogo final os tempos sobem para minutos e horas, para o jogador voltar ao lon
 
 **Herói e torre de comando** (decidido em 17/12/2026):
 
-- **Herói:** personagem novo e próprio, no estilo mini chibi. Anda pela base com joystick virtual flutuante e a câmera segue ele.
+- **Herói:** personagem novo e próprio, no estilo mini chibi (24x24): cabelo castanho, tiara dourada, túnica azul, capa vermelha e espada de punho dourado. Arte aprovada em 17/12/2026, em assets/tropas\_mini/heroi. Anda pela base com joystick virtual flutuante e a câmera segue ele.
 - **Torre de comando:** fica no centro da base, onde a tela abre, com o visual da torre de arqueiros. Quando o herói sobe nela, a câmera se afasta e fica livre (arrastar e pinça). É o modo construção. Em isométrico 2D o ângulo não muda: a visão de cima é a câmera mais longe.
 - **Construir e mover:** só na visão da torre. **Coletar:** nas duas visões.
 - **Batalha:** o herói entra na luta e o jogador controla ele com o mesmo joystick.
@@ -136,7 +136,7 @@ Pixel art isométrica com paleta limitada, luz de cima à esquerda e contorno es
 - **Cores:** tropas do jogador em azul; monstros em verde, roxo e osso. Telhados do castelo e da torre em azul; quartel em vermelho.
 - **Fonte:** Pixelify Sans (licença OFL).
 - **Na tela:** filtro Nearest e zoom só em números inteiros (2x, 3x, 4x), para o pixel não tremer.
-- **Ainda faltam:** herói (corpo a corpo), fazenda, pedreira, mina de ouro e o acampamento goblin (cabana, torre de vigia, totem).
+- **Ainda faltam:** fazenda, pedreira, mina de ouro e o acampamento goblin (cabana, torre de vigia, totem).
 - **Som:** uma música para a base e uma para a batalha, mais efeitos curtos (construir, coletar, golpe, flecha, monstro, alerta de ataque).
 
 ## Escopo do protótipo
@@ -207,4 +207,4 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 5. Etapa 3: tropas (quartel, comportamento, caminho).
 6. Etapa 4: batalha (mapa do reino, soltar tropas, herói na luta, totem, saque). Aqui o jogo já é jogável.
 7. Etapa 5: ataques à base, níveis do castelo, salvar, menus, sons e APK final.
-8. Arte que falta: herói, fazenda, pedreira, mina e acampamento goblin, em paralelo.
+8. Arte que falta: fazenda, pedreira, mina e acampamento goblin, em paralelo.

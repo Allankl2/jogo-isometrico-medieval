@@ -1,6 +1,6 @@
 import os, sys
 root = sys.argv[1]
-TROPAS = ["soldado","arqueiro","mago","goblin","esqueleto","ogro"]
+TROPAS = ["heroi","soldado","arqueiro","mago","goblin","esqueleto","ogro"]
 ANIMS = [("parado",2,3.0,True),("andar",4,8.0,True),("atacar",3,10.0,True),("morrer",4,8.0,False)]
 DIRS = ["sudeste","sudoeste","nordeste","noroeste"]
 os.makedirs(os.path.join(root,"tropas","animacoes"), exist_ok=True)

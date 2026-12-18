@@ -37,6 +37,9 @@ CH={
                eyes='#1D1724',ears=False,head=(4.6,4.2),weapon='staff',helm=None,hat=('#4A4FC0','#363A94','#F2C14E'),robe=True,belt='#F2C14E'),
  'ogro':dict(skin='#8FA67A',skin_d='#6C8259',skin_h='#B2C79C',cloth='#7A5A3A',cloth_d='#5E4428',leg='#6C8259',
                eyes='#1D1724',ears=True,head=(6.2,5.2),weapon='club',helm=None,belt='#3B2A20',bw=12,bh=8,lw=3,lh=5,aw=2,ah=6,size=32),
+ 'heroi':dict(skin='#F2C9A0',skin_d='#D39E76',skin_h='#FFE2C4',cloth='#2E4A9E',cloth_d='#22377A',leg='#4A3020',
+               eyes='#1D1724',ears=False,head=(4.6,4.2),weapon='hero_sword',helm=None,hair=('#6B3A1E','#4E2914'),circlet='#F2C14E',
+               belt='#F2C14E',cape=('#C0392B','#8E2A20'),trim='#F2C14E'),
  'soldado':dict(skin='#F2C9A0',skin_d='#D39E76',skin_h='#FFE2C4',cloth='#3F6FD1',cloth_d='#2D52A3',leg='#5A3A22',
                eyes='#1D1724',ears=False,head=(4.6,4.2),weapon='sword',helm=('#B8BCC8','#8A8FA0','#E6E9F0'),hair=None,belt='#6B4226',shield=True),
 }
@@ -68,9 +71,9 @@ def weapon(s,kind,x,y,pose):
             s.rect(x+6,y-2,3,4,'#8A5A34'); return
         for i in range(7): s.p(x,y-i+yo,'#8A5A34'); s.p(x+1,y-i+yo,'#6B4226')
         s.rect(x-1,y-9+yo,4,4,'#8A5A34'); s.p(x,y-9+yo,'#A8744A'); return
-    blade={'dagger':'#C9CDD8','sword':'#DDE1EA','sword_rust':'#B07A4A'}[kind]
-    hilt='#6B4226'
-    L=3 if kind=='dagger' else 5
+    blade={'dagger':'#C9CDD8','sword':'#DDE1EA','sword_rust':'#B07A4A','hero_sword':'#EEF1F7'}[kind]
+    hilt='#F2C14E' if kind=='hero_sword' else '#6B4226'
+    L=3 if kind=='dagger' else (6 if kind=='hero_sword' else 5)
     if pose=='rest':
         s.p(x,y,hilt); [s.p(x,y-1-i,blade) for i in range(L)]
     elif pose=='up':
@@ -92,6 +95,10 @@ def build(name,facing='front',legs=(0,0),bob=0,pose='rest',lean=0):
     # weapon behind when back view
     bx0=cx-bw//2; wx=bx0+bw+d.get('aw',1); wy=body_y+3
     if facing=='back': weapon(s,d['weapon'],wx,wy,pose)
+    # cape
+    if d.get('cape') and facing=='front':
+        c1,c2=d['cape']
+        s.rect(cx-bw//2-1,body_y,1,bh+lh-1,c2); s.rect(cx+bw//2+1,body_y,1,bh+lh-1,c2)
     # body
     bx0=cx-bw//2
     s.rect(bx0,body_y,bw,bh,d['cloth']); s.rect(bx0+bw-2,body_y,2,bh,d['cloth_d'])
@@ -100,6 +107,11 @@ def build(name,facing='front',legs=(0,0),bob=0,pose='rest',lean=0):
         for yy in (body_y+1,body_y+3): s.rect(cx-2,yy,5,1,'#8F8775')
         s.rect(cx,body_y,1,5,'#8F8775')
     if d.get('belt'): s.rect(bx0,body_y+bh-2,bw,1,d['belt'])
+    if d.get('trim') and facing=='front': s.rect(cx,body_y,1,bh-2,d['trim'])
+    if d.get('cape') and facing=='back':
+        c1,c2=d['cape']
+        s.rect(bx0-1,body_y,bw+2,bh+lh-1,c1); s.rect(bx0+bw-1,body_y,2,bh+lh-1,c2)
+        for x in range(bx0-1,bx0+bw+1,2): s.p(x,body_y+bh+lh-2,c2)
     aw=d.get('aw',1); ah=d.get('ah',3)
     s.rect(bx0-aw,body_y+1,aw,ah,d['skin']); s.rect(bx0+bw,body_y+1,aw,ah,d['skin_d'])
     # head
@@ -109,6 +121,16 @@ def build(name,facing='front',legs=(0,0),bob=0,pose='rest',lean=0):
             for i in range(3): s.p(hcx+side*(hx_+i),hcy-1-i*0.5+ (1 if i==2 else 0),d['skin'] if side<0 else d['skin_d'])
             s.p(hcx+side*(hx_+1),hcy,d['skin_d'])
     s.ell(hcx,hcy,hx_,hy_,d['skin'],d['skin_d'],d['skin_h'])
+    if d.get('hair'):
+        h1,h2=d['hair']
+        for y in range(int(hcy-hy_)-1,int(hcy+(hy_ if facing=='back' else -2))+1):
+            for x in range(int(hcx-hx_)-1,int(hcx+hx_)+2):
+                if ((x-hcx)/hx_)**2+((y-hcy)/hy_)**2<=1.08: s.p(x,y,h2 if x>hcx+1 else h1)
+        for (dx,dy) in ((-3,-5),(-1,-6),(1,-6),(3,-5)): s.p(hcx+dx,hcy+dy,h1)
+        if facing=='front': s.p(hcx-hx_,hcy-1,h1); s.p(hcx-hx_,hcy,h1); s.p(hcx+hx_,hcy-1,h2)
+        if d.get('circlet'):
+            for x in range(int(hcx-hx_),int(hcx+hx_)+1): s.p(x,hcy-2,d['circlet'])
+            if facing=='front': s.p(hcx,hcy-2,'#7FE7F2')
     if d['helm']:
         c1,c2,c3=d['helm']
         for y in range(int(hcy-hy_)-1,int(hcy)):
@@ -143,6 +165,8 @@ def build(name,facing='front',legs=(0,0),bob=0,pose='rest',lean=0):
     else:
         # back of head
         if d.get('hood'):
+            pass
+        elif d.get('hair'):
             pass
         elif d.get('hat'):
             for y in range(int(hcy-1),int(hcy+hy_)+1):
