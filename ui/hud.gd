@@ -1,7 +1,13 @@
 extends CanvasLayer
-## HUD da base: recursos no topo (atualiza pelo sinal Jogo.recursos_mudaram)
-## e botoes Construir / Tropas / Atacar embaixo a direita (desativados por enquanto).
-## Os paineis estao no grupo "hud_bloqueia": a camera ignora toques que comecam neles.
+## HUD da base. Muda com o modo da camera (sinal Jogo.modo_camera_mudou):
+## - chao: retrato e vida do heroi, botoes Tropas e Atacar, e "Subir na torre"
+##   quando o mapa avisa que o heroi esta perto da torre (mostrar_subir).
+## - torre: selo "Torre de comando", botoes Construir ("Em breve") e Descer.
+## Recursos no topo (atualizam na hora, pelo sinal Jogo.recursos_mudaram) e aviso de
+## ataque embaixo deles. Os paineis e botoes estao no grupo "hud_bloqueia": a camera e
+## o joystick ignoram toques que comecam neles.
+
+const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 
 @onready var _valores := {
 	"ouro": $Raiz/Topo/Linha/Ouro/Valor,
@@ -10,15 +16,78 @@ extends CanvasLayer
 	"comida": $Raiz/Topo/Linha/Comida/Valor,
 }
 
-
 @onready var _raiz: Control = $Raiz
+@onready var heroi_info: Control = $Raiz/Topo/Linha/Heroi
+@onready var selo: Label = $Raiz/Topo/Linha/Selo
+@onready var construir: Button = $Raiz/Botoes/Construir
+@onready var tropas: Button = $Raiz/Botoes/Tropas
+@onready var atacar: Button = $Raiz/Botoes/Atacar
+@onready var subir: Button = $Raiz/Subir
+@onready var descer: Button = $Raiz/Descer
+@onready var aviso: Label = $Raiz/Aviso
+@onready var em_breve: Label = $Raiz/EmBreve
+
+var _perto_torre := false
+var _tween_em_breve: Tween
 
 
 func _ready() -> void:
 	Jogo.recursos_mudaram.connect(_atualizar)
+	Jogo.estado_mudou.connect(_atualizar_aviso)
+	Jogo.modo_camera_mudou.connect(_aplicar_modo)
+	subir.pressed.connect(_ao_subir)
+	descer.pressed.connect(_ao_descer)
+	construir.pressed.connect(mostrar_em_breve)
 	_atualizar()
+	_atualizar_aviso()
+	_aplicar_modo(Jogo.modo_camera)
 	get_viewport().size_changed.connect(_ajustar_area_segura)
 	_ajustar_area_segura()
+
+
+## O mapa chama quando o heroi chega perto da torre de comando ou se afasta.
+func mostrar_subir(perto: bool) -> void:
+	_perto_torre = perto
+	subir.visible = perto and Jogo.modo_camera == "chao"
+
+
+## Aviso rapido "Em breve" no meio da tela (funcoes que ainda nao existem).
+func mostrar_em_breve() -> void:
+	em_breve.modulate.a = 1.0
+	em_breve.show()
+	if _tween_em_breve:
+		_tween_em_breve.kill()
+	_tween_em_breve = create_tween()
+	_tween_em_breve.tween_interval(TEMPO_EM_BREVE)
+	_tween_em_breve.tween_property(em_breve, "modulate:a", 0.0, 0.3)
+	_tween_em_breve.tween_callback(em_breve.hide)
+
+
+func _aplicar_modo(modo: String) -> void:
+	var no_chao := modo == "chao"
+	heroi_info.visible = no_chao
+	tropas.visible = no_chao
+	atacar.visible = no_chao
+	subir.visible = no_chao and _perto_torre
+	selo.visible = not no_chao
+	construir.visible = not no_chao
+	descer.visible = not no_chao
+	em_breve.hide()
+
+
+func _ao_subir() -> void:
+	Jogo.mudar_modo_camera("torre")
+	Save.salvar_agora()  # troca de modo e mudanca importante: grava na hora
+
+
+func _ao_descer() -> void:
+	Jogo.mudar_modo_camera("chao")
+	Save.salvar_agora()
+
+
+## A cada 2 batalhas a base e atacada: depois de 1 batalha, avisa que a proxima traz ataque.
+func _atualizar_aviso() -> void:
+	aviso.visible = Jogo.batalhas_desde_ataque >= 1
 
 
 ## Afasta a barra de cima e os botoes do recorte da camera / cantos arredondados

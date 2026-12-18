@@ -23,6 +23,9 @@ const CENA_HEROI := preload("res://heroi/heroi.tscn")
 ## Casa da torre de comando: 1 casa afastada da face de baixo a direita do castelo
 ## (colada, ela se misturava com o desenho do castelo), ainda no piso de pedra.
 const CASA_TORRE_COMANDO := Vector2i(CENTRO_BASE + 2, CENTRO_BASE)
+## Distancia (em casas, do pe do heroi ao centro da torre) em que aparece "Subir na
+## torre". Valor provisorio (o GDD nao define).
+const DISTANCIA_SUBIR_TORRE := 1.5
 const TEX_ARVORE := preload("res://assets/natureza/arvore/arvore.png")
 const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png")
 
@@ -33,6 +36,7 @@ var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao_frente: Sprite2D = $SelecaoFrente  ## contorno por cima do objeto (50%)
 @onready var balao: Label = $Balao
 @onready var camera: Camera2D = $Camera  ## camera livre do modo "torre"
+@onready var hud: CanvasLayer = $HUD
 @onready var joystick: Control = $HUD/Joystick
 var heroi: Node2D  ## criado a partir de Jogo.heroi; tem a camera do modo "chao"
 
@@ -40,6 +44,7 @@ var heroi: Node2D  ## criado a partir de Jogo.heroi; tem a camera do modo "chao"
 var ocupacao: Dictionary = {}
 
 var _rng := RandomNumberGenerator.new()
+var _perto_torre := false
 var _tween_balao: Tween
 
 
@@ -69,12 +74,26 @@ func _ready() -> void:
 	joystick.toque_rapido.connect(func(pos_tela: Vector2): _ao_tocar(camera.tela_para_mundo(pos_tela)))
 	Jogo.modo_camera_mudou.connect(_aplicar_modo)
 	_aplicar_modo(Jogo.modo_camera)
+	_perto_torre = perto_da_torre()
+	hud.mostrar_subir(_perto_torre)
 
 	if "--demo" in OS.get_cmdline_user_args():
 		_demo()
 
 
+func _process(_delta: float) -> void:
+	var perto := perto_da_torre()
+	if perto != _perto_torre:
+		_perto_torre = perto
+		hud.mostrar_subir(perto)
+
+
 # ---------------------------------------------------------------- funcoes publicas
+
+## true se o heroi esta a ate DISTANCIA_SUBIR_TORRE casas da torre de comando.
+func perto_da_torre() -> bool:
+	return heroi.pos_mapa.distance_to(Vector2(CASA_TORRE_COMANDO)) <= DISTANCIA_SUBIR_TORRE
+
 
 func casa_da_posicao(pos_mundo: Vector2) -> Vector2i:
 	return chao.local_to_map(chao.to_local(pos_mundo))
@@ -246,16 +265,19 @@ func _tem_vizinho(casa: Vector2i) -> bool:
 
 
 ## Modo "chao": camera do heroi, joystick e WASD andam com ele; camera da torre presa
-## (so toques). Modo "torre": camera livre; heroi e joystick parados.
+## (so toques). Modo "torre": heroi escondido e parado, joystick desligado, camera
+## livre comecando no centro da base com o zoom inicial.
 func _aplicar_modo(modo: String) -> void:
 	var no_chao := modo == "chao"
 	camera.definir_livre(not no_chao)
 	heroi.definir_ativo(no_chao)
+	heroi.visible = no_chao
 	joystick.definir_ativo(no_chao)
 	if no_chao:
 		heroi.camera.make_current()
 		heroi.camera.reset_smoothing()
 	else:
+		camera.recomecar(castelo.position)
 		camera.make_current()
 
 

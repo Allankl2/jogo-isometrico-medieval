@@ -55,6 +55,8 @@ func _rodar() -> void:
 	await _testes_extras()
 	print("\n=== HEROI, JOYSTICK E MODO DA CAMERA ===")
 	await preload("res://testes/testes_heroi.gd").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	print("\n=== HUD, TORRE E DESEMPENHO ===")
+	await preload("res://testes/testes_hud.gd").new().rodar(self, jogo, mapa, root.get_node("Save"))
 
 	print("\n=== TOTAL: %d OK, %d FALHOU ===" % [_ok, _falhas])
 	quit(1 if _falhas > 0 else 0)
@@ -350,7 +352,7 @@ func _esperar(s: float) -> void:
 
 func _zoom_inteiro() -> bool:
 	var z: float = cam.zoom.x
-	return is_equal_approx(z, roundf(z)) and roundf(z) in [2.0, 3.0, 4.0]
+	return is_equal_approx(z, roundf(z)) and roundf(z) >= cam.ZOOM_MIN and roundf(z) <= cam.ZOOM_MAX
 
 
 func _testes_camera() -> void:
@@ -360,7 +362,7 @@ func _testes_camera() -> void:
 
 	# limites
 	var fora := []
-	for z in [2.0, 2.5, 3.0, 3.5, 4.0]:
+	for z in [1.0, 1.5, 2.0]:
 		for p in [Vector2(99999, 99999), Vector2(-99999, -99999)]:
 			cam.zoom = Vector2(z, z)
 			cam.position = p
@@ -374,39 +376,39 @@ func _testes_camera() -> void:
 	checar("camera em (+-99999) fica com a area visivel dentro dos limites", fora.is_empty(), str(fora.slice(0, 2)))
 
 	# rodinha: limites de zoom
-	cam.zoom = Vector2(3, 3)
+	cam.zoom = Vector2(1.5, 1.5)
 	cam.position = meio_mapa
 	var maior := 0.0
 	for i in 50:
 		_rodinha(true, centro)
 		maior = maxf(maior, cam.zoom.x)
-	checar("50 cliques de rodinha para dentro: zoom nao passa de 4.0", maior <= 4.0001, "chegou a %s" % maior)
+	checar("50 cliques de rodinha para dentro: zoom nao passa de %s" % cam.ZOOM_MAX, maior <= cam.ZOOM_MAX + 0.0001, "chegou a %s" % maior)
 	await _esperar(0.5)
 	checar("depois da rodinha (aproximar) o zoom fica inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
 	var menor := 99.0
 	for i in 50:
 		_rodinha(false, centro)
 		menor = minf(menor, cam.zoom.x)
-	checar("50 cliques de rodinha para fora: zoom nao fica abaixo de 1.5", menor >= 1.4999, "chegou a %s" % menor)
+	checar("50 cliques de rodinha para fora: zoom nao fica abaixo de %s" % cam.ZOOM_MIN, menor >= cam.ZOOM_MIN - 0.0001, "chegou a %s" % menor)
 	await _esperar(0.5)
 	checar("depois da rodinha (afastar) o zoom fica inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
 
 	# poucos cliques de rodinha (valor quebrado no meio) -> inteiro no fim
-	cam.zoom = Vector2(3, 3)
+	cam.zoom = Vector2(1.5, 1.5)
 	_rodinha(true, centro + Vector2(100, 40))
 	_rodinha(true, centro + Vector2(100, 40))
 	await _esperar(0.5)
 	checar("2 cliques de rodinha terminam num zoom inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
 
 	# pinca (magnify do sistema) -> inteiro no fim
-	cam.zoom = Vector2(3, 3)
+	cam.zoom = Vector2(1.5, 1.5)
 	for i in 3:
 		_magnify(0.93, centro)
 	await _esperar(0.5)
 	checar("pinca (MagnifyGesture) termina num zoom inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
 
 	# pinca manual (2 dedos) -> inteiro ao soltar
-	cam.zoom = Vector2(3, 3)
+	cam.zoom = Vector2(1.5, 1.5)
 	var a := centro - Vector2(60, 0)
 	var b := centro + Vector2(60, 0)
 	_dedo(0, a, true)
@@ -418,7 +420,7 @@ func _testes_camera() -> void:
 	checar("pinca manual (2 dedos) termina num zoom inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
 
 	# pinca: nao aplicar manual e magnify na mesma sequencia
-	cam.zoom = Vector2(3, 3)
+	cam.zoom = Vector2(1.5, 1.5)
 	cam.position = meio_mapa
 	_dedo(0, a, true)
 	_dedo(1, b, true)
@@ -435,7 +437,7 @@ func _testes_camera() -> void:
 
 	# tela -> mundo e mundo -> tela
 	var erros := []
-	for z in [2.0, 3.0, 4.0]:
+	for z in [1.0, 2.0]:
 		for p in [meio_mapa, meio_mapa + Vector2(90, 40), meio_mapa - Vector2(120, 30)]:
 			cam.zoom = Vector2(z, z)
 			cam.position = p
@@ -451,7 +453,7 @@ func _testes_camera() -> void:
 	checar("tela_para_mundo e o inverso de mundo->tela (3 zooms x 3 posicoes)", erros.is_empty(), str(erros.slice(0, 2)))
 
 	# toque x arrasto com o mouse
-	cam.zoom = Vector2(3, 3)
+	cam.zoom = Vector2(1.5, 1.5)
 	cam.position = meio_mapa
 	cam._prender()
 	var toques := []
@@ -478,59 +480,80 @@ func _testes_camera() -> void:
 	checar("toque com 2 dedos nunca emite toque_no_mundo", toques.is_empty(), "emitiu %d" % toques.size())
 	await _esperar(0.4)
 
-	# HUD
-	toques.clear()
+	cam.toque_no_mundo.disconnect(guardar)
+	await checar_hud_bloqueia("modo torre")
+
+
+## Toque/clique nos controles visiveis do HUD (barra de cima, botoes, Subir/Descer) e
+## no vao entre os botoes nunca chega no mapa. Subir/Descer so com o dedo, e o modo
+## volta ao que era depois (o botao funciona; isso e testado em testes_hud.gd).
+func checar_hud_bloqueia(rotulo: String) -> void:
+	var toques := []
+	var guardar := func(pw): toques.append(pw)
+	cam.toque_no_mundo.connect(guardar)
 	var hud: Node = mapa.get_node("HUD")
+	var visiveis: Array = hud.get_node("Raiz/Botoes").get_children().filter(func(b): return b.visible)
 	var alvos := {"barra de cima": hud.get_node("Raiz/Topo")}
-	for nome in ["Construir", "Tropas", "Atacar"]:
-		alvos[nome] = hud.get_node("Raiz/Botoes/" + nome)
+	for b in visiveis:
+		alvos[b.name] = b
+	var so_dedo := []
+	for nome in ["Subir", "Descer"]:
+		var b: Control = hud.get_node("Raiz/" + nome)
+		if b.visible:
+			alvos[nome] = b
+			so_dedo.append(nome)
 	for nome in alvos:
+		var centro: Vector2 = (alvos[nome] as Control).get_global_rect().get_center()
 		var antes := toques.size()
-		await _clique((alvos[nome] as Control).get_global_rect().get_center(), 0)
-		checar("clique em %s nao emite toque_no_mundo" % nome, toques.size() == antes,
-			"emitiu (pos %s)" % (alvos[nome] as Control).get_global_rect().get_center())
-		# dedo tambem
-		antes = toques.size()
-		_dedo(0, (alvos[nome] as Control).get_global_rect().get_center(), true)
-		_dedo(0, (alvos[nome] as Control).get_global_rect().get_center(), false)
+		if not nome in so_dedo:
+			await _clique(centro, 0)
+			checar("%s: clique em %s nao emite toque_no_mundo" % [rotulo, nome], toques.size() == antes,
+				"emitiu (pos %s)" % centro)
+			antes = toques.size()
+		var modo: String = jogo.modo_camera
+		_dedo(0, centro, true)
+		_dedo(0, centro, false)
 		await process_frame
-		checar("toque com o dedo em %s nao emite toque_no_mundo" % nome, toques.size() == antes, "emitiu")
+		checar("%s: toque com o dedo em %s nao emite toque_no_mundo" % [rotulo, nome], toques.size() == antes, "emitiu")
+		if jogo.modo_camera != modo:
+			jogo.mudar_modo_camera(modo)
+			await process_frame
 
 	# espaco entre dois icones (separacao do container Botoes, que esta em hud_bloqueia)
 	var botoes: Control = hud.get_node("Raiz/Botoes")
-	var nomes := ["Construir", "Tropas", "Atacar"]
-	for i in nomes.size() - 1:
-		var r1: Rect2 = (alvos[nomes[i]] as Control).get_global_rect()
-		var r2: Rect2 = (alvos[nomes[i + 1]] as Control).get_global_rect()
+	for i in visiveis.size() - 1:
+		var r1: Rect2 = (visiveis[i] as Control).get_global_rect()
+		var r2: Rect2 = (visiveis[i + 1] as Control).get_global_rect()
 		var meio := Vector2((r1.end.x + r2.position.x) / 2.0, r1.get_center().y)
+		var par := "%s e %s" % [visiveis[i].name, visiveis[i + 1].name]
 		var valido := r2.position.x - r1.end.x >= 1.0 and botoes.get_global_rect().has_point(meio) \
 			and not r1.has_point(meio) and not r2.has_point(meio)
-		checar("ponto entre %s e %s fica no vao (teste valido)" % [nomes[i], nomes[i + 1]], valido,
+		checar("%s: ponto entre %s fica no vao (teste valido)" % [rotulo, par], valido,
 			"vao de %s px em %s" % [r2.position.x - r1.end.x, meio])
 		var antes := toques.size()
 		await _clique(meio, 0)
-		checar("clique entre %s e %s nao emite toque_no_mundo" % [nomes[i], nomes[i + 1]],
-			toques.size() == antes, "emitiu (pos %s)" % meio)
+		checar("%s: clique entre %s nao emite toque_no_mundo" % [rotulo, par], toques.size() == antes,
+			"emitiu (pos %s)" % meio)
 		antes = toques.size()
 		_dedo(0, meio, true)
 		_dedo(0, meio, false)
 		await process_frame
-		checar("toque com o dedo entre %s e %s nao emite toque_no_mundo" % [nomes[i], nomes[i + 1]],
+		checar("%s: toque com o dedo entre %s nao emite toque_no_mundo" % [rotulo, par],
 			toques.size() == antes, "emitiu (pos %s)" % meio)
 
-	for nome in nomes:
-		var bt: Button = alvos[nome]
-		checar("botao %s continua desativado" % nome, bt.disabled)
-		checar("botao %s tem area de toque de pelo menos 48x48" % nome,
-			bt.size.x >= 48.0 and bt.size.y >= 48.0, "tamanho %s" % bt.size)
-	cam.toque_no_mundo.disconnect(guardar)
+	for b in visiveis + so_dedo.map(func(n): return hud.get_node("Raiz/" + n)):
+		checar("%s: botao %s tem area de toque de pelo menos 48x48" % [rotulo, b.name],
+			b.size.x >= 48.0 and b.size.y >= 48.0, "tamanho %s" % b.size)
+		if b.name in ["Tropas", "Atacar"]:
+			checar("%s: botao %s continua desativado" % [rotulo, b.name], b.disabled)
+
 
 
 # ======================================================================= EXTRAS
 
 func _testes_extras() -> void:
-	checar("zoom inicial e 3", is_equal_approx(cam.ZOOM_INICIAL, 3.0), "ZOOM_INICIAL=%s" % cam.ZOOM_INICIAL)
-	checar("ZOOM_MIN = 2 e ZOOM_MAX = 4", is_equal_approx(cam.ZOOM_MIN, 2.0) and is_equal_approx(cam.ZOOM_MAX, 4.0),
+	checar("zoom inicial da torre e 1", is_equal_approx(cam.ZOOM_INICIAL, 1.0), "ZOOM_INICIAL=%s" % cam.ZOOM_INICIAL)
+	checar("torre: ZOOM_MIN = 1 e ZOOM_MAX = 2", is_equal_approx(cam.ZOOM_MIN, 1.0) and is_equal_approx(cam.ZOOM_MAX, 2.0),
 		"%s / %s" % [cam.ZOOM_MIN, cam.ZOOM_MAX])
 	var orient = ProjectSettings.get_setting("display/window/handheld/orientation", 0)
 	checar("orientacao = sensor_landscape", orient == DisplayServer.SCREEN_SENSOR_LANDSCAPE, "valor=%s" % orient)
@@ -552,7 +575,7 @@ func _testes_extras() -> void:
 			break
 	var local := copa - img.get_size() / 2.0 + arvore.offset
 	var mundo: Vector2 = arvore.to_global(local)
-	cam.zoom = Vector2(3, 3)
+	cam.zoom = Vector2(2, 2)
 	cam.position = arvore.global_position
 	cam._prender()
 	cam.force_update_scroll()

@@ -7,9 +7,9 @@ extends Camera2D
 
 signal toque_no_mundo(pos_mundo: Vector2)
 
-const ZOOM_MIN := 2.0
-const ZOOM_MAX := 4.0
-const ZOOM_INICIAL := 3.0
+const ZOOM_MIN := 1.0
+const ZOOM_MAX := 2.0
+const ZOOM_INICIAL := 1.0      ## ao subir na torre a camera volta para este zoom
 const TEMPO_ENCAIXE := 0.15     ## s: tween ate o zoom inteiro ao fim do gesto
 const PAUSA_GESTO := 0.15       ## s sem rodinha/pinca do sistema = gesto acabou
 const LIMIAR_TOQUE := 10.0      ## px de tela
@@ -65,6 +65,15 @@ func definir_livre(valor: bool) -> void:
 		_dedos.clear()
 		_modo_pinca = ""
 		_pinca_dist = 0.0
+
+
+## Volta para o ponto pedido com o zoom inicial (ao subir na torre).
+func recomecar(pos_mundo: Vector2) -> void:
+	if _tween_zoom:
+		_tween_zoom.kill()
+	zoom = Vector2.ONE * ZOOM_INICIAL
+	position = pos_mundo
+	_prender()
 
 
 ## Converte uma posicao de tela (coordenadas do viewport) para o mundo,
@@ -131,7 +140,7 @@ func _definir_zoom(z: float, pos_tela: Vector2) -> void:
 	_prender()
 
 
-## Fim do gesto: vai suavemente para o inteiro mais proximo (2, 3 ou 4).
+## Fim do gesto: vai suavemente para o inteiro mais proximo (1 ou 2).
 func _encaixar_zoom() -> void:
 	if _dedos.size() >= 2:
 		return  # ainda pinçando; encaixa quando soltar

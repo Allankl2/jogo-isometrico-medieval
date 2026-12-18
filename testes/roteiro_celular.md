@@ -1,34 +1,56 @@
-# Roteiro de teste no celular — Etapa 1 (base navegável)
+# Roteiro de teste no celular — Etapa 2A (herói, torre e salvamento)
 
 Marque com [x] o que funcionou. Se algo falhar, anote o modelo do celular e o que aconteceu.
 
-Celular: ____________________   Android: ______   Data: ___/___/______
+Celular: ____________________   Android: ______   Data: ___/___/______   Versão: ______
 
-## Câmera
-- [ ] **Pinça suave, sem pulo**: aproximar e afastar com dois dedos; o mapa acompanha os dedos sem saltar. Ao soltar, o zoom desliza para um dos 3 níveis (perto, médio, longe), sem tranco.
-- [ ] **Ponto entre os dedos fica parado**: o que estava entre os dedos continua entre os dedos durante a pinça.
-- [ ] **Arrastar com 1 dedo**: o mapa segue o dedo na mesma velocidade, em qualquer zoom.
-- [ ] **Limites**: arrastar até a borda; o mapa para, não some da tela e não fica tremendo.
+## Herói e joystick (modo chão)
+- [ ] **Jogo abre com o herói** ao lado da torre de comando, no meio da tela.
+- [ ] **Joystick aparece onde o dedo encosta** na metade esquerda e some ao soltar.
+- [ ] **Andar nas 8 direções**: o herói anda para onde o dedo aponta, com a animação certa (de frente, de costas, para os lados).
+- [ ] **Mesma velocidade no chão**: andar para a direita ou para cima parece igualmente rápido no mapa (não "voa" numa direção).
+- [ ] **Dedo pouco afastado do centro = parado** (zona morta); dedo na borda = velocidade máxima.
+- [ ] **Bate nas coisas**: não atravessa castelo, torre, árvores, pedras, lagoa nem as rochas da borda do mundo; encostado numa parede e empurrando na diagonal, escorrega pela parede.
+- [ ] **Câmera segue o herói** suave, sem tremer, e para nas bordas do mundo.
+- [ ] **Toque rápido na esquerda** (sem arrastar) seleciona a casa tocada, como na direita.
+- [ ] **Segundo dedo** na direita enquanto anda: toque seleciona a casa, sem parar o herói.
+- [ ] **Arrastar na direita** no modo chão não mexe a câmera.
+
+## Torre de comando
+- [ ] **"Subir na torre" aparece** só com o herói perto da torre (uma casa e meia) e some ao se afastar.
+- [ ] **Subir**: o herói some, o joystick não aparece mais, a câmera vai para o centro da base afastada (1x) e aparece o selo "Torre de comando".
+- [ ] **Pinça suave na torre**: aproximar e afastar com dois dedos; ao soltar, o zoom desliza para perto (2x) ou longe (1x), sem tranco.
+- [ ] **Arrastar com 1 dedo na torre**: o mapa segue o dedo; nas bordas para e não treme.
+- [ ] **Construir** mostra "Em breve".
+- [ ] **Descer**: volta o herói no mesmo lugar, com a câmera dele e o joystick.
+- [ ] **Subir de novo**: a câmera da torre volta ao centro, afastada, mesmo que antes estivesse em outro lugar.
 
 ## Toque
-- [ ] **Tocar na copa da árvore**: tocar na parte de cima (folhas) seleciona a casa da árvore e mostra o balão "Árvore".
-- [ ] **Tocar na pedra**: mostra "Pedra".
-- [ ] **Contorno por cima**: na casa com árvore/pedra, o losango amarelo aparece também por cima do desenho, meio transparente.
-- [ ] **Tocar no chão vazio**: o losango aparece exatamente na casa tocada (testar perto, médio e longe).
-- [ ] **Arrastar não seleciona**: depois de arrastar o mapa, nenhum losango novo aparece.
-- [ ] **Pinça não seleciona**: depois de dar zoom com dois dedos, nenhum losango novo aparece.
+- [ ] **Tocar na copa da árvore** seleciona a casa da árvore e mostra o balão "Árvore"; na pedra, "Pedra".
+- [ ] **Tocar no chão vazio**: o losango aparece exatamente na casa tocada (no chão e na torre, perto e longe).
+- [ ] **Arrastar e pinça não selecionam** nada.
 
 ## HUD
-- [ ] **Tocar nos botões sem selecionar o chão**: tocar em Construir, Tropas e Atacar (e na barra de cima) não mexe no losango nem no mapa.
-- [ ] **Botões fáceis de acertar com o dedo** (não exigem precisão).
-- [ ] **Recorte da câmera**: com a câmera frontal/entalhe do lado esquerdo ou direito, nada da barra de cima nem dos botões fica escondido atrás do recorte.
+- [ ] **Tocar nos botões e na barra de cima não seleciona o chão** nem liga o joystick (Subir, Descer, Construir, Tropas, Atacar).
+- [ ] **Botões fáceis de acertar** com o dedo; "Subir na torre" e "Descer" legíveis.
+- [ ] **Retrato e barra de vida verde** no chão; selo "Torre de comando" na torre.
+- [ ] **Recorte da câmera**: com o entalhe de qualquer lado, nada do HUD fica escondido.
 - [ ] **Números legíveis**: ouro 500, madeira 200, pedra 100, comida 50.
 
+## Salvamento
+- [ ] **Fechar e abrir**: andar com o herói, esperar uns 15 s, fechar o app pela lista de apps e abrir de novo: herói na mesma casa.
+- [ ] **Fechar logo depois de andar**: andar, apertar o botão Voltar do Android (fecha o jogo) e abrir: herói onde parou.
+- [ ] **Fechar na torre**: subir na torre, fechar e abrir: abre na torre.
+- [ ] **Minimizar e voltar**: o jogo continua no mesmo lugar, sem tela preta.
+
+## Desempenho
+- [ ] **Encostar 3 dedos** mostra o contador (FPS, ms, nós); 3 dedos de novo esconde.
+- [ ] **FPS perto de 60** andando com o herói e na torre: anotar ______ (chão) e ______ (torre, afastada).
+
 ## Sistema
-- [ ] **Virar o celular 180°**: o jogo gira junto (fica em paisagem dos dois lados), e a barra/botões continuam fora do recorte da câmera.
-- [ ] **Não vira para retrato**: com o celular em pé, o jogo continua deitado.
-- [ ] **Minimizar e voltar**: ir para a tela inicial, abrir outro app, voltar; o jogo continua no mesmo lugar, sem tela preta e com o mesmo zoom.
-- [ ] **Pixel nítido, sem tremer**: com o zoom parado, os pixels ficam quadrados e nítidos (sem borrão); arrastando devagar, as bordas não "tremem" nem piscam.
+- [ ] **Virar o celular 180°**: o jogo gira junto, HUD fora do recorte.
+- [ ] **Não vira para retrato**.
+- [ ] **Pixel nítido, sem tremer** com a câmera parada e andando.
 
 ## Observações
 _______________________________________________________________

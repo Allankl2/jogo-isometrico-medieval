@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://ui/hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://ui/tema.tres" id="2_tema"]
@@ -10,6 +10,8 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icones/tropas.png" id="8_tropas"]
 [ext_resource type="Texture2D" path="res://assets/ui/icones/atacar.png" id="9_atacar"]
 [ext_resource type="PackedScene" path="res://ui/joystick.tscn" id="10_joystick"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/parado_sudeste.png" id="11_heroi"]
+[ext_resource type="Script" path="res://ui/desempenho.gd" id="12_desempenho"]
 
 [sub_resource type="StyleBoxFlat" id="fundo_topo"]
 content_margin_left = 14.0
@@ -19,6 +21,69 @@ content_margin_bottom = 6.0
 bg_color = Color(0.13, 0.1, 0.1, 0.82)
 border_width_bottom = 3
 border_color = Color(0.36, 0.25, 0.18, 1)
+
+[sub_resource type="AtlasTexture" id="retrato"]
+atlas = ExtResource("11_heroi")
+region = Rect2(5, 1, 14, 14)
+
+[sub_resource type="StyleBoxFlat" id="vida_fundo"]
+bg_color = Color(0.118, 0.078, 0.059, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.118, 0.078, 0.059, 1)
+
+[sub_resource type="StyleBoxFlat" id="vida_cheia"]
+bg_color = Color(0.373, 0.749, 0.353, 1)
+
+[sub_resource type="StyleBoxFlat" id="ouro"]
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+bg_color = Color(0.949, 0.757, 0.306, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.118, 0.078, 0.059, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="ouro_apertado"]
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+bg_color = Color(0.82, 0.62, 0.22, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.118, 0.078, 0.059, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="selo"]
+content_margin_left = 10.0
+content_margin_top = 2.0
+content_margin_right = 10.0
+content_margin_bottom = 2.0
+bg_color = Color(0.949, 0.757, 0.306, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.118, 0.078, 0.059, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -48,9 +113,37 @@ theme_override_styles/panel = SubResource("fundo_topo")
 layout_mode = 2
 theme_override_constants/separation = 24
 
-[node name="Castelo" type="Label" parent="Raiz/Topo/Linha"]
+[node name="Heroi" type="HBoxContainer" parent="Raiz/Topo/Linha"]
 layout_mode = 2
-text = "Castelo Nv. 1"
+theme_override_constants/separation = 8
+
+[node name="Retrato" type="TextureRect" parent="Raiz/Topo/Linha/Heroi"]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+texture = SubResource("retrato")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Vida" type="ProgressBar" parent="Raiz/Topo/Linha/Heroi"]
+custom_minimum_size = Vector2(96, 12)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("vida_fundo")
+theme_override_styles/fill = SubResource("vida_cheia")
+value = 100.0
+show_percentage = false
+
+[node name="Selo" type="Label" parent="Raiz/Topo/Linha"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.231, 0.165, 0.125, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("selo")
+text = "Torre de comando"
 
 [node name="Espaco" type="Control" parent="Raiz/Topo/Linha"]
 layout_mode = 2
@@ -148,7 +241,6 @@ layout_mode = 2
 size_flags_vertical = 8
 theme_override_colors/icon_disabled_color = Color(1, 1, 1, 0.9)
 tooltip_text = "Construir"
-disabled = true
 icon = ExtResource("7_construir")
 flat = true
 icon_alignment = 1
@@ -177,3 +269,96 @@ icon = ExtResource("9_atacar")
 flat = true
 icon_alignment = 1
 expand_icon = true
+
+[node name="Subir" type="Button" parent="Raiz" groups=["hud_bloqueia"]]
+visible = false
+custom_minimum_size = Vector2(170, 48)
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -64.0
+offset_right = 186.0
+offset_bottom = -16.0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.231, 0.165, 0.125, 1)
+theme_override_colors/font_hover_color = Color(0.231, 0.165, 0.125, 1)
+theme_override_colors/font_pressed_color = Color(0.231, 0.165, 0.125, 1)
+theme_override_colors/font_focus_color = Color(0.231, 0.165, 0.125, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("ouro")
+theme_override_styles/hover = SubResource("ouro")
+theme_override_styles/pressed = SubResource("ouro_apertado")
+theme_override_styles/focus = SubResource("ouro")
+text = "Subir na torre"
+
+[node name="Descer" type="Button" parent="Raiz" groups=["hud_bloqueia"]]
+visible = false
+custom_minimum_size = Vector2(110, 48)
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -64.0
+offset_right = 126.0
+offset_bottom = -16.0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.231, 0.165, 0.125, 1)
+theme_override_colors/font_hover_color = Color(0.231, 0.165, 0.125, 1)
+theme_override_colors/font_pressed_color = Color(0.231, 0.165, 0.125, 1)
+theme_override_colors/font_focus_color = Color(0.231, 0.165, 0.125, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("ouro")
+theme_override_styles/hover = SubResource("ouro")
+theme_override_styles/pressed = SubResource("ouro_apertado")
+theme_override_styles/focus = SubResource("ouro")
+text = "Descer"
+
+[node name="Aviso" type="Label" parent="Raiz"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -420.0
+offset_top = 54.0
+offset_right = -16.0
+offset_bottom = 80.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.55, 0.45, 1)
+theme_override_font_sizes/font_size = 16
+text = "Próxima batalha: a base será atacada!"
+horizontal_alignment = 2
+
+[node name="EmBreve" type="Label" parent="Raiz"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -100.0
+offset_top = -130.0
+offset_right = 100.0
+offset_bottom = -100.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+text = "Em breve"
+horizontal_alignment = 1
+
+[node name="Desempenho" type="Label" parent="."]
+visible = false
+offset_left = 16.0
+offset_top = 56.0
+offset_right = 600.0
+offset_bottom = 80.0
+mouse_filter = 2
+theme = ExtResource("2_tema")
+theme_override_font_sizes/font_size = 14
+text = "FPS"
+script = ExtResource("12_desempenho")

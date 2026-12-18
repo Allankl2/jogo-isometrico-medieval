@@ -21,7 +21,8 @@ Base (base/base.tscn)
 ├── Balao       nome do objeto tocado (temporário)
 ├── Camera      base/camera_base.gd (modo "torre") ──toque_no_mundo──► mapa_base.gd
 └── HUD         ui/hud.tscn
-    └── Joystick  ui/joystick.tscn ──toque_rapido──► mapa_base.gd
+    ├── Joystick  ui/joystick.tscn ──toque_rapido──► mapa_base.gd
+    └── Desempenho  ui/desempenho.gd (contador, só na versão de teste)
 ```
 
 | Peça | Arquivo | Responsabilidade |
@@ -33,7 +34,7 @@ Base (base/base.tscn)
 | Câmera | `base/camera_base.gd` | Câmera do modo torre: arrastar, zoom (pinça, rodinha, teclado), limites do mapa e decide se um gesto foi toque ou arrasto. No modo chão fica presa (`livre = false`), mas continua decidindo os toques. |
 | Herói | `heroi/heroi.gd` | Anda com o joystick ou WASD/setas, bate nos objetos, escolhe a animação e tem a câmera do modo chão. Avisa o `Jogo` quando muda de casa. |
 | Joystick | `ui/joystick.gd` | Joystick flutuante da metade esquerda da tela; toque rápido sem arrastar vira toque no mundo. |
-| HUD | `ui/hud.gd` | Mostra os recursos e os botões; respeita a área segura do celular. |
+| HUD | `ui/hud.gd` | Mostra os recursos, o aviso de ataque e os botões de cada modo (Subir/Descer trocam o modo pelo `Jogo` e gravam na hora); respeita a área segura do celular. |
 | Tropa | `tropas/tropa.gd` | Animação e direção de uma tropa (ainda só usada na cena de teste). |
 
 **Regra de comunicação:** de baixo para cima por **sinais**, de cima para baixo por **chamada de função**. O HUD não conhece o mapa; o mapa não conhece o HUD. Quem precisa de recursos fala com o autoload `Jogo`.
@@ -171,11 +172,18 @@ O jogo tem dois modos, guardados em `Jogo.modo_camera` e trocados só por `Jogo.
 
 | | Modo **chão** | Modo **torre** |
 | --- | --- | --- |
-| Câmera atual | a do herói (zoom 2x, suave, segue ele) | a da torre (`base/camera_base.gd`, livre) |
-| Herói | anda (joystick, WASD/setas) | parado |
+| Câmera atual | a do herói (zoom 2x, suave, segue ele) | a da torre (`base/camera_base.gd`, livre, zoom 1x a 2x); ao subir, volta ao centro da base em 1x |
+| Herói | anda (joystick, WASD/setas) | escondido e parado |
 | Joystick | ligado | desligado |
 | Arrastar / pinça / rodinha | nada | move e dá zoom |
 | Toque no mapa | seleciona a casa | seleciona a casa |
+| HUD | retrato e vida, Tropas, Atacar, "Subir na torre" (perto da torre) | selo "Torre de comando", Construir ("Em breve"), Descer |
+
+**Como troca:** o mapa confere a cada quadro se o herói está a até `DISTANCIA_SUBIR_TORRE` (1,5 casa, provisória) da torre e chama `hud.mostrar_subir()` só quando isso muda. Os botões Subir e Descer chamam `Jogo.mudar_modo_camera()` e depois `Save.salvar_agora()` (troca de modo é mudança importante). Uma partida salva na torre já abre na torre.
+
+**Aviso de ataque:** a cada 2 batalhas a base é atacada; com `batalhas_desde_ataque >= 1` o HUD mostra, embaixo dos recursos, que a próxima batalha traz ataque.
+
+**Contador de desempenho** (`ui/desempenho.gd`): só na versão de teste (`OS.is_debug_build()`). F3 no PC ou 3 dedos no celular liga/desliga. Mostra FPS, tempo do quadro, tempo de CPU e número de nós, atualizado pelo `Jogo.segundo_passou`.
 
 **Movimento do herói** (`heroi/heroi.gd`):
 
@@ -203,7 +211,7 @@ Painel novo do HUD que deve bloquear o toque no mapa: adicione ao grupo `hud_blo
 
 - Filtro **Nearest** no projeto inteiro (`default_texture_filter=0`).
 - Câmera do herói: zoom fixo 2x.
-- Zoom da câmera da torre: durante o gesto pode ter valor quebrado, mas ao soltar **encaixa em 2, 3 ou 4** (`ZOOM_MIN`, `ZOOM_MAX`). Nunca deixe zoom quebrado parado.
+- Zoom da câmera da torre: durante o gesto pode ter valor quebrado, mas ao soltar **encaixa em 1 ou 2** (`ZOOM_MIN`, `ZOOM_MAX`; começa em `ZOOM_INICIAL` = 1). Nunca deixe zoom quebrado parado.
 - Tela base 1280 x 720, stretch `canvas_items` com aspecto `expand`; orientação `sensor_landscape` (paisagem para os dois lados).
 - HUD afastado do recorte da câmera do celular pela área segura (`DisplayServer.get_display_safe_area`), refeito ao girar.
 
@@ -232,6 +240,7 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 
 ## Testes
 
-- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), estado e tempo real (`testes_estado.gd`), salvamento (`testes_save.gd`), mapa, câmera da torre, as correções já feitas e o herói, o joystick e os modos da câmera (`testes_heroi.gd`). Sai com código 1 se algo falhar.
+- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), estado e tempo real (`testes_estado.gd`), salvamento (`testes_save.gd`), mapa, câmera da torre, as correções já feitas o herói, o joystick e os modos da câmera (`testes_heroi.gd`) e o HUD de cada modo, Subir/Descer e o contador de desempenho (`testes_hud.gd`).
+- `testes/roteiro_celular.md`: o que testar à mão no celular a cada APK. Sai com código 1 se algo falhar.
 - `testes/cenas/teste_mapa.tscn` é uma cena de vitrine (mapa 12x12 com construções e tropas, para conferir o `y_sort`) usada em prévias; não faz parte do jogo.
 - `base/mapa_base.gd` tem um modo `--demo` (simula mouse) para gravar prévias: `godot --path . -- --demo`.
