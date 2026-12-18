@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="DadosConstrucao" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://construcoes/dados_construcao.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/construcoes/torre_arqueiros/torre_arqueiros.png" id="2_textura"]
+
+[resource]
+script = ExtResource("1_script")
+id = "torre_comando"
+nome = "Torre de comando"
+custo = {}
+tempo_obra = 0
+tamanho = Vector2i(1, 1)
+construivel = false
+movivel = false
+maximo_por_base = 1
+vida = 500
+dano = 0
+alcance = 0.0
+intervalo_ataque = 0.0
+producao_tipo = ""
+producao_por_minuto = 0.0
+capacidade = 0
+textura = ExtResource("2_textura")
+ponto_apoio = Vector2(32, 84)
+provisorios = PackedStringArray("vida")

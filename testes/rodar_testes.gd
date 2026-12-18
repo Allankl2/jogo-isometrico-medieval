@@ -4,7 +4,9 @@ extends SceneTree
 ## Sai com codigo 1 se algum teste falhar.
 
 const GRAMA := 0
+const TERRA := 1
 const AGUA := 2
+const PISO := 4
 
 var _ok := 0
 var _falhas := 0
@@ -98,9 +100,13 @@ func _testes_recursos() -> void:
 # ======================================================================= MAPA
 
 func _testes_mapa() -> void:
-	var largura: int = mapa.LARGURA
-	var altura: int = mapa.ALTURA
+	var largura: int = mapa.TAMANHO_MUNDO
+	var altura: int = mapa.TAMANHO_MUNDO
+	checar("mundo de 64x64 com base 24x24 comecando na casa 20",
+		largura == 64 and mapa.TAMANHO_BASE == 24 and mapa.INICIO_BASE == 20,
+		"mundo %d, base %d em %d" % [largura, mapa.TAMANHO_BASE, mapa.INICIO_BASE])
 	var chao: TileMapLayer = mapa.get_node("Chao")
+	checar("TileMap pinta o mundo todo", chao.get_used_rect() == Rect2i(0, 0, largura, altura), str(chao.get_used_rect()))
 
 	# ida e volta casa -> centro -> casa
 	var erradas := []
@@ -128,15 +134,50 @@ func _testes_mapa() -> void:
 	# bordas
 	var casos := {
 		Vector2i(-1, 0): false, Vector2i(0, -1): false, Vector2i(0, 0): true,
-		Vector2i(23, 23): true, Vector2i(24, 0): false, Vector2i(0, 24): false,
-		Vector2i(23, 0): true, Vector2i(0, 23): true, Vector2i(24, 24): false,
+		Vector2i(63, 63): true, Vector2i(64, 0): false, Vector2i(0, 64): false,
+		Vector2i(63, 0): true, Vector2i(0, 63): true, Vector2i(64, 64): false,
 		Vector2i(-1, -1): false,
 	}
 	var errados := []
 	for c in casos:
 		if mapa.dentro_do_mapa(c) != casos[c]:
 			errados.append(c)
-	checar("dentro_do_mapa nas bordas (-1, 0, 23, 24)", errados.is_empty(), "errado em %s" % [errados])
+	checar("dentro_do_mapa nas bordas (-1, 0, 63, 64)", errados.is_empty(), "errado em %s" % [errados])
+
+	casos = {
+		Vector2i(19, 30): false, Vector2i(20, 30): true, Vector2i(43, 30): true, Vector2i(44, 30): false,
+		Vector2i(30, 19): false, Vector2i(30, 20): true, Vector2i(30, 43): true, Vector2i(30, 44): false,
+		Vector2i(20, 20): true, Vector2i(43, 43): true, Vector2i(19, 19): false, Vector2i(0, 0): false,
+	}
+	errados = []
+	for c in casos:
+		if mapa.dentro_da_base(c) != casos[c]:
+			errados.append(c)
+	checar("dentro_da_base nas bordas (19, 20, 43, 44)", errados.is_empty(), "errado em %s" % [errados])
+
+	# divisa e caminhos: terra e sem obstaculo
+	var divisa := []
+	var caminho := []
+	var problemas := []
+	for y in altura:
+		for x in largura:
+			var c := Vector2i(x, y)
+			if mapa.na_divisa(c):
+				divisa.append(c)
+			elif mapa.no_caminho(c) and chao.get_cell_source_id(c) != PISO:
+				caminho.append(c)
+			else:
+				continue
+			if chao.get_cell_source_id(c) != TERRA or mapa.ocupacao.has(c):
+				problemas.append(c)
+	checar("divisa e um anel de 100 casas fora da base", divisa.size() == 100
+		and divisa.all(func(c): return not mapa.dentro_da_base(c)), "%d casas" % divisa.size())
+	var bordas := [Vector2i(31, 0), Vector2i(32, 0), Vector2i(31, 63), Vector2i(32, 63),
+		Vector2i(0, 31), Vector2i(0, 32), Vector2i(63, 31), Vector2i(63, 32)]
+	checar("caminhos em cruz chegam nas 4 bordas do mundo", caminho.size() == 224
+		and bordas.all(func(c): return chao.get_cell_source_id(c) == TERRA), "%d casas" % caminho.size())
+	checar("divisa e caminhos sao terra e sem obstaculo", problemas.is_empty(),
+		"%d problemas, ex.: %s" % [problemas.size(), problemas.slice(0, 5)])
 
 	# esta_livre: agua
 	var agua_livre := []
@@ -158,6 +199,21 @@ func _testes_mapa() -> void:
 	var castelo_livre := casas_castelo.filter(func(c): return mapa.esta_livre(c))
 	checar("esta_livre falso nas 4 casas do castelo", casas_castelo.size() == 4 and castelo_livre.is_empty(),
 		"casas do castelo=%s livres=%s" % [casas_castelo, castelo_livre])
+	casas_castelo.sort()
+	checar("castelo no centro da base (31..32 x 31..32)",
+		casas_castelo == [Vector2i(31, 31), Vector2i(31, 32), Vector2i(32, 31), Vector2i(32, 32)], str(casas_castelo))
+
+	# torre de comando colada ao castelo, na face de baixo a direita
+	var torre: Node = mapa.get_node_or_null("Objetos/TorreComando")
+	var casa_torre: Vector2i = mapa.CASA_TORRE_COMANDO
+	checar("torre de comando na casa (33, 32), ocupada e nao livre", torre != null and casa_torre == Vector2i(33, 32)
+		and mapa.ocupacao.get(casa_torre) == torre and not mapa.esta_livre(casa_torre),
+		"torre=%s casa=%s" % [torre, casa_torre])
+	checar("torre de comando encostada no castelo", casas_castelo.any(
+		func(c): return absi(c.x - casa_torre.x) + absi(c.y - casa_torre.y) == 1))
+	checar("torre de comando desenhada no centro da casa com o pe certo", torre != null
+		and torre.position.is_equal_approx(mapa.centro_da_casa(casa_torre)) and torre.offset == -Vector2(32, 84)
+		and not torre.centered, "pos=%s offset=%s" % [torre.position if torre else null, torre.offset if torre else null])
 
 	# arvores e pedras
 	var arvores := []
@@ -166,8 +222,12 @@ func _testes_mapa() -> void:
 		match n.get_meta("nome", ""):
 			"Árvore": arvores.append(n)
 			"Pedra": pedras.append(n)
-	checar("exatamente 15 arvores e 6 pedras", arvores.size() == 15 and pedras.size() == 6,
-		"%d arvores, %d pedras" % [arvores.size(), pedras.size()])
+	var na_base := func(lista: Array): return lista.filter(func(o): return mapa.dentro_da_base(o.get_meta("casa"))).size()
+	checar("exatamente 15 arvores e 6 pedras na base", na_base.call(arvores) == 15 and na_base.call(pedras) == 6,
+		"%d arvores, %d pedras" % [na_base.call(arvores), na_base.call(pedras)])
+	checar("140 arvores e 45 pedras fora da base", arvores.size() - na_base.call(arvores) == mapa.QTD_ARVORES_FORA
+		and pedras.size() - na_base.call(pedras) == mapa.QTD_PEDRAS_FORA,
+		"%d arvores, %d pedras" % [arvores.size() - na_base.call(arvores), pedras.size() - na_base.call(pedras)])
 
 	var casas_obj := {}
 	var repetidos := []
@@ -280,7 +340,7 @@ func _zoom_inteiro() -> bool:
 func _testes_camera() -> void:
 	var tela := _tela()
 	var centro := tela / 2.0
-	var meio_mapa: Vector2 = mapa.centro_da_casa(Vector2i(12, 12))
+	var meio_mapa: Vector2 = mapa.centro_da_casa(Vector2i(mapa.CENTRO_BASE, mapa.CENTRO_BASE))
 
 	# limites
 	var fora := []

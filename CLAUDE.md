@@ -30,6 +30,7 @@ Godot (use o executável `_console` pelo terminal):
 - **Ficha é só leitura:** nada altera um `.tres` de `construcoes/fichas/` ou `tropas/fichas/` em tempo de execução. Estado que muda fica no nó ou no `Jogo`; copie (`duplicate()`) antes de alterar um Dictionary vindo de ficha.
 - Número que o GDD não define: valor provisório + nome do campo em `provisorios` da ficha. Não invente sem marcar.
 - Arte que ainda não existe: `textura` vazia, sem imagem provisória.
+- Tamanho e posições do mapa só pelas constantes e funções de `base/mapa_base.gd` (`TAMANHO_MUNDO`, `dentro_da_base()`…), nunca número solto.
 
 ## Documentos
 

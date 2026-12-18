@@ -11,6 +11,9 @@ extends Resource
 @export var custo: Dictionary = {}         ## recurso -> quantidade. Ex.: {"ouro": 50}
 @export var tempo_obra := 0                ## segundos de obra
 @export var tamanho := Vector2i.ONE        ## casas ocupadas: 1x1 ou 2x2
+@export var construivel := true            ## false = nao aparece na loja (ex.: castelo, torre de comando)
+@export var movivel := true                ## false = nao pode ser movida
+@export var maximo_por_base := 0           ## 0 = sem limite
 
 @export_group("Combate")
 @export var vida := 0

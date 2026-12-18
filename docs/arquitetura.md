@@ -10,9 +10,9 @@ Atualizado em 17/12/2026 (Etapa 1: base navegável).
 Jogo (autoload)  ──recursos_mudaram──►  HUD (ui/hud)
                                          ▲ instanciado dentro de
 Base (base/base.tscn)
-├── Chao        TileMapLayer iso 24x24 (base/chao.tres)
+├── Chao        TileMapLayer iso 64x64 (base/chao.tres), base 24x24 no meio
 ├── Selecao     losango da casa tocada (atrás dos objetos)
-├── Objetos     Node2D com y_sort: castelo, árvores, pedras
+├── Objetos     Node2D com y_sort: castelo, torre de comando, árvores, pedras
 ├── SelecaoFrente  mesmo losango, por cima, 50% transparente
 ├── Balao       nome do objeto tocado (temporário)
 ├── Camera      base/camera_base.gd ──toque_no_mundo──► mapa_base.gd
@@ -37,9 +37,10 @@ Base (base/base.tscn)
 | --- | --- | --- | --- |
 | **Tela** | `Vector2` | posição do dedo | eventos de toque e mouse |
 | **Mundo** | `Vector2` | posição de um Sprite2D | nós, câmera |
-| **Casa** (tile) | `Vector2i` | `(11, 12)` | grade de ocupação, TileMapLayer |
+| **Casa** (tile) | `Vector2i` | `(31, 32)` | grade de ocupação, TileMapLayer |
 
-- Tile: **32 x 16 px** (losango 2:1), TileSet `Diamond Down`. Mapa de 24 x 24 casas.
+- Tile: **32 x 16 px** (losango 2:1), TileSet `Diamond Down`. Terreno de 64 x 64 casas (ver "Mundo e base").
+- No `Diamond Down`, `x + 1` anda meia casa para a **direita e para baixo** na tela e `y + 1` anda para a **esquerda e para baixo**; `(x + 1, y + 1)` fica logo abaixo.
 - **Tela → mundo:** só pela câmera, `camera.tela_para_mundo(pos_tela)` (considera zoom, posição e a escala do stretch).
 - **Mundo → casa:** `mapa.casa_da_posicao(pos_mundo)`.
 - **Casa → mundo:** `mapa.centro_da_casa(casa)` devolve o **centro do losango**.
@@ -54,6 +55,22 @@ Quem fica na frente é decidido pelo `y_sort` do nó `Objetos`: **quem tem o `y`
 - Assim, `position` = centro da casa onde o objeto pisa.
 - Construção 2x2 (castelo): a posição é o meio das 4 casas, e a grade de ocupação marca as 4.
 - Em empate de `y`, vale a ordem na árvore de nós.
+
+## Mundo e base
+
+| Constante (`base/mapa_base.gd`) | Valor | O que é |
+| --- | --- | --- |
+| `TAMANHO_MUNDO` | 64 | casas de lado do terreno todo |
+| `INICIO_BASE` | 20 | primeira casa (x e y) da base |
+| `TAMANHO_BASE` | 24 | casas de lado da base (casas 20 a 43) |
+| `CENTRO_BASE` | 32 | o castelo ocupa 31..32 x 31..32 |
+| `CASA_TORRE_COMANDO` | (33, 32) | torre de comando, colada na face de baixo à direita do castelo |
+
+- **Nunca use número solto** para tamanho ou posição do mapa: use as constantes e as funções `dentro_do_mapa()` (terreno), `dentro_da_base()` (onde se constrói), `na_divisa()` e `no_caminho()`.
+- **Chão:** piso de pedra 6x6 em volta do castelo; caminhos de terra em cruz cruzando o terreno todo pelo meio (x ou y = 31, 32); **divisa** = anel de terra logo fora da base (casas 19 e 44), para não ocupar espaço de construção; lagoa dentro da base; rochas na borda do terreno.
+- **Objetos:** 15 árvores e 6 pedras na base (mais perto das bordas dela) e 140 árvores e 45 pedras fora, todos com a semente fixa 2026. Ordem: castelo → torre de comando → objetos da base → objetos de fora.
+- **Torre de comando:** ficha `construcoes/fichas/torre_comando.tres` (arte da torre de arqueiros, sem custo, `construivel = false`, `movivel = false`, `maximo_por_base = 1`).
+- A câmera pode ver o terreno todo (limites = terreno + 2 casas de margem).
 
 ## Grade de ocupação
 

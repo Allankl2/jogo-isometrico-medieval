@@ -1,9 +1,12 @@
 extends Node2D
-## Base navegavel: gera o chao 24x24 no TileMapLayer, coloca castelo, arvores e
-## pedras, guarda a grade de ocupacao e responde ao toque com o destaque da casa.
+## Base navegavel: gera o terreno 64x64 no TileMapLayer com a base 24x24 no meio,
+## coloca castelo, torre de comando, arvores e pedras, guarda a grade de ocupacao e
+## responde ao toque com o destaque da casa.
 
-const LARGURA := 24
-const ALTURA := 24
+const TAMANHO_MUNDO := 64   ## casas de lado do terreno todo
+const INICIO_BASE := 20     ## primeira casa (x e y) da base
+const TAMANHO_BASE := 24    ## casas de lado da base
+const CENTRO_BASE := INICIO_BASE + TAMANHO_BASE / 2  ## 32: o castelo ocupa 31..32
 # ids das fontes no TileSet (base/chao.tres)
 const GRAMA := 0
 const TERRA := 1
@@ -11,8 +14,13 @@ const AGUA := 2
 const ROCHA := 3
 const PISO := 4
 
-const QTD_ARVORES := 15
+const QTD_ARVORES := 15          ## dentro da base
 const QTD_PEDRAS := 6
+const QTD_ARVORES_FORA := 140    ## fora da base
+const QTD_PEDRAS_FORA := 45
+const FICHA_TORRE_COMANDO := preload("res://construcoes/fichas/torre_comando.tres")
+## Casa da torre de comando: colada na face de baixo a direita do castelo.
+const CASA_TORRE_COMANDO := Vector2i(CENTRO_BASE + 1, CENTRO_BASE)
 const TEX_ARVORE := preload("res://assets/natureza/arvore/arvore.png")
 const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png")
 
@@ -35,8 +43,11 @@ func _ready() -> void:
 	_rng.seed = 2026  # mesma base toda vez
 	_gerar_chao()
 	_colocar_castelo()
-	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES)
-	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS)
+	_colocar_torre_comando()
+	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES, true)
+	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS, true)
+	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES_FORA, false)
+	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS_FORA, false)
 
 	selecao.hide()
 	selecao_frente.hide()
@@ -59,8 +70,29 @@ func centro_da_casa(casa: Vector2i) -> Vector2:
 	return chao.to_global(chao.map_to_local(casa))
 
 
+## true se a casa esta no terreno todo (64x64).
 func dentro_do_mapa(casa: Vector2i) -> bool:
-	return casa.x >= 0 and casa.y >= 0 and casa.x < LARGURA and casa.y < ALTURA
+	return casa.x >= 0 and casa.y >= 0 and casa.x < TAMANHO_MUNDO and casa.y < TAMANHO_MUNDO
+
+
+## true se a casa esta na base do jogador (24x24 no meio do terreno), onde se constroi.
+func dentro_da_base(casa: Vector2i) -> bool:
+	return casa.x >= INICIO_BASE and casa.y >= INICIO_BASE \
+		and casa.x < INICIO_BASE + TAMANHO_BASE and casa.y < INICIO_BASE + TAMANHO_BASE
+
+
+## true se a casa e da divisa: o anel de terra logo fora da base.
+func na_divisa(casa: Vector2i) -> bool:
+	var a := INICIO_BASE - 1
+	var b := INICIO_BASE + TAMANHO_BASE
+	return casa.x >= a and casa.x <= b and casa.y >= a and casa.y <= b \
+		and (casa.x == a or casa.x == b or casa.y == a or casa.y == b)
+
+
+## true se a casa e dos caminhos de terra em cruz que passam pelo meio da base.
+func no_caminho(casa: Vector2i) -> bool:
+	return casa.x == CENTRO_BASE - 1 or casa.x == CENTRO_BASE \
+		or casa.y == CENTRO_BASE - 1 or casa.y == CENTRO_BASE
 
 
 ## Objeto (arvore, pedra, castelo) cujo desenho cobre esse ponto do mundo: retangulo do
@@ -104,27 +136,30 @@ func esta_livre(casa: Vector2i) -> bool:
 # ---------------------------------------------------------------- geracao
 
 func _gerar_chao() -> void:
-	var c := LARGURA / 2  # castelo nas casas 11..12 x 11..12
-	for y in ALTURA:
-		for x in LARGURA:
+	var c := CENTRO_BASE
+	for y in TAMANHO_MUNDO:
+		for x in TAMANHO_MUNDO:
+			var casa := Vector2i(x, y)
+			var bx := x - INICIO_BASE  # coordenadas dentro da base
+			var by := y - INICIO_BASE
 			var tipo := GRAMA
 			# praca de piso de pedra em volta do castelo
 			if x >= c - 3 and x <= c + 2 and y >= c - 3 and y <= c + 2:
 				tipo = PISO
-			# caminho de terra em cruz chegando ao centro
-			elif x == c - 1 or x == c or y == c - 1 or y == c:
+			# caminhos em cruz e o anel da divisa
+			elif no_caminho(casa) or na_divisa(casa):
 				tipo = TERRA
-			# lagoa no canto de baixo/esquerda
-			elif pow(x - 5.0, 2) / 9.0 + pow(y - 18.5, 2) / 6.0 <= 1.0:
+			# lagoa no canto de baixo/esquerda da base
+			elif dentro_da_base(casa) and pow(bx - 5.0, 2) / 9.0 + pow(by - 18.5, 2) / 6.0 <= 1.0:
 				tipo = AGUA
-			# algumas rochas na borda
-			elif (x == 0 or y == 0 or x == LARGURA - 1 or y == ALTURA - 1) and _rng.randf() < 0.22:
+			# algumas rochas na borda do terreno
+			elif (x == 0 or y == 0 or x == TAMANHO_MUNDO - 1 or y == TAMANHO_MUNDO - 1) and _rng.randf() < 0.22:
 				tipo = ROCHA
-			chao.set_cell(Vector2i(x, y), tipo, Vector2i.ZERO)
+			chao.set_cell(casa, tipo, Vector2i.ZERO)
 
 
 func _colocar_castelo() -> void:
-	var c := Vector2i(LARGURA / 2 - 1, ALTURA / 2 - 1)
+	var c := Vector2i(CENTRO_BASE - 1, CENTRO_BASE - 1)
 	castelo.position = (centro_da_casa(c) + centro_da_casa(c + Vector2i.ONE)) / 2.0
 	castelo.set_meta("nome", "Castelo")
 	castelo.set_meta("casa", c + Vector2i.ONE)  # casa da frente
@@ -133,23 +168,46 @@ func _colocar_castelo() -> void:
 			ocupacao[c + Vector2i(dx, dy)] = castelo
 
 
-## Espalha objetos em grama livre, mais concentrados nas bordas.
-func _espalhar(tex: Texture2D, offset: Vector2, nome: String, qtd: int) -> void:
-	var meio := Vector2(LARGURA - 1, ALTURA - 1) / 2.0
+func _colocar_torre_comando() -> void:
+	var f: DadosConstrucao = FICHA_TORRE_COMANDO
+	var s := Sprite2D.new()
+	s.name = "TorreComando"
+	s.texture = f.textura
+	s.centered = false
+	s.offset = -f.ponto_apoio
+	s.position = centro_da_casa(CASA_TORRE_COMANDO)
+	s.set_meta("nome", f.nome)
+	s.set_meta("casa", CASA_TORRE_COMANDO)
+	objetos.add_child(s)
+	ocupacao[CASA_TORRE_COMANDO] = s
+
+
+## Espalha objetos em grama livre. Na base: mais concentrados nas bordas dela.
+## Fora da base: espalhados por igual no terreno.
+func _espalhar(tex: Texture2D, offset: Vector2, nome: String, qtd: int, na_base: bool) -> void:
+	var meio := Vector2(TAMANHO_BASE - 1, TAMANHO_BASE - 1) / 2.0
 	var colocados := 0
 	var tentativas := 0
-	while colocados < qtd and tentativas < 5000:
+	while colocados < qtd and tentativas < 20000:
 		tentativas += 1
-		var casa := Vector2i(_rng.randi_range(0, LARGURA - 1), _rng.randi_range(0, ALTURA - 1))
+		var casa: Vector2i
+		if na_base:
+			casa = Vector2i(INICIO_BASE + _rng.randi_range(0, TAMANHO_BASE - 1),
+				INICIO_BASE + _rng.randi_range(0, TAMANHO_BASE - 1))
+		else:
+			casa = Vector2i(_rng.randi_range(0, TAMANHO_MUNDO - 1), _rng.randi_range(0, TAMANHO_MUNDO - 1))
+			if dentro_da_base(casa):
+				continue
 		if not esta_livre(casa) or chao.get_cell_source_id(casa) != GRAMA \
 				or _tem_vizinho(casa):
 			continue
-		# distancia ao centro (0 no meio, ~1 na borda): quanto mais longe, mais chance
-		var d := maxf(absf(casa.x - meio.x), absf(casa.y - meio.y)) / meio.x
-		if d < 0.35 or _rng.randf() > d * d:
-			continue
+		if na_base:
+			# distancia ao centro da base (0 no meio, ~1 na borda): mais longe, mais chance
+			var d := maxf(absf(casa.x - INICIO_BASE - meio.x), absf(casa.y - INICIO_BASE - meio.y)) / meio.x
+			if d < 0.35 or _rng.randf() > d * d:
+				continue
 		var s := Sprite2D.new()
-		s.name = "%s%d" % [nome.replace("Á", "A"), colocados + 1]
+		s.name = "%s%s%d" % [nome.replace("Á", "A"), "" if na_base else "Fora", colocados + 1]
 		s.texture = tex
 		s.offset = offset
 		s.position = centro_da_casa(casa)
