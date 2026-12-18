@@ -6,6 +6,21 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- (nada ainda)
+
+## 0.3.0 — 18/12/2026 — Rua e combate
+
+- Arte: golpes do herói (horizontal e vertical), rastros dos golpes e tiles/natureza da rua.
+- Lote R1 (rua e combate): o terreno de fora sai; a base 24x24 ganha divisa e um fosso de água de 2 casas em volta, com uma ponte de madeira (desenhada em código) perto da torre; atravessar a ponte leva para a rua (cena nova, 48x48, só chão por enquanto) e volta; autoload `Telas` troca de cena com "Carregando…" e grava antes; partida salva na rua abre na rua; `Jogo` guarda cena atual, saque e vida e posição do herói em cada cena; save versão 2 (converte o da versão 1); fosso e rocha não aceitam construção; joystick com contorno escuro; testes com vigia de 180 s (262 testes).
+- Lote R2 (rua e combate): rua 48x48 com nível de corrupção por casa (distância da ponte + ruído suave: terra seca → transição → roxo), tiles, caminho, lagoas, 70 árvores e 25 pedras com a arte de cada nível; HUD da rua com selo do saque e vida do herói; seta "Ponte para a base" na borda quando a ponte sai da tela (282 testes).
+- Lote R3 (rua e combate): bolinha de ataque (toque = estocada, arrastar de lado = horizontal, para cima/baixo = vertical); 3 golpes com dano no quadro da animação, área, máximo de alvos e recarga; a luz da espada (rastro) protege: quem entra nela leva o golpe e é empurrado; número de dano, pausa de impacto e tremida no vertical; vida do herói com piscar vermelho e 0,5 s sem levar dano; teste do joystick que falhava às vezes corrigido (323 testes).
+- Lote R4 (rua e combate): goblins com estados (parado/vagando, perseguir a 5 casas, atacar a 1 casa com dano no quadro 2, voltar a 9 casas, morrer), no máximo 2 atacando juntos, piscar branco e empurrão com colisão; ficha do goblin com vida 30 e velocidade 36; bando de 3 a 5 na corrupção, renascendo em 120 s, máximo 5; moedas (5 de ouro cada) para o saque com "+N ouro", somem em 60 s; desmaio do herói (tela escura, perde o saque, volta para a base com vida cheia); colisão do herói e do goblin no mesmo lugar (`mapa_iso.cabe/deslizar`); teste que não compila agora aparece como FALHOU (377 testes).
+- Ponte com 2 casas de largura (2x2) na base e na rua; na rua o começo do caminho também tem 2 casas.
+- Arte: goblin novo (17 PNG de `assets/tropas_mini/goblin`, mesmos tamanhos).
+- APK de teste 0.3.0 (código 2).
+
+## 0.2.0 — 17/12/2026 — Etapa 2A: herói, torre e salvamento (sem APK publicado)
+
 - Pastas reorganizadas por funcionalidade (`base/`, `tropas/`, `ui/`, `testes/cenas/`).
 - Documentação: README, CLAUDE.md, arquitetura, este histórico; `assets/LISTA.md` como fonte única da arte.
 - Lote 1 (fundação da Etapa 2): fichas de dados `DadosConstrucao` e `DadosTropa`; fichas de 5 construções e 6 tropas com os números do GDD e campos provisórios marcados; teste de que as fichas são só leitura (81 testes).
@@ -16,12 +31,6 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 - Lote D1 (Etapa 2A): herói andando em 8 direções (joystick flutuante na metade esquerda e WASD/setas), 2.5 casas/s medidas no chão, colisão por casa com escorregar (objetos, água, rocha, borda do mundo), animação nas 4 diagonais; câmera própria do herói (2x, suave); modos de câmera "chão" e "torre" trocados por sinal; toque rápido no joystick vira toque no mundo; posição do herói no `Jogo` sem gravar na hora (207 testes).
 - Lote D2 (Etapa 2A): botão "Subir na torre" a até 1,5 casa da torre; modo torre esconde o herói e desliga o joystick, câmera da torre começa no centro da base em 1x (pinça de 1x a 2x); botões Descer e Construir ("Em breve"); troca de modo grava na hora; HUD novo (retrato e vida do herói, selo "Torre de comando", aviso de ataque embaixo dos recursos); contador de desempenho (F3 ou 3 dedos, só na versão de teste); roteiro do celular da Etapa 2A (239 testes).
 - Câmera do herói mais perto: zoom 3x (era 2x).
-- Arte: golpes do herói (horizontal e vertical), rastros dos golpes e tiles/natureza da rua.
-- Lote R1 (rua e combate): o terreno de fora sai; a base 24x24 ganha divisa e um fosso de água de 2 casas em volta, com uma ponte de madeira (desenhada em código) perto da torre; atravessar a ponte leva para a rua (cena nova, 48x48, só chão por enquanto) e volta; autoload `Telas` troca de cena com "Carregando…" e grava antes; partida salva na rua abre na rua; `Jogo` guarda cena atual, saque e vida e posição do herói em cada cena; save versão 2 (converte o da versão 1); fosso e rocha não aceitam construção; joystick com contorno escuro; testes com vigia de 180 s (262 testes).
-- Lote R2 (rua e combate): rua 48x48 com nível de corrupção por casa (distância da ponte + ruído suave: terra seca → transição → roxo), tiles, caminho, lagoas, 70 árvores e 25 pedras com a arte de cada nível; HUD da rua com selo do saque e vida do herói; seta "Ponte para a base" na borda quando a ponte sai da tela (282 testes).
-- Lote R3 (rua e combate): bolinha de ataque (toque = estocada, arrastar de lado = horizontal, para cima/baixo = vertical); 3 golpes com dano no quadro da animação, área, máximo de alvos e recarga; a luz da espada (rastro) protege: quem entra nela leva o golpe e é empurrado; número de dano, pausa de impacto e tremida no vertical; vida do herói com piscar vermelho e 0,5 s sem levar dano; teste do joystick que falhava às vezes corrigido (323 testes).
-- Lote R4 (rua e combate): goblins com estados (parado/vagando, perseguir a 5 casas, atacar a 1 casa com dano no quadro 2, voltar a 9 casas, morrer), no máximo 2 atacando juntos, piscar branco e empurrão com colisão; ficha do goblin com vida 30 e velocidade 36; bando de 3 a 5 na corrupção, renascendo em 120 s, máximo 5; moedas (5 de ouro cada) para o saque com "+N ouro", somem em 60 s; desmaio do herói (tela escura, perde o saque, volta para a base com vida cheia); colisão do herói e do goblin no mesmo lugar (`mapa_iso.cabe/deslizar`); teste que não compila agora aparece como FALHOU (377 testes).
-- Ponte com 2 casas de largura (2x2) na base e na rua; na rua o começo do caminho também tem 2 casas.
 
 ## 0.1.0 — 17/12/2026 — Etapa 1: base navegável
 
