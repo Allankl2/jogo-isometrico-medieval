@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 Jogo="*res://autoload/jogo.gd"
 Save="*res://autoload/save.gd"
+Telas="*res://autoload/telas.gd"
 
 [display]
 

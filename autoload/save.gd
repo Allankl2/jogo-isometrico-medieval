@@ -3,13 +3,15 @@ extends Node
 ## So cuida do ARQUIVO: quem sabe o que e o estado e o Jogo.
 ##
 ## Quando grava (nunca a cada mudanca):
-## - na hora, quando alguem chama salvar_agora() (subir/descer da torre; no futuro,
-##   construir e voltar da batalha);
+## - na hora, quando alguem chama salvar_agora() (subir/descer da torre, atravessar a
+##   ponte; no futuro, construir e voltar da batalha);
 ## - quando o app vai para segundo plano, fecha ou recebe o "Voltar" do Android;
 ## - fora disso, no maximo 1 vez a cada INTERVALO_MINIMO segundos e so se algo mudou.
 ##   A posicao do heroi muda o tempo todo e entra so por aqui.
 
-const VERSAO := 1                 ## formato do arquivo; suba ao mudar campos e trate a migracao
+## Formato do arquivo; suba ao mudar campos e converta o antigo em _converter().
+## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
+const VERSAO := 2
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -105,6 +107,7 @@ func _a_cada_segundo() -> void:
 func _validar(d):
 	if not (d is Dictionary) or not _numero(d.get("versao")) or int(d.versao) > VERSAO:
 		return null
+	d = _converter(d)
 	var rec = d.get("recursos")
 	if not (rec is Dictionary):
 		return null
@@ -127,19 +130,48 @@ func _validar(d):
 			"casa": [int(c.casa[0]), int(c.casa[1])], "fim_obra": int(c.fim_obra),
 			"ultima_coleta": int(c.ultima_coleta)})
 	var h = d.get("heroi")
-	if not (h is Dictionary) or not _casa(h.get("casa")) or not (h.get("direcao") is String):
+	if not (h is Dictionary) or not _numero(h.get("vida")) or not (h.get("posicoes") is Dictionary):
 		return null
-	if not (d.get("modo_camera") in ["chao", "torre"]):
+	var posicoes := {}
+	for cena in h.posicoes:
+		var p = h.posicoes[cena]
+		if not (cena in Jogo.CENAS) or not (p is Dictionary) or not _casa(p.get("casa")) \
+				or not (p.get("direcao") is String):
+			return null
+		posicoes[cena] = {"casa": [int(p.casa[0]), int(p.casa[1])], "direcao": p.direcao}
+	if not (d.get("modo_camera") in ["chao", "torre"]) or not (d.get("cena_atual") in Jogo.CENAS):
 		return null
-	for campo in ["batalhas_desde_ataque", "proximo_id", "hora_maxima"]:
+	for campo in ["batalhas_desde_ataque", "proximo_id", "hora_maxima", "saque_saida"]:
 		if not _numero(d.get(campo)):
 			return null
 	return {
 		"recursos": recursos, "construcoes": construcoes,
-		"heroi": {"casa": [int(h.casa[0]), int(h.casa[1])], "direcao": h.direcao},
+		"heroi": {"vida": clampi(int(h.vida), 1, Jogo.VIDA_MAXIMA_HEROI), "posicoes": posicoes},
+		"cena_atual": d.cena_atual, "saque_saida": maxi(0, int(d.saque_saida)),
 		"modo_camera": d.modo_camera, "batalhas_desde_ataque": int(d.batalhas_desde_ataque),
 		"proximo_id": int(d.proximo_id), "hora_maxima": int(d.hora_maxima),
 	}
+
+
+## Converte um save de versao antiga para a atual (passo a passo, versao por versao).
+func _converter(d: Dictionary) -> Dictionary:
+	d = d.duplicate(true)
+	if int(d.versao) == 1:
+		# v1 -> v2: heroi {casa, direcao} vira a posicao na base. O terreno de fora da base
+		# deixou de existir: se o heroi estava la, nasce no lugar inicial.
+		var h = d.get("heroi")
+		var posicoes := {}
+		if h is Dictionary and _casa(h.get("casa")) and h.get("direcao") is String:
+			var M = Jogo.Mapa
+			var x := int(h.casa[0])
+			var y := int(h.casa[1])
+			if x >= M.PRIMEIRA_CASA and x <= M.ULTIMA_CASA and y >= M.PRIMEIRA_CASA and y <= M.ULTIMA_CASA:
+				posicoes["base"] = {"casa": [x, y], "direcao": h.direcao}
+		d["heroi"] = {"vida": Jogo.VIDA_MAXIMA_HEROI, "posicoes": posicoes}
+		d["cena_atual"] = "base"
+		d["saque_saida"] = 0
+		d["versao"] = 2
+	return d
 
 
 func _numero(v) -> bool:

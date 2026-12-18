@@ -14,6 +14,7 @@ const GRUPO_HUD := "hud_bloqueia"
 const COR_BASE := Color(0.0, 0.0, 0.0, 0.25)
 const COR_BORDA := Color(1.0, 1.0, 1.0, 0.35)
 const COR_BOLINHA := Color(1.0, 1.0, 1.0, 0.6)
+const COR_CONTORNO := Color(0.118, 0.078, 0.059, 0.8)  ## contorno escuro da bolinha
 
 var ativo := true            ## false no modo "torre"
 var vetor := Vector2.ZERO    ## direcao na tela, tamanho 0 a 1
@@ -100,3 +101,4 @@ func _draw() -> void:
 	draw_circle(_centro, RAIO_BASE, COR_BASE)
 	draw_circle(_centro, RAIO_BASE, COR_BORDA, false, 2.0)
 	draw_circle(_ponta, RAIO_BOLINHA, COR_BOLINHA)
+	draw_circle(_ponta, RAIO_BOLINHA, COR_CONTORNO, false, 2.0)

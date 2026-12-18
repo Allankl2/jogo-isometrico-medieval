@@ -71,8 +71,8 @@ func _colocar(p: Vector2) -> void:
 
 ## Casa com todas as casas num quadrado de "raio" livres para andar.
 func _area_livre(raio: int) -> Vector2i:
-	for y in range(raio, mapa.TAMANHO_MUNDO - raio):
-		for x in range(raio, mapa.TAMANHO_MUNDO - raio):
+	for y in range(mapa.INICIO_BASE + raio, mapa.INICIO_BASE + mapa.TAMANHO_BASE - raio):
+		for x in range(mapa.INICIO_BASE + raio, mapa.INICIO_BASE + mapa.TAMANHO_BASE - raio):
 			var ok := true
 			for dy in range(-raio, raio + 1):
 				for dx in range(-raio, raio + 1):
@@ -112,8 +112,9 @@ func _cena() -> void:
 		if mapa.casa_da_posicao(heroi.mundo_de(p)) != heroi.casa_de(p):
 			erros.append("%s -> mapa %s, heroi %s" % [p, mapa.casa_da_posicao(heroi.mundo_de(p)), heroi.casa_de(p)])
 	r.checar("conta de casas do heroi bate com a do mapa", erros.is_empty(), str(erros))
-	r.checar("pode_andar: casa de rocha bloqueia o heroi",
-		_casa_do_tipo(ROCHA).x < 0 or not mapa.pode_andar(_casa_do_tipo(ROCHA)))
+	r.checar("pode_andar: fosso bloqueia o heroi, a ponte deixa passar",
+		not mapa.pode_andar(Vector2i(mapa.ULTIMA_CASA, mapa.LINHA_PONTE + 1))
+		and mapa.pode_andar(mapa.CASA_SAIDA_PONTE))
 
 
 func _casa_do_tipo(tipo: int) -> Vector2i:
@@ -170,8 +171,8 @@ func _colisao() -> void:
 		and heroi.pos_mapa.y > inicio.y + 0.3 and heroi.pos_mapa.x >= mapa.CENTRO_BASE + 0.75 - 0.001,
 		"pos %s" % heroi.pos_mapa)
 
-	# agua e rocha: acha uma casa livre ao lado e empurra para dentro
-	for tipo in [[AGUA, "agua"], [ROCHA, "rocha"]]:
+	# agua: acha uma casa livre ao lado e empurra para dentro
+	for tipo in [[AGUA, "agua"]]:
 		var achou := false
 		for c in mapa.chao.get_used_cells():
 			if mapa.chao.get_cell_source_id(c) != tipo[0]:
@@ -189,18 +190,20 @@ func _colisao() -> void:
 				break
 		r.checar("achei %s com casa livre ao lado (teste valido)" % tipo[1], achou)
 
-	# borda do mundo
-	var borda := Vector2i(-1, -1)
-	for y in range(5, mapa.TAMANHO_MUNDO - 5):
-		if heroi.pode_ficar(Vector2(0, y)) and heroi.pode_ficar(Vector2(1, y)):
-			borda = Vector2i(1, y)
-			break
-	r.checar("achei casa livre na borda do mundo (teste valido)", borda.x >= 0)
-	if borda.x >= 0:
-		_colocar(Vector2(borda))
-		ok = _andar(_tela_de(Vector2(-1, 0)), 3.0)
-		r.checar("o heroi nao sai do mundo 64x64", ok and mapa.dentro_do_mapa(heroi.casa_de(heroi.pos_mapa))
-			and heroi.pos_mapa.x >= -0.5, "pos %s" % heroi.pos_mapa)
+	# ponte: entra pela divisa, mas nao cai no fosso pelos lados
+	# (a troca de cena fica desligada aqui; e testada de verdade em PONTE E RUA)
+	mapa._saindo = true
+	var ponte: Vector2i = mapa.CASAS_PONTE[0]
+	_colocar(Vector2(mapa.CASA_CHEGADA_PONTE))
+	ok = _andar(_tela_de(Vector2(1, 0)), 0.5)
+	r.checar("da divisa o heroi entra na ponte", ok and heroi.casa_de(heroi.pos_mapa) == ponte,
+		"pos %s" % heroi.pos_mapa)
+	for lado in [Vector2(0, 1), Vector2(0, -1)]:
+		_colocar(Vector2(ponte))
+		ok = _andar(_tela_de(lado), 1.0)
+		r.checar("na ponte, andando para o lado %s nao cai na agua" % lado, ok
+			and heroi.casa_de(heroi.pos_mapa) == ponte, "pos %s" % heroi.pos_mapa)
+	mapa._saindo = false
 
 
 func _animacao(livre: Vector2i) -> void:
@@ -223,13 +226,14 @@ func _estado(livre: Vector2i) -> void:
 	var gravacoes: int = save.gravacoes
 	_andar(_tela_de(Vector2(1, 0)), 1.0, 0.1)
 	var casa: Vector2i = heroi.casa_de(heroi.pos_mapa)
-	r.checar("Jogo.heroi.casa acompanha o heroi", Vector2i(jogo.heroi.casa[0], jogo.heroi.casa[1]) == casa
-		and casa != livre, "Jogo %s, heroi %s" % [jogo.heroi.casa, casa])
+	var pos: Dictionary = jogo.posicao_heroi("base")
+	r.checar("Jogo guarda a casa do heroi na base", Vector2i(pos.casa[0], pos.casa[1]) == casa
+		and casa != livre, "Jogo %s, heroi %s" % [pos, casa])
 	r.checar("andar marca mudanca mas nao grava na hora", save.tem_mudanca() and save.gravacoes == gravacoes,
 		"pendente %s, gravacoes %d -> %d" % [save.tem_mudanca(), gravacoes, save.gravacoes])
 	heroi.passo(_tela_de(Vector2(0, 1)), 0.01)
 	heroi.passo(Vector2.ZERO, 0.01)
-	r.checar("ao parar guarda a direcao", jogo.heroi.direcao == "sudoeste", str(jogo.heroi.direcao))
+	r.checar("ao parar guarda a direcao", jogo.posicao_heroi("base").direcao == "sudoeste", str(jogo.heroi))
 	save.salvar()
 	var antes: int = save.gravacoes
 	for i in 20:

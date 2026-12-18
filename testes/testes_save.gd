@@ -8,6 +8,7 @@ func rodar(r, jogo: Node, save: Node) -> void:
 	_ida_e_volta(r, jogo, save)
 	_arquivo_ruim(r, jogo, save)
 	_gravacao_agrupada(r, jogo, save)
+	_conversao_v1(r, jogo, save)
 	jogo.relogio_teste = -1
 	jogo.aplicar_estado(guardado)
 
@@ -17,7 +18,10 @@ func _ida_e_volta(r, jogo: Node, save: Node) -> void:
 	jogo.novo_jogo()
 	jogo.recursos = {"ouro": 123, "madeira": 45, "pedra": 6, "comida": 789}
 	jogo.adicionar_construcao("serraria", Vector2i(24, 24))
-	jogo.heroi = {"casa": [40, 21], "direcao": "noroeste"}
+	jogo.heroi = {"vida": 80, "posicoes": {"base": {"casa": [40, 21], "direcao": "noroeste"},
+		"rua": {"casa": [10, 12], "direcao": "sudoeste"}}}
+	jogo.cena_atual = "rua"
+	jogo.saque_saida = 7
 	jogo.modo_camera = "torre"
 	jogo.batalhas_desde_ataque = 1
 	var antes: Dictionary = jogo.exportar_estado()
@@ -46,10 +50,14 @@ func _arquivo_ruim(r, jogo: Node, save: Node) -> void:
 		"texto que nao e JSON": "{lixo",
 		"JSON vazio": "",
 		"versao do futuro": '{"versao": 999}',
-		"construcoes nao e lista": JSON.stringify(_estado_valido(jogo, {"construcoes": "x"})),
-		"tipo de construcao que nao existe": JSON.stringify(_estado_valido(jogo, {"construcoes": [
+		"construcoes nao e lista": JSON.stringify(_estado_valido(jogo, save, {"construcoes": "x"})),
+		"tipo de construcao que nao existe": JSON.stringify(_estado_valido(jogo, save, {"construcoes": [
 			{"id_unico": 1, "tipo": "nave_espacial", "casa": [1, 1], "fim_obra": 0, "ultima_coleta": 0}]})),
-		"recurso faltando": JSON.stringify(_estado_valido(jogo, {"recursos": {"ouro": 1}})),
+		"recurso faltando": JSON.stringify(_estado_valido(jogo, save, {"recursos": {"ouro": 1}})),
+		"cena que nao existe": JSON.stringify(_estado_valido(jogo, save, {"cena_atual": "lua"})),
+		"heroi sem vida": JSON.stringify(_estado_valido(jogo, save, {"heroi": {"posicoes": {}}})),
+		"posicao numa cena que nao existe": JSON.stringify(_estado_valido(jogo, save, {"heroi": {"vida": 100,
+			"posicoes": {"lua": {"casa": [1, 1], "direcao": "sudeste"}}}})),
 	}
 	var falhas := []
 	for nome in casos:
@@ -85,8 +93,7 @@ func _gravacao_agrupada(r, jogo: Node, save: Node) -> void:
 	save._a_cada_segundo()
 	r.checar("sem mudanca nao grava", save.gravacoes == antes)
 
-	jogo.heroi.casa = [33, 40]
-	jogo.marcar_mudanca()  # o heroi andou
+	jogo.guardar_posicao_heroi("base", Vector2i(33, 40), "sudeste")  # o heroi andou
 	r.checar("heroi andando marca mudanca mas nao grava na hora",
 		save.tem_mudanca() and save.gravacoes == antes)
 	r.checar("salvar_agora grava na hora (subir/descer da torre)",
@@ -100,8 +107,36 @@ func _gravacao_agrupada(r, jogo: Node, save: Node) -> void:
 
 
 ## Estado valido com alguns campos trocados (para montar arquivos invalidos).
-func _estado_valido(jogo: Node, trocar: Dictionary) -> Dictionary:
+func _estado_valido(jogo: Node, save: Node, trocar: Dictionary) -> Dictionary:
 	var d: Dictionary = jogo.exportar_estado()
-	d["versao"] = 1
+	d["versao"] = save.VERSAO
 	d.merge(trocar, true)
 	return d
+
+
+## Save da Etapa 2A (versao 1): converte sem perder nada e sem cair no "corrompido".
+func _conversao_v1(r, jogo: Node, save: Node) -> void:
+	jogo.novo_jogo()
+	var v1: Dictionary = jogo.exportar_estado()
+	v1.erase("cena_atual")
+	v1.erase("saque_saida")
+	v1["versao"] = 1
+	v1["recursos"] = {"ouro": 321, "madeira": 1, "pedra": 2, "comida": 3}
+	for caso in [[[36, 25], true], [[5, 5], false]]:
+		v1["heroi"] = {"casa": caso[0], "direcao": "noroeste"}
+		var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+		f.store_string(JSON.stringify(v1))
+		f.close()
+		var ok: bool = save.carregar()
+		var pos: Dictionary = jogo.posicao_heroi("base")
+		if caso[1]:
+			r.checar("save da versao 1 carrega: recursos mantidos, cena base, sem saque, vida cheia",
+				ok and jogo.recursos.ouro == 321 and jogo.cena_atual == "base" and jogo.saque_saida == 0
+				and jogo.heroi.vida == jogo.VIDA_MAXIMA_HEROI, str(jogo.exportar_estado()))
+			r.checar("versao 1: heroi dentro da base continua no mesmo lugar",
+				pos.get("casa") == [36, 25] and pos.get("direcao") == "noroeste", str(pos))
+		else:
+			r.checar("versao 1: heroi no terreno de fora (que nao existe mais) nasce no lugar inicial",
+				ok and pos.is_empty(), str(pos))
+	r.checar("depois de converter, grava na versao nova", save.salvar()
+		and int(JSON.parse_string(FileAccess.get_file_as_string(save.caminho)).versao) == save.VERSAO)

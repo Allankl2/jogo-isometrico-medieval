@@ -11,13 +11,19 @@ signal modo_camera_mudou(modo: String)  ## "chao" ou "torre"; o mapa troca camer
 
 const RECURSOS_INICIAIS := {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50}
 const PASTA_FICHAS := "res://construcoes/fichas/"
-## Posicoes vem das constantes do mapa (nada de numero solto).
+## Posicoes vem das constantes dos mapas (nada de numero solto).
 const Mapa := preload("res://base/mapa_base.gd")
+const MapaRua := preload("res://rua/mapa_rua.gd")
+const CENAS := ["base", "rua"]
+const VIDA_MAXIMA_HEROI := 100  ## provisorio (o GDD nao define)
 
 var recursos := {}
 ## Lista de {id_unico, tipo, casa: [x, y], fim_obra, ultima_coleta}; tempos em segundos Unix.
 var construcoes: Array = []
+## {vida, posicoes: {cena: {casa: [x, y], direcao}}}: cada cena guarda onde o heroi estava.
 var heroi := {}
+var cena_atual := "base"         ## "base" ou "rua": a partida salva abre nela
+var saque_saida := 0             ## ouro pego na rua desde que saiu da base (ainda nao guardado)
 const MODOS_CAMERA := ["chao", "torre"]
 var modo_camera := "chao"        ## "chao" (segue o heroi) ou "torre" (camera livre)
 var batalhas_desde_ataque := 0   ## a cada 2 batalhas, ataque a base (so o contador por enquanto)
@@ -49,7 +55,10 @@ func novo_jogo() -> void:
 	recursos = RECURSOS_INICIAIS.duplicate()
 	construcoes = []
 	var casa_heroi: Vector2i = Mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)  # ao lado da torre
-	heroi = {"casa": [casa_heroi.x, casa_heroi.y], "direcao": "sudeste"}
+	heroi = {"vida": VIDA_MAXIMA_HEROI,
+		"posicoes": {"base": {"casa": [casa_heroi.x, casa_heroi.y], "direcao": "sudeste"}}}
+	cena_atual = "base"
+	saque_saida = 0
 	modo_camera = "chao"
 	batalhas_desde_ataque = 0
 	proximo_id = 1
@@ -91,6 +100,7 @@ func exportar_estado() -> Dictionary:
 	return {
 		"recursos": recursos.duplicate(), "construcoes": construcoes.duplicate(true),
 		"heroi": heroi.duplicate(true), "modo_camera": modo_camera,
+		"cena_atual": cena_atual, "saque_saida": saque_saida,
 		"batalhas_desde_ataque": batalhas_desde_ataque, "proximo_id": proximo_id,
 		"hora_maxima": hora_maxima,
 	}
@@ -101,6 +111,8 @@ func aplicar_estado(d: Dictionary) -> void:
 	recursos = d.recursos
 	construcoes = d.construcoes
 	heroi = d.heroi
+	cena_atual = d.cena_atual
+	saque_saida = d.saque_saida
 	modo_camera = d.modo_camera
 	modo_camera_mudou.emit(modo_camera)
 	batalhas_desde_ataque = d.batalhas_desde_ataque
@@ -116,6 +128,38 @@ func mudar_modo_camera(modo: String) -> void:
 		return
 	modo_camera = modo
 	modo_camera_mudou.emit(modo)
+	estado_mudou.emit()
+
+
+## Posicao salva do heroi nessa cena ({casa: [x, y], direcao}) ou {} se nao houver.
+func posicao_heroi(cena: String) -> Dictionary:
+	return heroi.posicoes.get(cena, {})
+
+
+## Guarda onde o heroi esta nessa cena. So avisa o Save se mudou (nunca grava na hora).
+func guardar_posicao_heroi(cena: String, casa: Vector2i, direcao: String) -> void:
+	var nova := {"casa": [casa.x, casa.y], "direcao": direcao}
+	if heroi.posicoes.get(cena) == nova:
+		return
+	heroi.posicoes[cena] = nova
+	estado_mudou.emit()
+
+
+## O heroi atravessou a ponte para "cena": ela vira a cena atual e o heroi aparece na
+## ponta da ponte daquele lado, virado para longe dela. Entrando na base, o saque da
+## saida vai para os recursos. Nao grava: quem chama (o Telas) grava logo depois.
+func entrar_pela_ponte(cena: String) -> void:
+	if not cena in CENAS:
+		return
+	var casa: Vector2i = Mapa.CASA_CHEGADA_PONTE if cena == "base" else MapaRua.CASA_CHEGADA_PONTE
+	var direcao: String = Mapa.DIRECAO_CHEGADA_PONTE if cena == "base" else MapaRua.DIRECAO_CHEGADA_PONTE
+	heroi.posicoes[cena] = {"casa": [casa.x, casa.y], "direcao": direcao}
+	cena_atual = cena
+	modo_camera = "chao"
+	if cena == "base" and saque_saida > 0:
+		var qtd := saque_saida
+		saque_saida = 0
+		adicionar("ouro", qtd)
 	estado_mudou.emit()
 
 

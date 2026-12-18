@@ -1,0 +1,184 @@
+extends Node2D
+## Parte comum dos mapas isometricos (base e rua): conversao casa <-> mundo, grade de
+## ocupacao, quem pode andar onde, ponte sobre a agua, objetos (arvore, pedra), o heroi
+## e a saida pela ponte. Cada mapa herda daqui e define so o que e dele (o chao, o que
+## bloqueia, onde o heroi nasce, para onde a ponte leva).
+##
+## Cena esperada: Chao (TileMapLayer), Ponte (mundo/ponte.gd), Objetos (y_sort) e HUD
+## (ui/hud.tscn, com o Joystick).
+
+const CENA_HEROI := preload("res://heroi/heroi.tscn")
+
+@onready var chao: TileMapLayer = $Chao
+@onready var ponte: Node2D = $Ponte
+@onready var objetos: Node2D = $Objetos
+@onready var hud: CanvasLayer = $HUD
+@onready var joystick: Control = $HUD/Joystick
+var heroi: Node2D  ## criado a partir da posicao salva em Jogo.heroi (por cena)
+
+## Grade de ocupacao: Vector2i (casa) -> no que esta nela. O castelo ocupa 4 casas.
+var ocupacao: Dictionary = {}
+## Casas da ponte: andaveis mesmo sendo agua.
+var casas_ponte: Array[Vector2i] = []
+## Pisar nesta casa (o fim da ponte) leva para destino_saida, pelo autoload Telas.
+var casa_saida := Vector2i(-9999, -9999)
+var destino_saida := ""
+
+var _rng := RandomNumberGenerator.new()
+var _saindo := false
+
+
+# ---------------------------------------------------------------- cada mapa define
+
+## Nome da cena ("base" ou "rua"): e a chave da posicao do heroi em Jogo.heroi.posicoes.
+func nome_cena() -> String:
+	return ""
+
+
+## true se a casa faz parte deste mapa.
+func dentro_do_mapa(_casa: Vector2i) -> bool:
+	return false
+
+
+## Chao onde nada se constroi nem se coloca (ex.: agua). source_id do TileSet.
+func _chao_bloqueia_objeto(_fonte: int) -> bool:
+	return false
+
+
+## Chao onde o heroi nao pisa. Por padrao, o mesmo que bloqueia objetos.
+func _chao_bloqueia_passo(fonte: int) -> bool:
+	return _chao_bloqueia_objeto(fonte)
+
+
+## Onde o heroi nasce quando nao ha posicao salva nesta cena, e para onde olha.
+func casa_inicial_heroi() -> Vector2i:
+	return Vector2i.ZERO
+
+
+func direcao_inicial_heroi() -> String:
+	return "sudeste"
+
+
+# ---------------------------------------------------------------- casas
+
+func casa_da_posicao(pos_mundo: Vector2) -> Vector2i:
+	return chao.local_to_map(chao.to_local(pos_mundo))
+
+
+func centro_da_casa(casa: Vector2i) -> Vector2:
+	return chao.to_global(chao.map_to_local(casa))
+
+
+## Livre = dentro do mapa, sem objeto e sem chao que bloqueia (agua, rocha).
+func esta_livre(casa: Vector2i) -> bool:
+	return dentro_do_mapa(casa) and not ocupacao.has(casa) \
+		and not _chao_bloqueia_objeto(chao.get_cell_source_id(casa))
+
+
+## true se o heroi (ou um inimigo) pode pisar: casa livre e chao que deixa passar,
+## ou uma casa da ponte.
+func pode_andar(casa: Vector2i) -> bool:
+	if casa in casas_ponte:
+		return true
+	return esta_livre(casa) and not _chao_bloqueia_passo(chao.get_cell_source_id(casa))
+
+
+## Objeto (arvore, pedra, construcao) cujo desenho cobre esse ponto do mundo: retangulo
+## do Sprite2D e pixel nao transparente, checando de frente para tras (ordem do y_sort).
+func objeto_na_posicao(pos_mundo: Vector2) -> Sprite2D:
+	var lista: Array = objetos.get_children().filter(
+		func(n): return n is Sprite2D and n.visible and n.has_meta("casa"))
+	# o y_sort desenha por y crescente (empate: ordem na arvore); de frente para tras = inverso
+	var ordem := {}
+	for i in lista.size():
+		ordem[lista[i]] = i
+	lista.sort_custom(func(a, b):
+		if not is_equal_approx(a.global_position.y, b.global_position.y):
+			return a.global_position.y > b.global_position.y
+		return ordem[a] > ordem[b])
+	for s: Sprite2D in lista:
+		var local := s.to_local(pos_mundo)
+		if s.get_rect().has_point(local) and s.is_pixel_opaque(local):
+			return s
+	return null
+
+
+## Casa que um toque nesse ponto seleciona: a do objeto desenhado ali, se houver;
+## senao a casa do chao.
+func casa_tocada(pos_mundo: Vector2) -> Vector2i:
+	var chao_casa := casa_da_posicao(pos_mundo)
+	var obj := objeto_na_posicao(pos_mundo)
+	if obj == null:
+		return chao_casa
+	if ocupacao.get(chao_casa) == obj:
+		return chao_casa  # ex.: castelo 2x2, tocou numa das casas dele
+	return obj.get_meta("casa")
+
+
+# ---------------------------------------------------------------- montagem
+
+## Marca as casas da ponte (andaveis) e desenha as tabuas sobre a agua.
+func _montar_ponte(casas: Array[Vector2i], saida: Vector2i, destino: String) -> void:
+	casas_ponte = casas
+	casa_saida = saida
+	destino_saida = destino
+	ponte.desenhar(casas.map(func(c): return centro_da_casa(c)),
+		centro_da_casa(Vector2i(1, 0)) - centro_da_casa(Vector2i.ZERO),
+		centro_da_casa(Vector2i(0, 1)) - centro_da_casa(Vector2i.ZERO))
+
+
+## Poe um objeto fixo (arvore, pedra) na casa e registra na ocupacao.
+func _criar_objeto(tex: Texture2D, offset: Vector2, nome: String, casa: Vector2i, nome_no: String) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.name = nome_no
+	s.texture = tex
+	s.offset = offset
+	s.position = centro_da_casa(casa)
+	s.set_meta("nome", nome)
+	s.set_meta("casa", casa)
+	objetos.add_child(s)
+	ocupacao[casa] = s
+	return s
+
+
+## true se alguma das 8 casas em volta ja tem objeto (deixa 1 casa livre entre eles).
+func _tem_vizinho(casa: Vector2i) -> bool:
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if ocupacao.has(casa + Vector2i(dx, dy)):
+				return true
+	return false
+
+
+## Cria o heroi na posicao salva desta cena (ou na inicial) e liga a camera dele.
+func _criar_heroi() -> void:
+	heroi = CENA_HEROI.instantiate()
+	objetos.add_child(heroi)
+	heroi.configurar(self, joystick)
+	heroi.definir_area(_area_do_mundo())
+
+
+## Retangulo do mundo coberto pelo mapa, com margem de 2 casas (para os limites da camera).
+func _area_do_mundo() -> Rect2:
+	var r := chao.get_used_rect().grow(2)
+	var meio_tile := Vector2(chao.tile_set.tile_size) / 2.0
+	var topo := chao.map_to_local(r.position)
+	var direita := chao.map_to_local(Vector2i(r.end.x - 1, r.position.y))
+	var esquerda := chao.map_to_local(Vector2i(r.position.x, r.end.y - 1))
+	var baixo := chao.map_to_local(r.end - Vector2i.ONE)
+	var a := Rect2(chao.to_global(Vector2(esquerda.x - meio_tile.x, topo.y - meio_tile.y)), Vector2.ZERO)
+	return a.expand(chao.to_global(Vector2(direita.x + meio_tile.x, baixo.y + meio_tile.y)))
+
+
+# ---------------------------------------------------------------- saida pela ponte
+
+func _process(_delta: float) -> void:
+	_verificar_saida()
+
+
+## O heroi pisou no fim da ponte: pede ao Telas a outra cena (uma vez so).
+func _verificar_saida() -> void:
+	if _saindo or destino_saida == "" or heroi == null or not heroi.ativo:
+		return
+	if heroi.casa_de(heroi.pos_mapa) == casa_saida:
+		_saindo = Telas.ir_para(destino_saida)

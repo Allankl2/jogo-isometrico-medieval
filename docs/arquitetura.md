@@ -2,7 +2,7 @@
 
 Como o código está montado e as regras técnicas que valem para o projeto todo. Para o design (o que o jogo é), veja o [GDD](GDD.md).
 
-Atualizado em 17/12/2026 (Etapa 2A, lote C: salvamento).
+Atualizado em 18/12/2026 (Rua e combate, lote R1: fosso, ponte e troca de cena).
 
 ## Visão geral
 
@@ -12,8 +12,11 @@ Jogo (autoload) ──recursos_mudaram──► HUD (ui/hud)
   │  tempo real             ──estado_mudou──► Save (autoload) ──► user://save.json
   │                         ──modo_camera_mudou──► mapa_base.gd (troca câmera, herói, joystick)
   ▼ lido por
-Base (base/base.tscn)
-├── Chao        TileMapLayer iso 64x64 (base/chao.tres), base 24x24 no meio
+Telas (autoload) ── troca de cena: base ⇄ rua, com "Carregando…"
+
+Base (base/base.tscn) — mapa_base.gd herda de mundo/mapa_iso.gd
+├── Chao        TileMapLayer iso (base/chao.tres): base 24x24 + divisa + fosso (casas 17..46)
+├── Ponte       mundo/ponte.gd: ponte de madeira desenhada em código sobre o fosso
 ├── Selecao     losango da casa tocada (atrás dos objetos)
 ├── Objetos     Node2D com y_sort: construções (construcoes/construcao.tscn, montadas de Jogo.construcoes), árvores, pedras
 │   └── Heroi   heroi/heroi.tscn (criado de Jogo.heroi), com a Camera do modo "chao"
@@ -23,6 +26,12 @@ Base (base/base.tscn)
 └── HUD         ui/hud.tscn
     ├── Joystick  ui/joystick.tscn ──toque_rapido──► mapa_base.gd
     └── Desempenho  ui/desempenho.gd (contador, só na versão de teste)
+
+Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
+├── Chao        48x48, fosso nas colunas x = 0 e 1
+├── Ponte       volta para a base
+├── Objetos     (y_sort) Heroi
+└── HUD         o mesmo ui/hud.tscn, sem Subir/Tropas/Atacar
 ```
 
 | Peça | Arquivo | Responsabilidade |
@@ -30,7 +39,11 @@ Base (base/base.tscn)
 | Jogo | `autoload/jogo.gd` | A "foto" da partida (recursos, construções, herói, modo da câmera, contador de batalhas) e as contas de tempo real. **Não** desenha nada, **não** grava arquivo e **não** conhece o mapa. |
 | Save | `autoload/save.gd` | Grava e carrega o arquivo `user://save.json`. **Não** sabe as regras do jogo: pede a foto ao `Jogo` (`exportar_estado`) e devolve (`aplicar_estado`). |
 | Construção | `construcoes/construcao.gd` | Mostra uma construção: lê a entrada de `Jogo.construcoes` e a ficha. Fica meio transparente enquanto a obra não termina. |
-| Base | `base/mapa_base.gd` | Gera o chão, monta as construções a partir de `Jogo.construcoes`, coloca árvores e pedras, guarda a grade de ocupação, converte tela ↔ casa e reage ao toque. |
+| Telas | `autoload/telas.gd` | **Toda troca de cena passa por aqui** (`Telas.ir_para("rua")`): avisa o `Jogo`, grava, mostra "Carregando…", carrega a cena em segundo plano e troca. Ao abrir o jogo, leva para a cena onde a partida foi salva. |
+| Mapa iso | `mundo/mapa_iso.gd` | O que a base e a rua têm em comum: grade de ocupação, tela ↔ casa, `pode_andar`, ponte, criar o herói e conferir se ele pisou no fim da ponte. |
+| Base | `base/mapa_base.gd` | Gera o chão (base, divisa, fosso), monta as construções a partir de `Jogo.construcoes`, coloca árvores e pedras, liga a ponte para a rua e reage ao toque. |
+| Rua | `rua/mapa_rua.gd` | Área de luta fora da base (48x48). No lote R1 só tem chão, fosso e ponte de volta. |
+| Ponte | `mundo/ponte.gd` | Desenha as tábuas da ponte em código (provisório, até haver arte). |
 | Câmera | `base/camera_base.gd` | Câmera do modo torre: arrastar, zoom (pinça, rodinha, teclado), limites do mapa e decide se um gesto foi toque ou arrasto. No modo chão fica presa (`livre = false`), mas continua decidindo os toques. |
 | Herói | `heroi/heroi.gd` | Anda com o joystick ou WASD/setas, bate nos objetos, escolhe a animação e tem a câmera do modo chão. Avisa o `Jogo` quando muda de casa. |
 | Joystick | `ui/joystick.gd` | Joystick flutuante da metade esquerda da tela; toque rápido sem arrastar vira toque no mundo. |
@@ -74,7 +87,9 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 | --- | --- | --- |
 | `recursos` | `{"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50}` | os 4 recursos |
 | `construcoes` | `[{"id_unico": 1, "tipo": "castelo", "casa": [31, 31], "fim_obra": 1765990000, "ultima_coleta": 1765990000}]` | `casa` = canto de menor x e y; tempos em segundos Unix inteiros |
-| `heroi` | `{"casa": [34, 33], "direcao": "sudeste"}` | a vida entra na batalha |
+| `heroi` | `{"vida": 100, "posicoes": {"base": {"casa": [34, 33], "direcao": "sudeste"}, "rua": {...}}}` | vida (0 a 100) e a última posição em cada cena; `Jogo.posicao_heroi(cena)` / `guardar_posicao_heroi()` |
+| `cena_atual` | `"base"` ou `"rua"` | onde a partida está; o jogo abre nela |
+| `saque_saida` | `0` | ouro juntado na rua; vira ouro de verdade ao entrar na base pela ponte |
 | `modo_camera` | `"chao"` ou `"torre"` | |
 | `batalhas_desde_ataque` | `0` | a cada 2 batalhas, ataque à base (por enquanto só o contador) |
 | `proximo_id` | `3` | próximo `id_unico` |
@@ -92,13 +107,15 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 
 ```json
 {
-	"versao": 1,
+	"versao": 2,
 	"recursos": {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50},
 	"construcoes": [
 		{"id_unico": 1, "tipo": "castelo", "casa": [31, 31], "fim_obra": 1765990000, "ultima_coleta": 1765990000},
 		{"id_unico": 2, "tipo": "torre_comando", "casa": [34, 32], "fim_obra": 1765990000, "ultima_coleta": 1765990000}
 	],
-	"heroi": {"casa": [34, 33], "direcao": "sudeste"},
+	"heroi": {"vida": 100, "posicoes": {"base": {"casa": [34, 33], "direcao": "sudeste"}}},
+	"cena_atual": "base",
+	"saque_saida": 0,
 	"modo_camera": "chao",
 	"batalhas_desde_ataque": 0,
 	"proximo_id": 3,
@@ -112,7 +129,7 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 
 | Quando | Como |
 | --- | --- |
-| Mudança importante (subir/descer da torre; no futuro, construir e voltar da batalha) | quem fez a mudança chama `Save.salvar_agora()` |
+| Mudança importante (subir/descer da torre, atravessar a ponte; no futuro, construir) | quem fez a mudança chama `Save.salvar_agora()` |
 | App vai para segundo plano (celular), fecha (PC) ou recebe o "Voltar" do Android | `NOTIFICATION_APPLICATION_PAUSED`, `NOTIFICATION_WM_CLOSE_REQUEST`, `NOTIFICATION_WM_GO_BACK_REQUEST` (o "Voltar" fecha o jogo por padrão) — só se houver mudança pendente |
 | Fora disso | no tique de 1 s do `Jogo`, só se houver mudança e se a última gravação foi há 10 s ou mais |
 
@@ -120,7 +137,9 @@ O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do heró
 
 **Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro): guarda uma cópia em `save.corrompido.json`, começa um jogo novo e registra um aviso, sem travar.
 
-**Versão:** `Save.VERSAO` (hoje 1). Ao mudar o formato, suba a versão e converta os arquivos antigos no `_validar`, para não apagar o progresso de quem já joga.
+**Versão:** `Save.VERSAO` (hoje 2). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
+
+- **1 → 2** (lote R1): o herói `{casa, direcao}` vira `posicoes.base` (se a casa ainda existe no mapa novo; senão ele nasce ao lado da torre), vida cheia, `cena_atual` = base, saque 0.
 
 **Testes:** usam `user://save_teste.json` e começam de um jogo novo; nunca mexem no save de verdade.
 
@@ -146,23 +165,42 @@ Obra, produção e treino contam pela **hora do sistema** (`Jogo.agora()`, que u
 
 | Constante (`base/mapa_base.gd`) | Valor | O que é |
 | --- | --- | --- |
-| `TAMANHO_MUNDO` | 64 | casas de lado do terreno todo |
-| `INICIO_BASE` | 20 | primeira casa (x e y) da base |
+| `INICIO_BASE` | 20 | primeira casa (x e y) da base (mantida para os saves antigos continuarem valendo) |
 | `TAMANHO_BASE` | 24 | casas de lado da base (casas 20 a 43) |
+| `BORDA` | 3 | casas em volta da base: 1 de divisa + `LARGURA_FOSSO` (2) de água |
+| `PRIMEIRA_CASA` / `ULTIMA_CASA` | 17 / 46 | limites do mapa da base |
 | `CENTRO_BASE` | 32 | o castelo ocupa 31..32 x 31..32 |
-| `CASA_TORRE_COMANDO` | (34, 32) | torre de comando, 1 casa afastada da face de baixo à direita do castelo (colada, se misturava com o desenho dele) |
+| `CASA_TORRE_COMANDO` | (34, 32) | torre de comando, 1 casa afastada da face de baixo à direita do castelo |
+| `CASAS_PONTE` | (45, 31), (46, 31) | ponte sobre o fosso, no caminho que sai para baixo/direita na tela, perto da torre |
 
-- **Nunca use número solto** para tamanho ou posição do mapa: use as constantes e as funções `dentro_do_mapa()` (terreno), `dentro_da_base()` (onde se constrói), `na_divisa()` e `no_caminho()`.
-- **Chão:** piso de pedra 6x6 em volta do castelo; caminhos de terra em cruz cruzando o terreno todo pelo meio (x ou y = 31, 32); **divisa** = anel de terra logo fora da base (casas 19 e 44), para não ocupar espaço de construção; lagoa dentro da base; rochas na borda do terreno.
-- **Objetos:** 15 árvores e 6 pedras na base (mais perto das bordas dela) e 140 árvores e 45 pedras fora, todos com a semente fixa 2026. Ordem: castelo → torre de comando → objetos da base → objetos de fora.
+- **Nunca use número solto** para tamanho ou posição do mapa: use as constantes e as funções `dentro_do_mapa()` (base + borda), `dentro_da_base()` (onde se constrói), `na_divisa()`, `no_fosso()` e `no_caminho()`.
+- **Chão:** piso de pedra 6x6 em volta do castelo; caminhos de terra em cruz pelo meio da base (x ou y = 31, 32) até a divisa; **divisa** = anel de terra logo fora da base (casas 19 e 44); **fosso** = 2 casas de água em volta (17-18 e 45-46); lagoa dentro da base. Sem muro: só a água separa a base da rua.
+- **Objetos:** 15 árvores e 6 pedras, só dentro da base, com a semente fixa 2026. Ordem: castelo → torre de comando → árvores e pedras → demais construções.
 - **Torre de comando:** ficha `construcoes/fichas/torre_comando.tres` (arte da torre de arqueiros, sem custo, `construivel = false`, `movivel = false`, `maximo_por_base = 1`).
-- A câmera pode ver o terreno todo (limites = terreno + 2 casas de margem).
+- A câmera pode ver o mapa todo (limites = mapa + 2 casas de margem).
+
+## Ponte e troca de cena (Telas)
+
+A base e a rua são **cenas separadas**; só uma fica carregada. A ponte é o único caminho entre elas.
+
+1. O mapa (`mapa_iso.gd`) confere a cada quadro se o herói está na **casa de saída** (a última da ponte). Se está, chama `Telas.ir_para(destino)` uma vez só.
+2. `Telas.ir_para()` chama `Jogo.entrar_pela_ponte(cena)`: guarda a posição de chegada do herói na outra cena (logo depois da ponte, virado para longe dela), muda `cena_atual`, volta ao modo chão e, **se for a base, deposita o saque** em ouro. Depois `Save.salvar_agora()`.
+3. Mostra a tela "Carregando…" (bloqueia toques), pede a cena com `ResourceLoader.load_threaded_request` e, quando ela fica pronta, `change_scene_to_packed`. Ao terminar, esconde a tela e emite `cena_trocada(nome)`.
+4. **Abrir o jogo:** a cena principal é sempre a base. No `_ready`, o mapa pergunta `Telas.abrir_cena_salva()`; se a partida foi salva na rua, o Telas troca (só na primeira cena do jogo) e a base nem se monta.
+
+| Constante | Base | Rua |
+| --- | --- | --- |
+| `CASA_SAIDA_PONTE` (leva para a outra cena) | (46, 31) | (0, 24) |
+| `CASA_CHEGADA_PONTE` (onde o herói aparece) | (44, 31), virado para noroeste | (2, 24), virado para sudeste |
+
+**Regra:** nunca use `get_tree().change_scene_*` direto; peça ao `Telas`.
 
 ## Grade de ocupação
 
-`mapa_base.gd` guarda `ocupacao: Dictionary` de `Vector2i` (casa) → nó que está nela.
+`mundo/mapa_iso.gd` (base e rua) guarda `ocupacao: Dictionary` de `Vector2i` (casa) → nó que está nela.
 
-- Uma casa está **livre** se está dentro do mapa, não está na `ocupacao` e não é água (`esta_livre`).
+- Uma casa está **livre** se está dentro do mapa, não está na `ocupacao` e o chão não bloqueia (água ou rocha) (`esta_livre`). Nada se constrói no fosso.
+- O herói pode **pisar** (`pode_andar`) nas casas livres e nas casas da ponte.
 - Todo objeto colocado no mapa **precisa** ser registrado na `ocupacao` e ter os metadados `nome` e `casa`.
 - Na Etapa 2 (construir), mover e remover construções vai passar por aqui: é o ponto central para testar.
 
@@ -189,7 +227,7 @@ O jogo tem dois modos, guardados em `Jogo.modo_camera` e trocados só por `Jogo.
 
 - Posição guardada em **casas fracionadas** (`pos_mapa`); a casa é o arredondamento. Mundo = `_eixos * pos_mapa`, com os eixos lidos do próprio mapa (`centro_da_casa`), sem número solto.
 - A direção da tela (joystick ou teclado) vira direção no mapa com o inverso dos eixos (`direcao_mapa`) e é normalizada **no mapa**: a velocidade (`velocidade`, 2.5 casas/s, provisória) é a mesma andando para a direita ou para cima na tela.
-- Colisão por casa: os 4 cantos do pé (`RAIO_PE` = 0,25 casa) precisam estar em casas onde `mapa.pode_andar()` (dentro do mapa, sem objeto, sem água e sem rocha). Se bater, tenta andar só no eixo x do mapa, depois só no y (escorrega pela parede).
+- Colisão por casa: os 4 cantos do pé (`RAIO_PE` = 0,25 casa) precisam estar em casas onde `mapa.pode_andar()` (dentro do mapa, sem objeto, sem água, ou na ponte). Se bater, tenta andar só no eixo x do mapa, depois só no y (escorrega pela parede).
 - Animação `andar_<direção>` / `parado_<direção>`: a arte tem 4 diagonais; a direção vem de `tropa.gd` (`direcao_de`).
 - `Jogo.heroi` só muda quando o herói troca de casa ou para virado para outro lado, e chama `Jogo.marcar_mudanca()`. **Nunca** `salvar_agora()`.
 
@@ -240,7 +278,8 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 
 ## Testes
 
-- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), estado e tempo real (`testes_estado.gd`), salvamento (`testes_save.gd`), mapa, câmera da torre, as correções já feitas o herói, o joystick e os modos da câmera (`testes_heroi.gd`) e o HUD de cada modo, Subir/Descer e o contador de desempenho (`testes_hud.gd`).
+- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), estado e tempo real (`testes_estado.gd`), salvamento (`testes_save.gd`), mapa, câmera da torre, as correções já feitas o herói, o joystick e os modos da câmera (`testes_heroi.gd`) e o HUD de cada modo, Subir/Descer e o contador de desempenho (`testes_hud.gd`). **Por último**, a seção PONTE E RUA atravessa a ponte de verdade (base → rua → base) pelo `Telas`.
+- **Vigia:** se os testes passarem de 180 s (por exemplo, um erro dentro de um `await`), o executor imprime FALHOU e sai com código 1 em vez de ficar parado.
 - `testes/roteiro_celular.md`: o que testar à mão no celular a cada APK. Sai com código 1 se algo falhar.
 - `testes/cenas/teste_mapa.tscn` é uma cena de vitrine (mapa 12x12 com construções e tropas, para conferir o `y_sort`) usada em prévias; não faz parte do jogo.
 - `base/mapa_base.gd` tem um modo `--demo` (simula mouse) para gravar prévias: `godot --path . -- --demo`.

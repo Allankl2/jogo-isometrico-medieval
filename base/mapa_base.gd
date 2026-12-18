@@ -1,12 +1,17 @@
-extends Node2D
-## Base navegavel: gera o terreno 64x64 no TileMapLayer com a base 24x24 no meio,
-## coloca castelo, torre de comando, arvores e pedras, guarda a grade de ocupacao e
-## responde ao toque com o destaque da casa.
+extends "res://mundo/mapa_iso.gd"
+## Base do jogador: 24x24 casas com uma borda de 3 (divisa de terra + fosso de agua de 2
+## casas) que ninguem atravessa. O caminho da direita-baixo na tela termina numa ponte
+## sobre o fosso: chegar ao fim dela leva para a rua (autoload Telas).
+## Coloca castelo, torre de comando, arvores e pedras, e responde ao toque com o destaque.
 
-const TAMANHO_MUNDO := 64   ## casas de lado do terreno todo
-const INICIO_BASE := 20     ## primeira casa (x e y) da base
+const NOME_CENA := "base"
+const INICIO_BASE := 20     ## primeira casa (x e y) da base (mantida: saves antigos usam)
 const TAMANHO_BASE := 24    ## casas de lado da base
 const CENTRO_BASE := INICIO_BASE + TAMANHO_BASE / 2  ## 32: o castelo ocupa 31..32
+const BORDA := 3            ## casas fora da base: 1 de divisa + 2 de fosso
+const LARGURA_FOSSO := 2
+const PRIMEIRA_CASA := INICIO_BASE - BORDA                      ## 17
+const ULTIMA_CASA := INICIO_BASE + TAMANHO_BASE - 1 + BORDA     ## 46
 # ids das fontes no TileSet (base/chao.tres)
 const GRAMA := 0
 const TERRA := 1
@@ -14,51 +19,48 @@ const AGUA := 2
 const ROCHA := 3
 const PISO := 4
 
-const QTD_ARVORES := 15          ## dentro da base
+const QTD_ARVORES := 15
 const QTD_PEDRAS := 6
-const QTD_ARVORES_FORA := 140    ## fora da base
-const QTD_PEDRAS_FORA := 45
 const CENA_CONSTRUCAO := preload("res://construcoes/construcao.tscn")
-const CENA_HEROI := preload("res://heroi/heroi.tscn")
 ## Casa da torre de comando: 1 casa afastada da face de baixo a direita do castelo
 ## (colada, ela se misturava com o desenho do castelo), ainda no piso de pedra.
 const CASA_TORRE_COMANDO := Vector2i(CENTRO_BASE + 2, CENTRO_BASE)
 ## Distancia (em casas, do pe do heroi ao centro da torre) em que aparece "Subir na
 ## torre". Valor provisorio (o GDD nao define).
 const DISTANCIA_SUBIR_TORRE := 1.5
+## Ponte: na linha do caminho de cima da cruz (a de baixo passa pela torre), saindo
+## pela direita-baixo da tela, atravessando as 2 casas do fosso.
+const LINHA_PONTE := CENTRO_BASE - 1
+const CASAS_PONTE: Array[Vector2i] = [Vector2i(ULTIMA_CASA - 1, LINHA_PONTE), Vector2i(ULTIMA_CASA, LINHA_PONTE)]
+const CASA_SAIDA_PONTE := Vector2i(ULTIMA_CASA, LINHA_PONTE)  ## fim da ponte: vai para a rua
+## Onde o heroi aparece ao voltar da rua: na divisa, na ponta da ponte, virado para dentro.
+const CASA_CHEGADA_PONTE := Vector2i(INICIO_BASE + TAMANHO_BASE, LINHA_PONTE)
+const DIRECAO_CHEGADA_PONTE := "noroeste"
 const TEX_ARVORE := preload("res://assets/natureza/arvore/arvore.png")
 const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png")
 
-@onready var chao: TileMapLayer = $Chao
-@onready var objetos: Node2D = $Objetos
 var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
 @onready var selecao_frente: Sprite2D = $SelecaoFrente  ## contorno por cima do objeto (50%)
 @onready var balao: Label = $Balao
 @onready var camera: Camera2D = $Camera  ## camera livre do modo "torre"
-@onready var hud: CanvasLayer = $HUD
-@onready var joystick: Control = $HUD/Joystick
-var heroi: Node2D  ## criado a partir de Jogo.heroi; tem a camera do modo "chao"
 
-## Grade de ocupacao: Vector2i (casa) -> no que esta nela. O castelo ocupa 4 casas.
-var ocupacao: Dictionary = {}
-
-var _rng := RandomNumberGenerator.new()
-var _perto_torre := false
 var _tween_balao: Tween
+var _perto_torre := false
 
 
 func _ready() -> void:
+	if Telas.abrir_cena_salva(NOME_CENA):
+		return  # a partida salva esta em outra cena: o Telas troca
 	_rng.seed = 2026  # mesma base toda vez
 	_gerar_chao()
 	# ordem fixa para as arvores nascerem sempre nos mesmos lugares (semente fixa):
 	# construcoes fixas (castelo, torre de comando) -> arvores e pedras -> as demais
 	_montar_construcoes(true)
-	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES, true)
-	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS, true)
-	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES_FORA, false)
-	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS_FORA, false)
+	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES)
+	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS)
 	_montar_construcoes(false)
+	_montar_ponte(CASAS_PONTE, CASA_SAIDA_PONTE, "rua")
 
 	selecao.hide()
 	selecao_frente.hide()
@@ -67,10 +69,8 @@ func _ready() -> void:
 	camera.position = castelo.position
 	camera.toque_no_mundo.connect(_ao_tocar)
 
-	heroi = CENA_HEROI.instantiate()
-	objetos.add_child(heroi)
-	heroi.configurar(self, joystick)
-	heroi.definir_area(_area_do_mundo())
+	_criar_heroi()
+	hud.configurar_cena(NOME_CENA)
 	joystick.toque_rapido.connect(func(pos_tela: Vector2): _ao_tocar(camera.tela_para_mundo(pos_tela)))
 	Jogo.modo_camera_mudou.connect(_aplicar_modo)
 	_aplicar_modo(Jogo.modo_camera)
@@ -81,7 +81,10 @@ func _ready() -> void:
 		_demo()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	super._process(delta)
+	if heroi == null:
+		return
 	var perto := perto_da_torre()
 	if perto != _perto_torre:
 		_perto_torre = perto
@@ -90,25 +93,17 @@ func _process(_delta: float) -> void:
 
 # ---------------------------------------------------------------- funcoes publicas
 
-## true se o heroi esta a ate DISTANCIA_SUBIR_TORRE casas da torre de comando.
-func perto_da_torre() -> bool:
-	return heroi.pos_mapa.distance_to(Vector2(CASA_TORRE_COMANDO)) <= DISTANCIA_SUBIR_TORRE
+func nome_cena() -> String:
+	return NOME_CENA
 
 
-func casa_da_posicao(pos_mundo: Vector2) -> Vector2i:
-	return chao.local_to_map(chao.to_local(pos_mundo))
-
-
-func centro_da_casa(casa: Vector2i) -> Vector2:
-	return chao.to_global(chao.map_to_local(casa))
-
-
-## true se a casa esta no terreno todo (64x64).
+## true se a casa faz parte do mapa: a base mais a borda (divisa e fosso).
 func dentro_do_mapa(casa: Vector2i) -> bool:
-	return casa.x >= 0 and casa.y >= 0 and casa.x < TAMANHO_MUNDO and casa.y < TAMANHO_MUNDO
+	return casa.x >= PRIMEIRA_CASA and casa.y >= PRIMEIRA_CASA \
+		and casa.x <= ULTIMA_CASA and casa.y <= ULTIMA_CASA
 
 
-## true se a casa esta na base do jogador (24x24 no meio do terreno), onde se constroi.
+## true se a casa esta na base do jogador (24x24), onde se constroi.
 func dentro_da_base(casa: Vector2i) -> bool:
 	return casa.x >= INICIO_BASE and casa.y >= INICIO_BASE \
 		and casa.x < INICIO_BASE + TAMANHO_BASE and casa.y < INICIO_BASE + TAMANHO_BASE
@@ -122,67 +117,45 @@ func na_divisa(casa: Vector2i) -> bool:
 		and (casa.x == a or casa.x == b or casa.y == a or casa.y == b)
 
 
+## true se a casa e do fosso: as 2 casas de agua em volta da divisa.
+func no_fosso(casa: Vector2i) -> bool:
+	return dentro_do_mapa(casa) and not dentro_da_base(casa) and not na_divisa(casa)
+
+
 ## true se a casa e dos caminhos de terra em cruz que passam pelo meio da base.
 func no_caminho(casa: Vector2i) -> bool:
-	return casa.x == CENTRO_BASE - 1 or casa.x == CENTRO_BASE \
-		or casa.y == CENTRO_BASE - 1 or casa.y == CENTRO_BASE
+	return dentro_da_base(casa) and (casa.x == CENTRO_BASE - 1 or casa.x == CENTRO_BASE \
+		or casa.y == CENTRO_BASE - 1 or casa.y == CENTRO_BASE)
 
 
-## Objeto (arvore, pedra, castelo) cujo desenho cobre esse ponto do mundo: retangulo do
-## Sprite2D e pixel nao transparente, checando de frente para tras (ordem do y_sort).
-func objeto_na_posicao(pos_mundo: Vector2) -> Sprite2D:
-	var lista: Array = objetos.get_children().filter(
-		func(n): return n is Sprite2D and n.visible and n.has_meta("casa"))
-	# o y_sort desenha por y crescente (empate: ordem na arvore); de frente para tras = inverso
-	var ordem := {}
-	for i in lista.size():
-		ordem[lista[i]] = i
-	lista.sort_custom(func(a, b):
-		if not is_equal_approx(a.global_position.y, b.global_position.y):
-			return a.global_position.y > b.global_position.y
-		return ordem[a] > ordem[b])
-	for s: Sprite2D in lista:
-		var local := s.to_local(pos_mundo)
-		if s.get_rect().has_point(local) and s.is_pixel_opaque(local):
-			return s
-	return null
+## true se o heroi esta a ate DISTANCIA_SUBIR_TORRE casas da torre de comando.
+func perto_da_torre() -> bool:
+	return heroi.pos_mapa.distance_to(Vector2(CASA_TORRE_COMANDO)) <= DISTANCIA_SUBIR_TORRE
 
 
-## Casa que um toque nesse ponto seleciona: a do objeto desenhado ali, se houver;
-## senao a casa do chao.
-func casa_tocada(pos_mundo: Vector2) -> Vector2i:
-	var chao_casa := casa_da_posicao(pos_mundo)
-	var obj := objeto_na_posicao(pos_mundo)
-	if obj == null:
-		return chao_casa
-	if ocupacao.get(chao_casa) == obj:
-		return chao_casa  # ex.: castelo 2x2, tocou numa das casas dele
-	return obj.get_meta("casa")
+func casa_inicial_heroi() -> Vector2i:
+	return CASA_TORRE_COMANDO + Vector2i(0, 1)  # ao lado da torre
 
 
-## true se o heroi pode pisar: dentro do mapa, sem objeto, sem agua e sem rocha.
-func pode_andar(casa: Vector2i) -> bool:
-	return esta_livre(casa) and chao.get_cell_source_id(casa) != ROCHA
-
-
-## Livre = dentro do mapa, sem objeto e sem agua.
-func esta_livre(casa: Vector2i) -> bool:
-	return dentro_do_mapa(casa) and not ocupacao.has(casa) \
-		and chao.get_cell_source_id(casa) != AGUA
+## Agua e rocha: nada se constroi nem se coloca.
+func _chao_bloqueia_objeto(fonte: int) -> bool:
+	return fonte == AGUA or fonte == ROCHA
 
 
 # ---------------------------------------------------------------- geracao
 
 func _gerar_chao() -> void:
 	var c := CENTRO_BASE
-	for y in TAMANHO_MUNDO:
-		for x in TAMANHO_MUNDO:
+	for y in range(PRIMEIRA_CASA, ULTIMA_CASA + 1):
+		for x in range(PRIMEIRA_CASA, ULTIMA_CASA + 1):
 			var casa := Vector2i(x, y)
 			var bx := x - INICIO_BASE  # coordenadas dentro da base
 			var by := y - INICIO_BASE
 			var tipo := GRAMA
+			if no_fosso(casa):
+				tipo = AGUA  # a ponte e desenhada por cima
 			# praca de piso de pedra em volta do castelo
-			if x >= c - 3 and x <= c + 2 and y >= c - 3 and y <= c + 2:
+			elif x >= c - 3 and x <= c + 2 and y >= c - 3 and y <= c + 2:
 				tipo = PISO
 			# caminhos em cruz e o anel da divisa
 			elif no_caminho(casa) or na_divisa(casa):
@@ -190,9 +163,6 @@ func _gerar_chao() -> void:
 			# lagoa no canto de baixo/esquerda da base
 			elif dentro_da_base(casa) and pow(bx - 5.0, 2) / 9.0 + pow(by - 18.5, 2) / 6.0 <= 1.0:
 				tipo = AGUA
-			# algumas rochas na borda do terreno
-			elif (x == 0 or y == 0 or x == TAMANHO_MUNDO - 1 or y == TAMANHO_MUNDO - 1) and _rng.randf() < 0.22:
-				tipo = ROCHA
 			chao.set_cell(casa, tipo, Vector2i.ZERO)
 
 
@@ -219,49 +189,23 @@ func _montar_construcoes(fixas: bool) -> void:
 			castelo = n
 
 
-## Espalha objetos em grama livre. Na base: mais concentrados nas bordas dela.
-## Fora da base: espalhados por igual no terreno.
-func _espalhar(tex: Texture2D, offset: Vector2, nome: String, qtd: int, na_base: bool) -> void:
+## Espalha objetos em grama livre da base, mais concentrados nas bordas dela.
+func _espalhar(tex: Texture2D, offset: Vector2, nome: String, qtd: int) -> void:
 	var meio := Vector2(TAMANHO_BASE - 1, TAMANHO_BASE - 1) / 2.0
 	var colocados := 0
 	var tentativas := 0
 	while colocados < qtd and tentativas < 20000:
 		tentativas += 1
-		var casa: Vector2i
-		if na_base:
-			casa = Vector2i(INICIO_BASE + _rng.randi_range(0, TAMANHO_BASE - 1),
-				INICIO_BASE + _rng.randi_range(0, TAMANHO_BASE - 1))
-		else:
-			casa = Vector2i(_rng.randi_range(0, TAMANHO_MUNDO - 1), _rng.randi_range(0, TAMANHO_MUNDO - 1))
-			if dentro_da_base(casa):
-				continue
-		if not esta_livre(casa) or chao.get_cell_source_id(casa) != GRAMA \
-				or _tem_vizinho(casa):
+		var casa := Vector2i(INICIO_BASE + _rng.randi_range(0, TAMANHO_BASE - 1),
+			INICIO_BASE + _rng.randi_range(0, TAMANHO_BASE - 1))
+		if not esta_livre(casa) or chao.get_cell_source_id(casa) != GRAMA or _tem_vizinho(casa):
 			continue
-		if na_base:
-			# distancia ao centro da base (0 no meio, ~1 na borda): mais longe, mais chance
-			var d := maxf(absf(casa.x - INICIO_BASE - meio.x), absf(casa.y - INICIO_BASE - meio.y)) / meio.x
-			if d < 0.35 or _rng.randf() > d * d:
-				continue
-		var s := Sprite2D.new()
-		s.name = "%s%s%d" % [nome.replace("Á", "A"), "" if na_base else "Fora", colocados + 1]
-		s.texture = tex
-		s.offset = offset
-		s.position = centro_da_casa(casa)
-		s.set_meta("nome", nome)
-		s.set_meta("casa", casa)
-		objetos.add_child(s)
-		ocupacao[casa] = s
+		# distancia ao centro da base (0 no meio, ~1 na borda): mais longe, mais chance
+		var d := maxf(absf(casa.x - INICIO_BASE - meio.x), absf(casa.y - INICIO_BASE - meio.y)) / meio.x
+		if d < 0.35 or _rng.randf() > d * d:
+			continue
 		colocados += 1
-
-
-## true se alguma das 8 casas em volta ja tem objeto (deixa 1 casa livre entre eles).
-func _tem_vizinho(casa: Vector2i) -> bool:
-	for dy in range(-1, 2):
-		for dx in range(-1, 2):
-			if ocupacao.has(casa + Vector2i(dx, dy)):
-				return true
-	return false
+		_criar_objeto(tex, offset, nome, casa, "%s%d" % [nome.replace("Á", "A"), colocados])
 
 
 ## Modo "chao": camera do heroi, joystick e WASD andam com ele; camera da torre presa
@@ -279,18 +223,6 @@ func _aplicar_modo(modo: String) -> void:
 	else:
 		camera.recomecar(castelo.position)
 		camera.make_current()
-
-
-## Retangulo do mundo coberto pelo mapa, com margem de 2 casas (para os limites da camera).
-func _area_do_mundo() -> Rect2:
-	var r := chao.get_used_rect().grow(2)
-	var meio_tile := Vector2(chao.tile_set.tile_size) / 2.0
-	var topo := chao.map_to_local(r.position)
-	var direita := chao.map_to_local(Vector2i(r.end.x - 1, r.position.y))
-	var esquerda := chao.map_to_local(Vector2i(r.position.x, r.end.y - 1))
-	var baixo := chao.map_to_local(r.end - Vector2i.ONE)
-	var a := Rect2(chao.to_global(Vector2(esquerda.x - meio_tile.x, topo.y - meio_tile.y)), Vector2.ZERO)
-	return a.expand(chao.to_global(Vector2(direita.x + meio_tile.x, baixo.y + meio_tile.y)))
 
 
 # ---------------------------------------------------------------- toque

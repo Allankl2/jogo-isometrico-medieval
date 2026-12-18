@@ -43,6 +43,15 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Fechar na torre**: subir na torre, fechar e abrir: abre na torre.
 - [ ] **Minimizar e voltar**: o jogo continua no mesmo lugar, sem tela preta.
 
+## Ponte e rua (lote R1)
+- [ ] **Fosso em volta da base**: não dá para sair andando pela água, só pela ponte (perto da torre, embaixo à direita).
+- [ ] **Atravessar a ponte**: aparece "Carregando…" rapidinho e o herói surge na rua logo depois da ponte, de costas para ela.
+- [ ] **Voltar pela ponte**: herói na base, na frente da ponte, virado para dentro.
+- [ ] **Na rua não aparecem** Subir, Tropas e Atacar.
+- [ ] **Fechar na rua** (Voltar do Android) e abrir: abre na rua.
+- [ ] **Andar na ponte** sem cair na água pelos lados (ponte de 1 casa de largura: dá para passar sem ficar enroscando?).
+- [ ] **Joystick** com contorno escuro na bolinha, visível no chão claro.
+
 ## Desempenho
 - [ ] **Encostar 3 dedos** mostra o contador (FPS, ms, nós); 3 dedos de novo esconde.
 - [ ] **FPS perto de 60** andando com o herói e na torre: anotar ______ (chão) e ______ (torre, afastada).

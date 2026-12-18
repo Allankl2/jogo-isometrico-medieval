@@ -33,9 +33,10 @@ Godot (use o executável `_console` pelo terminal):
 - **Tempo pela hora do sistema:** obra, produção e treino usam `Jogo.agora()` e as funções de tempo do `Jogo`, nunca `_process`, contagem de quadros ou um `Timer` contando. O único Timer é o `Jogo/Segundo` (1 s), só para atualizar a tela.
 - Estado da partida só em dados simples no `Jogo` (nada de nós ou Resources); mudanças emitem `estado_mudou`, e quem grava é só o Save.
 - **Gravação agrupada:** nunca gravar a cada mudança. Mudanças só emitem `estado_mudou` (ou `Jogo.marcar_mudanca()`); o Save grava a cada 10 s no máximo, ao pausar/fechar, ou quando alguém chama `Save.salvar_agora()` depois de uma mudança importante. Posição do herói nunca chama `salvar_agora()`.
+- **Troca de cena só pelo `Telas`** (`Telas.ir_para("rua")`), nunca `change_scene_*` direto: ele grava, mostra "Carregando…" e carrega em segundo plano.
 - Modo da câmera ("chao"/"torre") só por `Jogo.mudar_modo_camera()`; quem precisa reagir ouve `modo_camera_mudou` (nada de ligar/desligar câmera, herói ou joystick direto de outro lugar).
 - Save só em JSON com dados simples; mudou o formato, suba `Save.VERSAO` e converta o antigo.
-- Tamanho e posições do mapa só pelas constantes e funções de `base/mapa_base.gd` (`TAMANHO_MUNDO`, `dentro_da_base()`…), nunca número solto.
+- Tamanho e posições do mapa só pelas constantes e funções de cada mapa (`base/mapa_base.gd`: `TAMANHO_BASE`, `dentro_da_base()`, `no_fosso()`…; `rua/mapa_rua.gd`: `TAMANHO`), nunca número solto.
 
 ## Documentos
 

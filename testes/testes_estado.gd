@@ -35,9 +35,13 @@ func _jogo_novo(r, jogo: Node, mapa: Node) -> void:
 		and jogo.obra_pronta(castelo) and jogo.obra_pronta(torre), "%s / %s" % [castelo, torre])
 	r.checar("jogo novo: recursos iniciais, modo chao, contador zerado",
 		jogo.recursos == jogo.RECURSOS_INICIAIS and jogo.modo_camera == "chao" and jogo.batalhas_desde_ataque == 0)
-	var casa_heroi := Vector2i(jogo.heroi.casa[0], jogo.heroi.casa[1])
+	var pos: Dictionary = jogo.posicao_heroi("base")
+	var casa_heroi := Vector2i(pos.casa[0], pos.casa[1])
 	r.checar("heroi comeca numa casa livre ao lado da torre", mapa.esta_livre(casa_heroi)
 		and (casa_heroi - mapa.CASA_TORRE_COMANDO).length() <= 1.5, str(jogo.heroi))
+	r.checar("jogo novo: na base, sem saque, heroi com vida cheia e sem posicao na rua",
+		jogo.cena_atual == "base" and jogo.saque_saida == 0 and jogo.heroi.vida == jogo.VIDA_MAXIMA_HEROI
+		and jogo.posicao_heroi("rua").is_empty())
 	r.checar("estado so tem dados simples (passa por JSON sem perder nada)",
 		JSON.parse_string(JSON.stringify(jogo.construcoes)) != null and _so_dados_simples(jogo.construcoes)
 		and _so_dados_simples(jogo.heroi) and _so_dados_simples(jogo.recursos))

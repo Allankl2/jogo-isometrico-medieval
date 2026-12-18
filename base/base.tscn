@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://base/mapa_base.gd" id="1_mapa"]
 [ext_resource type="TileSet" path="res://base/chao.tres" id="2_chao"]
@@ -6,6 +6,7 @@
 [ext_resource type="Theme" path="res://ui/tema.tres" id="5_tema"]
 [ext_resource type="Script" path="res://base/camera_base.gd" id="6_camera"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="7_hud"]
+[ext_resource type="Script" path="res://mundo/ponte.gd" id="8_ponte"]
 
 [sub_resource type="StyleBoxFlat" id="fundo_balao"]
 content_margin_left = 4.0
@@ -28,6 +29,9 @@ script = ExtResource("1_mapa")
 
 [node name="Chao" type="TileMapLayer" parent="."]
 tile_set = ExtResource("2_chao")
+
+[node name="Ponte" type="Node2D" parent="."]
+script = ExtResource("8_ponte")
 
 [node name="Selecao" type="Sprite2D" parent="."]
 texture = ExtResource("4_selecao")

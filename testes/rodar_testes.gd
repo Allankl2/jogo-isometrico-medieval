@@ -17,7 +17,15 @@ var jogo
 var vp: Viewport
 
 
+const LIMITE_SEGUNDOS := 180.0  ## vigia: se os testes travarem, falha em vez de ficar parado
+
+
 func _initialize() -> void:
+	# ignora pausa e time_scale, para nao travar junto com o jogo
+	create_timer(LIMITE_SEGUNDOS, true, false, true).timeout.connect(func():
+		print("\n  FALHOU  os testes passaram de %d s (travou?)" % LIMITE_SEGUNDOS)
+		print("\n=== TOTAL: %d OK, %d FALHOU ===" % [_ok, _falhas + 1])
+		quit(1))
 	_rodar()
 
 
@@ -57,6 +65,8 @@ func _rodar() -> void:
 	await preload("res://testes/testes_heroi.gd").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	print("\n=== HUD, TORRE E DESEMPENHO ===")
 	await preload("res://testes/testes_hud.gd").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	print("\n=== PONTE E RUA (troca de cena de verdade; por ultimo) ===")
+	await _testes_ponte()
 
 	print("\n=== TOTAL: %d OK, %d FALHOU ===" % [_ok, _falhas])
 	quit(1 if _falhas > 0 else 0)
@@ -117,28 +127,28 @@ func _testes_recursos() -> void:
 # ======================================================================= MAPA
 
 func _testes_mapa() -> void:
-	var largura: int = mapa.TAMANHO_MUNDO
-	var altura: int = mapa.TAMANHO_MUNDO
-	checar("mundo de 64x64 com base 24x24 comecando na casa 20",
-		largura == 64 and mapa.TAMANHO_BASE == 24 and mapa.INICIO_BASE == 20,
-		"mundo %d, base %d em %d" % [largura, mapa.TAMANHO_BASE, mapa.INICIO_BASE])
+	var a: int = mapa.PRIMEIRA_CASA
+	var b: int = mapa.ULTIMA_CASA
+	checar("base 24x24 na casa 20, com borda de 3 casas (17..46)", mapa.TAMANHO_BASE == 24
+		and mapa.INICIO_BASE == 20 and a == 17 and b == 46, "%d..%d" % [a, b])
 	var chao: TileMapLayer = mapa.get_node("Chao")
-	checar("TileMap pinta o mundo todo", chao.get_used_rect() == Rect2i(0, 0, largura, altura), str(chao.get_used_rect()))
+	checar("TileMap pinta so a base e a borda (30x30)", chao.get_used_rect() == Rect2i(a, a, b - a + 1, b - a + 1),
+		str(chao.get_used_rect()))
 
 	# ida e volta casa -> centro -> casa
 	var erradas := []
-	for y in altura:
-		for x in largura:
+	for y in range(a, b + 1):
+		for x in range(a, b + 1):
 			var c := Vector2i(x, y)
 			if mapa.casa_da_posicao(mapa.centro_da_casa(c)) != c:
 				erradas.append(c)
-	checar("casa_da_posicao(centro_da_casa(c)) == c nas %d casas" % (largura * altura),
-		erradas.is_empty(), "%d erradas, ex.: %s" % [erradas.size(), erradas.slice(0, 5)])
+	checar("casa_da_posicao(centro_da_casa(c)) == c em todas as casas", erradas.is_empty(),
+		"%d erradas, ex.: %s" % [erradas.size(), erradas.slice(0, 5)])
 
 	# pontos dentro do losango (ate 6 px na horizontal e 3 px na vertical)
 	erradas = []
-	for y in altura:
-		for x in largura:
+	for y in range(a, b + 1):
+		for x in range(a, b + 1):
 			var c := Vector2i(x, y)
 			var centro: Vector2 = mapa.centro_da_casa(c)
 			for dx in range(-6, 7):
@@ -150,16 +160,15 @@ func _testes_mapa() -> void:
 
 	# bordas
 	var casos := {
-		Vector2i(-1, 0): false, Vector2i(0, -1): false, Vector2i(0, 0): true,
-		Vector2i(63, 63): true, Vector2i(64, 0): false, Vector2i(0, 64): false,
-		Vector2i(63, 0): true, Vector2i(0, 63): true, Vector2i(64, 64): false,
-		Vector2i(-1, -1): false,
+		Vector2i(16, 30): false, Vector2i(17, 30): true, Vector2i(46, 30): true, Vector2i(47, 30): false,
+		Vector2i(30, 16): false, Vector2i(30, 17): true, Vector2i(30, 46): true, Vector2i(30, 47): false,
+		Vector2i(17, 17): true, Vector2i(46, 46): true, Vector2i(0, 0): false, Vector2i(63, 63): false,
 	}
 	var errados := []
 	for c in casos:
 		if mapa.dentro_do_mapa(c) != casos[c]:
 			errados.append(c)
-	checar("dentro_do_mapa nas bordas (-1, 0, 63, 64)", errados.is_empty(), "errado em %s" % [errados])
+	checar("dentro_do_mapa nas bordas (16, 17, 46, 47)", errados.is_empty(), "errado em %s" % [errados])
 
 	casos = {
 		Vector2i(19, 30): false, Vector2i(20, 30): true, Vector2i(43, 30): true, Vector2i(44, 30): false,
@@ -172,29 +181,58 @@ func _testes_mapa() -> void:
 			errados.append(c)
 	checar("dentro_da_base nas bordas (19, 20, 43, 44)", errados.is_empty(), "errado em %s" % [errados])
 
-	# divisa e caminhos: terra e sem obstaculo
+	# divisa, fosso e caminhos
 	var divisa := []
-	var caminho := []
+	var fosso := []
 	var problemas := []
-	for y in altura:
-		for x in largura:
+	var fosso_errado := []
+	for y in range(a, b + 1):
+		for x in range(a, b + 1):
 			var c := Vector2i(x, y)
+			var fonte := chao.get_cell_source_id(c)
 			if mapa.na_divisa(c):
 				divisa.append(c)
-			elif mapa.no_caminho(c) and chao.get_cell_source_id(c) != PISO:
-				caminho.append(c)
-			else:
-				continue
-			if chao.get_cell_source_id(c) != TERRA or mapa.ocupacao.has(c):
+				if fonte != TERRA or mapa.ocupacao.has(c):
+					problemas.append(c)
+			elif mapa.no_fosso(c):
+				fosso.append(c)
+				if fonte != AGUA or mapa.esta_livre(c) or mapa.ocupacao.has(c):
+					fosso_errado.append(c)
+			elif mapa.no_caminho(c) and fonte != PISO and (fonte != TERRA or mapa.ocupacao.has(c)):
 				problemas.append(c)
 	checar("divisa e um anel de 100 casas fora da base", divisa.size() == 100
 		and divisa.all(func(c): return not mapa.dentro_da_base(c)), "%d casas" % divisa.size())
-	var bordas := [Vector2i(31, 0), Vector2i(32, 0), Vector2i(31, 63), Vector2i(32, 63),
-		Vector2i(0, 31), Vector2i(0, 32), Vector2i(63, 31), Vector2i(63, 32)]
-	checar("caminhos em cruz chegam nas 4 bordas do mundo", caminho.size() == 224
-		and bordas.all(func(c): return chao.get_cell_source_id(c) == TERRA), "%d casas" % caminho.size())
-	checar("divisa e caminhos sao terra e sem obstaculo", problemas.is_empty(),
+	checar("fosso e um anel de 224 casas de agua, nada livre", fosso.size() == 224 and fosso_errado.is_empty(),
+		"%d casas, erradas %s" % [fosso.size(), fosso_errado.slice(0, 5)])
+	checar("divisa e caminhos sao terra (ou piso) e sem obstaculo", problemas.is_empty(),
 		"%d problemas, ex.: %s" % [problemas.size(), problemas.slice(0, 5)])
+	var fim_caminho := Vector2i(mapa.INICIO_BASE + mapa.TAMANHO_BASE - 1, mapa.LINHA_PONTE)
+	checar("o caminho chega na divisa bem na frente da ponte", mapa.no_caminho(fim_caminho)
+		and mapa.na_divisa(mapa.CASA_CHEGADA_PONTE) and mapa.CASA_CHEGADA_PONTE == fim_caminho + Vector2i(1, 0))
+
+	# ponte
+	checar("ponte com 2 casas atravessando o fosso, a ultima leva para a rua", mapa.CASAS_PONTE.size() == 2
+		and mapa.CASAS_PONTE.all(func(c): return mapa.no_fosso(c) and mapa.pode_andar(c))
+		and mapa.CASA_SAIDA_PONTE == Vector2i(b, mapa.LINHA_PONTE) and mapa.destino_saida == "rua")
+	checar("ponte desenhada perto da torre, no lado de baixo/direita da tela",
+		mapa.centro_da_casa(mapa.CASA_SAIDA_PONTE).x > mapa.centro_da_casa(mapa.CASA_TORRE_COMANDO).x
+		and mapa.centro_da_casa(mapa.CASA_SAIDA_PONTE).y > mapa.centro_da_casa(mapa.CASA_TORRE_COMANDO).y
+		and mapa.get_node("Ponte")._centros.size() == 2)
+	# a unica saida da base e a ponte: inundacao a partir da torre, andando so por onde o heroi pisa
+	var visto := {mapa.casa_inicial_heroi(): true}
+	var fila := [mapa.casa_inicial_heroi()]
+	var sai_por := []
+	while not fila.is_empty():
+		var c: Vector2i = fila.pop_back()
+		if not mapa.dentro_da_base(c) and not mapa.na_divisa(c):
+			sai_por.append(c)
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var v: Vector2i = c + d
+			if not visto.has(v) and mapa.pode_andar(v):
+				visto[v] = true
+				fila.append(v)
+	sai_por.sort()
+	checar("andando, a unica saida da base e a ponte", sai_por == mapa.CASAS_PONTE, str(sai_por))
 
 	# esta_livre: agua
 	var agua_livre := []
@@ -204,7 +242,7 @@ func _testes_mapa() -> void:
 			qtd_agua += 1
 			if mapa.esta_livre(c):
 				agua_livre.append(c)
-	checar("esta_livre falso na agua (%d casas)" % qtd_agua, qtd_agua > 0 and agua_livre.is_empty(),
+	checar("esta_livre falso na agua (%d casas)" % qtd_agua, qtd_agua > 224 and agua_livre.is_empty(),
 		"livres: %s" % [agua_livre])
 
 	# esta_livre: castelo
@@ -243,9 +281,8 @@ func _testes_mapa() -> void:
 	var na_base := func(lista: Array): return lista.filter(func(o): return mapa.dentro_da_base(o.get_meta("casa"))).size()
 	checar("exatamente 15 arvores e 6 pedras na base", na_base.call(arvores) == 15 and na_base.call(pedras) == 6,
 		"%d arvores, %d pedras" % [na_base.call(arvores), na_base.call(pedras)])
-	checar("140 arvores e 45 pedras fora da base", arvores.size() - na_base.call(arvores) == mapa.QTD_ARVORES_FORA
-		and pedras.size() - na_base.call(pedras) == mapa.QTD_PEDRAS_FORA,
-		"%d arvores, %d pedras" % [arvores.size() - na_base.call(arvores), pedras.size() - na_base.call(pedras)])
+	checar("nenhuma arvore ou pedra fora da base", arvores.size() == 15 and pedras.size() == 6,
+		"%d arvores, %d pedras" % [arvores.size(), pedras.size()])
 
 	var casas_obj := {}
 	var repetidos := []
@@ -273,10 +310,10 @@ func _testes_mapa() -> void:
 	var lista := casas_obj.keys()
 	for i in lista.size():
 		for j in range(i + 1, lista.size()):
-			var a: Vector2i = lista[i]
-			var b: Vector2i = lista[j]
-			if maxi(absi(a.x - b.x), absi(a.y - b.y)) <= 1:
-				encostados.append([a, b])
+			var o1: Vector2i = lista[i]
+			var o2: Vector2i = lista[j]
+			if maxi(absi(o1.x - o2.x), absi(o1.y - o2.y)) <= 1:
+				encostados.append([o1, o2])
 	checar("nenhuma arvore/pedra encostada em outra (8 vizinhas)", encostados.is_empty(),
 		"%d pares, ex.: %s" % [encostados.size(), encostados.slice(0, 4)])
 
@@ -595,8 +632,8 @@ func _testes_extras() -> void:
 
 	# tocar no chao vazio esconde o destaque da frente
 	var vazio := Vector2i(-1, -1)
-	for y in range(2, 22):
-		for x in range(2, 22):
+	for y in range(mapa.INICIO_BASE + 3, mapa.INICIO_BASE + mapa.TAMANHO_BASE - 3):
+		for x in range(mapa.INICIO_BASE + 3, mapa.INICIO_BASE + mapa.TAMANHO_BASE - 3):
 			var c := Vector2i(x, y)
 			var perto := false
 			for dy in range(-3, 4):
@@ -616,3 +653,80 @@ func _testes_extras() -> void:
 	checar("tocar no chao vazio seleciona a casa e sem destaque da frente",
 		sel.global_position.is_equal_approx(mapa.centro_da_casa(vazio)) and (frente == null or not frente.visible),
 		"selecionou %s, esperado %s" % [mapa.casa_da_posicao(sel.global_position), vazio])
+
+
+# ======================================================================= PONTE E RUA
+
+## Espera a troca de cena acabar (cena nova e Telas parado). false se passar de ~10 s.
+func _esperar_troca(antes: Node) -> bool:
+	var telas: Node = root.get_node("Telas")
+	for i in 600:
+		await process_frame
+		if current_scene != antes and is_instance_valid(current_scene) and not telas.trocando:
+			await process_frame
+			return true
+	return false
+
+
+func _pisar(m: Node, casa: Vector2i) -> void:
+	m.heroi.pos_mapa = Vector2(casa)
+	m.heroi.position = m.heroi.mundo_de(m.heroi.pos_mapa)
+
+
+func _testes_ponte() -> void:
+	var telas: Node = root.get_node("Telas")
+	var save: Node = root.get_node("Save")
+	checar("Telas recusa cena que nao existe", not telas.ir_para("lua") and not telas.trocando)
+	jogo.mudar_modo_camera("chao")
+	jogo.saque_saida = 0
+	var ouro_antes: int = jogo.recursos.ouro
+	var base: Node = current_scene
+
+	# base -> rua
+	_pisar(base, base.CASA_SAIDA_PONTE)
+	await process_frame
+	checar("pisou no fim da ponte: tela de carregando aparece e nao aceita outro pedido",
+		telas.trocando and telas._tela.visible and not telas.ir_para("base"))
+	var ok: bool = await _esperar_troca(base)
+	var rua: Node = current_scene
+	checar("trocou para a rua", ok and rua.has_method("nome_cena") and rua.nome_cena() == "rua",
+		str(current_scene))
+	if not ok or rua.nome_cena() != "rua":
+		return
+	var dados = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	checar("gravou ao atravessar: o save ja esta na rua", dados is Dictionary and dados.get("cena_atual") == "rua",
+		str(dados.get("cena_atual") if dados is Dictionary else dados))
+	checar("Jogo.cena_atual = rua e a tela de carregando sumiu", jogo.cena_atual == "rua" and not telas._tela.visible)
+	checar("na rua o heroi nasce depois da ponte, de costas para ela",
+		rua.heroi.casa_de(rua.heroi.pos_mapa) == rua.CASA_CHEGADA_PONTE and rua.heroi.direcao == "sudeste"
+		and not rua.CASA_CHEGADA_PONTE in rua.CASAS_PONTE, "%s %s" % [rua.heroi.pos_mapa, rua.heroi.direcao])
+	checar("na rua: camera do heroi ativa, modo chao, sem Subir/Tropas/Atacar",
+		rua.heroi.camera.is_current() and jogo.modo_camera == "chao" and not rua.hud.get_node("Raiz/Subir").visible
+		and not rua.hud.get_node("Raiz/Botoes/Tropas").visible)
+	checar("rua: fosso de agua na borda e ponte por cima", not rua.pode_andar(Vector2i(0, rua.LINHA_PONTE + 1))
+		and rua.pode_andar(rua.CASA_SAIDA_PONTE) and rua.pode_andar(Vector2i(20, 20)))
+
+	# rua -> base com saque
+	jogo.saque_saida = 7
+	_pisar(rua, rua.CASA_SAIDA_PONTE)
+	ok = await _esperar_troca(rua)
+	base = current_scene
+	checar("voltou para a base", ok and base.nome_cena() == "base", str(current_scene))
+	if not ok or base.nome_cena() != "base":
+		return
+	checar("ao entrar na base o saque vira ouro e zera", jogo.recursos.ouro == ouro_antes + 7
+		and jogo.saque_saida == 0, "ouro %d -> %d, saque %d" % [ouro_antes, jogo.recursos.ouro, jogo.saque_saida])
+	checar("na base o heroi chega na divisa, de costas para a ponte",
+		base.heroi.casa_de(base.heroi.pos_mapa) == base.CASA_CHEGADA_PONTE and base.heroi.direcao == "noroeste",
+		"%s %s" % [base.heroi.pos_mapa, base.heroi.direcao])
+	checar("a posicao da rua ficou guardada para a proxima vez", not jogo.posicao_heroi("rua").is_empty())
+
+	# partida salva na rua abre na rua
+	telas._abertura_feita = false
+	jogo.cena_atual = "rua"
+	ok = telas.abrir_cena_salva("base")
+	checar("partida salva na rua: ao abrir a base, pede a rua", ok)
+	if ok:
+		ok = await _esperar_troca(base)
+		checar("abriu na rua, onde o jogo foi salvo", ok and current_scene.nome_cena() == "rua")
+	checar("abrir_cena_salva so vale uma vez (depois nao troca mais)", not telas.abrir_cena_salva("base"))

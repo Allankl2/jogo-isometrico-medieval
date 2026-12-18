@@ -25,16 +25,21 @@ var andando := false
 var _eixos := Transform2D()  ## mapa (casas) -> mundo (pixels)
 
 
-## Liga o heroi ao mapa e poe na casa salva em Jogo.heroi (ou na livre mais perto).
+## Liga o heroi ao mapa e poe na casa salva para esta cena em Jogo.heroi (ou, sem
+## posicao salva, na casa inicial do mapa), ou na livre mais perto dela.
 func configurar(m: Node2D, j: Control) -> void:
 	mapa = m
 	joystick = j
 	var origem: Vector2 = mapa.centro_da_casa(Vector2i.ZERO)
 	_eixos = Transform2D(mapa.centro_da_casa(Vector2i(1, 0)) - origem,
 		mapa.centro_da_casa(Vector2i(0, 1)) - origem, origem)
-	var salva := Vector2i(Jogo.heroi.casa[0], Jogo.heroi.casa[1])
-	pos_mapa = Vector2(casa_livre_perto(salva))
-	direcao = Jogo.heroi.get("direcao", "sudeste")
+	var salva: Dictionary = Jogo.posicao_heroi(mapa.nome_cena())
+	var casa: Vector2i = mapa.casa_inicial_heroi()
+	direcao = mapa.direcao_inicial_heroi()
+	if not salva.is_empty():
+		casa = Vector2i(salva.casa[0], salva.casa[1])
+		direcao = salva.direcao
+	pos_mapa = Vector2(casa_livre_perto(casa))
 	if not direcao in preload("res://tropas/tropa.gd").DIRECOES:
 		direcao = "sudeste"
 	position = mundo_de(pos_mapa)
@@ -153,12 +158,10 @@ func _animar() -> void:
 ## Nunca grava: so avisa o Save (marcar_mudanca).
 func _guardar() -> void:
 	var casa := casa_de(pos_mapa)
-	var mudou := false
-	if Vector2i(Jogo.heroi.casa[0], Jogo.heroi.casa[1]) != casa:
-		Jogo.heroi.casa = [casa.x, casa.y]
-		mudou = true
-	if not andando and Jogo.heroi.get("direcao") != direcao:
-		Jogo.heroi.direcao = direcao
-		mudou = true
-	if mudou:
-		Jogo.marcar_mudanca()
+	var salva: Dictionary = Jogo.posicao_heroi(mapa.nome_cena())
+	var dir_salva: String = salva.get("direcao", direcao)
+	var casa_salva = salva.get("casa")
+	var mudou_casa: bool = casa_salva == null or Vector2i(casa_salva[0], casa_salva[1]) != casa
+	if mudou_casa or (not andando and dir_salva != direcao):
+		# andando, a direcao muda o tempo todo: so entra quando parar
+		Jogo.guardar_posicao_heroi(mapa.nome_cena(), casa, dir_salva if andando else direcao)

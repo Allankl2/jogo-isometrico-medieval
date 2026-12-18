@@ -3,6 +3,7 @@ extends CanvasLayer
 ## - chao: retrato e vida do heroi, botoes Tropas e Atacar, e "Subir na torre"
 ##   quando o mapa avisa que o heroi esta perto da torre (mostrar_subir).
 ## - torre: selo "Torre de comando", botoes Construir ("Em breve") e Descer.
+## - rua (configurar_cena("rua")): retrato e vida, sem torre e sem os botoes da base.
 ## Recursos no topo (atualizam na hora, pelo sinal Jogo.recursos_mudaram) e aviso de
 ## ataque embaixo deles. Os paineis e botoes estao no grupo "hud_bloqueia": a camera e
 ## o joystick ignoram toques que comecam neles.
@@ -28,6 +29,7 @@ const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 @onready var em_breve: Label = $Raiz/EmBreve
 
 var _perto_torre := false
+var _cena := "base"
 var _tween_em_breve: Tween
 
 
@@ -45,10 +47,16 @@ func _ready() -> void:
 	_ajustar_area_segura()
 
 
+## O mapa diz em que cena o HUD esta ("base" ou "rua") e o HUD se arruma.
+func configurar_cena(nome: String) -> void:
+	_cena = nome
+	_aplicar_modo(Jogo.modo_camera)
+
+
 ## O mapa chama quando o heroi chega perto da torre de comando ou se afasta.
 func mostrar_subir(perto: bool) -> void:
 	_perto_torre = perto
-	subir.visible = perto and Jogo.modo_camera == "chao"
+	subir.visible = perto and Jogo.modo_camera == "chao" and _cena == "base"
 
 
 ## Aviso rapido "Em breve" no meio da tela (funcoes que ainda nao existem).
@@ -64,11 +72,12 @@ func mostrar_em_breve() -> void:
 
 
 func _aplicar_modo(modo: String) -> void:
-	var no_chao := modo == "chao"
+	var na_base := _cena == "base"
+	var no_chao := modo == "chao" or not na_base  # na rua nao ha torre
 	heroi_info.visible = no_chao
-	tropas.visible = no_chao
-	atacar.visible = no_chao
-	subir.visible = no_chao and _perto_torre
+	tropas.visible = no_chao and na_base
+	atacar.visible = no_chao and na_base
+	subir.visible = no_chao and na_base and _perto_torre
 	selo.visible = not no_chao
 	construir.visible = not no_chao
 	descer.visible = not no_chao
