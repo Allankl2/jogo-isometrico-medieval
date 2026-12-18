@@ -2,7 +2,7 @@
 
 Como o código está montado e as regras técnicas que valem para o projeto todo. Para o design (o que o jogo é), veja o [GDD](GDD.md).
 
-Atualizado em 18/12/2026 (Rua e combate, lote R4: goblins, ouro e desmaio).
+Atualizado em 18/12/2026 (Rua e combate: goblins, ouro e desmaio; golpe pelo sentido do arrasto).
 
 ## Visão geral
 
@@ -71,7 +71,7 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 | **Mundo** | `Vector2` | posição de um Sprite2D | nós, câmera |
 | **Casa** (tile) | `Vector2i` | `(31, 32)` | grade de ocupação, TileMapLayer |
 
-- Tile: **32 x 16 px** (losango 2:1), TileSet `Diamond Down`. Terreno de 64 x 64 casas (ver "Mundo e base").
+- Tile: **32 x 16 px** (losango 2:1), TileSet `Diamond Down`. Mapa da base: casas 17 a 46 (30 x 30, ver "Mundo e base"); rua: 48 x 48 (`TAMANHO` em `rua/mapa_rua.gd`).
 - No `Diamond Down`, `x + 1` anda meia casa para a **direita e para baixo** na tela e `y + 1` anda para a **esquerda e para baixo**; `(x + 1, y + 1)` fica logo abaixo.
 - **Tela → mundo:** só pela câmera, `camera.tela_para_mundo(pos_tela)` (considera zoom, posição e a escala do stretch).
 - **Mundo → casa:** `mapa.casa_da_posicao(pos_mundo)`.
@@ -237,7 +237,7 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 - Distâncias medidas no mapa (casas); o corpo do alvo conta com `RAIO_ALVO` = 0,3 casa. A frente é a direção da arte (`heroi.direcao`).
 - **Dano num quadro da animação**, nunca por tempo solto: estocada no quadro 2; horizontal e vertical nos quadros 2 a 4.
 - **A luz da espada protege:** enquanto o rastro está na tela (quadros 2 a 4), todo inimigo que está ou **entra** na área leva o golpe (uma vez por golpe, até o máximo de alvos) e é empurrado 0,3 casa para longe do herói.
-- Impacto: número de dano subindo, pausa de 50 ms (`Engine.time_scale` 0,05, com timer que ignora o time_scale), tremida da câmera só no vertical. O piscar branco é do inimigo (R4).
+- Impacto: número de dano subindo, pausa de 50 ms (`Engine.time_scale` 0,05, com timer que ignora o time_scale), tremida da câmera só nos verticais (descendo e subindo). O piscar branco é do inimigo (R4).
 - Durante o golpe o herói anda a 30% e não vira. A recarga conta do começo do golpe, pelo relógio da espada (tempo de jogo, não hora do sistema: é coisa de fração de segundo).
 - A animação `atacar_*` repete (`loop`): a espada encerra o golpe na primeira volta (`animation_looped`); as outras acabam em `animation_finished`.
 - O rastro é filho do herói: **na frente** nas direções de frente (sudeste, sudoeste) e **atrás** nas de costas (nordeste, noroeste), mudando a ordem dos filhos.
@@ -333,7 +333,7 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 
 | Ficha | Script | Arquivos |
 | --- | --- | --- |
-| Construção | `construcoes/dados_construcao.gd` (`DadosConstrucao`) | `construcoes/fichas/<id>.tres`: castelo, serraria, fazenda, quartel, torre_arqueiros |
+| Construção | `construcoes/dados_construcao.gd` (`DadosConstrucao`) | `construcoes/fichas/<id>.tres`: castelo, torre_comando, serraria, fazenda, quartel, torre_arqueiros |
 | Tropa e monstro | `tropas/dados_tropa.gd` (`DadosTropa`) | `tropas/fichas/<id>.tres`: soldado, arqueiro, mago, goblin, esqueleto, ogro |
 
 **Campos de `DadosConstrucao`:** `id`, `nome`, `custo` (ex.: `{"ouro": 50}`), `tempo_obra` (s), `tamanho` (1x1 ou 2x2); combate: `vida`, `dano`, `alcance` (casas), `intervalo_ataque` (s) — `dano` 0 = não ataca; produção: `producao_tipo`, `producao_por_minuto`, `capacidade`; visual: `textura`, `ponto_apoio`.
@@ -352,9 +352,9 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 
 ## Testes
 
-- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), estado e tempo real (`testes_estado.gd`), salvamento (`testes_save.gd`), mapa, câmera da torre, as correções já feitas o herói, o joystick e os modos da câmera (`testes_heroi.gd`) e o HUD de cada modo, Subir/Descer e o contador de desempenho (`testes_hud.gd`). **Por último**, a seção PONTE E RUA atravessa a ponte de verdade (base → rua → base) pelo `Telas`.
+- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), estado e tempo real (`testes_estado.gd`), salvamento (`testes_save.gd`), mapa, câmera da torre, as correções já feitas o herói, o joystick e os modos da câmera (`testes_heroi.gd`) e o HUD de cada modo, Subir/Descer e o contador de desempenho (`testes_hud.gd`). **Por último**, a seção PONTE E RUA atravessa a ponte de verdade (base → rua → base) pelo `Telas` e, já na rua, roda os goblins (`testes_goblins.gd`), a rua e o bioma (`testes_rua.gd`), o combate do herói (`testes_combate.gd`) e o desmaio. Sai com código 1 se algo falhar.
 - **Scripts de teste:** os arquivos `testes/testes_*.gd` são carregados na hora (`load`, não `preload`) e conferidos no começo (seção SCRIPTS DE TESTE): se um não compilar, aparece FALHOU, em vez de os testes dele sumirem em silêncio.
 - **Vigia:** se os testes passarem de 180 s (por exemplo, um erro dentro de um `await`), o executor imprime FALHOU e sai com código 1 em vez de ficar parado.
-- `testes/roteiro_celular.md`: o que testar à mão no celular a cada APK. Sai com código 1 se algo falhar.
+- `testes/roteiro_celular.md`: o que testar à mão no celular a cada APK.
 - `testes/cenas/teste_mapa.tscn` é uma cena de vitrine (mapa 12x12 com construções e tropas, para conferir o `y_sort`) usada em prévias; não faz parte do jogo.
 - `base/mapa_base.gd` tem um modo `--demo` (simula mouse) para gravar prévias: `godot --path . -- --demo`.

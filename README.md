@@ -56,6 +56,7 @@ Funcionalidades novas ganham pasta própria na raiz (ex.: `batalha/`). O que é 
 
 - **Tiles e natureza:** gerados no PixelLab.
 - **Tropas, construções e ícones:** desenhados em código pelos scripts de `tools/`. Para mudar, edite o script e rode de novo; não edite o PNG à mão.
+- **Arte recebida pronta** (o goblin e parte dos golpes do herói): não sai dos scripts e não se gera de novo; está marcada no `assets/LISTA.md`.
 - Tamanhos, pontos de apoio e como gerar cada peça: [`assets/LISTA.md`](assets/LISTA.md).
 
 ## Documentos

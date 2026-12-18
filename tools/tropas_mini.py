@@ -215,7 +215,10 @@ DIRS={'sudeste':('front',False),'sudoeste':('front',True),'nordeste':('back',Fal
 import os
 OUT=os.path.join(os.path.dirname(__file__),'..','assets','tropas_mini'); os.makedirs(OUT,exist_ok=True)
 allf={}
+# Arte recebida pronta (nao sai deste script): nunca gravar por cima. Ver assets/LISTA.md.
+PRONTOS={'goblin'}
 for name in CH:
+    if name in PRONTOS: continue
     W=CH[name].get('size',24); GY=W-3; CX=W//2-1
     os.makedirs(f'{OUT}/{name}',exist_ok=True)
     rows=[]

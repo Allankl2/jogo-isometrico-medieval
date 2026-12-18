@@ -30,6 +30,8 @@ Cada pasta também tem `folha.png`, que junta todas as animações do personagem
 
 **Gerar de novo ou criar personagem:** edite o dicionário `CH` em `tools/tropas_mini.py`, rode `python tools/tropas_mini.py` e depois `python tools/gera_spriteframes.py .` (na pasta `game/`).
 
+**Arte recebida pronta** (não sai do script; não gerar de novo nem editar): o goblin inteiro (o script pula os nomes em `PRONTOS`) e os golpes `golpe_horizontal_invertido` / `golpe_vertical_subindo` do herói (o script não gera esses arquivos).
+
 | Nome | Arquivos | Quadro | Pé (offset) | Data | Situação |
 |---|---|---|---|---|---|
 | heroi | tropas_mini/heroi/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado (corpo a corpo; capa vermelha, tiara dourada) |
@@ -38,7 +40,7 @@ Cada pasta também tem `folha.png`, que junta todas as animações do personagem
 | soldado | tropas_mini/soldado/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | arqueiro | tropas_mini/arqueiro/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | mago | tropas_mini/mago/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
-| goblin | tropas_mini/goblin/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
+| goblin | tropas_mini/goblin/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-18 | aprovado (goblin novo, recebido pronto no zip goblin_novo; fora do `tropas_mini.py`, que o pula em `PRONTOS`) |
 | esqueleto | tropas_mini/esqueleto/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | ogro | tropas_mini/ogro/<animação>_<direção>.png | 32x32 | x 15, y 29 | 2026-12-17 | aprovado |
 

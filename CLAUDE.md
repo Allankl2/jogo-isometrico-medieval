@@ -50,6 +50,7 @@ Godot (use o executável `_console` pelo terminal):
 
 - Tiles e natureza: PixelLab (créditos limitados; pergunte antes de gerar).
 - Tropas, construções e ícones: desenhados em código (`tools/*.py`, Pillow). Nunca edite os PNGs à mão; mude o script e gere de novo.
+- Exceção, **arte recebida pronta** (marcada no `assets/LISTA.md`, hoje o goblin e os golpes invertido/subindo do herói): só copiar, nunca gerar de novo nem redesenhar. O `tools/tropas_mini.py` pula o que está em `PRONTOS`.
 - Tropa nova: dicionário `CH` em `tools/tropas_mini.py`, depois `python tools/tropas_mini.py` e `python tools/gera_spriteframes.py .`
 - Na Godot: `centered = false` e `offset` = menos o ponto de apoio (pé), para pisar no tile e o `y_sort` funcionar.
 - Pixel art: filtro Nearest e zoom só em números inteiros.

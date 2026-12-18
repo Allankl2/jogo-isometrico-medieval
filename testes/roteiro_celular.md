@@ -57,10 +57,11 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 
 ## Combate (lote R3)
 - [ ] **Bolinha de ataque** no canto de baixo à direita, só na rua, fácil de acertar com o polegar.
-- [ ] **Toque rápido** na bolinha faz a estocada; **arrastar para o lado** faz o golpe horizontal; **arrastar para cima ou para baixo** faz o vertical.
+- [ ] **Toque rápido** na bolinha faz a estocada; arrastar faz o golpe **sair para o lado do dedo**: direita, esquerda, cima (espada sobe) e baixo (espada desce).
+- [ ] **Os 4 sentidos nas 4 direções**: virado para cada lado (sudeste, sudoeste, nordeste, noroeste), a luz da espada termina do lado para onde o dedo foi.
 - [ ] **Andar e atacar juntos**: joystick com o polegar esquerdo e golpes com o direito, sem um atrapalhar o outro.
-- [ ] **Rastro da espada** aparece nos golpes horizontal e vertical, atrás do herói quando ele está de costas.
-- [ ] **Golpe vertical** treme um pouco a tela; os outros não.
+- [ ] **Rastro da espada** aparece em todos os golpes de arrasto, atrás do herói quando ele está de costas.
+- [ ] **Golpes verticais** (descendo e subindo) tremem um pouco a tela; os outros não.
 - [ ] **Sensação**: o golpe parece forte? A recarga parece justa? Anotar: ______
 
 ## Goblins (lote R4)
