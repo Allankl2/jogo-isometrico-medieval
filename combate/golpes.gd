@@ -1,0 +1,68 @@
+extends RefCounted
+## Regras do combate do heroi, em funcoes puras (testaveis sem cena):
+## qual golpe um gesto pede, e quem a area de cada golpe acerta.
+## Valores provisorios (o GDD nao define): constantes nomeadas aqui.
+## Distancias em casas, medidas no mapa (pos_mapa).
+
+const ESTOCADA := "estocada"
+const HORIZONTAL := "horizontal"
+const VERTICAL := "vertical"
+
+## Gesto na bolinha de ataque
+const GESTO_TOQUE_PX := 20.0     ## arrasto menor que isso...
+const GESTO_TOQUE_MS := 250      ## ...e mais curto que isso = estocada
+
+## Tamanho do corpo do alvo: conta como dentro se a borda dele entra na area.
+const RAIO_ALVO := 0.3
+
+## Cada golpe: animacao (prefixo), dano, alcance (casas), meio angulo da area (graus,
+## a partir da frente), maximo de alvos no golpe inteiro, recarga (s), se tem rastro
+## (a luz da espada) e os quadros (indice 0..) em que a area machuca.
+const GOLPES := {
+	ESTOCADA: {"animacao": "atacar", "dano": 6, "alcance": 1.0, "meio_angulo": 45.0,
+		"max_alvos": 1, "recarga": 0.35, "rastro": "", "quadros_dano": [1]},
+	HORIZONTAL: {"animacao": "golpe_horizontal", "dano": 5, "alcance": 1.6, "meio_angulo": 90.0,
+		"max_alvos": 3, "recarga": 0.6, "rastro": "horizontal", "quadros_dano": [1, 2, 3]},
+	VERTICAL: {"animacao": "golpe_vertical", "dano": 12, "alcance": 2.0, "meio_angulo": 25.0,
+		"max_alvos": 1, "recarga": 0.8, "rastro": "vertical", "quadros_dano": [1, 2, 3]},
+}
+
+## Frente de cada direcao da arte, no mapa (casas).
+const FRENTE := {
+	"sudeste": Vector2(1, 0), "sudoeste": Vector2(0, 1),
+	"noroeste": Vector2(-1, 0), "nordeste": Vector2(0, -1),
+}
+
+
+## Que golpe o gesto pede. arrasto: do toque ate soltar (px de tela); duracao em ms.
+static func classificar_gesto(arrasto: Vector2, duracao_ms: int) -> String:
+	if arrasto.length() < GESTO_TOQUE_PX and duracao_ms < GESTO_TOQUE_MS:
+		return ESTOCADA
+	if absf(arrasto.x) > absf(arrasto.y):
+		return HORIZONTAL
+	return VERTICAL
+
+
+## true se um alvo em "alvo" esta na area do golpe dado de "origem" olhando para "frente".
+static func na_area(golpe: String, origem: Vector2, frente: Vector2, alvo: Vector2) -> bool:
+	var g: Dictionary = GOLPES[golpe]
+	var d := alvo - origem
+	var dist := d.length()
+	if dist - RAIO_ALVO > g.alcance:
+		return false
+	if dist <= RAIO_ALVO:
+		return true  # colado no heroi: acerta
+	# o corpo do alvo alarga um pouco o angulo
+	var folga := rad_to_deg(asin(clampf(RAIO_ALVO / dist, 0.0, 1.0)))
+	return absf(rad_to_deg(frente.angle_to(d))) <= g.meio_angulo + folga
+
+
+## Indices de "posicoes" que o golpe acerta, do mais perto ao mais longe, ate "vagas".
+static func escolher_alvos(golpe: String, origem: Vector2, frente: Vector2, posicoes: Array,
+		vagas: int) -> Array:
+	var dentro := []
+	for i in posicoes.size():
+		if na_area(golpe, origem, frente, posicoes[i]):
+			dentro.append(i)
+	dentro.sort_custom(func(a, b): return origem.distance_to(posicoes[a]) < origem.distance_to(posicoes[b]))
+	return dentro.slice(0, maxi(vagas, 0))

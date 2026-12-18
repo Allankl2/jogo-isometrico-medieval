@@ -4,7 +4,7 @@ extends CanvasLayer
 ##   quando o mapa avisa que o heroi esta perto da torre (mostrar_subir).
 ## - torre: selo "Torre de comando", botoes Construir ("Em breve") e Descer.
 ## - rua (configurar_cena("rua")): retrato e vida, selo do saque (ouro juntado na rua,
-##   vira ouro ao voltar pela ponte), sem torre e sem os botoes da base.
+##   vira ouro ao voltar pela ponte), bolinha de ataque, sem torre e sem os botoes da base.
 ## Recursos no topo (atualizam na hora, pelo sinal Jogo.recursos_mudaram) e aviso de
 ## ataque embaixo deles. Os paineis e botoes estao no grupo "hud_bloqueia": a camera e
 ## o joystick ignoram toques que comecam neles.
@@ -30,6 +30,7 @@ const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 @onready var descer: Button = $Raiz/Descer
 @onready var aviso: Label = $Raiz/Aviso
 @onready var em_breve: Label = $Raiz/EmBreve
+@onready var bolinha_ataque: Control = $Raiz/BolinhaAtaque  ## ui/bolinha_ataque.gd (rua)
 
 var _perto_torre := false
 var _cena := "base"
@@ -85,6 +86,7 @@ func _aplicar_modo(modo: String) -> void:
 	subir.visible = no_chao and na_base and _perto_torre
 	selo.visible = not no_chao
 	saque.visible = not na_base
+	bolinha_ataque.visible = not na_base
 	construir.visible = not no_chao
 	descer.visible = not no_chao
 	em_breve.hide()

@@ -145,6 +145,20 @@ func guardar_posicao_heroi(cena: String, casa: Vector2i, direcao: String) -> voi
 	estado_mudou.emit()
 
 
+## Tira vida do heroi (nunca abaixo de 0) e avisa. Devolve a vida que sobrou.
+func ferir_heroi(dano: int) -> int:
+	var vida: int = maxi(int(heroi.get("vida", VIDA_MAXIMA_HEROI)) - maxi(dano, 0), 0)
+	heroi["vida"] = vida
+	estado_mudou.emit()
+	return vida
+
+
+## Vida cheia de novo.
+func curar_heroi() -> void:
+	heroi["vida"] = VIDA_MAXIMA_HEROI
+	estado_mudou.emit()
+
+
 ## O heroi atravessou a ponte para "cena": ela vira a cena atual e o heroi aparece na
 ## ponta da ponte daquele lado, virado para longe dela. Entrando na base, o saque da
 ## saida vai para os recursos. Nao grava: quem chama (o Telas) grava logo depois.

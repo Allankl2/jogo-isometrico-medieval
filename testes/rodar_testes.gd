@@ -707,6 +707,8 @@ func _testes_ponte() -> void:
 		and rua.pode_andar(rua.CASA_SAIDA_PONTE) and rua.pode_andar(rua.CASA_CHEGADA_PONTE))
 	print("\n=== RUA: BIOMA E HUD ===")
 	await preload("res://testes/testes_rua.gd").new().rodar(self, jogo, rua)
+	print("\n=== COMBATE DO HEROI ===")
+	await preload("res://testes/testes_combate.gd").new().rodar(self, jogo, rua)
 
 	# rua -> base com saque
 	jogo.saque_saida = 7

@@ -11,9 +11,13 @@ extends Node2D
 ## Meia largura do pe do heroi, em casas: os 4 cantos precisam estar em casas livres.
 const RAIO_PE := 0.25
 const ZOOM_CAMERA := 3.0  ## so inteiro (pixel art nitida); provisorio
+const INVENCIBILIDADE := 0.5  ## s sem levar dano depois de apanhar (provisorio)
+const COR_APANHOU := Color(1.0, 0.35, 0.35)
+const PISCA_APANHOU := 0.15   ## s do piscar vermelho
 
 @onready var sprite: AnimatedSprite2D = $Sprite
 @onready var camera: Camera2D = $Camera
+@onready var espada: Node = $Espada  ## heroi/espada.gd: golpes e dano
 
 var mapa: Node2D            ## base/mapa_base.gd (casas, ocupacao)
 var joystick: Control       ## ui/joystick.gd (vetor de 0 a 1); pode ser null
@@ -23,6 +27,7 @@ var direcao := "sudeste"
 var andando := false
 
 var _eixos := Transform2D()  ## mapa (casas) -> mundo (pixels)
+var _invencivel := 0.0      ## s que faltam sem levar dano
 
 
 ## Liga o heroi ao mapa e poe na casa salva para esta cena em Jogo.heroi (ou, sem
@@ -59,10 +64,12 @@ func definir_area(area: Rect2) -> void:
 func definir_ativo(valor: bool) -> void:
 	ativo = valor
 	if not ativo:
+		espada.cancelar()
 		passo(Vector2.ZERO, 0.0)
 
 
 func _process(delta: float) -> void:
+	_invencivel = maxf(_invencivel - delta, 0.0)
 	if not ativo:
 		return
 	var entrada := Vector2.ZERO
@@ -130,10 +137,13 @@ func casa_livre_perto(casa: Vector2i) -> Vector2i:
 ## Se bater, tenta escorregar so por um eixo do mapa de cada vez.
 func passo(entrada: Vector2, dt: float) -> void:
 	var m := direcao_mapa(entrada) * velocidade * dt
+	if espada.golpeando:
+		m *= espada.FRACAO_VELOCIDADE  # durante o golpe anda devagar e nao vira
 	var parou := andando and m == Vector2.ZERO
 	andando = m != Vector2.ZERO
 	if andando:
-		direcao = preload("res://tropas/tropa.gd").direcao_de(_eixos.basis_xform(m))
+		if not espada.golpeando:
+			direcao = preload("res://tropas/tropa.gd").direcao_de(_eixos.basis_xform(m))
 		var novo := pos_mapa + m
 		if not pode_ficar(novo):
 			novo = pos_mapa + Vector2(m.x, 0.0)
@@ -149,9 +159,40 @@ func passo(entrada: Vector2, dt: float) -> void:
 
 
 func _animar() -> void:
+	if espada.golpeando:
+		return  # a animacao do golpe vai ate o fim
 	var nome := "%s_%s" % ["andar" if andando else "parado", direcao]
 	if sprite.animation != nome or not sprite.is_playing():
 		sprite.play(nome)
+
+
+# ---------------------------------------------------------------- combate
+
+## Pede um golpe ("estocada", "horizontal", "vertical"). false se ainda em recarga.
+func atacar(golpe: String) -> bool:
+	return espada.atacar(golpe)
+
+
+## Chamado pela espada quando o golpe acaba: volta para andar/parado.
+func voltar_a_andar() -> void:
+	_animar()
+
+
+## Leva dano de um inimigo. false se estava invencivel (logo depois de apanhar).
+func receber_dano(dano: int) -> bool:
+	if _invencivel > 0.0 or Jogo.heroi.get("vida", 0) <= 0:
+		return false
+	Jogo.ferir_heroi(dano)
+	_invencivel = INVENCIBILIDADE
+	sprite.modulate = COR_APANHOU
+	var t := create_tween()
+	t.tween_property(sprite, "modulate", Color.WHITE, PISCA_APANHOU)
+	return true
+
+
+## true durante o tempo sem levar dano depois de apanhar.
+func invencivel() -> bool:
+	return _invencivel > 0.0
 
 
 ## Atualiza Jogo.heroi so quando a casa muda, ou ao parar virado para outro lado.

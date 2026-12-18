@@ -55,6 +55,14 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Selo "Saque: 0"** no topo, na rua.
 - [ ] **Seta "Ponte para a base"** aparece na borda quando a ponte sai da tela, apontando certo, e some quando ela volta.
 
+## Combate (lote R3)
+- [ ] **Bolinha de ataque** no canto de baixo à direita, só na rua, fácil de acertar com o polegar.
+- [ ] **Toque rápido** na bolinha faz a estocada; **arrastar para o lado** faz o golpe horizontal; **arrastar para cima ou para baixo** faz o vertical.
+- [ ] **Andar e atacar juntos**: joystick com o polegar esquerdo e golpes com o direito, sem um atrapalhar o outro.
+- [ ] **Rastro da espada** aparece nos golpes horizontal e vertical, atrás do herói quando ele está de costas.
+- [ ] **Golpe vertical** treme um pouco a tela; os outros não.
+- [ ] **Sensação**: o golpe parece forte? A recarga parece justa? Anotar: ______
+
 ## Desempenho
 - [ ] **Encostar 3 dedos** mostra o contador (FPS, ms, nós); 3 dedos de novo esconde.
 - [ ] **FPS perto de 60** andando com o herói e na torre: anotar ______ (chão) e ______ (torre, afastada).

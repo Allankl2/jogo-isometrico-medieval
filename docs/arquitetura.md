@@ -2,7 +2,7 @@
 
 Como o código está montado e as regras técnicas que valem para o projeto todo. Para o design (o que o jogo é), veja o [GDD](GDD.md).
 
-Atualizado em 18/12/2026 (Rua e combate, lote R2: rua e bioma).
+Atualizado em 18/12/2026 (Rua e combate, lote R3: combate do herói).
 
 ## Visão geral
 
@@ -44,6 +44,9 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 | Mapa iso | `mundo/mapa_iso.gd` | O que a base e a rua têm em comum: grade de ocupação, tela ↔ casa, `pode_andar`, ponte, criar o herói e conferir se ele pisou no fim da ponte. |
 | Base | `base/mapa_base.gd` | Gera o chão (base, divisa, fosso), monta as construções a partir de `Jogo.construcoes`, coloca árvores e pedras, liga a ponte para a rua e reage ao toque. |
 | Rua | `rua/mapa_rua.gd` | Área de luta fora da base (48x48): chão, caminho, lagoas, árvores e pedras pelo nível de corrupção; ponte de volta; seta para a ponte. |
+| Golpes | `combate/golpes.gd` | Regras puras do combate: qual golpe o gesto pede, tabela dos golpes e quem a área acerta. |
+| Espada | `heroi/espada.gd` | Faz o golpe do herói (animação, quadros de dano, rastro, empurrão, pausa de impacto, tremida). |
+| Bolinha de ataque | `ui/bolinha_ataque.gd` | Botão de ataque da rua: lê o gesto e pede o golpe. |
 | Bioma | `rua/bioma.gd` | Nível de corrupção de cada casa (função pura `nivel_corrupcao`). |
 | Seta | `ui/seta_borda.gd` | Seta na borda da tela apontando um ponto do mundo fora da tela. |
 | Ponte | `mundo/ponte.gd` | Desenha as tábuas da ponte em código (provisório, até haver arte). |
@@ -213,6 +216,30 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 - **Caminho:** sai reto da ponte por 6 casas e depois serpenteia (±6 casas) até a outra borda.
 - **Objetos (provisório):** 3 lagoas, 70 árvores e 25 pedras, fora do caminho, sem encostar e nada a até 4 casas da chegada da ponte.
 - **HUD da rua:** retrato e vida (`Jogo.heroi.vida`), recursos, selo "Saque: N" (`Jogo.saque_saida`, atualizado pelo `estado_mudou`) e a seta "Ponte para a base" quando a ponte sai da tela. Sem torre e sem construir.
+
+## Combate do herói
+
+**Bolinha de ataque** (`ui/bolinha_ataque.gd`, 120 px, canto de baixo à direita, só na rua): segue só o dedo que começou nela (`index`), então funciona junto com o joystick. O golpe é decidido **ao soltar**, por `Golpes.classificar_gesto(arrasto, ms)`: arrasto < 20 px e < 250 ms = estocada; senão, mais de lado = horizontal; mais para cima/baixo = vertical. O mouse funciona no PC (o mouse "de mentira" que a Godot cria do toque é ignorado). Sinal `golpe_pedido` → `heroi.atacar()`.
+
+**Golpes** (`combate/golpes.gd`, constantes provisórias):
+
+| Golpe | Animação | Dano | Área | Alvos | Recarga | Rastro |
+|---|---|---|---|---|---|---|
+| Estocada | `atacar_*` | 6 | 1 casa, ±45° | 1 | 0,35 s | não |
+| Horizontal | `golpe_horizontal_*` | 5 | 1,6 casa, meio-círculo (±90°) | até 3 | 0,6 s | sim |
+| Vertical | `golpe_vertical_*` | 12 | 2 casas, cone estreito (±25°) | 1 | 0,8 s | sim |
+
+- Distâncias medidas no mapa (casas); o corpo do alvo conta com `RAIO_ALVO` = 0,3 casa. A frente é a direção da arte (`heroi.direcao`).
+- **Dano num quadro da animação**, nunca por tempo solto: estocada no quadro 2; horizontal e vertical nos quadros 2 a 4.
+- **A luz da espada protege:** enquanto o rastro está na tela (quadros 2 a 4), todo inimigo que está ou **entra** na área leva o golpe (uma vez por golpe, até o máximo de alvos) e é empurrado 0,3 casa para longe do herói.
+- Impacto: número de dano subindo, pausa de 50 ms (`Engine.time_scale` 0,05, com timer que ignora o time_scale), tremida da câmera só no vertical. O piscar branco é do inimigo (R4).
+- Durante o golpe o herói anda a 30% e não vira. A recarga conta do começo do golpe, pelo relógio da espada (tempo de jogo, não hora do sistema: é coisa de fração de segundo).
+- A animação `atacar_*` repete (`loop`): a espada encerra o golpe na primeira volta (`animation_looped`); as outras acabam em `animation_finished`.
+- O rastro é filho do herói: **na frente** nas direções de frente (sudeste, sudoeste) e **atrás** nas de costas (nordeste, noroeste), mudando a ordem dos filhos.
+
+**Inimigo** (regra para quem a espada acerta): nó no grupo `"inimigos"` com `pos_mapa` (casas), `esta_vivo()` e `receber_golpe(dano, empurrao)` (empurrão em casas; o inimigo respeita a própria colisão).
+
+**Vida do herói:** `Jogo.heroi.vida` (100, provisório), mudada só por `Jogo.ferir_heroi()` / `curar_heroi()`. `heroi.receber_dano()` pisca em vermelho e dá **0,5 s sem levar dano** (`INVENCIBILIDADE`). Não regenera na rua. A barra do retrato mostra a vida.
 
 ## Grade de ocupação
 

@@ -83,3 +83,15 @@ Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torr
 ## Interface
 
 - Botões de ação do HUD: só ícone em pixel art, sem fundo, com área de toque mínima de 48x48 px. Ícones novos saem de tools/ui_icones_botoes.py.
+
+### Desenhado direto no jogo (provisório, sem PNG)
+
+Peças que ainda não têm arte e são desenhadas com `_draw()` no código. Quando a arte existir, troque e tire daqui.
+
+| Peça | Script | Como é |
+|---|---|---|
+| ponte | `mundo/ponte.gd` | losangos marrons com tábuas, 1 por casa |
+| bolinha de ataque | `ui/bolinha_ataque.gd` | círculo escuro de 120 px, borda dourada e uma espada inclinada |
+| seta da ponte | `ui/seta_borda.gd` | triângulo dourado com contorno escuro e o texto "Ponte para a base" |
+| número de dano | `combate/numero_dano.gd` | texto branco com contorno escuro que sobe e some |
+

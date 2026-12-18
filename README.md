@@ -38,7 +38,8 @@ game/
 ├── base/       Tela da base: cena, mapa (com fosso e ponte), câmera e TileSet do chão
 ├── rua/        A rua: área de luta fora da base, do outro lado da ponte (bioma, TileSet próprio)
 ├── construcoes/ Fichas das construções (fichas/*.tres) e a cena que mostra cada uma
-├── heroi/      O herói: movimento, colisão, animação e a câmera do modo chão
+├── heroi/      O herói: movimento, colisão, animação, espada e a câmera do modo chão
+├── combate/    Regras dos golpes (gesto, área, dano) e o número de dano
 ├── tropas/     Script da tropa, fichas (fichas/*.tres) e animações (animacoes/)
 ├── ui/         HUD, joystick e tema visual
 ├── assets/     Arte final usada pelo jogo (situação de cada peça em assets/LISTA.md)

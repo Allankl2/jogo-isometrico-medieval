@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://ui/hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://ui/tema.tres" id="2_tema"]
@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://ui/joystick.tscn" id="10_joystick"]
 [ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/parado_sudeste.png" id="11_heroi"]
 [ext_resource type="Script" path="res://ui/desempenho.gd" id="12_desempenho"]
+[ext_resource type="Script" path="res://ui/bolinha_ataque.gd" id="13_bolinha"]
 
 [sub_resource type="StyleBoxFlat" id="fundo_topo"]
 content_margin_left = 14.0
@@ -279,6 +280,23 @@ icon = ExtResource("9_atacar")
 flat = true
 icon_alignment = 1
 expand_icon = true
+
+[node name="BolinhaAtaque" type="Control" parent="Raiz" groups=["hud_bloqueia"]]
+visible = false
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -152.0
+offset_top = -152.0
+offset_right = -32.0
+offset_bottom = -32.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("13_bolinha")
 
 [node name="Subir" type="Button" parent="Raiz" groups=["hud_bloqueia"]]
 visible = false

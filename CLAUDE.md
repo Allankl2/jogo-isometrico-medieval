@@ -33,6 +33,7 @@ Godot (use o executável `_console` pelo terminal):
 - **Tempo pela hora do sistema:** obra, produção e treino usam `Jogo.agora()` e as funções de tempo do `Jogo`, nunca `_process`, contagem de quadros ou um `Timer` contando. O único Timer é o `Jogo/Segundo` (1 s), só para atualizar a tela.
 - Estado da partida só em dados simples no `Jogo` (nada de nós ou Resources); mudanças emitem `estado_mudou`, e quem grava é só o Save.
 - **Gravação agrupada:** nunca gravar a cada mudança. Mudanças só emitem `estado_mudou` (ou `Jogo.marcar_mudanca()`); o Save grava a cada 10 s no máximo, ao pausar/fechar, ou quando alguém chama `Save.salvar_agora()` depois de uma mudança importante. Posição do herói nunca chama `salvar_agora()`.
+- **Combate:** dano acontece num **quadro da animação** (sinais `frame_changed`/`animation_finished`), nunca num tempo solto. Valores de combate (dano, alcance, recarga, empurrão) em **constantes nomeadas** (`combate/golpes.gd`, `heroi/espada.gd`) ou na ficha, nunca número solto.
 - **Troca de cena só pelo `Telas`** (`Telas.ir_para("rua")`), nunca `change_scene_*` direto: ele grava, mostra "Carregando…" e carrega em segundo plano.
 - Modo da câmera ("chao"/"torre") só por `Jogo.mudar_modo_camera()`; quem precisa reagir ouve `modo_camera_mudou` (nada de ligar/desligar câmera, herói ou joystick direto de outro lugar).
 - Save só em JSON com dados simples; mudou o formato, suba `Save.VERSAO` e converta o antigo.

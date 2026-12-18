@@ -66,6 +66,7 @@ func _ready() -> void:
 		Jogo.mudar_modo_camera("chao")  # na rua nao ha torre
 	heroi.camera.make_current()
 	heroi.camera.reset_smoothing()
+	hud.bolinha_ataque.golpe_pedido.connect(heroi.atacar)
 	seta_ponte = preload("res://ui/seta_borda.gd").new()
 	seta_ponte.name = "SetaPonte"
 	hud.get_node("Raiz").add_child(seta_ponte)

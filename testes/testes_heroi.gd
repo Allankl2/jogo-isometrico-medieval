@@ -355,7 +355,10 @@ func _joystick(livre: Vector2i) -> void:
 	# segurar parado nao e toque
 	rapidos.clear()
 	r._dedo(0, esq, true)
-	await r._esperar(0.35)
+	# espera pelo relogio real: um timer do jogo pode acabar cedo depois de um quadro lento
+	var inicio := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - inicio < 350:
+		await r.process_frame
 	r._dedo(0, esq, false)
 	r.checar("segurar o dedo parado (0.35 s) nao vira toque", rapidos.is_empty())
 
