@@ -1,10 +1,165 @@
 extends Node
-## Autoload "Jogo": estado global da partida (por enquanto, so os recursos).
+## Autoload "Jogo": a "foto" da partida, em dados simples (Dictionary, Array, int,
+## float, String; nada de nos nem Resources), para o Save gravar em JSON.
+## Faz as contas de tempo real (obra, producao) pela HORA DO SISTEMA, nunca contando
+## quadros nem com Timer: assim a obra anda mesmo com o app fechado.
 
-signal recursos_mudaram
+signal recursos_mudaram  ## so quando algum valor muda de verdade
+signal estado_mudou      ## algo da foto mudou (o Save usa para saber que ha o que gravar)
+signal segundo_passou    ## 1 vez por segundo, do unico Timer do jogo (HUD, construcoes)
 
-var recursos := {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50}
+const RECURSOS_INICIAIS := {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50}
+const PASTA_FICHAS := "res://construcoes/fichas/"
+## Posicoes vem das constantes do mapa (nada de numero solto).
+const Mapa := preload("res://base/mapa_base.gd")
 
+var recursos := {}
+## Lista de {id_unico, tipo, casa: [x, y], fim_obra, ultima_coleta}; tempos em segundos Unix.
+var construcoes: Array = []
+var heroi := {}
+var modo_camera := "chao"        ## "chao" (segue o heroi) ou "torre" (camera livre)
+var batalhas_desde_ataque := 0   ## a cada 2 batalhas, ataque a base (so o contador por enquanto)
+var proximo_id := 1
+## Maior hora ja vista (segundos Unix). Serve para perceber o relogio voltando.
+var hora_maxima := 0
+
+## So para testes: se >= 0, agora() devolve este valor em vez da hora do sistema.
+var relogio_teste := -1
+
+var _fichas := {}
+
+
+func _ready() -> void:
+	if construcoes.is_empty():
+		novo_jogo()
+	var t := Timer.new()
+	t.name = "Segundo"
+	t.wait_time = 1.0
+	t.timeout.connect(_a_cada_segundo)
+	add_child(t)
+	t.start()
+
+
+# ---------------------------------------------------------------- estado
+
+## Comeca uma partida do zero: recursos iniciais, castelo e torre de comando prontos.
+func novo_jogo() -> void:
+	recursos = RECURSOS_INICIAIS.duplicate()
+	construcoes = []
+	var casa_heroi: Vector2i = Mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)  # ao lado da torre
+	heroi = {"casa": [casa_heroi.x, casa_heroi.y], "direcao": "sudeste"}
+	modo_camera = "chao"
+	batalhas_desde_ataque = 0
+	proximo_id = 1
+	hora_maxima = agora()
+	adicionar_construcao("castelo", Vector2i(Mapa.CENTRO_BASE - 1, Mapa.CENTRO_BASE - 1), true)
+	adicionar_construcao("torre_comando", Mapa.CASA_TORRE_COMANDO, true)
+	recursos_mudaram.emit()
+	estado_mudou.emit()
+
+
+## Ficha (so leitura) de um tipo de construcao. Guardada aqui para nao procurar o arquivo
+## toda vez.
+func ficha(tipo: String) -> DadosConstrucao:
+	if not _fichas.has(tipo):
+		_fichas[tipo] = load(PASTA_FICHAS + tipo + ".tres")
+	return _fichas[tipo]
+
+
+## Registra uma construcao nova na casa (canto de menor x e y). Com pronta = true ja
+## nasce terminada (jogo novo); senao a obra termina daqui a tempo_obra segundos.
+## Nao cobra recursos nem confere o mapa: quem chama (a loja, na Etapa 2) faz isso.
+func adicionar_construcao(tipo: String, casa: Vector2i, pronta := false) -> Dictionary:
+	var fim := agora() if pronta else agora() + ficha(tipo).tempo_obra
+	var c := {
+		"id_unico": proximo_id,
+		"tipo": tipo,
+		"casa": [casa.x, casa.y],
+		"fim_obra": fim,
+		"ultima_coleta": fim,  # a producao comeca quando a obra termina
+	}
+	proximo_id += 1
+	construcoes.append(c)
+	estado_mudou.emit()
+	return c
+
+
+## Avisa que algo da foto mudou sem passar pelas funcoes acima (ex.: o heroi andou).
+## Nao grava nada: o Save decide quando gravar.
+func marcar_mudanca() -> void:
+	estado_mudou.emit()
+
+
+# ---------------------------------------------------------------- tempo real
+
+## Hora atual em segundos Unix inteiros, pela hora do sistema (sobrevive ao app fechado).
+## O jogador pode mudar o relogio do aparelho: ver "Tempo real" em docs/arquitetura.md.
+func agora() -> int:
+	if relogio_teste >= 0:
+		return relogio_teste
+	return int(Time.get_unix_time_from_system())
+
+
+## Se o relogio do aparelho voltou (hora menor que a maior ja vista), recua todos os
+## tempos guardados pela mesma diferenca: a obra continua faltando o mesmo tanto e a
+## producao segue contando, em vez de parar ate o relogio alcancar. Chamado a cada
+## segundo e depois de carregar o save. Adiantar o relogio continua sendo possivel
+## (jogo offline; ver docs/arquitetura.md).
+func verificar_relogio() -> void:
+	var a := agora()
+	if a >= hora_maxima:
+		hora_maxima = a
+		return
+	var atraso := hora_maxima - a
+	for c in construcoes:
+		c.fim_obra -= atraso
+		c.ultima_coleta -= atraso
+	hora_maxima = a
+	estado_mudou.emit()
+
+
+func _a_cada_segundo() -> void:
+	verificar_relogio()
+	segundo_passou.emit()
+
+
+## Segundos desde "desde", nunca negativo (o relogio do aparelho pode ter voltado).
+func decorrido(desde: int) -> int:
+	return maxi(0, agora() - desde)
+
+
+func obra_pronta(c: Dictionary) -> bool:
+	return agora() >= c.fim_obra
+
+
+## Quanto falta para a obra terminar; 0 se ja terminou.
+func segundos_para_terminar(c: Dictionary) -> int:
+	return maxi(0, c.fim_obra - agora())
+
+
+## Recurso guardado na construcao desde a ultima coleta: tempo x taxa, ate a capacidade.
+## So conta depois de a obra terminar.
+func producao_acumulada(c: Dictionary) -> int:
+	var f := ficha(c.tipo)
+	if not f.produz() or not obra_pronta(c):
+		return 0
+	var desde: int = maxi(c.ultima_coleta, c.fim_obra)
+	var qtd := floori(decorrido(desde) * f.producao_por_minuto / 60.0)
+	return mini(qtd, f.capacidade)
+
+
+## Passa o que esta guardado na construcao para os recursos. Devolve quanto coletou.
+func coletar(c: Dictionary) -> int:
+	verificar_relogio()
+	var qtd := producao_acumulada(c)
+	if qtd <= 0:
+		return 0
+	c.ultima_coleta = agora()
+	adicionar(ficha(c.tipo).producao_tipo, qtd)
+	return qtd
+
+
+# ---------------------------------------------------------------- recursos
 
 ## true se ha recursos para pagar o custo inteiro. Ex.: tem({"ouro": 100, "madeira": 50})
 func tem(custo: Dictionary) -> bool:
@@ -15,16 +170,28 @@ func tem(custo: Dictionary) -> bool:
 
 
 ## Desconta o custo se der para pagar tudo; senao nao muda nada e devolve false.
+## So emite recursos_mudaram se algum valor mudou (custo vazio ou zerado nao emite).
 func gastar(custo: Dictionary) -> bool:
 	if not tem(custo):
 		return false
+	var mudou := false
 	for tipo in custo:
-		recursos[tipo] -= custo[tipo]
-	recursos_mudaram.emit()
+		if custo[tipo] != 0:
+			recursos[tipo] -= custo[tipo]
+			mudou = true
+	if mudou:
+		recursos_mudaram.emit()
+		estado_mudou.emit()
 	return true
 
 
 ## Soma (ou tira, com qtd negativa) sem nunca deixar o recurso abaixo de 0.
+## So emite recursos_mudaram se o valor mudou.
 func adicionar(tipo: String, qtd: int) -> void:
-	recursos[tipo] = maxi(0, recursos.get(tipo, 0) + qtd)
+	var antes: int = recursos.get(tipo, 0)
+	var depois := maxi(0, antes + qtd)
+	if depois == antes:
+		return
+	recursos[tipo] = depois
 	recursos_mudaram.emit()
+	estado_mudou.emit()

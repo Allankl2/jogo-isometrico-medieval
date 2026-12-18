@@ -30,6 +30,8 @@ Godot (use o executável `_console` pelo terminal):
 - **Ficha é só leitura:** nada altera um `.tres` de `construcoes/fichas/` ou `tropas/fichas/` em tempo de execução. Estado que muda fica no nó ou no `Jogo`; copie (`duplicate()`) antes de alterar um Dictionary vindo de ficha.
 - Número que o GDD não define: valor provisório + nome do campo em `provisorios` da ficha. Não invente sem marcar.
 - Arte que ainda não existe: `textura` vazia, sem imagem provisória.
+- **Tempo pela hora do sistema:** obra, produção e treino usam `Jogo.agora()` e as funções de tempo do `Jogo`, nunca `_process`, contagem de quadros ou um `Timer` contando. O único Timer é o `Jogo/Segundo` (1 s), só para atualizar a tela.
+- Estado da partida só em dados simples no `Jogo` (nada de nós ou Resources); mudanças emitem `estado_mudou`, e quem grava é só o Save.
 - Tamanho e posições do mapa só pelas constantes e funções de `base/mapa_base.gd` (`TAMANHO_MUNDO`, `dentro_da_base()`…), nunca número solto.
 
 ## Documentos

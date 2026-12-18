@@ -18,7 +18,7 @@ const QTD_ARVORES := 15          ## dentro da base
 const QTD_PEDRAS := 6
 const QTD_ARVORES_FORA := 140    ## fora da base
 const QTD_PEDRAS_FORA := 45
-const FICHA_TORRE_COMANDO := preload("res://construcoes/fichas/torre_comando.tres")
+const CENA_CONSTRUCAO := preload("res://construcoes/construcao.tscn")
 ## Casa da torre de comando: 1 casa afastada da face de baixo a direita do castelo
 ## (colada, ela se misturava com o desenho do castelo), ainda no piso de pedra.
 const CASA_TORRE_COMANDO := Vector2i(CENTRO_BASE + 2, CENTRO_BASE)
@@ -27,7 +27,7 @@ const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png"
 
 @onready var chao: TileMapLayer = $Chao
 @onready var objetos: Node2D = $Objetos
-@onready var castelo: Sprite2D = $Objetos/Castelo
+var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
 @onready var selecao_frente: Sprite2D = $SelecaoFrente  ## contorno por cima do objeto (50%)
 @onready var balao: Label = $Balao
@@ -43,12 +43,14 @@ var _tween_balao: Tween
 func _ready() -> void:
 	_rng.seed = 2026  # mesma base toda vez
 	_gerar_chao()
-	_colocar_castelo()
-	_colocar_torre_comando()
+	# ordem fixa para as arvores nascerem sempre nos mesmos lugares (semente fixa):
+	# construcoes fixas (castelo, torre de comando) -> arvores e pedras -> as demais
+	_montar_construcoes(true)
 	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES, true)
 	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS, true)
 	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES_FORA, false)
 	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS_FORA, false)
+	_montar_construcoes(false)
 
 	selecao.hide()
 	selecao_frente.hide()
@@ -159,28 +161,27 @@ func _gerar_chao() -> void:
 			chao.set_cell(casa, tipo, Vector2i.ZERO)
 
 
-func _colocar_castelo() -> void:
-	var c := Vector2i(CENTRO_BASE - 1, CENTRO_BASE - 1)
-	castelo.position = (centro_da_casa(c) + centro_da_casa(c + Vector2i.ONE)) / 2.0
-	castelo.set_meta("nome", "Castelo")
-	castelo.set_meta("casa", c + Vector2i.ONE)  # casa da frente
-	for dx in 2:
-		for dy in 2:
-			ocupacao[c + Vector2i(dx, dy)] = castelo
-
-
-func _colocar_torre_comando() -> void:
-	var f: DadosConstrucao = FICHA_TORRE_COMANDO
-	var s := Sprite2D.new()
-	s.name = "TorreComando"
-	s.texture = f.textura
-	s.centered = false
-	s.offset = -f.ponto_apoio
-	s.position = centro_da_casa(CASA_TORRE_COMANDO)
-	s.set_meta("nome", f.nome)
-	s.set_meta("casa", CASA_TORRE_COMANDO)
-	objetos.add_child(s)
-	ocupacao[CASA_TORRE_COMANDO] = s
+## Cria os nos das construcoes de Jogo.construcoes. fixas = true: so as que nao se
+## constroem (castelo, torre de comando); false: as demais.
+func _montar_construcoes(fixas: bool) -> void:
+	for c in Jogo.construcoes:
+		var f: DadosConstrucao = Jogo.ficha(c.tipo)
+		if f == null or f.construivel == fixas:
+			continue
+		var canto := Vector2i(c.casa[0], c.casa[1])
+		var casas := []
+		for dx in f.tamanho.x:
+			for dy in f.tamanho.y:
+				casas.append(canto + Vector2i(dx, dy))
+		if casas.any(func(k): return ocupacao.has(k) or not dentro_do_mapa(k)):
+			push_warning("Construcao %s em %s sobre casa ocupada ou fora do mapa" % [c.tipo, canto])
+		var n: Node2D = CENA_CONSTRUCAO.instantiate()
+		n.configurar(c, f, self)
+		objetos.add_child(n)
+		for k in casas:
+			ocupacao[k] = n
+		if c.tipo == "castelo":
+			castelo = n
 
 
 ## Espalha objetos em grama livre. Na base: mais concentrados nas bordas dela.

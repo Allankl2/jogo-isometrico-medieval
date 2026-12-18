@@ -11,6 +11,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 - Lote 1 (fundação da Etapa 2): fichas de dados `DadosConstrucao` e `DadosTropa`; fichas de 5 construções e 6 tropas com os números do GDD e campos provisórios marcados; teste de que as fichas são só leitura (81 testes).
 - Arte do herói (corpo a corpo, 4 direções) e GDD com herói, torre de comando e área de fora.
 - Lote A (Etapa 2A): terreno 64x64 com a base 24x24 no meio, divisa de terra, caminhos em cruz, árvores e pedras fora da base, torre de comando 1 casa afastada do castelo, na casa (34, 32) (ficha `torre_comando`); fichas ganham `construivel`, `movivel` e `maximo_por_base` (95 testes).
+- Lote B (Etapa 2A): estado da partida no `Jogo` (construções, herói, modo da câmera, contador de batalhas) em dados simples; jogo novo com castelo e torre; tempo real pela hora do sistema (obra, produção, coleta) com correção do relógio voltando; `recursos_mudaram` só com mudança; um único Timer de 1 s; mapa monta as construções a partir do estado (119 testes).
 
 ## 0.1.0 — 17/12/2026 — Etapa 1: base navegável
 

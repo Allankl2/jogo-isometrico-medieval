@@ -1,8 +1,7 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://base/mapa_base.gd" id="1_mapa"]
 [ext_resource type="TileSet" path="res://base/chao.tres" id="2_chao"]
-[ext_resource type="Texture2D" path="res://assets/construcoes/castelo/castelo.png" id="3_castelo"]
 [ext_resource type="Texture2D" path="res://assets/ui/selecao.png" id="4_selecao"]
 [ext_resource type="Theme" path="res://ui/tema.tres" id="5_tema"]
 [ext_resource type="Script" path="res://base/camera_base.gd" id="6_camera"]
@@ -35,11 +34,6 @@ texture = ExtResource("4_selecao")
 
 [node name="Objetos" type="Node2D" parent="."]
 y_sort_enabled = true
-
-[node name="Castelo" type="Sprite2D" parent="Objetos"]
-texture = ExtResource("3_castelo")
-centered = false
-offset = Vector2(-64, -118)
 
 [node name="SelecaoFrente" type="Sprite2D" parent="."]
 modulate = Color(1, 1, 1, 0.5)

@@ -34,6 +34,8 @@ func _rodar() -> void:
 	_testes_recursos()
 	print("\n=== FICHAS ===")
 	preload("res://testes/testes_fichas.gd").new().rodar(self, jogo)
+	print("\n=== ESTADO E TEMPO REAL ===")
+	preload("res://testes/testes_estado.gd").new().rodar(self, jogo, mapa)
 	print("\n=== MAPA ===")
 	_testes_mapa()
 	print("\n=== CAMERA ===")
