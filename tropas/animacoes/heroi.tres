@@ -1,4 +1,4 @@
-[gd_resource type="SpriteFrames" load_steps=69 format=3]
+[gd_resource type="SpriteFrames" load_steps=109 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/parado_sudeste.png" id="1_parado_sudeste"]
 [ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/parado_sudoeste.png" id="2_parado_sudoeste"]
@@ -16,6 +16,14 @@
 [ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/morrer_sudoeste.png" id="14_morrer_sudoeste"]
 [ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/morrer_nordeste.png" id="15_morrer_nordeste"]
 [ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/morrer_noroeste.png" id="16_morrer_noroeste"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/golpe_horizontal_sudeste.png" id="17_golpe_horizontal_sudeste"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/golpe_horizontal_sudoeste.png" id="18_golpe_horizontal_sudoeste"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/golpe_horizontal_nordeste.png" id="19_golpe_horizontal_nordeste"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/golpe_horizontal_noroeste.png" id="20_golpe_horizontal_noroeste"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/golpe_vertical_sudeste.png" id="21_golpe_vertical_sudeste"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/golpe_vertical_sudoeste.png" id="22_golpe_vertical_sudoeste"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/golpe_vertical_nordeste.png" id="23_golpe_vertical_nordeste"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi/golpe_vertical_noroeste.png" id="24_golpe_vertical_noroeste"]
 
 [sub_resource type="AtlasTexture" id="parado_sudeste_0"]
 atlas = ExtResource("1_parado_sudeste")
@@ -225,5 +233,133 @@ region = Rect2(48, 0, 24, 24)
 atlas = ExtResource("16_morrer_noroeste")
 region = Rect2(72, 0, 24, 24)
 
+[sub_resource type="AtlasTexture" id="golpe_horizontal_sudeste_0"]
+atlas = ExtResource("17_golpe_horizontal_sudeste")
+region = Rect2(0, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_sudeste_1"]
+atlas = ExtResource("17_golpe_horizontal_sudeste")
+region = Rect2(24, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_sudeste_2"]
+atlas = ExtResource("17_golpe_horizontal_sudeste")
+region = Rect2(48, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_sudeste_3"]
+atlas = ExtResource("17_golpe_horizontal_sudeste")
+region = Rect2(72, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_sudoeste_0"]
+atlas = ExtResource("18_golpe_horizontal_sudoeste")
+region = Rect2(0, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_sudoeste_1"]
+atlas = ExtResource("18_golpe_horizontal_sudoeste")
+region = Rect2(24, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_sudoeste_2"]
+atlas = ExtResource("18_golpe_horizontal_sudoeste")
+region = Rect2(48, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_sudoeste_3"]
+atlas = ExtResource("18_golpe_horizontal_sudoeste")
+region = Rect2(72, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_nordeste_0"]
+atlas = ExtResource("19_golpe_horizontal_nordeste")
+region = Rect2(0, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_nordeste_1"]
+atlas = ExtResource("19_golpe_horizontal_nordeste")
+region = Rect2(24, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_nordeste_2"]
+atlas = ExtResource("19_golpe_horizontal_nordeste")
+region = Rect2(48, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_nordeste_3"]
+atlas = ExtResource("19_golpe_horizontal_nordeste")
+region = Rect2(72, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_noroeste_0"]
+atlas = ExtResource("20_golpe_horizontal_noroeste")
+region = Rect2(0, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_noroeste_1"]
+atlas = ExtResource("20_golpe_horizontal_noroeste")
+region = Rect2(24, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_noroeste_2"]
+atlas = ExtResource("20_golpe_horizontal_noroeste")
+region = Rect2(48, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_horizontal_noroeste_3"]
+atlas = ExtResource("20_golpe_horizontal_noroeste")
+region = Rect2(72, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_sudeste_0"]
+atlas = ExtResource("21_golpe_vertical_sudeste")
+region = Rect2(0, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_sudeste_1"]
+atlas = ExtResource("21_golpe_vertical_sudeste")
+region = Rect2(24, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_sudeste_2"]
+atlas = ExtResource("21_golpe_vertical_sudeste")
+region = Rect2(48, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_sudeste_3"]
+atlas = ExtResource("21_golpe_vertical_sudeste")
+region = Rect2(72, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_sudoeste_0"]
+atlas = ExtResource("22_golpe_vertical_sudoeste")
+region = Rect2(0, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_sudoeste_1"]
+atlas = ExtResource("22_golpe_vertical_sudoeste")
+region = Rect2(24, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_sudoeste_2"]
+atlas = ExtResource("22_golpe_vertical_sudoeste")
+region = Rect2(48, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_sudoeste_3"]
+atlas = ExtResource("22_golpe_vertical_sudoeste")
+region = Rect2(72, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_nordeste_0"]
+atlas = ExtResource("23_golpe_vertical_nordeste")
+region = Rect2(0, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_nordeste_1"]
+atlas = ExtResource("23_golpe_vertical_nordeste")
+region = Rect2(24, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_nordeste_2"]
+atlas = ExtResource("23_golpe_vertical_nordeste")
+region = Rect2(48, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_nordeste_3"]
+atlas = ExtResource("23_golpe_vertical_nordeste")
+region = Rect2(72, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_noroeste_0"]
+atlas = ExtResource("24_golpe_vertical_noroeste")
+region = Rect2(0, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_noroeste_1"]
+atlas = ExtResource("24_golpe_vertical_noroeste")
+region = Rect2(24, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_noroeste_2"]
+atlas = ExtResource("24_golpe_vertical_noroeste")
+region = Rect2(48, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="golpe_vertical_noroeste_3"]
+atlas = ExtResource("24_golpe_vertical_noroeste")
+region = Rect2(72, 0, 24, 24)
+
 [resource]
-animations = [{"frames": [{"duration": 1.0, "texture": SubResource("parado_sudeste_0")}, {"duration": 1.0, "texture": SubResource("parado_sudeste_1")}], "loop": true, "name": &"parado_sudeste", "speed": 3.0}, {"frames": [{"duration": 1.0, "texture": SubResource("parado_sudoeste_0")}, {"duration": 1.0, "texture": SubResource("parado_sudoeste_1")}], "loop": true, "name": &"parado_sudoeste", "speed": 3.0}, {"frames": [{"duration": 1.0, "texture": SubResource("parado_nordeste_0")}, {"duration": 1.0, "texture": SubResource("parado_nordeste_1")}], "loop": true, "name": &"parado_nordeste", "speed": 3.0}, {"frames": [{"duration": 1.0, "texture": SubResource("parado_noroeste_0")}, {"duration": 1.0, "texture": SubResource("parado_noroeste_1")}], "loop": true, "name": &"parado_noroeste", "speed": 3.0}, {"frames": [{"duration": 1.0, "texture": SubResource("andar_sudeste_0")}, {"duration": 1.0, "texture": SubResource("andar_sudeste_1")}, {"duration": 1.0, "texture": SubResource("andar_sudeste_2")}, {"duration": 1.0, "texture": SubResource("andar_sudeste_3")}], "loop": true, "name": &"andar_sudeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("andar_sudoeste_0")}, {"duration": 1.0, "texture": SubResource("andar_sudoeste_1")}, {"duration": 1.0, "texture": SubResource("andar_sudoeste_2")}, {"duration": 1.0, "texture": SubResource("andar_sudoeste_3")}], "loop": true, "name": &"andar_sudoeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("andar_nordeste_0")}, {"duration": 1.0, "texture": SubResource("andar_nordeste_1")}, {"duration": 1.0, "texture": SubResource("andar_nordeste_2")}, {"duration": 1.0, "texture": SubResource("andar_nordeste_3")}], "loop": true, "name": &"andar_nordeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("andar_noroeste_0")}, {"duration": 1.0, "texture": SubResource("andar_noroeste_1")}, {"duration": 1.0, "texture": SubResource("andar_noroeste_2")}, {"duration": 1.0, "texture": SubResource("andar_noroeste_3")}], "loop": true, "name": &"andar_noroeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("atacar_sudeste_0")}, {"duration": 1.0, "texture": SubResource("atacar_sudeste_1")}, {"duration": 1.0, "texture": SubResource("atacar_sudeste_2")}], "loop": true, "name": &"atacar_sudeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("atacar_sudoeste_0")}, {"duration": 1.0, "texture": SubResource("atacar_sudoeste_1")}, {"duration": 1.0, "texture": SubResource("atacar_sudoeste_2")}], "loop": true, "name": &"atacar_sudoeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("atacar_nordeste_0")}, {"duration": 1.0, "texture": SubResource("atacar_nordeste_1")}, {"duration": 1.0, "texture": SubResource("atacar_nordeste_2")}], "loop": true, "name": &"atacar_nordeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("atacar_noroeste_0")}, {"duration": 1.0, "texture": SubResource("atacar_noroeste_1")}, {"duration": 1.0, "texture": SubResource("atacar_noroeste_2")}], "loop": true, "name": &"atacar_noroeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_sudeste_0")}, {"duration": 1.0, "texture": SubResource("morrer_sudeste_1")}, {"duration": 1.0, "texture": SubResource("morrer_sudeste_2")}, {"duration": 1.0, "texture": SubResource("morrer_sudeste_3")}], "loop": false, "name": &"morrer_sudeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_sudoeste_0")}, {"duration": 1.0, "texture": SubResource("morrer_sudoeste_1")}, {"duration": 1.0, "texture": SubResource("morrer_sudoeste_2")}, {"duration": 1.0, "texture": SubResource("morrer_sudoeste_3")}], "loop": false, "name": &"morrer_sudoeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_nordeste_0")}, {"duration": 1.0, "texture": SubResource("morrer_nordeste_1")}, {"duration": 1.0, "texture": SubResource("morrer_nordeste_2")}, {"duration": 1.0, "texture": SubResource("morrer_nordeste_3")}], "loop": false, "name": &"morrer_nordeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_noroeste_0")}, {"duration": 1.0, "texture": SubResource("morrer_noroeste_1")}, {"duration": 1.0, "texture": SubResource("morrer_noroeste_2")}, {"duration": 1.0, "texture": SubResource("morrer_noroeste_3")}], "loop": false, "name": &"morrer_noroeste", "speed": 8.0}]
+animations = [{"frames": [{"duration": 1.0, "texture": SubResource("parado_sudeste_0")}, {"duration": 1.0, "texture": SubResource("parado_sudeste_1")}], "loop": true, "name": &"parado_sudeste", "speed": 3.0}, {"frames": [{"duration": 1.0, "texture": SubResource("parado_sudoeste_0")}, {"duration": 1.0, "texture": SubResource("parado_sudoeste_1")}], "loop": true, "name": &"parado_sudoeste", "speed": 3.0}, {"frames": [{"duration": 1.0, "texture": SubResource("parado_nordeste_0")}, {"duration": 1.0, "texture": SubResource("parado_nordeste_1")}], "loop": true, "name": &"parado_nordeste", "speed": 3.0}, {"frames": [{"duration": 1.0, "texture": SubResource("parado_noroeste_0")}, {"duration": 1.0, "texture": SubResource("parado_noroeste_1")}], "loop": true, "name": &"parado_noroeste", "speed": 3.0}, {"frames": [{"duration": 1.0, "texture": SubResource("andar_sudeste_0")}, {"duration": 1.0, "texture": SubResource("andar_sudeste_1")}, {"duration": 1.0, "texture": SubResource("andar_sudeste_2")}, {"duration": 1.0, "texture": SubResource("andar_sudeste_3")}], "loop": true, "name": &"andar_sudeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("andar_sudoeste_0")}, {"duration": 1.0, "texture": SubResource("andar_sudoeste_1")}, {"duration": 1.0, "texture": SubResource("andar_sudoeste_2")}, {"duration": 1.0, "texture": SubResource("andar_sudoeste_3")}], "loop": true, "name": &"andar_sudoeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("andar_nordeste_0")}, {"duration": 1.0, "texture": SubResource("andar_nordeste_1")}, {"duration": 1.0, "texture": SubResource("andar_nordeste_2")}, {"duration": 1.0, "texture": SubResource("andar_nordeste_3")}], "loop": true, "name": &"andar_nordeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("andar_noroeste_0")}, {"duration": 1.0, "texture": SubResource("andar_noroeste_1")}, {"duration": 1.0, "texture": SubResource("andar_noroeste_2")}, {"duration": 1.0, "texture": SubResource("andar_noroeste_3")}], "loop": true, "name": &"andar_noroeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("atacar_sudeste_0")}, {"duration": 1.0, "texture": SubResource("atacar_sudeste_1")}, {"duration": 1.0, "texture": SubResource("atacar_sudeste_2")}], "loop": true, "name": &"atacar_sudeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("atacar_sudoeste_0")}, {"duration": 1.0, "texture": SubResource("atacar_sudoeste_1")}, {"duration": 1.0, "texture": SubResource("atacar_sudoeste_2")}], "loop": true, "name": &"atacar_sudoeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("atacar_nordeste_0")}, {"duration": 1.0, "texture": SubResource("atacar_nordeste_1")}, {"duration": 1.0, "texture": SubResource("atacar_nordeste_2")}], "loop": true, "name": &"atacar_nordeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("atacar_noroeste_0")}, {"duration": 1.0, "texture": SubResource("atacar_noroeste_1")}, {"duration": 1.0, "texture": SubResource("atacar_noroeste_2")}], "loop": true, "name": &"atacar_noroeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_sudeste_0")}, {"duration": 1.0, "texture": SubResource("morrer_sudeste_1")}, {"duration": 1.0, "texture": SubResource("morrer_sudeste_2")}, {"duration": 1.0, "texture": SubResource("morrer_sudeste_3")}], "loop": false, "name": &"morrer_sudeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_sudoeste_0")}, {"duration": 1.0, "texture": SubResource("morrer_sudoeste_1")}, {"duration": 1.0, "texture": SubResource("morrer_sudoeste_2")}, {"duration": 1.0, "texture": SubResource("morrer_sudoeste_3")}], "loop": false, "name": &"morrer_sudoeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_nordeste_0")}, {"duration": 1.0, "texture": SubResource("morrer_nordeste_1")}, {"duration": 1.0, "texture": SubResource("morrer_nordeste_2")}, {"duration": 1.0, "texture": SubResource("morrer_nordeste_3")}], "loop": false, "name": &"morrer_nordeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_noroeste_0")}, {"duration": 1.0, "texture": SubResource("morrer_noroeste_1")}, {"duration": 1.0, "texture": SubResource("morrer_noroeste_2")}, {"duration": 1.0, "texture": SubResource("morrer_noroeste_3")}], "loop": false, "name": &"morrer_noroeste", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("golpe_horizontal_sudeste_0")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_sudeste_1")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_sudeste_2")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_sudeste_3")}], "loop": false, "name": &"golpe_horizontal_sudeste", "speed": 12.0}, {"frames": [{"duration": 1.0, "texture": SubResource("golpe_horizontal_sudoeste_0")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_sudoeste_1")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_sudoeste_2")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_sudoeste_3")}], "loop": false, "name": &"golpe_horizontal_sudoeste", "speed": 12.0}, {"frames": [{"duration": 1.0, "texture": SubResource("golpe_horizontal_nordeste_0")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_nordeste_1")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_nordeste_2")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_nordeste_3")}], "loop": false, "name": &"golpe_horizontal_nordeste", "speed": 12.0}, {"frames": [{"duration": 1.0, "texture": SubResource("golpe_horizontal_noroeste_0")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_noroeste_1")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_noroeste_2")}, {"duration": 1.0, "texture": SubResource("golpe_horizontal_noroeste_3")}], "loop": false, "name": &"golpe_horizontal_noroeste", "speed": 12.0}, {"frames": [{"duration": 1.0, "texture": SubResource("golpe_vertical_sudeste_0")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_sudeste_1")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_sudeste_2")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_sudeste_3")}], "loop": false, "name": &"golpe_vertical_sudeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("golpe_vertical_sudoeste_0")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_sudoeste_1")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_sudoeste_2")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_sudoeste_3")}], "loop": false, "name": &"golpe_vertical_sudoeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("golpe_vertical_nordeste_0")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_nordeste_1")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_nordeste_2")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_nordeste_3")}], "loop": false, "name": &"golpe_vertical_nordeste", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("golpe_vertical_noroeste_0")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_noroeste_1")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_noroeste_2")}, {"duration": 1.0, "texture": SubResource("golpe_vertical_noroeste_3")}], "loop": false, "name": &"golpe_vertical_noroeste", "speed": 10.0}]

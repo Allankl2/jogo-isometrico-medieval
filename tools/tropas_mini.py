@@ -39,7 +39,7 @@ CH={
                eyes='#1D1724',ears=True,head=(6.2,5.2),weapon='club',helm=None,belt='#3B2A20',bw=12,bh=8,lw=3,lh=5,aw=2,ah=6,size=32),
  'heroi':dict(skin='#F2C9A0',skin_d='#D39E76',skin_h='#FFE2C4',cloth='#2E4A9E',cloth_d='#22377A',leg='#4A3020',
                eyes='#1D1724',ears=False,head=(4.6,4.2),weapon='hero_sword',helm=None,hair=('#6B3A1E','#4E2914'),circlet='#F2C14E',
-               belt='#F2C14E',cape=('#C0392B','#8E2A20'),trim='#F2C14E'),
+               belt='#F2C14E',cape=('#C0392B','#8E2A20'),trim='#F2C14E',golpes=True),
  'soldado':dict(skin='#F2C9A0',skin_d='#D39E76',skin_h='#FFE2C4',cloth='#3F6FD1',cloth_d='#2D52A3',leg='#5A3A22',
                eyes='#1D1724',ears=False,head=(4.6,4.2),weapon='sword',helm=('#B8BCC8','#8A8FA0','#E6E9F0'),hair=None,belt='#6B4226',shield=True),
 }
@@ -74,6 +74,18 @@ def weapon(s,kind,x,y,pose):
     blade={'dagger':'#C9CDD8','sword':'#DDE1EA','sword_rust':'#B07A4A','hero_sword':'#EEF1F7'}[kind]
     hilt='#F2C14E' if kind=='hero_sword' else '#6B4226'
     L=3 if kind=='dagger' else (6 if kind=='hero_sword' else 5)
+    if pose=='h1':   # golpe horizontal: espada atras, do outro lado do corpo
+        s.p(x-8,y-2,hilt); [s.p(x-9-i//2,y-3-i,blade) for i in range(L)]; return
+    if pose=='h2':   # meio do giro: espada para a frente (encurtada)
+        s.p(x,y+1,hilt); [s.p(x-1+i//2,y+2+i//2,blade) for i in range(L-1)]; return
+    if pose=='h3':   # fim do giro: espada esticada para o lado
+        s.p(x+1,y,hilt); [s.p(x+2+i,y,blade) for i in range(L+1)]; return
+    if pose=='v1':   # golpe vertical: espada bem alta acima da cabeca
+        s.p(x-1,y-5,hilt); [s.p(x-1,y-6-i,blade) for i in range(L)]; return
+    if pose=='v2':   # descendo na diagonal
+        s.p(x+1,y-3,hilt); [s.p(x+2+i,y-4-i//2,blade) for i in range(L)]; return
+    if pose=='v3':   # fim: espada cravada para baixo, na frente
+        s.p(x+1,y+1,hilt); [s.p(x+2,y+2+i,blade) for i in range(L-1)]; return
     if pose=='rest':
         s.p(x,y,hilt); [s.p(x,y-1-i,blade) for i in range(L)]
     elif pose=='up':
@@ -185,6 +197,9 @@ def anims(name,facing):
     A['parado']=[build(name,facing),build(name,facing,bob=1)]
     A['andar']=[build(name,facing,legs=(-1,0),bob=0),build(name,facing,bob=1),build(name,facing,legs=(0,-1)),build(name,facing,bob=1)]
     A['atacar']=[build(name,facing,pose='up',lean=-1),build(name,facing,pose='swing',lean=1),build(name,facing,pose='down')]
+    if CH[name].get('golpes'):
+        A['golpe_horizontal']=[build(name,facing,pose='h1',lean=-1),build(name,facing,pose='h2'),build(name,facing,pose='h3',lean=1),build(name,facing,pose='h3',lean=1,bob=1)]
+        A['golpe_vertical']=[build(name,facing,pose='v1',bob=-1),build(name,facing,pose='v2'),build(name,facing,pose='v3',lean=1,bob=1),build(name,facing,pose='v3',lean=1,bob=1)]
     st=build(name,facing)
     flash=np.array(st).copy(); m=flash[:,:,3]>0; flash[m,:3]=(255,255,255)
     hit=Image.fromarray(flash,'RGBA')
@@ -204,7 +219,7 @@ for name in CH:
     W=CH[name].get('size',24); GY=W-3; CX=W//2-1
     os.makedirs(f'{OUT}/{name}',exist_ok=True)
     rows=[]
-    for anim in ['parado','andar','atacar','morrer']:
+    for anim in ['parado','andar','atacar','morrer']+(['golpe_horizontal','golpe_vertical'] if CH[name].get('golpes') else []):
         for dname,(fac,mir) in DIRS.items():
             fr=anims(name,fac)[anim]
             if mir: fr=[f.transpose(Image.FLIP_LEFT_RIGHT) for f in fr]

@@ -36,7 +36,7 @@ O saque das batalhas paga as construções novas, que liberam tropas mais fortes
 O jogo tem três lugares: a base do jogador, o mapa do reino e o acampamento inimigo onde acontece a batalha.
 
 - **Base:** grade isométrica de 24 x 24 tiles. Começa com o castelo no centro e árvores e pedras em volta, que o jogador limpa para ter espaço (e ganha madeira e pedra com isso).
-- **Fora da base:** o herói sai da base andando e, no futuro, enfrenta inimigos lá fora. Por enquanto essa área serve só para andar; o foco é deixar a base completa primeiro.
+- **Fora da base:** é a rua, a área de luta. A base é cercada por um fosso de água; o herói sai atravessando a ponte (troca de cena) e enfrenta monstros. Começa com 3 a 5 goblins, que renascem com o tempo e soltam ouro ao morrer. O chão muda com a distância da ponte: perto é terra seca com árvores secas, depois vem uma faixa de transição e, mais longe, a corrupção roxa (estilo Terraria). Dentro da base continua a grama verde.
 - **Mapa do reino:** tela simples com 5 acampamentos em ordem de dificuldade. Toca num acampamento para atacar.
 - **Acampamento:** mapa de batalha com as construções e defesas dos monstros. O jogador vence se destruir o totem central em até 3 minutos.
 - **Tile:** 32 x 16 pixels no chão (proporção 2:1, padrão do isométrico em pixel art).
@@ -77,6 +77,7 @@ No jogo final os tempos sobem para minutos e horas, para o jogador voltar ao lon
 - **Derrota:** se o herói cair, a batalha acaba. Ela também acaba quando um lado é destruído: o acampamento (vitória) ou as tropas do jogador (derrota).
 - **Vida:** por enquanto, o herói volta com a vida cheia depois de cada batalha. Curandeiro, poção e curandeiros da base ficam para depois.
 - **Aldeões:** moram na base e não vão para a batalha. O que fazem na base ainda está em aberto.
+- **Combate na rua:** a bolinha de ataque fica à direita, e o gesto decide o golpe, sempre para onde o herói está virado. Arrastar na horizontal faz um arco largo que acerta até 3 inimigos com dano menor. Arrastar na vertical faz um golpe de cima para baixo em um alvo, com mais dano e alcance. Um toque rápido faz uma estocada curta (o golpe básico). No PC a bolinha também aparece: o gesto é feito com o mouse sobre ela (segurar o botão e arrastar), e um clique rápido faz a estocada. Se o herói morrer na rua, acorda na base com a vida cheia e perde o ouro pego naquela saída.
 
 ## Recursos e progressão
 
@@ -192,7 +193,9 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 - A batalha acaba se o herói cair ou quando um lado é destruído: acampamento (vitória) ou tropas do jogador (derrota) (17/12/2026)
 - Por enquanto o herói volta com a vida cheia depois de cada batalha; curandeiro e poção ficam para depois (17/12/2026)
 - Aldeões moram na base e não vão para a batalha (17/12/2026)
-- O herói pode sair da base; por enquanto a área de fora é só para andar, e o foco é a base (17/12/2026)
+- A rua (fora da base) é a área de luta, separada da base por um fosso de água; sai pela ponte, com troca de cena; o combate é testado antes do construir (17/12/2026)
+- Na rua: bolinha de ataque com gesto (horizontal = arco em vários; vertical = golpe forte em um; toque = estocada), na direção em que o herói está virado; 3 a 5 goblins que renascem e soltam ouro; morrer na rua = volta à base com vida cheia e perde o saque daquela saída (17/12/2026)
+- Bioma da rua: terra seca perto da ponte, transição e corrupção roxa longe; arte gerada em código a partir dos tiles atuais (tools/corrupcao.py) (17/12/2026)
 - Tropas no estilo mini chibi (24x24), desenhadas em código, original e inspirado na Minifantasy (17/12/2026)
 - Construções desenhadas em código, no mesmo estilo da torre de arqueiros (16/12/2026)
 - Botões de ação do HUD só com ícone, sem fundo (17/12/2026)
@@ -204,7 +207,8 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 2. ~~Etapa 1: câmera, mapa da base, toque na casa certa, recursos e HUD~~ — pronta, com testes automáticos.
 3. APK de teste no celular e roteiro de teste manual (`game/testes/roteiro_celular.md`) — em andamento.
 4. Etapa 2A: herói com joystick e câmera seguindo, torre de comando, terreno de 64x64 com a base no meio, estado da partida e salvamento — pronta, com 239 testes automáticos; falta o teste no celular. Etapa 2B: construir na torre (loja, posicionar, obra com tempo, produção e coleta, limpar terreno).
-5. Etapa 3: tropas (quartel, comportamento, caminho).
-6. Etapa 4: batalha (mapa do reino, soltar tropas, herói na luta, totem, saque). Aqui o jogo já é jogável.
-7. Etapa 5: ataques à base, níveis do castelo, salvar, menus, sons e APK final.
-8. Arte que falta: fazenda, pedreira, mina e acampamento goblin, em paralelo.
+5. Agora: rua e combate (fosso e ponte com troca de cena, bolinha de ataque com gesto, goblins, ouro). A Etapa 2B (construir) vem depois.
+6. Etapa 3: tropas (quartel, comportamento, caminho).
+7. Etapa 4: batalha (mapa do reino, soltar tropas, herói na luta, totem, saque). Aqui o jogo já é jogável.
+8. Etapa 5: ataques à base, níveis do castelo, salvar, menus, sons e APK final.
+9. Arte que falta: fazenda, pedreira, mina e acampamento goblin, em paralelo.

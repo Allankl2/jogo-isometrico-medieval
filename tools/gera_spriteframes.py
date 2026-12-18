@@ -3,11 +3,13 @@ root = sys.argv[1]
 TROPAS = ["heroi","soldado","arqueiro","mago","goblin","esqueleto","ogro"]
 ANIMS = [("parado",2,3.0,True),("andar",4,8.0,True),("atacar",3,10.0,True),("morrer",4,8.0,False)]
 DIRS = ["sudeste","sudoeste","nordeste","noroeste"]
+# animacoes a mais de alguns personagens (golpes do heroi: sem loop)
+EXTRAS = {"heroi": [("golpe_horizontal",4,12.0,False),("golpe_vertical",4,10.0,False)]}
 os.makedirs(os.path.join(root,"tropas","animacoes"), exist_ok=True)
 for t in TROPAS:
     q = 32 if t=="ogro" else 24
     ext, sub, anims = [], [], []
-    for a,n,fps,loop in ANIMS:
+    for a,n,fps,loop in ANIMS + EXTRAS.get(t, []):
         for d in DIRS:
             nm=f"{a}_{d}"; eid=f"{len(ext)+1}_{nm}"
             ext.append(f'[ext_resource type="Texture2D" path="res://assets/tropas_mini/{t}/{nm}.png" id="{eid}"]')

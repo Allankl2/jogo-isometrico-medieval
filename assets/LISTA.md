@@ -33,12 +33,36 @@ Cada pasta também tem `folha.png`, que junta todas as animações do personagem
 | Nome | Arquivos | Quadro | Pé (offset) | Data | Situação |
 |---|---|---|---|---|---|
 | heroi | tropas_mini/heroi/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado (corpo a corpo; capa vermelha, tiara dourada) |
+| heroi: golpes | tropas_mini/heroi/golpe_horizontal_<direção>.png e golpe_vertical_<direção>.png (4 quadros, sem loop) | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | soldado | tropas_mini/soldado/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | arqueiro | tropas_mini/arqueiro/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | mago | tropas_mini/mago/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | goblin | tropas_mini/goblin/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | esqueleto | tropas_mini/esqueleto/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | ogro | tropas_mini/ogro/<animação>_<direção>.png | 32x32 | x 15, y 29 | 2026-12-17 | aprovado |
+
+### Biomas da rua (gerados em código)
+
+Script: `tools/corrupcao.py` (rode na pasta `game/`). Recolore a arte que já existe, sem PixelLab: verde vira roxo da corrupção e marrom vira cinza-arroxeado; "meio" troca metade dos pixels de um pelo outro (sempre igual). Se um tile original mudar, rode o script de novo.
+
+Na rua, cada casa tem um **nível** pela distância do portão, com ruído para a borda ficar irregular: **0** = terra seca, **1** = transição, **2** = corrupção. Dentro da base continua a grama verde.
+
+| Nível | Chão | Caminho | Água | Árvore | Pedra |
+|---|---|---|---|---|---|
+| 0 | tiles/terra/terra.png | tiles/rua/estrada.png | tiles/agua/agua.png | natureza/arvore_seca/arvore_seca.png | natureza/pedra_grande/pedra_grande.png |
+| 1 | tiles/rua/terra_roxa_meio.png | tiles/rua/estrada_meio.png | tiles/rua/agua_meio.png | natureza/arvore_seca/arvore_seca.png | natureza/pedra_grande/pedra_grande.png |
+| 2 | tiles/rua/grama_roxa.png | tiles/rua/estrada_roxa.png | tiles/rua/agua_roxa.png | natureza/arvore_roxa/arvore_roxa.png | natureza/pedra_roxa/pedra_roxa.png |
+
+Tamanhos e pontos de apoio iguais aos originais (tiles 32x32; árvore e pedra 64x64). Aprovado em 2026-12-17.
+
+### Efeitos
+
+Script: `tools/efeitos.py`. Rastro da espada do herói, tiras de 3 quadros de 48x48 (aparecendo, completo, sumindo), pé do herói em x 24, y 40 do quadro (o sprite 24x24 do herói fica em 13, 19). Nas direções de costas (nordeste, noroeste) o rastro vai **atrás** do herói; nas de frente, **na frente**. Toca junto com os quadros 2 a 4 do golpe.
+
+| Nome | Arquivos | Quadro | Ponto de apoio | Data | Situação |
+|---|---|---|---|---|---|
+| rastro horizontal | efeitos/rastro_horizontal_<direção>.png | 48x48 | x 24, y 40 | 2026-12-17 | aprovado |
+| rastro vertical | efeitos/rastro_vertical_<direção>.png | 48x48 | x 24, y 40 | 2026-12-17 | aprovado |
 
 ## Construções (desenhadas em código)
 
