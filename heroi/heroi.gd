@@ -10,7 +10,7 @@ extends Node2D
 @export var velocidade := 2.5
 ## Meia largura do pe do heroi, em casas: os 4 cantos precisam estar em casas livres.
 const RAIO_PE := 0.25
-const ZOOM_CAMERA := 2.0
+const ZOOM_CAMERA := 3.0  ## so inteiro (pixel art nitida); provisorio
 
 @onready var sprite: AnimatedSprite2D = $Sprite
 @onready var camera: Camera2D = $Camera

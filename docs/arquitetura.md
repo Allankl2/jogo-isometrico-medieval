@@ -172,7 +172,7 @@ O jogo tem dois modos, guardados em `Jogo.modo_camera` e trocados só por `Jogo.
 
 | | Modo **chão** | Modo **torre** |
 | --- | --- | --- |
-| Câmera atual | a do herói (zoom 2x, suave, segue ele) | a da torre (`base/camera_base.gd`, livre, zoom 1x a 2x); ao subir, volta ao centro da base em 1x |
+| Câmera atual | a do herói (zoom 3x, suave, segue ele) | a da torre (`base/camera_base.gd`, livre, zoom 1x a 2x); ao subir, volta ao centro da base em 1x |
 | Herói | anda (joystick, WASD/setas) | escondido e parado |
 | Joystick | ligado | desligado |
 | Arrastar / pinça / rodinha | nada | move e dá zoom |
@@ -210,7 +210,7 @@ Painel novo do HUD que deve bloquear o toque no mapa: adicione ao grupo `hud_blo
 ## Pixel art nítida
 
 - Filtro **Nearest** no projeto inteiro (`default_texture_filter=0`).
-- Câmera do herói: zoom fixo 2x.
+- Câmera do herói: zoom fixo 3x (`ZOOM_CAMERA`, provisório).
 - Zoom da câmera da torre: durante o gesto pode ter valor quebrado, mas ao soltar **encaixa em 1 ou 2** (`ZOOM_MIN`, `ZOOM_MAX`; começa em `ZOOM_INICIAL` = 1). Nunca deixe zoom quebrado parado.
 - Tela base 1280 x 720, stretch `canvas_items` com aspecto `expand`; orientação `sensor_landscape` (paisagem para os dois lados).
 - HUD afastado do recorte da câmera do celular pela área segura (`DisplayServer.get_display_safe_area`), refeito ao girar.

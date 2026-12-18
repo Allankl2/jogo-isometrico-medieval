@@ -241,7 +241,7 @@ func _cameras() -> void:
 	var cam: Camera2D = mapa.camera
 	var hc: Camera2D = heroi.camera
 	r.checar("modo chao: camera do heroi e a atual", hc.is_current() and not cam.is_current())
-	r.checar("camera do heroi com zoom 2", hc.zoom == Vector2(2, 2), str(hc.zoom))
+	r.checar("camera do heroi com zoom 3", hc.zoom == Vector2(3, 3), str(hc.zoom))
 	r.checar("camera do heroi suaviza o movimento", hc.position_smoothing_enabled)
 	r.checar("camera da torre presa no modo chao", not cam.livre)
 	hc.reset_smoothing()
