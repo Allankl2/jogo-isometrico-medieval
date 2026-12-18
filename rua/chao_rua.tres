@@ -1,0 +1,70 @@
+[gd_resource type="TileSet" load_steps=19 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/terra/terra.png" id="1_chao0"]
+[ext_resource type="Texture2D" path="res://assets/tiles/rua/terra_roxa_meio.png" id="2_chao1"]
+[ext_resource type="Texture2D" path="res://assets/tiles/rua/grama_roxa.png" id="3_chao2"]
+[ext_resource type="Texture2D" path="res://assets/tiles/rua/estrada.png" id="4_caminho0"]
+[ext_resource type="Texture2D" path="res://assets/tiles/rua/estrada_meio.png" id="5_caminho1"]
+[ext_resource type="Texture2D" path="res://assets/tiles/rua/estrada_roxa.png" id="6_caminho2"]
+[ext_resource type="Texture2D" path="res://assets/tiles/agua/agua.png" id="7_agua0"]
+[ext_resource type="Texture2D" path="res://assets/tiles/rua/agua_meio.png" id="8_agua1"]
+[ext_resource type="Texture2D" path="res://assets/tiles/rua/agua_roxa.png" id="9_agua2"]
+
+[sub_resource type="TileSetAtlasSource" id="src_chao0"]
+texture = ExtResource("1_chao0")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_chao1"]
+texture = ExtResource("2_chao1")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_chao2"]
+texture = ExtResource("3_chao2")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_caminho0"]
+texture = ExtResource("4_caminho0")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_caminho1"]
+texture = ExtResource("5_caminho1")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_caminho2"]
+texture = ExtResource("6_caminho2")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_agua0"]
+texture = ExtResource("7_agua0")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_agua1"]
+texture = ExtResource("8_agua1")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_agua2"]
+texture = ExtResource("9_agua2")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[resource]
+tile_shape = 1
+tile_layout = 5
+tile_size = Vector2i(32, 16)
+sources/0 = SubResource("src_chao0")
+sources/1 = SubResource("src_chao1")
+sources/2 = SubResource("src_chao2")
+sources/3 = SubResource("src_caminho0")
+sources/4 = SubResource("src_caminho1")
+sources/5 = SubResource("src_caminho2")
+sources/6 = SubResource("src_agua0")
+sources/7 = SubResource("src_agua1")
+sources/8 = SubResource("src_agua2")

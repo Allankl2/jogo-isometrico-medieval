@@ -20,12 +20,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_tela = ColorRect.new()
 	_tela.color = Color(0.08, 0.06, 0.06, 1.0)
-	_tela.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_tela.mouse_filter = Control.MOUSE_FILTER_STOP  # nada de toque no jogo enquanto carrega
 	var texto := Label.new()
 	texto.text = "Carregando…"
 	texto.theme = preload("res://ui/tema.tres")
-	texto.set_anchors_preset(Control.PRESET_FULL_RECT)
+	texto.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	texto.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_tela.add_child(texto)

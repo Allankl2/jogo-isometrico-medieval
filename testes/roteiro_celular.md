@@ -51,6 +51,9 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Fechar na rua** (Voltar do Android) e abrir: abre na rua.
 - [ ] **Andar na ponte** sem cair na água pelos lados (ponte de 1 casa de largura: dá para passar sem ficar enroscando?).
 - [ ] **Joystick** com contorno escuro na bolinha, visível no chão claro.
+- [ ] **Rua muda de cor** indo para longe da ponte: terra seca, transição e roxo, com a borda irregular.
+- [ ] **Selo "Saque: 0"** no topo, na rua.
+- [ ] **Seta "Ponte para a base"** aparece na borda quando a ponte sai da tela, apontando certo, e some quando ela volta.
 
 ## Desempenho
 - [ ] **Encostar 3 dedos** mostra o contador (FPS, ms, nós); 3 dedos de novo esconde.

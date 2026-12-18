@@ -2,7 +2,7 @@
 
 Como o código está montado e as regras técnicas que valem para o projeto todo. Para o design (o que o jogo é), veja o [GDD](GDD.md).
 
-Atualizado em 18/12/2026 (Rua e combate, lote R1: fosso, ponte e troca de cena).
+Atualizado em 18/12/2026 (Rua e combate, lote R2: rua e bioma).
 
 ## Visão geral
 
@@ -28,10 +28,11 @@ Base (base/base.tscn) — mapa_base.gd herda de mundo/mapa_iso.gd
     └── Desempenho  ui/desempenho.gd (contador, só na versão de teste)
 
 Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
-├── Chao        48x48, fosso nas colunas x = 0 e 1
+├── Chao        48x48 (rua/chao_rua.tres), fosso nas colunas x = 0 e 1, tiles pelo nível
 ├── Ponte       volta para a base
-├── Objetos     (y_sort) Heroi
-└── HUD         o mesmo ui/hud.tscn, sem Subir/Tropas/Atacar
+├── Objetos     (y_sort) árvores, pedras e o Heroi
+└── HUD         o mesmo ui/hud.tscn: selo do saque, sem Subir/Tropas/Atacar
+    └── Raiz/SetaPonte  ui/seta_borda.gd ("Ponte para a base" quando ela sai da tela)
 ```
 
 | Peça | Arquivo | Responsabilidade |
@@ -42,7 +43,9 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 | Telas | `autoload/telas.gd` | **Toda troca de cena passa por aqui** (`Telas.ir_para("rua")`): avisa o `Jogo`, grava, mostra "Carregando…", carrega a cena em segundo plano e troca. Ao abrir o jogo, leva para a cena onde a partida foi salva. |
 | Mapa iso | `mundo/mapa_iso.gd` | O que a base e a rua têm em comum: grade de ocupação, tela ↔ casa, `pode_andar`, ponte, criar o herói e conferir se ele pisou no fim da ponte. |
 | Base | `base/mapa_base.gd` | Gera o chão (base, divisa, fosso), monta as construções a partir de `Jogo.construcoes`, coloca árvores e pedras, liga a ponte para a rua e reage ao toque. |
-| Rua | `rua/mapa_rua.gd` | Área de luta fora da base (48x48). No lote R1 só tem chão, fosso e ponte de volta. |
+| Rua | `rua/mapa_rua.gd` | Área de luta fora da base (48x48): chão, caminho, lagoas, árvores e pedras pelo nível de corrupção; ponte de volta; seta para a ponte. |
+| Bioma | `rua/bioma.gd` | Nível de corrupção de cada casa (função pura `nivel_corrupcao`). |
+| Seta | `ui/seta_borda.gd` | Seta na borda da tela apontando um ponto do mundo fora da tela. |
 | Ponte | `mundo/ponte.gd` | Desenha as tábuas da ponte em código (provisório, até haver arte). |
 | Câmera | `base/camera_base.gd` | Câmera do modo torre: arrastar, zoom (pinça, rodinha, teclado), limites do mapa e decide se um gesto foi toque ou arrasto. No modo chão fica presa (`livre = false`), mas continua decidindo os toques. |
 | Herói | `heroi/heroi.gd` | Anda com o joystick ou WASD/setas, bate nos objetos, escolhe a animação e tem a câmera do modo chão. Avisa o `Jogo` quando muda de casa. |
@@ -194,6 +197,22 @@ A base e a rua são **cenas separadas**; só uma fica carregada. A ponte é o ú
 | `CASA_CHEGADA_PONTE` (onde o herói aparece) | (44, 31), virado para noroeste | (2, 24), virado para sudeste |
 
 **Regra:** nunca use `get_tree().change_scene_*` direto; peça ao `Telas`.
+
+## Rua e bioma
+
+Cada casa da rua tem um **nível de corrupção** (`rua/bioma.gd`), pela distância `d` até a ponta da ponte (`ORIGEM_CORRUPCAO`) e um ruído suave (`FastNoiseLite`, de 0 a 1, semente fixa 2027):
+
+```
+t = clamp((d - 4) / 12, 0, 1)
+v = t * 1.3 - ruido * 0.6
+nível 0 se v < 0.25; nível 1 se v < 0.5; senão nível 2
+```
+
+Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (roxo); no meio o ruído deixa a borda irregular. O nível escolhe os tiles (`rua/chao_rua.tres`: ids `CHAO` 0-2, `CAMINHO` 3-5, `AGUA` 6-8) e a arte da árvore e da pedra, pela tabela do `assets/LISTA.md`. `nivel_em(casa)` dá o nível de qualquer casa (os goblins do R4 nascem no nível 2).
+
+- **Caminho:** sai reto da ponte por 6 casas e depois serpenteia (±6 casas) até a outra borda.
+- **Objetos (provisório):** 3 lagoas, 70 árvores e 25 pedras, fora do caminho, sem encostar e nada a até 4 casas da chegada da ponte.
+- **HUD da rua:** retrato e vida (`Jogo.heroi.vida`), recursos, selo "Saque: N" (`Jogo.saque_saida`, atualizado pelo `estado_mudou`) e a seta "Ponte para a base" quando a ponte sai da tela. Sem torre e sem construir.
 
 ## Grade de ocupação
 

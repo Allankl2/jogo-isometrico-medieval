@@ -36,7 +36,7 @@ game/
 ├── autoload/   Jogo (estado da partida e tempo real), Save (grava em user://save.json) e Telas (troca de cena)
 ├── mundo/      O que a base e a rua têm em comum: mapa isométrico (mapa_iso.gd) e a ponte
 ├── base/       Tela da base: cena, mapa (com fosso e ponte), câmera e TileSet do chão
-├── rua/        A rua: área de luta fora da base, do outro lado da ponte
+├── rua/        A rua: área de luta fora da base, do outro lado da ponte (bioma, TileSet próprio)
 ├── construcoes/ Fichas das construções (fichas/*.tres) e a cena que mostra cada uma
 ├── heroi/      O herói: movimento, colisão, animação e a câmera do modo chão
 ├── tropas/     Script da tropa, fichas (fichas/*.tres) e animações (animacoes/)

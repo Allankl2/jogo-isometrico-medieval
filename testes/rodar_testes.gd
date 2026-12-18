@@ -704,7 +704,9 @@ func _testes_ponte() -> void:
 		rua.heroi.camera.is_current() and jogo.modo_camera == "chao" and not rua.hud.get_node("Raiz/Subir").visible
 		and not rua.hud.get_node("Raiz/Botoes/Tropas").visible)
 	checar("rua: fosso de agua na borda e ponte por cima", not rua.pode_andar(Vector2i(0, rua.LINHA_PONTE + 1))
-		and rua.pode_andar(rua.CASA_SAIDA_PONTE) and rua.pode_andar(Vector2i(20, 20)))
+		and rua.pode_andar(rua.CASA_SAIDA_PONTE) and rua.pode_andar(rua.CASA_CHEGADA_PONTE))
+	print("\n=== RUA: BIOMA E HUD ===")
+	await preload("res://testes/testes_rua.gd").new().rodar(self, jogo, rua)
 
 	# rua -> base com saque
 	jogo.saque_saida = 7

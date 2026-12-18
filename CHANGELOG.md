@@ -18,6 +18,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 - Câmera do herói mais perto: zoom 3x (era 2x).
 - Arte: golpes do herói (horizontal e vertical), rastros dos golpes e tiles/natureza da rua.
 - Lote R1 (rua e combate): o terreno de fora sai; a base 24x24 ganha divisa e um fosso de água de 2 casas em volta, com uma ponte de madeira (desenhada em código) perto da torre; atravessar a ponte leva para a rua (cena nova, 48x48, só chão por enquanto) e volta; autoload `Telas` troca de cena com "Carregando…" e grava antes; partida salva na rua abre na rua; `Jogo` guarda cena atual, saque e vida e posição do herói em cada cena; save versão 2 (converte o da versão 1); fosso e rocha não aceitam construção; joystick com contorno escuro; testes com vigia de 180 s (262 testes).
+- Lote R2 (rua e combate): rua 48x48 com nível de corrupção por casa (distância da ponte + ruído suave: terra seca → transição → roxo), tiles, caminho, lagoas, 70 árvores e 25 pedras com a arte de cada nível; HUD da rua com selo do saque e vida do herói; seta "Ponte para a base" na borda quando a ponte sai da tela (282 testes).
 
 ## 0.1.0 — 17/12/2026 — Etapa 1: base navegável
 

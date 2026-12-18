@@ -3,7 +3,8 @@ extends CanvasLayer
 ## - chao: retrato e vida do heroi, botoes Tropas e Atacar, e "Subir na torre"
 ##   quando o mapa avisa que o heroi esta perto da torre (mostrar_subir).
 ## - torre: selo "Torre de comando", botoes Construir ("Em breve") e Descer.
-## - rua (configurar_cena("rua")): retrato e vida, sem torre e sem os botoes da base.
+## - rua (configurar_cena("rua")): retrato e vida, selo do saque (ouro juntado na rua,
+##   vira ouro ao voltar pela ponte), sem torre e sem os botoes da base.
 ## Recursos no topo (atualizam na hora, pelo sinal Jogo.recursos_mudaram) e aviso de
 ## ataque embaixo deles. Os paineis e botoes estao no grupo "hud_bloqueia": a camera e
 ## o joystick ignoram toques que comecam neles.
@@ -20,6 +21,8 @@ const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 @onready var _raiz: Control = $Raiz
 @onready var heroi_info: Control = $Raiz/Topo/Linha/Heroi
 @onready var selo: Label = $Raiz/Topo/Linha/Selo
+@onready var saque: Label = $Raiz/Topo/Linha/Saque
+@onready var vida: ProgressBar = $Raiz/Topo/Linha/Heroi/Vida
 @onready var construir: Button = $Raiz/Botoes/Construir
 @onready var tropas: Button = $Raiz/Botoes/Tropas
 @onready var atacar: Button = $Raiz/Botoes/Atacar
@@ -36,12 +39,14 @@ var _tween_em_breve: Tween
 func _ready() -> void:
 	Jogo.recursos_mudaram.connect(_atualizar)
 	Jogo.estado_mudou.connect(_atualizar_aviso)
+	Jogo.estado_mudou.connect(_atualizar_heroi)
 	Jogo.modo_camera_mudou.connect(_aplicar_modo)
 	subir.pressed.connect(_ao_subir)
 	descer.pressed.connect(_ao_descer)
 	construir.pressed.connect(mostrar_em_breve)
 	_atualizar()
 	_atualizar_aviso()
+	_atualizar_heroi()
 	_aplicar_modo(Jogo.modo_camera)
 	get_viewport().size_changed.connect(_ajustar_area_segura)
 	_ajustar_area_segura()
@@ -79,6 +84,7 @@ func _aplicar_modo(modo: String) -> void:
 	atacar.visible = no_chao and na_base
 	subir.visible = no_chao and na_base and _perto_torre
 	selo.visible = not no_chao
+	saque.visible = not na_base
 	construir.visible = not no_chao
 	descer.visible = not no_chao
 	em_breve.hide()
@@ -117,6 +123,13 @@ func _ajustar_area_segura() -> void:
 	_raiz.offset_top = maxf(m.position.y, 0.0)
 	_raiz.offset_right = -maxf(m.size.x, 0.0)
 	_raiz.offset_bottom = -maxf(m.size.y, 0.0)
+
+
+## Vida do heroi na barra do retrato e o saque no selo (rua).
+func _atualizar_heroi() -> void:
+	vida.max_value = Jogo.VIDA_MAXIMA_HEROI
+	vida.value = Jogo.heroi.get("vida", Jogo.VIDA_MAXIMA_HEROI)
+	saque.text = "Saque: %d" % Jogo.saque_saida
 
 
 func _atualizar() -> void:

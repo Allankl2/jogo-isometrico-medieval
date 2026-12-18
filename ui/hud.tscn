@@ -145,6 +145,16 @@ theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("selo")
 text = "Torre de comando"
 
+[node name="Saque" type="Label" parent="Raiz/Topo/Linha"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.231, 0.165, 0.125, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("selo")
+text = "Saque: 0"
+
 [node name="Espaco" type="Control" parent="Raiz/Topo/Linha"]
 layout_mode = 2
 size_flags_horizontal = 3

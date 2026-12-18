@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://rua/mapa_rua.gd" id="1_mapa"]
-[ext_resource type="TileSet" path="res://base/chao.tres" id="2_chao"]
+[ext_resource type="TileSet" path="res://rua/chao_rua.tres" id="2_chao"]
 [ext_resource type="Script" path="res://mundo/ponte.gd" id="3_ponte"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="4_hud"]
 
