@@ -2,6 +2,8 @@ extends Camera2D
 ## Camera da base: arrastar (dedo ou mouse), zoom (pinca, rodinha, teclado) e toque.
 ## Emite toque_no_mundo so quando o dedo/mouse andou menos de LIMIAR_TOQUE px
 ## entre apertar e soltar; senao foi arrasto.
+## E a camera do modo "torre". No modo "chao" (camera do heroi) fica presa:
+## livre = false ignora arrasto, zoom e teclado, mas os toques continuam valendo.
 
 signal toque_no_mundo(pos_mundo: Vector2)
 
@@ -16,6 +18,7 @@ const VEL_TECLADO := 320.0      ## px de tela por segundo (WASD / setas)
 const GRUPO_HUD := "hud_bloqueia"  ## controles do HUD que bloqueiam o toque no mapa
 
 var _area := Rect2()            ## area do mundo que pode aparecer (ja com margem)
+var livre := true               ## false no modo "chao": so toques, sem mexer a camera
 
 # toque (dedos): index -> posicao atual na tela
 var _dedos := {}
@@ -52,6 +55,16 @@ func _ready() -> void:
 func definir_area(area_mundo: Rect2) -> void:
 	_area = area_mundo
 	_aplicar_limites()
+
+
+## Solta ou prende a camera (ver "livre"). Ao prender, cancela gestos pela metade.
+func definir_livre(valor: bool) -> void:
+	livre = valor
+	if not livre:
+		_mouse_apertado = false
+		_dedos.clear()
+		_modo_pinca = ""
+		_pinca_dist = 0.0
 
 
 ## Converte uma posicao de tela (coordenadas do viewport) para o mundo,
@@ -144,6 +157,8 @@ func _sobre_hud(pos_tela: Vector2) -> bool:
 
 
 func _process(delta: float) -> void:
+	if not livre:
+		return
 	var dir := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): dir.x -= 1
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): dir.x += 1
@@ -161,7 +176,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		_arrasto_dedo(event)
 	elif event is InputEventMagnifyGesture:
-		if _modo_pinca == "manual":
+		if not livre or _modo_pinca == "manual":
 			return  # esta sequencia ja esta usando a pinca manual
 		if _dedos.size() >= 2:
 			_modo_pinca = "sistema"
@@ -174,9 +189,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		if event.device != InputEvent.DEVICE_ID_EMULATION and _mouse_apertado:
 			_mouse_andou = maxf(_mouse_andou, event.position.distance_to(_mouse_inicio))
-			position -= event.relative / zoom.x
-			_prender()
-	elif event is InputEventKey and event.pressed:
+			if livre:
+				position -= event.relative / zoom.x
+				_prender()
+	elif event is InputEventKey and event.pressed and livre:
 		var centro := _tamanho_tela() / 2.0
 		match event.keycode:
 			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD, KEY_E:
@@ -188,7 +204,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _botao_mouse(e: InputEventMouseButton) -> void:
 	match e.button_index:
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
-			if e.pressed:
+			if e.pressed and livre:
 				var f := PASSO_RODA if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / PASSO_RODA
 				_zoom_em(f, e.position)
 				_fim_gesto.start()
@@ -225,7 +241,7 @@ func _toque(e: InputEventScreenTouch) -> void:
 		_dedo_andou = maxf(_dedo_andou, e.position.distance_to(_dedo_inicio))
 		if _dedos.is_empty() and _dedo_vale_toque and not e.canceled and _dedo_andou < LIMIAR_TOQUE:
 			toque_no_mundo.emit(tela_para_mundo(e.position))
-		if _dedos.size() == 1:  # acabou a pinca
+		if _dedos.size() == 1 and livre:  # acabou a pinca
 			_modo_pinca = ""
 			_foco_zoom = _dedos.values()[0]
 			_encaixar_zoom()
@@ -237,6 +253,9 @@ func _arrasto_dedo(e: InputEventScreenDrag) -> void:
 		return
 	var antes: Vector2 = _dedos[e.index]
 	_dedos[e.index] = e.position
+	if not livre:
+		_dedo_andou = maxf(_dedo_andou, e.position.distance_to(_dedo_inicio))
+		return  # presa: so mede o quanto o dedo andou (toque x arrasto)
 	if _dedos.size() == 1:
 		_dedo_andou = maxf(_dedo_andou, e.position.distance_to(_dedo_inicio))
 		# screen_relative vem em pixels reais da tela: passa para o viewport e divide pelo zoom

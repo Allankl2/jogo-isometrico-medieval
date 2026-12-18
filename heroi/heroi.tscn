@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://heroi/heroi.gd" id="1_heroi"]
+[ext_resource type="SpriteFrames" path="res://tropas/animacoes/heroi.tres" id="2_anim"]
+
+[node name="Heroi" type="Node2D"]
+script = ExtResource("1_heroi")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+sprite_frames = ExtResource("2_anim")
+animation = &"parado_sudeste"
+centered = false
+offset = Vector2(-11, -21)
+
+[node name="Camera" type="Camera2D" parent="."]
+zoom = Vector2(2, 2)
+position_smoothing_enabled = true

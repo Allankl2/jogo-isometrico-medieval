@@ -10,15 +10,18 @@ Atualizado em 17/12/2026 (Etapa 2A, lote C: salvamento).
 Jogo (autoload) ──recursos_mudaram──► HUD (ui/hud)
   │  estado da partida      ──segundo_passou──► construções (1 Timer só)
   │  tempo real             ──estado_mudou──► Save (autoload) ──► user://save.json
+  │                         ──modo_camera_mudou──► mapa_base.gd (troca câmera, herói, joystick)
   ▼ lido por
 Base (base/base.tscn)
 ├── Chao        TileMapLayer iso 64x64 (base/chao.tres), base 24x24 no meio
 ├── Selecao     losango da casa tocada (atrás dos objetos)
 ├── Objetos     Node2D com y_sort: construções (construcoes/construcao.tscn, montadas de Jogo.construcoes), árvores, pedras
+│   └── Heroi   heroi/heroi.tscn (criado de Jogo.heroi), com a Camera do modo "chao"
 ├── SelecaoFrente  mesmo losango, por cima, 50% transparente
 ├── Balao       nome do objeto tocado (temporário)
-├── Camera      base/camera_base.gd ──toque_no_mundo──► mapa_base.gd
+├── Camera      base/camera_base.gd (modo "torre") ──toque_no_mundo──► mapa_base.gd
 └── HUD         ui/hud.tscn
+    └── Joystick  ui/joystick.tscn ──toque_rapido──► mapa_base.gd
 ```
 
 | Peça | Arquivo | Responsabilidade |
@@ -27,7 +30,9 @@ Base (base/base.tscn)
 | Save | `autoload/save.gd` | Grava e carrega o arquivo `user://save.json`. **Não** sabe as regras do jogo: pede a foto ao `Jogo` (`exportar_estado`) e devolve (`aplicar_estado`). |
 | Construção | `construcoes/construcao.gd` | Mostra uma construção: lê a entrada de `Jogo.construcoes` e a ficha. Fica meio transparente enquanto a obra não termina. |
 | Base | `base/mapa_base.gd` | Gera o chão, monta as construções a partir de `Jogo.construcoes`, coloca árvores e pedras, guarda a grade de ocupação, converte tela ↔ casa e reage ao toque. |
-| Câmera | `base/camera_base.gd` | Arrastar, zoom (pinça, rodinha, teclado), limites do mapa e decide se um gesto foi toque ou arrasto. |
+| Câmera | `base/camera_base.gd` | Câmera do modo torre: arrastar, zoom (pinça, rodinha, teclado), limites do mapa e decide se um gesto foi toque ou arrasto. No modo chão fica presa (`livre = false`), mas continua decidindo os toques. |
+| Herói | `heroi/heroi.gd` | Anda com o joystick ou WASD/setas, bate nos objetos, escolhe a animação e tem a câmera do modo chão. Avisa o `Jogo` quando muda de casa. |
+| Joystick | `ui/joystick.gd` | Joystick flutuante da metade esquerda da tela; toque rápido sem arrastar vira toque no mundo. |
 | HUD | `ui/hud.gd` | Mostra os recursos e os botões; respeita a área segura do celular. |
 | Tropa | `tropas/tropa.gd` | Animação e direção de uma tropa (ainda só usada na cena de teste). |
 
@@ -160,11 +165,34 @@ Obra, produção e treino contam pela **hora do sistema** (`Jogo.agora()`, que u
 - Todo objeto colocado no mapa **precisa** ser registrado na `ocupacao` e ter os metadados `nome` e `casa`.
 - Na Etapa 2 (construir), mover e remover construções vai passar por aqui: é o ponto central para testar.
 
+## Herói e modos da câmera
+
+O jogo tem dois modos, guardados em `Jogo.modo_camera` e trocados só por `Jogo.mudar_modo_camera(modo)`, que emite `modo_camera_mudou`. O mapa ouve o sinal e liga/desliga as peças (`_aplicar_modo`):
+
+| | Modo **chão** | Modo **torre** |
+| --- | --- | --- |
+| Câmera atual | a do herói (zoom 2x, suave, segue ele) | a da torre (`base/camera_base.gd`, livre) |
+| Herói | anda (joystick, WASD/setas) | parado |
+| Joystick | ligado | desligado |
+| Arrastar / pinça / rodinha | nada | move e dá zoom |
+| Toque no mapa | seleciona a casa | seleciona a casa |
+
+**Movimento do herói** (`heroi/heroi.gd`):
+
+- Posição guardada em **casas fracionadas** (`pos_mapa`); a casa é o arredondamento. Mundo = `_eixos * pos_mapa`, com os eixos lidos do próprio mapa (`centro_da_casa`), sem número solto.
+- A direção da tela (joystick ou teclado) vira direção no mapa com o inverso dos eixos (`direcao_mapa`) e é normalizada **no mapa**: a velocidade (`velocidade`, 2.5 casas/s, provisória) é a mesma andando para a direita ou para cima na tela.
+- Colisão por casa: os 4 cantos do pé (`RAIO_PE` = 0,25 casa) precisam estar em casas onde `mapa.pode_andar()` (dentro do mapa, sem objeto, sem água e sem rocha). Se bater, tenta andar só no eixo x do mapa, depois só no y (escorrega pela parede).
+- Animação `andar_<direção>` / `parado_<direção>`: a arte tem 4 diagonais; a direção vem de `tropa.gd` (`direcao_de`).
+- `Jogo.heroi` só muda quando o herói troca de casa ou para virado para outro lado, e chama `Jogo.marcar_mudanca()`. **Nunca** `salvar_agora()`.
+
+**Joystick** (`ui/joystick.gd`): aparece onde o dedo encosta na metade esquerda (fora do `hud_bloqueia`), raio 56 px, bolinha 22 px, zona morta 15%. Segue só o dedo que o ligou (`index`); outros dedos vão para a câmera. Soltar em menos de 0,25 s sem sair da zona morta emite `toque_rapido`, que o mapa trata como toque no mundo. Os toques que ele pega não chegam na câmera.
+
 ## Toque: HUD × mapa × arrasto
 
+0. No modo chão, o joystick vê o toque primeiro (`_input`): se começou na metade esquerda, é dele (ver acima).
 1. A câmera recebe todo evento de toque e mouse.
 2. Se o toque começou num controle do grupo **`hud_bloqueia`** (barra de cima, botões), a câmera ignora: o HUD trata.
-3. Se o dedo andou mais de `LIMIAR_TOQUE` (10 px de tela) entre apertar e soltar, foi **arrasto**: move a câmera e não seleciona nada.
+3. Se o dedo andou mais de `LIMIAR_TOQUE` (10 px de tela) entre apertar e soltar, foi **arrasto**: move a câmera (só no modo torre) e não seleciona nada.
 4. Dois dedos = **pinça**: zoom, e também não seleciona.
 5. Senão, foi **toque**: a câmera emite `toque_no_mundo(pos_mundo)`.
 6. O mapa usa `casa_tocada()`: se o ponto cai num **pixel visível** de um objeto (ex.: copa da árvore), seleciona a casa do objeto; senão, a casa do chão. Objetos são checados de frente para trás.
@@ -174,7 +202,8 @@ Painel novo do HUD que deve bloquear o toque no mapa: adicione ao grupo `hud_blo
 ## Pixel art nítida
 
 - Filtro **Nearest** no projeto inteiro (`default_texture_filter=0`).
-- Zoom da câmera: durante o gesto pode ter valor quebrado, mas ao soltar **encaixa em 2, 3 ou 4** (`ZOOM_MIN`, `ZOOM_MAX`). Nunca deixe zoom quebrado parado.
+- Câmera do herói: zoom fixo 2x.
+- Zoom da câmera da torre: durante o gesto pode ter valor quebrado, mas ao soltar **encaixa em 2, 3 ou 4** (`ZOOM_MIN`, `ZOOM_MAX`). Nunca deixe zoom quebrado parado.
 - Tela base 1280 x 720, stretch `canvas_items` com aspecto `expand`; orientação `sensor_landscape` (paisagem para os dois lados).
 - HUD afastado do recorte da câmera do celular pela área segura (`DisplayServer.get_display_safe_area`), refeito ao girar.
 
@@ -203,6 +232,6 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 
 ## Testes
 
-- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), mapa, câmera e as correções já feitas. Sai com código 1 se algo falhar.
+- `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), estado e tempo real (`testes_estado.gd`), salvamento (`testes_save.gd`), mapa, câmera da torre, as correções já feitas e o herói, o joystick e os modos da câmera (`testes_heroi.gd`). Sai com código 1 se algo falhar.
 - `testes/cenas/teste_mapa.tscn` é uma cena de vitrine (mapa 12x12 com construções e tropas, para conferir o `y_sort`) usada em prévias; não faz parte do jogo.
 - `base/mapa_base.gd` tem um modo `--demo` (simula mouse) para gravar prévias: `godot --path . -- --demo`.

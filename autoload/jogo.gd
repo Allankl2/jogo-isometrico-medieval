@@ -7,6 +7,7 @@ extends Node
 signal recursos_mudaram  ## so quando algum valor muda de verdade
 signal estado_mudou      ## algo da foto mudou (o Save usa para saber que ha o que gravar)
 signal segundo_passou    ## 1 vez por segundo, do unico Timer do jogo (HUD, construcoes)
+signal modo_camera_mudou(modo: String)  ## "chao" ou "torre"; o mapa troca camera, heroi e joystick
 
 const RECURSOS_INICIAIS := {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50}
 const PASTA_FICHAS := "res://construcoes/fichas/"
@@ -17,6 +18,7 @@ var recursos := {}
 ## Lista de {id_unico, tipo, casa: [x, y], fim_obra, ultima_coleta}; tempos em segundos Unix.
 var construcoes: Array = []
 var heroi := {}
+const MODOS_CAMERA := ["chao", "torre"]
 var modo_camera := "chao"        ## "chao" (segue o heroi) ou "torre" (camera livre)
 var batalhas_desde_ataque := 0   ## a cada 2 batalhas, ataque a base (so o contador por enquanto)
 var proximo_id := 1
@@ -100,10 +102,21 @@ func aplicar_estado(d: Dictionary) -> void:
 	construcoes = d.construcoes
 	heroi = d.heroi
 	modo_camera = d.modo_camera
+	modo_camera_mudou.emit(modo_camera)
 	batalhas_desde_ataque = d.batalhas_desde_ataque
 	proximo_id = d.proximo_id
 	hora_maxima = d.hora_maxima
 	recursos_mudaram.emit()
+
+
+## Troca o modo da camera ("chao": anda com o heroi; "torre": camera livre).
+## Valor invalido ou igual ao atual nao faz nada.
+func mudar_modo_camera(modo: String) -> void:
+	if not modo in MODOS_CAMERA or modo == modo_camera:
+		return
+	modo_camera = modo
+	modo_camera_mudou.emit(modo)
+	estado_mudou.emit()
 
 
 ## Avisa que algo da foto mudou sem passar pelas funcoes acima (ex.: o heroi andou).

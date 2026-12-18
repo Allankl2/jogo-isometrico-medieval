@@ -19,6 +19,7 @@ const QTD_PEDRAS := 6
 const QTD_ARVORES_FORA := 140    ## fora da base
 const QTD_PEDRAS_FORA := 45
 const CENA_CONSTRUCAO := preload("res://construcoes/construcao.tscn")
+const CENA_HEROI := preload("res://heroi/heroi.tscn")
 ## Casa da torre de comando: 1 casa afastada da face de baixo a direita do castelo
 ## (colada, ela se misturava com o desenho do castelo), ainda no piso de pedra.
 const CASA_TORRE_COMANDO := Vector2i(CENTRO_BASE + 2, CENTRO_BASE)
@@ -31,7 +32,9 @@ var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
 @onready var selecao_frente: Sprite2D = $SelecaoFrente  ## contorno por cima do objeto (50%)
 @onready var balao: Label = $Balao
-@onready var camera: Camera2D = $Camera
+@onready var camera: Camera2D = $Camera  ## camera livre do modo "torre"
+@onready var joystick: Control = $HUD/Joystick
+var heroi: Node2D  ## criado a partir de Jogo.heroi; tem a camera do modo "chao"
 
 ## Grade de ocupacao: Vector2i (casa) -> no que esta nela. O castelo ocupa 4 casas.
 var ocupacao: Dictionary = {}
@@ -58,6 +61,14 @@ func _ready() -> void:
 	camera.definir_area(_area_do_mundo())
 	camera.position = castelo.position
 	camera.toque_no_mundo.connect(_ao_tocar)
+
+	heroi = CENA_HEROI.instantiate()
+	objetos.add_child(heroi)
+	heroi.configurar(self, joystick)
+	heroi.definir_area(_area_do_mundo())
+	joystick.toque_rapido.connect(func(pos_tela: Vector2): _ao_tocar(camera.tela_para_mundo(pos_tela)))
+	Jogo.modo_camera_mudou.connect(_aplicar_modo)
+	_aplicar_modo(Jogo.modo_camera)
 
 	if "--demo" in OS.get_cmdline_user_args():
 		_demo()
@@ -128,6 +139,11 @@ func casa_tocada(pos_mundo: Vector2) -> Vector2i:
 	if ocupacao.get(chao_casa) == obj:
 		return chao_casa  # ex.: castelo 2x2, tocou numa das casas dele
 	return obj.get_meta("casa")
+
+
+## true se o heroi pode pisar: dentro do mapa, sem objeto, sem agua e sem rocha.
+func pode_andar(casa: Vector2i) -> bool:
+	return esta_livre(casa) and chao.get_cell_source_id(casa) != ROCHA
 
 
 ## Livre = dentro do mapa, sem objeto e sem agua.
@@ -227,6 +243,20 @@ func _tem_vizinho(casa: Vector2i) -> bool:
 			if ocupacao.has(casa + Vector2i(dx, dy)):
 				return true
 	return false
+
+
+## Modo "chao": camera do heroi, joystick e WASD andam com ele; camera da torre presa
+## (so toques). Modo "torre": camera livre; heroi e joystick parados.
+func _aplicar_modo(modo: String) -> void:
+	var no_chao := modo == "chao"
+	camera.definir_livre(not no_chao)
+	heroi.definir_ativo(no_chao)
+	joystick.definir_ativo(no_chao)
+	if no_chao:
+		heroi.camera.make_current()
+		heroi.camera.reset_smoothing()
+	else:
+		camera.make_current()
 
 
 ## Retangulo do mundo coberto pelo mapa, com margem de 2 casas (para os limites da camera).

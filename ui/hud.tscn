@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://ui/hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://ui/tema.tres" id="2_tema"]
@@ -9,6 +9,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icones/construir.png" id="7_construir"]
 [ext_resource type="Texture2D" path="res://assets/ui/icones/tropas.png" id="8_tropas"]
 [ext_resource type="Texture2D" path="res://assets/ui/icones/atacar.png" id="9_atacar"]
+[ext_resource type="PackedScene" path="res://ui/joystick.tscn" id="10_joystick"]
 
 [sub_resource type="StyleBoxFlat" id="fundo_topo"]
 content_margin_left = 14.0
@@ -21,6 +22,8 @@ border_color = Color(0.36, 0.25, 0.18, 1)
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
+
+[node name="Joystick" parent="." instance=ExtResource("10_joystick")]
 
 [node name="Raiz" type="Control" parent="."]
 layout_mode = 3

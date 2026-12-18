@@ -36,8 +36,9 @@ game/
 ├── autoload/   Jogo (estado da partida e tempo real) e Save (grava em user://save.json)
 ├── base/       Tela da base: cena, mapa, câmera e TileSet do chão
 ├── construcoes/ Fichas das construções (fichas/*.tres) e a cena que mostra cada uma
+├── heroi/      O herói: movimento, colisão, animação e a câmera do modo chão
 ├── tropas/     Script da tropa, fichas (fichas/*.tres) e animações (animacoes/)
-├── ui/         HUD e tema visual
+├── ui/         HUD, joystick e tema visual
 ├── assets/     Arte final usada pelo jogo (situação de cada peça em assets/LISTA.md)
 ├── testes/     Testes automáticos, cenas de teste e roteiro manual do celular
 ├── tools/      Scripts Python que desenham tropas, construções e ícones

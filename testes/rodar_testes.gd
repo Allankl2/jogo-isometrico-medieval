@@ -48,9 +48,13 @@ func _rodar() -> void:
 	print("\n=== MAPA ===")
 	_testes_mapa()
 	print("\n=== CAMERA ===")
+	jogo.mudar_modo_camera("torre")  # testes da camera livre (a do heroi fica em HEROI)
+	checar("modo torre: camera da torre e a atual", cam.is_current() and cam.livre)
 	await _testes_camera()
 	print("\n=== EXTRAS (correcoes) ===")
 	await _testes_extras()
+	print("\n=== HEROI, JOYSTICK E MODO DA CAMERA ===")
+	await preload("res://testes/testes_heroi.gd").new().rodar(self, jogo, mapa, root.get_node("Save"))
 
 	print("\n=== TOTAL: %d OK, %d FALHOU ===" % [_ok, _falhas])
 	quit(1 if _falhas > 0 else 0)

@@ -1,0 +1,395 @@
+extends RefCounted
+## Testes do Lote D1: heroi (movimento, colisao, animacao, estado), camera do heroi,
+## troca de modo da camera e joystick. Chamado por rodar_testes.gd.
+
+const ROCHA := 3
+const AGUA := 2
+
+var r        ## o rodar_testes.gd (checar, eventos falsos, viewport)
+var jogo
+var mapa
+var save
+var heroi
+var joy
+
+
+func rodar(runner, j, m, s) -> void:
+	r = runner
+	jogo = j
+	mapa = m
+	save = s
+	heroi = mapa.heroi
+	joy = mapa.joystick
+	var heroi_salvo: Dictionary = jogo.heroi.duplicate(true)
+	jogo.mudar_modo_camera("chao")
+	await r.process_frame
+
+	heroi.ativo = false  # testes de conta: so passo() mexe no heroi
+	_cena()
+	_conversao()
+	var livre := _area_livre(3)
+	r.checar("achei uma area livre 7x7 para os testes (teste valido)", livre.x >= 0, "nenhuma")
+	if livre.x < 0:
+		return
+	_velocidade(livre)
+	_colisao()
+	_animacao(livre)
+	_estado(livre)
+	# no meio do mundo, longe dos limites da camera
+	_colocar(Vector2(mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)))
+	heroi.ativo = true
+	await _cameras()
+	await _modos()
+	await _joystick(livre)
+
+	jogo.mudar_modo_camera("chao")
+	jogo.heroi = heroi_salvo
+
+
+# ---------------------------------------------------------------- ajudantes
+
+## Vetor de tela que anda nessa direcao do mapa.
+func _tela_de(d_mapa: Vector2) -> Vector2:
+	return (heroi.mundo_de(d_mapa) - heroi.mundo_de(Vector2.ZERO)).normalized()
+
+
+func _andar(entrada: Vector2, segundos: float, dt := 0.05) -> bool:
+	## Anda por "segundos"; devolve false se o pe ficou em casa proibida em algum quadro.
+	var sempre_ok := true
+	for i in roundi(segundos / dt):
+		heroi.passo(entrada, dt)
+		if not heroi.pode_ficar(heroi.pos_mapa):
+			sempre_ok = false
+	return sempre_ok
+
+
+func _colocar(p: Vector2) -> void:
+	heroi.pos_mapa = p
+	heroi.position = heroi.mundo_de(p)
+	heroi.andando = false
+
+
+## Casa com todas as casas num quadrado de "raio" livres para andar.
+func _area_livre(raio: int) -> Vector2i:
+	for y in range(raio, mapa.TAMANHO_MUNDO - raio):
+		for x in range(raio, mapa.TAMANHO_MUNDO - raio):
+			var ok := true
+			for dy in range(-raio, raio + 1):
+				for dx in range(-raio, raio + 1):
+					if not mapa.pode_andar(Vector2i(x + dx, y + dy)):
+						ok = false
+						break
+				if not ok:
+					break
+			if ok:
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+func _perto(a: Vector2, b: Vector2, tol := 0.01) -> bool:
+	return a.distance_to(b) <= tol
+
+
+# ---------------------------------------------------------------- testes
+
+func _cena() -> void:
+	r.checar("heroi existe dentro de Objetos (y_sort)", heroi != null and heroi.get_parent() == mapa.objetos)
+	var inicio: Vector2i = mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)
+	r.checar("heroi comeca na casa ao lado da torre de comando", mapa.casa_da_posicao(heroi.position) == inicio,
+		"esta em %s" % mapa.casa_da_posicao(heroi.position))
+	var sp: AnimatedSprite2D = heroi.sprite
+	r.checar("sprite do heroi pisa no tile (centered = false, offset = -pe 11,21)",
+		not sp.centered and sp.offset == Vector2(-11, -21), "offset %s" % sp.offset)
+	var anims := ["parado", "andar"]
+	var faltando := []
+	for a in anims:
+		for d in ["sudeste", "sudoeste", "nordeste", "noroeste"]:
+			if not sp.sprite_frames.has_animation("%s_%s" % [a, d]):
+				faltando.append("%s_%s" % [a, d])
+	r.checar("animacoes parado_ e andar_ nas 4 direcoes", faltando.is_empty(), str(faltando))
+	var erros := []
+	for p in [Vector2(10, 20), Vector2(10.3, 20.4), Vector2(33.6, 31.2), Vector2(0.2, 63.4)]:
+		if mapa.casa_da_posicao(heroi.mundo_de(p)) != heroi.casa_de(p):
+			erros.append("%s -> mapa %s, heroi %s" % [p, mapa.casa_da_posicao(heroi.mundo_de(p)), heroi.casa_de(p)])
+	r.checar("conta de casas do heroi bate com a do mapa", erros.is_empty(), str(erros))
+	r.checar("pode_andar: casa de rocha bloqueia o heroi",
+		_casa_do_tipo(ROCHA).x < 0 or not mapa.pode_andar(_casa_do_tipo(ROCHA)))
+
+
+func _casa_do_tipo(tipo: int) -> Vector2i:
+	for c in mapa.chao.get_used_cells():
+		if mapa.chao.get_cell_source_id(c) == tipo:
+			return c
+	return Vector2i(-1, -1)
+
+
+func _conversao() -> void:
+	var ex := _tela_de(Vector2(1, 0))
+	r.checar("joystick no sentido do eixo x do mapa anda so no eixo x",
+		_perto(heroi.direcao_mapa(ex), Vector2(1, 0)), str(heroi.direcao_mapa(ex)))
+	var d := Vector2(0.70711, -0.70711)
+	r.checar("joystick para a direita da tela anda na diagonal do mapa (x+, y-)",
+		_perto(heroi.direcao_mapa(Vector2(1, 0)), d, 0.001), str(heroi.direcao_mapa(Vector2(1, 0))))
+	r.checar("joystick para cima da tela anda (x-, y-) no mapa",
+		_perto(heroi.direcao_mapa(Vector2(0, -1)), Vector2(-0.70711, -0.70711), 0.001),
+		str(heroi.direcao_mapa(Vector2(0, -1))))
+	r.checar("meio joystick = meia forca", is_equal_approx(heroi.direcao_mapa(Vector2(0.5, 0)).length(), 0.5))
+	r.checar("entrada maior que 1 fica em 1", is_equal_approx(heroi.direcao_mapa(Vector2(3, 4)).length(), 1.0))
+	r.checar("joystick parado nao anda", heroi.direcao_mapa(Vector2.ZERO) == Vector2.ZERO)
+
+
+func _velocidade(livre: Vector2i) -> void:
+	var v: float = heroi.velocidade
+	r.checar("velocidade padrao 2.5 casas/s (provisoria)", is_equal_approx(v, 2.5), str(v))
+	for caso in [["eixo do mapa", _tela_de(Vector2(1, 0))], ["direita da tela", Vector2(1, 0)],
+			["cima da tela", Vector2(0, -1)]]:
+		_colocar(Vector2(livre))
+		_andar(caso[1], 1.0, 0.1)
+		var andou: float = (heroi.pos_mapa - Vector2(livre)).length()
+		r.checar("1 s andando (%s) = %s casas no chao" % [caso[0], v], absf(andou - v) < 0.01, "andou %s" % andou)
+	_colocar(Vector2(livre))
+	_andar(Vector2(0.5, 0), 1.0, 0.1)
+	var meia: float = (heroi.pos_mapa - Vector2(livre)).length()
+	r.checar("meio joystick anda metade", absf(meia - v / 2.0) < 0.01, "andou %s" % meia)
+
+
+func _colisao() -> void:
+	# castelo: ocupa 31..32; o heroi vem de x = 33 indo para x menor
+	var inicio := Vector2(mapa.CENTRO_BASE + 1, mapa.CENTRO_BASE - 1)
+	_colocar(inicio)
+	r.checar("casa ao lado do castelo esta livre (teste valido)", heroi.pode_ficar(inicio))
+	var ok := _andar(_tela_de(Vector2(-1, 0)), 2.0)
+	r.checar("indo contra o castelo, o pe nunca entra numa casa ocupada", ok)
+	r.checar("para encostado no castelo", heroi.pos_mapa.x >= mapa.CENTRO_BASE + 0.75 - 0.001
+		and heroi.pos_mapa.x < mapa.CENTRO_BASE + 0.9, "x = %s" % heroi.pos_mapa.x)
+
+	# escorregar: empurra na diagonal contra a parede do castelo -> anda no outro eixo
+	_colocar(inicio)
+	ok = _andar(_tela_de(Vector2(-1, 0.4)), 0.5)
+	r.checar("na diagonal contra o castelo, escorrega pela parede", ok
+		and heroi.pos_mapa.y > inicio.y + 0.3 and heroi.pos_mapa.x >= mapa.CENTRO_BASE + 0.75 - 0.001,
+		"pos %s" % heroi.pos_mapa)
+
+	# agua e rocha: acha uma casa livre ao lado e empurra para dentro
+	for tipo in [[AGUA, "agua"], [ROCHA, "rocha"]]:
+		var achou := false
+		for c in mapa.chao.get_used_cells():
+			if mapa.chao.get_cell_source_id(c) != tipo[0]:
+				continue
+			for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var vizinha: Vector2i = c + dir
+				if mapa.dentro_do_mapa(vizinha) and heroi.pode_ficar(Vector2(vizinha)):
+					_colocar(Vector2(vizinha))
+					ok = _andar(_tela_de(Vector2(-dir)), 2.0)
+					r.checar("o heroi nao entra na %s" % tipo[1], ok and heroi.casa_de(heroi.pos_mapa) != c,
+						"de %s para %s, parou em %s" % [vizinha, c, heroi.pos_mapa])
+					achou = true
+					break
+			if achou:
+				break
+		r.checar("achei %s com casa livre ao lado (teste valido)" % tipo[1], achou)
+
+	# borda do mundo
+	var borda := Vector2i(-1, -1)
+	for y in range(5, mapa.TAMANHO_MUNDO - 5):
+		if heroi.pode_ficar(Vector2(0, y)) and heroi.pode_ficar(Vector2(1, y)):
+			borda = Vector2i(1, y)
+			break
+	r.checar("achei casa livre na borda do mundo (teste valido)", borda.x >= 0)
+	if borda.x >= 0:
+		_colocar(Vector2(borda))
+		ok = _andar(_tela_de(Vector2(-1, 0)), 3.0)
+		r.checar("o heroi nao sai do mundo 64x64", ok and mapa.dentro_do_mapa(heroi.casa_de(heroi.pos_mapa))
+			and heroi.pos_mapa.x >= -0.5, "pos %s" % heroi.pos_mapa)
+
+
+func _animacao(livre: Vector2i) -> void:
+	for caso in [[Vector2(1, 0), "sudeste"], [Vector2(-1, 0), "noroeste"],
+			[Vector2(0, 1), "sudoeste"], [Vector2(0, -1), "nordeste"]]:
+		_colocar(Vector2(livre))
+		heroi.passo(_tela_de(caso[0]), 0.05)
+		var nome: String = "andar_" + caso[1]
+		r.checar("andando no mapa %s: animacao %s" % [caso[0], nome],
+			heroi.sprite.animation == nome and heroi.sprite.is_playing(), str(heroi.sprite.animation))
+		heroi.passo(Vector2.ZERO, 0.05)
+		r.checar("parou: animacao parado_" + caso[1], heroi.sprite.animation == "parado_" + caso[1],
+			str(heroi.sprite.animation))
+
+
+func _estado(livre: Vector2i) -> void:
+	_colocar(Vector2(livre))
+	heroi.passo(Vector2.ZERO, 0.05)
+	save.salvar()  # comeca sem nada pendente
+	var gravacoes: int = save.gravacoes
+	_andar(_tela_de(Vector2(1, 0)), 1.0, 0.1)
+	var casa: Vector2i = heroi.casa_de(heroi.pos_mapa)
+	r.checar("Jogo.heroi.casa acompanha o heroi", Vector2i(jogo.heroi.casa[0], jogo.heroi.casa[1]) == casa
+		and casa != livre, "Jogo %s, heroi %s" % [jogo.heroi.casa, casa])
+	r.checar("andar marca mudanca mas nao grava na hora", save.tem_mudanca() and save.gravacoes == gravacoes,
+		"pendente %s, gravacoes %d -> %d" % [save.tem_mudanca(), gravacoes, save.gravacoes])
+	heroi.passo(_tela_de(Vector2(0, 1)), 0.01)
+	heroi.passo(Vector2.ZERO, 0.01)
+	r.checar("ao parar guarda a direcao", jogo.heroi.direcao == "sudoeste", str(jogo.heroi.direcao))
+	save.salvar()
+	var antes: int = save.gravacoes
+	for i in 20:
+		heroi.passo(Vector2.ZERO, 0.05)
+	r.checar("heroi parado nao marca mudanca", not save.tem_mudanca() and save.gravacoes == antes)
+
+
+func _cameras() -> void:
+	var cam: Camera2D = mapa.camera
+	var hc: Camera2D = heroi.camera
+	r.checar("modo chao: camera do heroi e a atual", hc.is_current() and not cam.is_current())
+	r.checar("camera do heroi com zoom 2", hc.zoom == Vector2(2, 2), str(hc.zoom))
+	r.checar("camera do heroi suaviza o movimento", hc.position_smoothing_enabled)
+	r.checar("camera da torre presa no modo chao", not cam.livre)
+	hc.reset_smoothing()
+	hc.force_update_scroll()
+	await r.process_frame
+	var tela: Vector2 = r._tela()
+	var na_tela: Vector2 = r.vp.get_canvas_transform() * heroi.global_position
+	r.checar("camera do heroi deixa ele no meio da tela", na_tela.distance_to(tela / 2.0) < 1.5,
+		"heroi na tela em %s" % na_tela)
+	heroi.passo(_tela_de(Vector2(1, 0)), 0.2)
+	r.checar("camera do heroi anda junto com ele", hc.global_position.is_equal_approx(heroi.global_position))
+
+	# camera da torre nao mexe no modo chao
+	var pos: Vector2 = cam.position
+	var zoom: Vector2 = cam.zoom
+	var direita := Vector2(tela.x * 0.8, tela.y * 0.5)
+	await r._clique(direita, 80)
+	r._rodinha(true, direita)
+	r._rodinha(true, direita)
+	await r._esperar(0.4)
+	r.checar("modo chao: arrastar e rodinha nao mexem na camera da torre",
+		cam.position == pos and cam.zoom == zoom, "pos %s -> %s, zoom %s -> %s" % [pos, cam.position, zoom, cam.zoom])
+
+	# toque com o mouse continua selecionando a casa certa
+	hc.reset_smoothing()
+	hc.force_update_scroll()
+	await r.process_frame
+	var mundo: Vector2 = r.vp.get_canvas_transform().affine_inverse() * direita
+	await r._clique(direita, 0)
+	var sel: Sprite2D = mapa.selecao
+	r.checar("modo chao: clique seleciona a casa embaixo do ponteiro",
+		sel.visible and sel.global_position.is_equal_approx(mapa.centro_da_casa(mapa.casa_tocada(mundo))),
+		"selecionou %s, esperado %s" % [mapa.casa_da_posicao(sel.global_position), mapa.casa_tocada(mundo)])
+
+
+func _modos() -> void:
+	var cam: Camera2D = mapa.camera
+	var sinais := []
+	var guardar := func(m): sinais.append(m)
+	jogo.modo_camera_mudou.connect(guardar)
+	save.salvar()
+	jogo.mudar_modo_camera("torre")
+	await r.process_frame
+	r.checar("modo torre: camera da torre atual e livre", cam.is_current() and cam.livre)
+	r.checar("modo torre: heroi e joystick parados", not heroi.ativo and not joy.ativo)
+	r.checar("trocar de modo avisa o Save (sem gravar na hora)", save.tem_mudanca())
+	jogo.mudar_modo_camera("torre")
+	jogo.mudar_modo_camera("voar")
+	r.checar("modo igual ou invalido nao muda nada", sinais == ["torre"] and jogo.modo_camera == "torre",
+		"sinais %s, modo %s" % [sinais, jogo.modo_camera])
+	jogo.mudar_modo_camera("chao")
+	await r.process_frame
+	r.checar("de volta ao chao: camera do heroi atual, heroi e joystick ativos",
+		heroi.camera.is_current() and heroi.ativo and joy.ativo and not cam.livre)
+	jogo.modo_camera_mudou.disconnect(guardar)
+
+
+func _joystick(livre: Vector2i) -> void:
+	var tela: Vector2 = r._tela()
+	var cam: Camera2D = mapa.camera
+	var esq := Vector2(tela.x * 0.2, tela.y * 0.6)
+	var dir := Vector2(tela.x * 0.8, tela.y * 0.5)
+	var rapidos := []
+	var mundo := []
+	var g1 := func(p): rapidos.append(p)
+	var g2 := func(p): mundo.append(p)
+	joy.toque_rapido.connect(g1)
+	cam.toque_no_mundo.connect(g2)
+
+	r._dedo(0, esq, true)
+	r.checar("dedo na metade esquerda liga o joystick", joy.em_uso())
+	r._arrastar_dedo(0, esq, esq + Vector2(56, 0))
+	r.checar("arrastar o raio todo = vetor 1 para a direita", _perto(joy.vetor, Vector2(1, 0), 0.001), str(joy.vetor))
+	r._arrastar_dedo(0, esq, esq + Vector2(150, 0))
+	r.checar("arrastar alem do raio fica em 1", is_equal_approx(joy.vetor.length(), 1.0), str(joy.vetor))
+	r._arrastar_dedo(0, esq, esq + Vector2(5, 0))
+	r.checar("dentro da zona morta (15%) = parado", joy.vetor == Vector2.ZERO, str(joy.vetor))
+	r._arrastar_dedo(0, esq, esq + Vector2(0, -28))
+	r.checar("meio raio para cima = forca 0.41 para cima (sem a zona morta)",
+		_perto(joy.vetor, Vector2(0, -(0.5 - 0.15) / 0.85), 0.001), str(joy.vetor))
+
+	# o heroi anda com o joystick
+	_colocar(Vector2(livre))
+	r._arrastar_dedo(0, esq, esq + Vector2(56, 0))
+	await r._esperar(0.25)
+	r.checar("heroi anda com o joystick", heroi.pos_mapa.distance_to(Vector2(livre)) > 0.2
+		and heroi.sprite.animation.begins_with("andar_"), "pos %s" % heroi.pos_mapa)
+	r._dedo(0, esq + Vector2(56, 0), false)
+	await r.process_frame
+	await r.process_frame  # o _process do heroi roda depois do sinal process_frame
+	r.checar("soltar desliga o joystick e o heroi para", not joy.em_uso() and joy.vetor == Vector2.ZERO
+		and heroi.sprite.animation.begins_with("parado_"))
+	r.checar("arrastar e soltar nao e toque", rapidos.is_empty() and mundo.is_empty(),
+		"rapidos %d, mundo %d" % [rapidos.size(), mundo.size()])
+
+	# toque rapido na metade esquerda vira toque no mundo
+	r._dedo(0, esq, true)
+	r._dedo(0, esq, false)
+	await r.process_frame
+	r.checar("toque rapido na esquerda vira toque no mundo (1 vez, sem passar pela camera)",
+		rapidos.size() == 1 and mundo.is_empty(), "rapidos %d, camera %d" % [rapidos.size(), mundo.size()])
+	var sel: Sprite2D = mapa.selecao
+	var w: Vector2 = cam.tela_para_mundo(esq)
+	r.checar("toque rapido seleciona a casa embaixo do dedo",
+		sel.visible and sel.global_position.is_equal_approx(mapa.centro_da_casa(mapa.casa_tocada(w))))
+
+	# segurar parado nao e toque
+	rapidos.clear()
+	r._dedo(0, esq, true)
+	await r._esperar(0.35)
+	r._dedo(0, esq, false)
+	r.checar("segurar o dedo parado (0.35 s) nao vira toque", rapidos.is_empty())
+
+	# metade direita: e da camera (toque), nao do joystick
+	r._dedo(0, dir, true)
+	r.checar("dedo na metade direita nao liga o joystick", not joy.em_uso())
+	r._dedo(0, dir, false)
+	await r.process_frame
+	r.checar("toque na metade direita chega na camera", mundo.size() == 1, "emitiu %d" % mundo.size())
+
+	# HUD
+	var topo: Control = mapa.get_node("HUD/Raiz/Topo")
+	var no_topo := Vector2(tela.x * 0.2, topo.get_global_rect().get_center().y)
+	r._dedo(0, no_topo, true)
+	r.checar("dedo na barra de cima nao liga o joystick", topo.get_global_rect().has_point(no_topo)
+		and not joy.em_uso())
+	r._dedo(0, no_topo, false)
+
+	# segundo dedo nao rouba o joystick
+	r._dedo(0, esq, true)
+	r._dedo(1, esq + Vector2(30, 30), true)
+	r._arrastar_dedo(1, esq + Vector2(30, 30), esq + Vector2(90, 30))
+	r.checar("segundo dedo nao mexe no joystick", joy.em_uso() and joy.vetor == Vector2.ZERO, str(joy.vetor))
+	r._dedo(1, esq + Vector2(90, 30), false)
+	r.checar("soltar o segundo dedo mantem o primeiro", joy.em_uso())
+	r._dedo(0, esq, false)
+
+	# modo torre: joystick desligado, o toque vai para a camera
+	jogo.mudar_modo_camera("torre")
+	mundo.clear()
+	rapidos.clear()
+	r._dedo(0, esq, true)
+	r.checar("modo torre: dedo na esquerda nao liga o joystick", not joy.em_uso())
+	r._dedo(0, esq, false)
+	await r.process_frame
+	r.checar("modo torre: toque na esquerda vai para a camera", mundo.size() == 1 and rapidos.is_empty(),
+		"camera %d, rapidos %d" % [mundo.size(), rapidos.size()])
+	jogo.mudar_modo_camera("chao")
+
+	joy.toque_rapido.disconnect(g1)
+	cam.toque_no_mundo.disconnect(g2)
