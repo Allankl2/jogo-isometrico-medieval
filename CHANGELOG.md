@@ -6,7 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
-- Lote C2 (produção e coleta): construção cheia mostra o ícone do recurso em cima; tocar nela coleta o que tiver guardado, no chão e na torre, com "+N recurso" subindo; prévia de construir com o meio da área embaixo do dedo; barra da obra com texto maior (fonte do jogo) e por cima de tudo; descer da torre cancela só a prévia, a obra paga continua (454 testes).
+- Lote C2 (produção e coleta): construção cheia mostra o ícone do recurso em cima; tocar nela coleta o que tiver guardado, no chão e na torre, com "+N recurso" subindo, e grava na hora; o save também grava quando o app perde o foco; prévia de construir com o meio da área embaixo do dedo; barra da obra com texto maior (fonte do jogo) e por cima de tudo; descer da torre cancela só a prévia, a obra paga continua (457 testes).
 - Correção: botão de ataque da rua afastado do canto da tela (100 px da direita e 80 px de baixo), por causa do canto curvo do celular.
 - Lote C1 (construir): botão Construir abre a loja (cartões com arte, nome e custo; travado pelo nível do castelo, pelo limite por base ou por falta de recurso); prévia com losangos verdes/vermelhos e botões Construir/Cancelar; a área inteira precisa caber (dentro da base, livre, fora do caminho e do lugar do herói); obra com barra de tempo pela hora do sistema; fichas da pedreira e da mina de ouro e arte da fazenda, pedreira e mina (pé em x 64, y 104); quartel limitado a 1 por base (provisório) (435 testes).
 - Bug #9: torre de comando 1 casa mais longe do castelo (35, 32), para o desenho não encostar; praça de pedra maior desse lado; save versão 3 muda a torre de lugar nas partidas antigas.

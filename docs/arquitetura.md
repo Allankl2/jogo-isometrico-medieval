@@ -138,8 +138,8 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 
 | Quando | Como |
 | --- | --- |
-| Mudança importante (subir/descer da torre, atravessar a ponte; no futuro, construir) | quem fez a mudança chama `Save.salvar_agora()` |
-| App vai para segundo plano (celular), fecha (PC) ou recebe o "Voltar" do Android | `NOTIFICATION_APPLICATION_PAUSED`, `NOTIFICATION_WM_CLOSE_REQUEST`, `NOTIFICATION_WM_GO_BACK_REQUEST` (o "Voltar" fecha o jogo por padrão) — só se houver mudança pendente |
+| Mudança importante (subir/descer da torre, atravessar a ponte, construir, coletar) | quem fez a mudança chama `Save.salvar_agora()` |
+| App perde o foco ou vai para segundo plano (celular), fecha (PC) ou recebe o "Voltar" do Android | `NOTIFICATION_APPLICATION_FOCUS_OUT`, `NOTIFICATION_APPLICATION_PAUSED`, `NOTIFICATION_WM_CLOSE_REQUEST`, `NOTIFICATION_WM_GO_BACK_REQUEST` (o "Voltar" fecha o jogo por padrão) — só se houver mudança pendente |
 | Fora disso | no tique de 1 s do `Jogo`, só se houver mudança e se a última gravação foi há 10 s ou mais |
 
 O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do herói nunca dispara gravação imediata:** ele muda a cada passo e entra só pelo agrupamento de 10 s (ou ao pausar/fechar).
@@ -308,7 +308,7 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 - A construção que produz enche pela hora do sistema: `Jogo.producao_acumulada(c)` = tempo desde a última coleta (ou do fim da obra) × `producao_por_minuto`, até a `capacidade`. Conta com o jogo fechado.
 - **Cheia** (guardou a capacidade inteira): mostra em cima o ícone do recurso (`icone_cheia`, os mesmos ícones do HUD). Atualiza no tique de 1 s.
 - **Tocar** numa construção que produz **coleta** o que tiver guardado (qualquer quantidade, não só cheia), nas duas visões (chão e torre): `construcao.coletar()` → `Jogo.coletar(c)` e um "+N recurso" sobe em cima dela. Na obra ou sem nada guardado, nada acontece. Com a prévia de construir aberta, o toque move a prévia e não coleta.
-- Coletar só marca o save (`estado_mudou`): grava no agrupamento de 10 s, não na hora.
+- **Coletar grava na hora** (`Save.salvar_agora()`): fechar o app logo depois não pode perder a coleta nem deixar a construção cheia de novo.
 
 ## Herói e modos da câmera
 

@@ -77,10 +77,12 @@ func cheia() -> bool:
 
 
 ## Toque na construcao: passa o que esta guardado para os recursos (qualquer quantidade,
-## nao so cheia) e mostra "+N recurso" subindo. Devolve quanto coletou (0 = nada).
+## nao so cheia), grava na hora (coletar e mudanca importante: fechar logo depois nao
+## pode perder a coleta) e mostra "+N recurso" subindo. Devolve quanto coletou (0 = nada).
 func coletar() -> int:
 	var qtd := Jogo.coletar(dados)
 	if qtd > 0:
+		Save.salvar_agora()
 		var n := NumeroDano.mostrar(get_parent(), global_position + Vector2(0, topo - 4.0), qtd, COR_TEXTO_COLETA)
 		n.text = TEXTO_COLETA % [qtd, ficha.producao_tipo]
 		n.add_theme_font_override("font", FONTE)

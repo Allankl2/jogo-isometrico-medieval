@@ -28,10 +28,12 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	# APPLICATION_PAUSED: celular (app para segundo plano). WM_CLOSE_REQUEST: fechar no PC.
-	# WM_GO_BACK_REQUEST: botao Voltar do Android, que fecha o jogo por padrao.
-	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST,
-			NOTIFICATION_WM_GO_BACK_REQUEST]:
+	# APPLICATION_PAUSED: celular (app para segundo plano). APPLICATION_FOCUS_OUT: o app
+	# perdeu o foco (no celular vem antes de pausar; garante a gravacao se o sistema matar
+	# o app logo depois). WM_CLOSE_REQUEST: fechar no PC. WM_GO_BACK_REQUEST: botao Voltar
+	# do Android, que fecha o jogo por padrao.
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT,
+			NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST]:
 		if _sujo:
 			salvar()
 

@@ -41,6 +41,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_descer_cancela()
 	_descer_nao_desfaz_obra()
 	_coleta()
+	_gravar_ao_sair()
 
 	_limpar()
 	jogo.construcoes = guardado.construcoes
@@ -362,8 +363,25 @@ func _coleta() -> void:
 	var texto: Label = mapa.objetos.get_node_or_null("TextoColeta")
 	r.checar("coleta mostra \"+30 madeira\" subindo em cima da construcao", texto != null
 		and texto.text == "+30 madeira")
-	r.checar("coleta marca o save (grava agrupado, nao na hora)", save.tem_mudanca()
-		and save.gravacoes == gravacoes)
+	r.checar("coleta grava na hora", save.gravacoes == gravacoes + 1 and not save.tem_mudanca(),
+		"gravacoes %d -> %d" % [gravacoes, save.gravacoes])
+	# fechar logo depois de coletar: o arquivo ja tem a coleta (abrir de novo nao perde a
+	# madeira nem deixa a serraria cheia outra vez)
+	var id_serraria: int = c.id_unico
+	var ok: bool = save.carregar()
+	var lida: Dictionary = {}
+	for k in jogo.construcoes:
+		if k.id_unico == id_serraria:
+			lida = k
+	r.checar("coletar e fechar logo: ao abrir, a madeira coletada esta la e a serraria nao enche de novo",
+		ok and jogo.recursos.madeira == 30 and not lida.is_empty() and jogo.producao_acumulada(lida) == 0,
+		"madeira %d, guardado %s" % [jogo.recursos.madeira, jogo.producao_acumulada(lida) if not lida.is_empty() else -1])
+	for k in jogo.construcoes:  # o carregar trocou as entradas: os nos apontam para as novas
+		var no := _no_de(k)
+		if no:
+			no.dados = k
+	c = lida
+	n = _no_de(c)
 	mapa._ao_tocar(ponto)
 	r.checar("tocar de novo logo depois nao coleta nada", jogo.recursos.madeira == 30)
 
@@ -405,3 +423,20 @@ func _coleta() -> void:
 	var d = ResourceLoader.load("res://construcoes/fichas/serraria.tres", "", ResourceLoader.CACHE_MODE_IGNORE)
 	r.checar("ficha da serraria igual ao disco depois da coleta", f.capacidade == d.capacidade
 		and f.producao_por_minuto == d.producao_por_minuto)
+
+
+## Segundo plano e fechar gravam a mudanca pendente (o celular pode matar o app depois).
+func _gravar_ao_sair() -> void:
+	var erros := []
+	for o in [[Node.NOTIFICATION_APPLICATION_PAUSED, "segundo plano"],
+			[Node.NOTIFICATION_APPLICATION_FOCUS_OUT, "perdeu o foco"],
+			[Node.NOTIFICATION_WM_CLOSE_REQUEST, "fechar"]]:
+		jogo.marcar_mudanca()
+		var antes: int = save.gravacoes
+		save.notification(o[0])
+		if save.gravacoes != antes + 1 or save.tem_mudanca():
+			erros.append(o[1])
+	r.checar("segundo plano, perder o foco e fechar gravam a mudanca pendente", erros.is_empty(), str(erros))
+	var antes2: int = save.gravacoes
+	save.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	r.checar("sem mudanca pendente, perder o foco nao grava de novo", save.gravacoes == antes2)
