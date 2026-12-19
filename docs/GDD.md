@@ -174,6 +174,55 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 
 **Publicação:** com foco no celular, o caminho é exportar como app Android (APK) e testar direto no aparelho. Para gerar app de iPhone a Godot exige um Mac; fica para depois.
 
+## Ideias novas (debate de 19/12/2026)
+
+> **Nada aqui está sendo feito agora.** As ideias estão divididas em duas partes:
+> - **Dá para fazer (partes simples):** evolução das construções, começo com o rei, fosso e o porteiro numa versão simples.
+> - **Para depois (partes complexas):** personagens com começos diferentes, acampamentos de goblins, traidores e a parte política.
+
+### Parte 1: dá para fazer (partes simples)
+
+#### Evolução das construções
+- Todas as construções evoluem aos poucos, de palha/madeira até a versão final, incluindo as muralhas (começa com estaca e vai evoluindo) e o castelo central.
+- O castelo/base começa pequeno (uma cabaninha) e vai ocupando mais espaço no mapa conforme cresce.
+- Sugestão em debate: 4 estágios (palha e estaca, madeira, pedra, fortificado), com o castelo limitando o estágio das outras construções.
+
+#### Começo do jogo (modo rei)
+- O rei começa sozinho no mapa, anda livre e escolhe onde fundar a vila.
+- Pode fundar em qualquer lugar, menos em cima da água. Vai ter pontos bons marcados e dicas de onde é melhor.
+- Fundar perto de uma cabana de goblins é permitido, mas os goblins atacam o tempo todo.
+- Fundar colado na borda do mapa é permitido: a vila perde espaço e cresce a partir do canto.
+- Sugestão em debate: confirmar antes de fundar e mostrar no chão o contorno do tamanho da vila.
+
+#### Fosso
+- Construção feita depois de fundar a vila, em volta dela.
+- Acompanha sozinho a borda da vila quando ela cresce.
+- O custo é gente: as pessoas da vila trabalham para fazer o fosso.
+
+#### Pessoas e porteiro (versão simples)
+- As pessoas chegam sozinhas e o rei também pode recrutar.
+- O jogo terá uma parte dentro da base (muito focada em história) e uma parte fora da base.
+- Agora: o primeiro porteiro é o próprio rei, que recebe as pessoas na porta da vila (no começo não tem mais ninguém).
+- Para depois: um villager pode virar porteiro, junto com a parte dos villagers.
+- Quem chega conta de onde vem, o que faz e pede para entrar. O rei aceita ou recusa (referência: Papers, Please).
+- A pessoa pode ser do mal ou espiã de outra vila.
+- O rei tem status de RPG (estilo D&D), como lábia e percepção, que ajudam a perceber mentiras e detalhes (ex.: um brasão escondido).
+
+### Parte 2: para depois (partes complexas)
+
+#### Personagens com começos diferentes
+- Ideia de escolher o personagem: o rei funda a vila do zero; outro personagem (ex.: cavaleiro) já começa numa vila meio construída por outra pessoa.
+- Ideia de rolar um dado para definir o começo (em debate).
+
+#### Goblins e acampamentos
+- Inspiração no Civilization: acampamentos inimigos que atacam, mais fracos no começo.
+- Cabana destruída some e não reaparece, a não ser que algum goblin fuja e funde outra.
+
+#### Traidores e política
+- O traidor pode agir na hora, de um dia para o outro, ou ficar escondido e agir politicamente.
+- Vai ter uma parte política dentro da vila: o rei pode ser derrubado, perder o trono, ser traído ou executado.
+- Finais possíveis por dentro da vila, além de morrer em batalha fora.
+
 ## Decisões em aberto e próximos passos
 
 **Decisões tomadas (16/12/2026):**
