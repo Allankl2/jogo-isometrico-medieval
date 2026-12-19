@@ -6,7 +6,6 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
-- Bug #1: herói mais rápido (2,5 → 3,5 casas/s, provisório).
 - Bug #9: torre de comando 1 casa mais longe do castelo (35, 32), para o desenho não encostar; praça de pedra maior desse lado; save versão 3 muda a torre de lugar nas partidas antigas.
 
 ## 0.3.1 — 19/12/2026 — Golpe pelo sentido do arrasto

@@ -10,7 +10,7 @@ signal desmaiou
 
 ## Casas por segundo, medidas no chao: andar na diagonal da tela ou reto da a mesma
 ## velocidade no mapa. Valor provisorio (o GDD nao define).
-@export var velocidade := 3.5
+@export var velocidade := 2.5
 ## Meia largura do pe do heroi, em casas: os 4 cantos precisam estar em casas livres.
 const RAIO_PE := 0.25
 const ZOOM_CAMERA := 3.0  ## so inteiro (pixel art nitida); provisorio
