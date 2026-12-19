@@ -92,7 +92,8 @@ func _valores_do_gdd(r) -> void:
 	r.checar("torre de comando: sem custo, nao constroi, nao move, 1 por base",
 		tc.custo.is_empty() and not tc.construivel and not tc.movivel and tc.maximo_por_base == 1
 		and tc.textura == c.call("torre_arqueiros").textura and tc.tamanho == Vector2i.ONE)
-	r.checar("castelo: nao aparece na loja, 1 por base", not c.call("castelo").construivel and c.call("castelo").maximo_por_base == 1)
+	r.checar("castelo: nao aparece na loja, nao move, 1 por base", not c.call("castelo").construivel
+		and not c.call("castelo").movivel and c.call("castelo").maximo_por_base == 1)
 	r.checar("GDD: soldado 10 comida, 5 s", t.call("soldado").custo == {"comida": 10} and t.call("soldado").tempo_treino == 5)
 	r.checar("GDD: arqueiro 15 comida, 8 s", t.call("arqueiro").custo == {"comida": 15} and t.call("arqueiro").tempo_treino == 8)
 	r.checar("GDD: mago 30 comida + 10 ouro, 15 s", t.call("mago").custo == {"comida": 30, "ouro": 10} and t.call("mago").tempo_treino == 15)

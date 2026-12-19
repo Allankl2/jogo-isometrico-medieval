@@ -11,6 +11,7 @@ custo = {"ouro": 200}
 tempo_obra = 30
 tamanho = Vector2i(2, 2)
 construivel = false
+movivel = false
 maximo_por_base = 1
 vida = 1000
 dano = 0

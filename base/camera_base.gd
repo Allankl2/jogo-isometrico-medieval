@@ -67,6 +67,16 @@ func definir_livre(valor: bool) -> void:
 		_pinca_dist = 0.0
 
 
+## Esquece os dedos e o mouse apertados agora (quem pegou o gesto foi outro: ex. mover
+## uma construcao). O resto do gesto nao arrasta o mapa e o soltar nao vira toque.
+func soltar_gestos() -> void:
+	_mouse_apertado = false
+	_dedos.clear()
+	_dedo_vale_toque = false
+	_modo_pinca = ""
+	_pinca_dist = 0.0
+
+
 ## Volta para o ponto pedido com o zoom inicial (ao subir na torre).
 func recomecar(pos_mundo: Vector2) -> void:
 	if _tween_zoom:

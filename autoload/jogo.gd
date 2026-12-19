@@ -119,6 +119,13 @@ func construir(tipo: String, casa: Vector2i) -> Dictionary:
 	return adicionar_construcao(tipo, casa)
 
 
+## Muda a construcao de lugar (canto novo). Nao confere o mapa: quem chama
+## (mapa_base.mover_construcao) ja conferiu a area. A obra e a producao continuam iguais.
+func mover_construcao(c: Dictionary, casa: Vector2i) -> void:
+	c.casa = [casa.x, casa.y]
+	estado_mudou.emit()
+
+
 ## Ficha (so leitura) de um tipo de construcao. Guardada aqui para nao procurar o arquivo
 ## toda vez.
 func ficha(tipo: String) -> DadosConstrucao:

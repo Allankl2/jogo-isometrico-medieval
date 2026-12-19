@@ -1,7 +1,8 @@
 extends RefCounted
 ## Testes do construir: loja, regras da area, posicionador verde/vermelho (centrado no
 ## dedo), confirmar (cobra uma vez so), limite por base, obra com barra de tempo e hora do
-## sistema (lote C1); producao, icone de cheia e coleta nas duas visoes (lote C2).
+## sistema (lote C1); producao, icone de cheia e coleta nas duas visoes (lote C2);
+## mover construcao segurando e arrastando (lote C3).
 ## Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save). Deixa a partida como achou.
 
 const T0 := 1_900_000_000  ## hora simulada (Jogo.relogio_teste)
@@ -42,6 +43,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_descer_nao_desfaz_obra()
 	_coleta()
 	_gravar_ao_sair()
+	await _mover()
 
 	_limpar()
 	jogo.construcoes = guardado.construcoes
@@ -440,3 +442,169 @@ func _gravar_ao_sair() -> void:
 	var antes2: int = save.gravacoes
 	save.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	r.checar("sem mudanca pendente, perder o foco nao grava de novo", save.gravacoes == antes2)
+
+
+# ---------------------------------------------------------------- mover (lote C3)
+
+## Ponto da tela que mostra esse ponto do mundo (camera atual).
+func _tela_de(pos_mundo: Vector2) -> Vector2:
+	return mapa.get_viewport().get_canvas_transform() * pos_mundo
+
+
+## Espera pelo relogio real (um timer do jogo pode acabar cedo depois de um quadro lento).
+func _segurar(ms: int) -> void:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < ms:
+		await r.process_frame
+
+
+## Canto onde a construcao cabe e nao ha nada nas casas em volta (nenhuma arvore na
+## frente cobrindo o toque de teste), longe da borda da base.
+func _canto_isolado(tipo: String, pular := []) -> Vector2i:
+	var tam: Vector2i = jogo.ficha(tipo).tamanho
+	for y in range(mapa.INICIO_BASE + 2, mapa.INICIO_BASE + mapa.TAMANHO_BASE - 3):
+		for x in range(mapa.INICIO_BASE + 2, mapa.INICIO_BASE + mapa.TAMANHO_BASE - 3):
+			var c := Vector2i(x, y)
+			if c in pular or mapa.motivo_nao_cabe(tipo, c) != "":
+				continue
+			var vazio := true
+			for k in mapa.casas_da_area(c - Vector2i.ONE, tam + Vector2i(2, 2)):
+				if mapa.ocupacao.has(k):
+					vazio = false
+			if vazio:
+				return c
+	return Vector2i(-1, -1)
+
+
+## Pe da construcao (posicao do no) se o canto fosse "canto".
+func _pe_em(canto: Vector2i, tam: Vector2i) -> Vector2:
+	return (mapa.centro_da_casa(canto) + mapa.centro_da_casa(canto + tam - Vector2i.ONE)) / 2.0
+
+
+func _mover() -> void:
+	var mov: Node2D = mapa.movedor
+	var cam: Camera2D = mapa.camera
+	jogo.mudar_modo_camera("torre")
+	await r.process_frame
+	_dar(1000, 0, 0)
+	jogo.relogio_teste = T0 + 20000
+	jogo.hora_maxima = T0 + 20000
+	var origem := _canto_isolado("serraria")
+	mapa.construir("serraria", origem)
+	var c: Dictionary = jogo.construcoes.back()
+	var n := _no_de(c)
+	var fim_obra: int = c.fim_obra
+	# o meio da tela em cima da serraria, para os toques cairem nela
+	cam.position = n.position
+	await r.process_frame
+	var dedo_tela := _tela_de(mapa.centro_da_casa(origem + Vector2i.ONE))
+	r.checar("mover: o toque de teste cai na serraria (teste valido)", mov._construcao_em(dedo_tela) == n)
+
+	# toque rapido nao levanta (continua sendo toque)
+	r._dedo(0, dedo_tela, true)
+	await _segurar(100)
+	r._dedo(0, dedo_tela, false)
+	await r.process_frame
+	r.checar("toque rapido na construcao nao levanta", not mov.movendo and c.casa == [origem.x, origem.y])
+
+	# andar antes do tempo: arrasta o mapa, nao levanta
+	var cam_antes: Vector2 = cam.position
+	r._dedo(0, dedo_tela, true)
+	r._arrastar_dedo(0, dedo_tela, dedo_tela + Vector2(40, 0))
+	await _segurar(500)
+	r.checar("andar antes de 0,4 s arrasta o mapa e nao levanta", not mov.movendo
+		and cam.position != cam_antes)
+	r._dedo(0, dedo_tela + Vector2(40, 0), false)
+	await r.process_frame
+	cam.position = n.position
+	await r.process_frame
+	dedo_tela = _tela_de(mapa.centro_da_casa(origem + Vector2i.ONE))
+
+	# segurar parado levanta
+	r._dedo(0, dedo_tela, true)
+	await _segurar(500)
+	r.checar("segurar 0,4 s parado em cima levanta a construcao", mov.movendo and mov.alvo == n
+		and n.modulate.a < 1.0)
+	# arrastar para o caminho: vermelho, e a camera nao se mexe
+	cam_antes = cam.position
+	var caminho := Vector2i(mapa.INICIO_BASE + 2, mapa.CENTRO_BASE - 1)
+	var dedo_caminho := _tela_de(_pe_em(caminho, Vector2i(2, 2)) - mov._pega)
+	r._arrastar_dedo(0, dedo_tela, dedo_caminho)
+	await r.process_frame
+	r.checar("arrastando: a camera nao se mexe", cam.position == cam_antes)
+	r.checar("arrastando para o caminho: segue o dedo e fica vermelho", mov.canto == caminho and not mov.pode()
+		and n.position.is_equal_approx(_pe_em(caminho, Vector2i(2, 2))), "canto %s" % mov.canto)
+	var gravacoes: int = save.gravacoes
+	r._dedo(0, dedo_caminho, false)
+	await r.process_frame
+	r.checar("soltar no vermelho volta para onde estava (nada muda, nao grava)", not mov.movendo
+		and c.casa == [origem.x, origem.y] and n.position.is_equal_approx(_pe_em(origem, Vector2i(2, 2)))
+		and mapa.ocupacao.get(origem) == n and save.gravacoes == gravacoes and is_equal_approx(n.modulate.a, 1.0))
+
+	# soltar no verde: muda de lugar e grava
+	var destino := _canto_isolado("serraria", [origem])
+	var antigas: Array = mapa.casas_da_area(origem, Vector2i(2, 2))
+	r._dedo(0, dedo_tela, true)
+	await _segurar(500)
+	var dedo_destino := _tela_de(_pe_em(destino, Vector2i(2, 2)) - mov._pega)
+	r._arrastar_dedo(0, dedo_tela, dedo_destino)
+	await r.process_frame
+	r.checar("arrastando para area livre: verde", mov.movendo and mov.canto == destino and mov.pode(),
+		"canto %s destino %s" % [mov.canto, destino])
+	r._dedo(0, dedo_destino, false)
+	await r.process_frame
+	var novas: Array = mapa.casas_da_area(destino, Vector2i(2, 2))
+	r.checar("soltar no verde: muda de lugar no Jogo, na ocupacao e no desenho", c.casa == [destino.x, destino.y]
+		and novas.all(func(k): return mapa.ocupacao.get(k) == n)
+		and antigas.filter(func(k): return not k in novas).all(func(k): return not mapa.ocupacao.has(k))
+		and n.position.is_equal_approx(_pe_em(destino, Vector2i(2, 2))), str(c.casa))
+	r.checar("mover grava na hora e a obra continua igual", save.gravacoes == gravacoes + 1
+		and not save.tem_mudanca() and c.fim_obra == fim_obra)
+
+	# passo de 1 casa: a area nova pode cobrir a antiga (as casas dela mesma contam como livres)
+	var proprias: Array = mapa.casas_da_area(destino, Vector2i(2, 2))
+	var ok_proprias := true
+	for k in proprias:
+		if mapa.motivo_casa_nao_serve(k) != mapa.MOTIVO_OCUPADA or mapa.motivo_casa_nao_serve(k, n) != "":
+			ok_proprias = false
+	r.checar("as casas da propria construcao contam como livres para ela (pode cair por cima da area antiga)",
+		ok_proprias and mapa.motivo_nao_cabe("serraria", destino, n) == "")
+
+	# castelo e torre de comando nao se movem
+	var torre: Node = mapa.ocupacao.get(mapa.CASA_TORRE_COMANDO)
+	r.checar("castelo e torre de comando nao levantam nem mudam de lugar (movivel = false)",
+		not mov.pode_mover(mapa.castelo) and not mov.pode_mover(torre) and mov.pode_mover(n)
+		and not mapa.mover_construcao(mapa.castelo, destino + Vector2i(0, 3)),
+		"castelo %s torre %s (%s) serraria %s" % [mov.pode_mover(mapa.castelo), mov.pode_mover(torre), torre, mov.pode_mover(n)])
+
+	# descer da torre com a construcao levantada: volta para onde estava
+	cam.position = n.position
+	await r.process_frame
+	var dedo_n := _tela_de(mapa.centro_da_casa(destino + Vector2i.ONE))
+	var tocada: Vector2i = mapa.casa_tocada(mapa.camera.tela_para_mundo(dedo_n))
+	r.checar("o toque de teste cai na serraria no lugar novo (teste valido)", mov._construcao_em(dedo_n) == n,
+		"tela %s casa tocada %s -> %s; cam %s" % [dedo_n, tocada, mapa.ocupacao.get(tocada), mapa.camera.position])
+	r._dedo(0, dedo_n, true)
+	await _segurar(500)
+	var levantou: bool = mov.movendo
+	r._arrastar_dedo(0, dedo_n, dedo_n + Vector2(60, 30))
+	jogo.mudar_modo_camera("chao")
+	r._dedo(0, dedo_n + Vector2(60, 30), false)
+	await r.process_frame
+	r.checar("descer da torre com a construcao levantada: ela volta, nada muda", levantou and not mov.movendo
+		and c.casa == [destino.x, destino.y] and n.position.is_equal_approx(_pe_em(destino, Vector2i(2, 2))),
+		"levantou %s, movendo %s, casa %s, no certo %s" % [levantou, mov.movendo, c.casa,
+		n.position.is_equal_approx(_pe_em(destino, Vector2i(2, 2)))])
+
+	# no chao nao se move
+	await r.process_frame
+	r._dedo(0, dedo_n, true)
+	await _segurar(500)
+	r.checar("no modo chao segurar nao levanta", not mov.movendo)
+	r._dedo(0, dedo_n, false)
+	await r.process_frame
+	jogo.mudar_modo_camera("torre")
+	await r.process_frame
+	var f = load("res://construcoes/fichas/serraria.tres")
+	var d = ResourceLoader.load("res://construcoes/fichas/serraria.tres", "", ResourceLoader.CACHE_MODE_IGNORE)
+	r.checar("ficha da serraria igual ao disco depois de mover", f.tamanho == d.tamanho and f.movivel == d.movivel)

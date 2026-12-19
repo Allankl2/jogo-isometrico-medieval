@@ -25,6 +25,7 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Prévia**: escolher na loja mostra a construção meio transparente com o meio embaixo do dedo; verde onde pode, vermelho onde não pode (caminho, árvore, borda da base).
 - [ ] **Construir** cobra uma vez só (tocar duas vezes rápido) e aparece a obra com a barra de tempo legível, por cima de tudo.
 - [ ] **Descer com a prévia aberta**: a prévia some e nada é cobrado; uma obra já paga continua lá.
+- [ ] **Mover**: segurar o dedo parado em cima de uma construção levanta ela; arrastar mostra verde/vermelho e o mapa não se mexe; soltar no verde muda de lugar, no vermelho volta. Castelo e torre de comando não levantam. Um toque rápido continua coletando.
 - [ ] **Coletar**: depois de pronta, a construção enche com o tempo (ícone do recurso em cima quando cheia); tocar nela coleta, mostra "+N recurso" e soma no topo, no chão e na torre.
 - [ ] **Descer**: volta o herói no mesmo lugar, com a câmera dele e o joystick.
 - [ ] **Subir de novo**: a câmera da torre volta ao centro, afastada, mesmo que antes estivesse em outro lugar.

@@ -35,11 +35,8 @@ func configurar(c: Dictionary, f: DadosConstrucao, mapa: Node) -> void:
 	texture = f.textura
 	centered = false
 	offset = -f.ponto_apoio
-	var canto := Vector2i(c.casa[0], c.casa[1])
-	var frente := canto + f.tamanho - Vector2i.ONE  # casa mais perto da tela
-	position = (mapa.centro_da_casa(canto) + mapa.centro_da_casa(frente)) / 2.0
 	set_meta("nome", f.nome)
-	set_meta("casa", frente)
+	posicionar(mapa)
 	set_meta("id_unico", c.id_unico)
 	topo = -f.ponto_apoio.y
 	if f.textura and f.textura.get_image():
@@ -57,6 +54,14 @@ func configurar(c: Dictionary, f: DadosConstrucao, mapa: Node) -> void:
 	add_child(barra)
 	barra.configurar(c, f, topo)
 	_atualizar()
+
+
+## Poe o no no pe da area de dados.casa (chamado de novo quando a construcao muda de lugar).
+func posicionar(mapa: Node) -> void:
+	var canto := Vector2i(dados.casa[0], dados.casa[1])
+	var frente := canto + ficha.tamanho - Vector2i.ONE  # casa mais perto da tela
+	position = (mapa.centro_da_casa(canto) + mapa.centro_da_casa(frente)) / 2.0
+	set_meta("casa", frente)
 
 
 func _ready() -> void:

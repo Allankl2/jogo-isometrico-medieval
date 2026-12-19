@@ -303,6 +303,16 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 
 **Barra da obra e ícone de cheia** ficam numa camada absoluta (`z_as_relative = false`, `z_index` 40), acima de todo o mapa e da prévia: nunca somem atrás de outra construção. O texto da barra usa a fonte do jogo (PixelifySans, 14) com contorno.
 
+### Mover construção (lote C3)
+
+`construir/movedor.gd` (modo torre, sem prévia nem loja abertas): **segurar parado** (`TEMPO_SEGURAR` 0,4 s, provisório) em cima de uma construção **levanta** ela (meio transparente). Arrastar leva para outra casa, com losango verde/vermelho por casa (mesmas regras de construir; as casas da própria construção contam como livres, por isso ela pode cair por cima da área antiga). **Soltar no verde** muda de lugar (`mapa_base.mover_construcao` → `Jogo.mover_construcao`, ocupação e desenho) e grava na hora; **soltar no vermelho** volta para onde estava.
+
+- Toque rápido continua sendo toque (coletar, selecionar); andar mais de 10 px antes de 0,4 s é arrasto do mapa.
+- Ao levantar, o movedor chama `camera.soltar_gestos()`: o resto do gesto não arrasta o mapa e o soltar não vira toque.
+- Castelo e torre de comando têm `movivel = false` e não levantam.
+- A obra e a produção continuam iguais (só `casa` muda). Descer da torre com a construção levantada faz ela voltar.
+- O tempo de segurar usa o relógio do sistema em ms (`Time.get_ticks_msec`): é um gesto de interface, nada é salvo.
+
 ### Produção e coleta (lote C2)
 
 - A construção que produz enche pela hora do sistema: `Jogo.producao_acumulada(c)` = tempo desde a última coleta (ou do fim da obra) × `producao_por_minuto`, até a `capacidade`. Conta com o jogo fechado.

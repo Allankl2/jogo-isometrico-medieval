@@ -51,6 +51,7 @@ const DIRECAO_CHEGADA_PONTE := "noroeste"
 const TEX_ARVORE := preload("res://assets/natureza/arvore/arvore.png")
 const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png")
 const Posicionador := preload("res://construir/posicionador.gd")
+const Movedor := preload("res://construir/movedor.gd")
 ## Motivos de a area nao servir para construir (o posicionador mostra vermelho).
 const MOTIVO_FORA := "fora da base"
 const MOTIVO_OCUPADA := "casa ocupada"
@@ -64,6 +65,7 @@ var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var camera: Camera2D = $Camera  ## camera livre do modo "torre"
 
 var posicionador: Node2D  ## construir/posicionador.gd: previa verde/vermelha antes de construir
+var movedor: Node2D  ## construir/movedor.gd: segurar e arrastar uma construcao (modo torre)
 
 var _tween_balao: Tween
 var _perto_torre := false
@@ -96,6 +98,10 @@ func _ready() -> void:
 	posicionador.configurar(self)
 	posicionador.confirmou.connect(construir)
 	hud.construcao_escolhida.connect(posicionador.comecar)
+	movedor = Movedor.new()
+	movedor.name = "Movedor"
+	add_child(movedor)
+	movedor.configurar(self)
 	hud.configurar_cena(NOME_CENA)
 	joystick.toque_rapido.connect(func(pos_tela: Vector2): _ao_tocar(camera.tela_para_mundo(pos_tela)))
 	Jogo.modo_camera_mudou.connect(_aplicar_modo)
@@ -175,10 +181,14 @@ func casas_da_area(canto: Vector2i, tamanho: Vector2i) -> Array[Vector2i]:
 ## Por que essa casa nao serve para construir ("" = serve): precisa estar dentro da base,
 ## livre (sem agua, rocha, arvore, pedra, construcao ou obra), fora do caminho de terra
 ## e fora do lugar do heroi (onde ele esta e onde ele nasce).
-func motivo_casa_nao_serve(casa: Vector2i) -> String:
+## ignorar: no que esta sendo movido (as casas dele contam como livres).
+func motivo_casa_nao_serve(casa: Vector2i, ignorar: Node = null) -> String:
 	if not dentro_da_base(casa):
 		return MOTIVO_FORA
-	if not esta_livre(casa):
+	var livre := esta_livre(casa)
+	if not livre and ignorar != null and ocupacao.get(casa) == ignorar:
+		livre = not _chao_bloqueia_objeto(chao.get_cell_source_id(casa))
+	if not livre:
 		return MOTIVO_OCUPADA
 	if no_caminho(casa):
 		return MOTIVO_CAMINHO
@@ -188,10 +198,10 @@ func motivo_casa_nao_serve(casa: Vector2i) -> String:
 
 
 ## Por que a construcao "tipo" nao cabe com o canto em "canto" ("" = cabe): a area
-## inteira precisa servir, nao so a casa tocada.
-func motivo_nao_cabe(tipo: String, canto: Vector2i) -> String:
+## inteira precisa servir, nao so a casa tocada. ignorar: no que esta sendo movido.
+func motivo_nao_cabe(tipo: String, canto: Vector2i, ignorar: Node = null) -> String:
 	for casa in casas_da_area(canto, Jogo.ficha(tipo).tamanho):
-		var m := motivo_casa_nao_serve(casa)
+		var m := motivo_casa_nao_serve(casa, ignorar)
 		if m != "":
 			return m
 	return ""
@@ -217,6 +227,27 @@ func construir(tipo: String, canto: Vector2i) -> bool:
 	if c.is_empty():
 		return false
 	colocar_construcao(c)
+	Save.salvar_agora()
+	return true
+
+
+## Muda uma construcao de lugar (modo torre, segurar e arrastar): confere a area (as
+## casas dela mesma contam como livres), atualiza o Jogo, a ocupacao e o desenho, e grava
+## na hora. Devolve true se mudou.
+func mover_construcao(n: Node2D, canto: Vector2i) -> bool:
+	var c: Dictionary = n.dados
+	var f: DadosConstrucao = n.ficha
+	if not f.movivel or motivo_nao_cabe(c.tipo, canto, n) != "":
+		return false
+	if Vector2i(c.casa[0], c.casa[1]) == canto:
+		return false
+	for k in casas_da_area(Vector2i(c.casa[0], c.casa[1]), f.tamanho):
+		if ocupacao.get(k) == n:
+			ocupacao.erase(k)
+	Jogo.mover_construcao(c, canto)
+	for k in casas_da_area(canto, f.tamanho):
+		ocupacao[k] = n
+	n.posicionar(self)
 	Save.salvar_agora()
 	return true
 
@@ -301,7 +332,8 @@ func _espalhar(tex: Texture2D, offset: Vector2, nome: String, qtd: int) -> void:
 func _aplicar_modo(modo: String) -> void:
 	var no_chao := modo == "chao"
 	if no_chao:
-		posicionador.cancelar()  # construir so na torre
+		posicionador.cancelar()  # construir e mover so na torre
+		movedor.cancelar()
 	camera.definir_livre(not no_chao)
 	heroi.definir_ativo(no_chao)
 	heroi.visible = no_chao
