@@ -6,7 +6,14 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- (nada ainda)
+
+## 0.3.1 — 19/12/2026 — Golpe pelo sentido do arrasto
+
 - Golpe pelo sentido do arrasto: o golpe sai para o lado em que o dedo foi (direita, esquerda, cima, baixo), com 2 golpes novos (horizontal invertido e vertical subindo, mesmos números) e a arte deles (16 PNG recebidos prontos).
+- Testes: dois que falhavam às vezes (toque rápido e goblin sumindo) corrigidos (381 testes).
+- Documentos alinhados com o código; o script das tropas não grava mais por cima do goblin novo.
+- APK de teste 0.3.1 (código 3).
 
 ## 0.3.0 — 18/12/2026 — Rua e combate
 
