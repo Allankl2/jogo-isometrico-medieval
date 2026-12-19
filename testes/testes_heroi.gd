@@ -141,7 +141,7 @@ func _conversao() -> void:
 
 func _velocidade(livre: Vector2i) -> void:
 	var v: float = heroi.velocidade
-	r.checar("velocidade padrao 2.5 casas/s (provisoria)", is_equal_approx(v, 2.5), str(v))
+	r.checar("velocidade padrao 3.5 casas/s (provisoria, issue #1)", is_equal_approx(v, 3.5), str(v))
 	for caso in [["eixo do mapa", _tela_de(Vector2(1, 0))], ["direita da tela", Vector2(1, 0)],
 			["cima da tela", Vector2(0, -1)]]:
 		_colocar(Vector2(livre))
@@ -196,7 +196,7 @@ func _colisao() -> void:
 	var ponte: Vector2i = mapa.CASAS_PONTE[0]
 	_colocar(Vector2(mapa.CASA_CHEGADA_PONTE))
 	ok = _andar(_tela_de(Vector2(1, 0)), 0.5)
-	r.checar("da divisa o heroi entra na ponte", ok and heroi.casa_de(heroi.pos_mapa) == ponte,
+	r.checar("da divisa o heroi entra na ponte", ok and heroi.casa_de(heroi.pos_mapa) in mapa.CASAS_PONTE,
 		"pos %s" % heroi.pos_mapa)
 	for lado in [Vector2(0, 1), Vector2(0, -1)]:
 		_colocar(Vector2(ponte))

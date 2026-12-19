@@ -11,7 +11,7 @@ extends Node
 
 ## Formato do arquivo; suba ao mudar campos e converta o antigo em _converter().
 ## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
-const VERSAO := 2
+const VERSAO := 3
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -171,6 +171,24 @@ func _converter(d: Dictionary) -> Dictionary:
 		d["cena_atual"] = "base"
 		d["saque_saida"] = 0
 		d["versao"] = 2
+	if int(d.versao) == 2:
+		# v2 -> v3: a torre de comando andou 1 casa para longe do castelo (issue #9).
+		# Se o heroi estava parado na casa nova da torre, vai para o lado dela.
+		var M = Jogo.Mapa
+		var antiga := [M.CASA_TORRE_COMANDO_ANTIGA.x, M.CASA_TORRE_COMANDO_ANTIGA.y]
+		var nova := [M.CASA_TORRE_COMANDO.x, M.CASA_TORRE_COMANDO.y]
+		var cs = d.get("construcoes")
+		if cs is Array:
+			for c in cs:
+				if c is Dictionary and c.get("tipo") == "torre_comando" and _casa(c.get("casa")) \
+						and [int(c.casa[0]), int(c.casa[1])] == antiga:
+					c["casa"] = nova
+		var h = d.get("heroi")
+		if h is Dictionary and h.get("posicoes") is Dictionary and h.posicoes.get("base") is Dictionary:
+			var b: Dictionary = h.posicoes.base
+			if _casa(b.get("casa")) and [int(b.casa[0]), int(b.casa[1])] == nova:
+				b["casa"] = [nova[0], nova[1] + 1]
+		d["versao"] = 3
 	return d
 
 

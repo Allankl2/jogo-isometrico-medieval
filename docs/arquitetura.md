@@ -96,7 +96,7 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 | --- | --- | --- |
 | `recursos` | `{"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50}` | os 4 recursos |
 | `construcoes` | `[{"id_unico": 1, "tipo": "castelo", "casa": [31, 31], "fim_obra": 1765990000, "ultima_coleta": 1765990000}]` | `casa` = canto de menor x e y; tempos em segundos Unix inteiros |
-| `heroi` | `{"vida": 100, "posicoes": {"base": {"casa": [34, 33], "direcao": "sudeste"}, "rua": {...}}}` | vida (0 a 100) e a última posição em cada cena; `Jogo.posicao_heroi(cena)` / `guardar_posicao_heroi()` |
+| `heroi` | `{"vida": 100, "posicoes": {"base": {"casa": [35, 33], "direcao": "sudeste"}, "rua": {...}}}` | vida (0 a 100) e a última posição em cada cena; `Jogo.posicao_heroi(cena)` / `guardar_posicao_heroi()` |
 | `cena_atual` | `"base"` ou `"rua"` | onde a partida está; o jogo abre nela |
 | `saque_saida` | `0` | ouro juntado na rua; vira ouro de verdade ao entrar na base pela ponte |
 | `modo_camera` | `"chao"` ou `"torre"` | |
@@ -116,13 +116,13 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 
 ```json
 {
-	"versao": 2,
+	"versao": 3,
 	"recursos": {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50},
 	"construcoes": [
 		{"id_unico": 1, "tipo": "castelo", "casa": [31, 31], "fim_obra": 1765990000, "ultima_coleta": 1765990000},
-		{"id_unico": 2, "tipo": "torre_comando", "casa": [34, 32], "fim_obra": 1765990000, "ultima_coleta": 1765990000}
+		{"id_unico": 2, "tipo": "torre_comando", "casa": [35, 32], "fim_obra": 1765990000, "ultima_coleta": 1765990000}
 	],
-	"heroi": {"vida": 100, "posicoes": {"base": {"casa": [34, 33], "direcao": "sudeste"}}},
+	"heroi": {"vida": 100, "posicoes": {"base": {"casa": [35, 33], "direcao": "sudeste"}}},
 	"cena_atual": "base",
 	"saque_saida": 0,
 	"modo_camera": "chao",
@@ -146,9 +146,10 @@ O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do heró
 
 **Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro): guarda uma cópia em `save.corrompido.json`, começa um jogo novo e registra um aviso, sem travar.
 
-**Versão:** `Save.VERSAO` (hoje 2). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
+**Versão:** `Save.VERSAO` (hoje 3). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
 
 - **1 → 2** (lote R1): o herói `{casa, direcao}` vira `posicoes.base` (se a casa ainda existe no mapa novo; senão ele nasce ao lado da torre), vida cheia, `cena_atual` = base, saque 0.
+- **2 → 3** (19/12/2026): a torre de comando muda de (34, 32) para (35, 32); se o herói estava parado na casa nova, vai para a casa ao lado dela.
 
 **Testes:** usam `user://save_teste.json` e começam de um jogo novo; nunca mexem no save de verdade.
 
@@ -179,11 +180,11 @@ Obra, produção e treino contam pela **hora do sistema** (`Jogo.agora()`, que u
 | `BORDA` | 3 | casas em volta da base: 1 de divisa + `LARGURA_FOSSO` (2) de água |
 | `PRIMEIRA_CASA` / `ULTIMA_CASA` | 17 / 46 | limites do mapa da base |
 | `CENTRO_BASE` | 32 | o castelo ocupa 31..32 x 31..32 |
-| `CASA_TORRE_COMANDO` | (34, 32) | torre de comando, 1 casa afastada da face de baixo à direita do castelo |
+| `CASA_TORRE_COMANDO` | (35, 32) | torre de comando, 2 casas afastada da face de baixo à direita do castelo (com 1 o desenho encostava no castelo); a praça de pedra vai até a coluna dela (`PISO_FIM_X`) |
 | `CASAS_PONTE` | (45..46, 31..32) | ponte 2x2 sobre o fosso (2 casas de largura, as mesmas linhas do caminho), no caminho que sai para baixo/direita na tela, perto da torre |
 
 - **Nunca use número solto** para tamanho ou posição do mapa: use as constantes e as funções `dentro_do_mapa()` (base + borda), `dentro_da_base()` (onde se constrói), `na_divisa()`, `no_fosso()` e `no_caminho()`.
-- **Chão:** piso de pedra 6x6 em volta do castelo; caminhos de terra em cruz pelo meio da base (x ou y = 31, 32) até a divisa; **divisa** = anel de terra logo fora da base (casas 19 e 44); **fosso** = 2 casas de água em volta (17-18 e 45-46); lagoa dentro da base. Sem muro: só a água separa a base da rua.
+- **Chão:** piso de pedra em volta do castelo (casas 29 a 35 em x, 29 a 34 em y, até a torre de comando); caminhos de terra em cruz pelo meio da base (x ou y = 31, 32) até a divisa; **divisa** = anel de terra logo fora da base (casas 19 e 44); **fosso** = 2 casas de água em volta (17-18 e 45-46); lagoa dentro da base. Sem muro: só a água separa a base da rua.
 - **Objetos:** 15 árvores e 6 pedras, só dentro da base, com a semente fixa 2026. Ordem: castelo → torre de comando → árvores e pedras → demais construções.
 - **Torre de comando:** ficha `construcoes/fichas/torre_comando.tres` (arte da torre de arqueiros, sem custo, `construivel = false`, `movivel = false`, `maximo_por_base = 1`).
 - A câmera pode ver o mapa todo (limites = mapa + 2 casas de margem).
@@ -300,7 +301,7 @@ O jogo tem dois modos, guardados em `Jogo.modo_camera` e trocados só por `Jogo.
 **Movimento do herói** (`heroi/heroi.gd`):
 
 - Posição guardada em **casas fracionadas** (`pos_mapa`); a casa é o arredondamento. Mundo = `_eixos * pos_mapa`, com os eixos lidos do próprio mapa (`centro_da_casa`), sem número solto.
-- A direção da tela (joystick ou teclado) vira direção no mapa com o inverso dos eixos (`direcao_mapa`) e é normalizada **no mapa**: a velocidade (`velocidade`, 2.5 casas/s, provisória) é a mesma andando para a direita ou para cima na tela.
+- A direção da tela (joystick ou teclado) vira direção no mapa com o inverso dos eixos (`direcao_mapa`) e é normalizada **no mapa**: a velocidade (`velocidade`, 3.5 casas/s, provisória) é a mesma andando para a direita ou para cima na tela.
 - Colisão por casa: os 4 cantos do pé (`RAIO_PE` = 0,25 casa) precisam estar em casas onde `mapa.pode_andar()` (dentro do mapa, sem objeto, sem água, ou na ponte). Se bater, tenta andar só no eixo x do mapa, depois só no y (escorrega pela parede).
 - Animação `andar_<direção>` / `parado_<direção>`: a arte tem 4 diagonais; a direção vem de `tropa.gd` (`direcao_de`).
 - `Jogo.heroi` só muda quando o herói troca de casa ou para virado para outro lado, e chama `Jogo.marcar_mudanca()`. **Nunca** `salvar_agora()`.

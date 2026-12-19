@@ -22,9 +22,15 @@ const PISO := 4
 const QTD_ARVORES := 15
 const QTD_PEDRAS := 6
 const CENA_CONSTRUCAO := preload("res://construcoes/construcao.tscn")
-## Casa da torre de comando: 1 casa afastada da face de baixo a direita do castelo
-## (colada, ela se misturava com o desenho do castelo), ainda no piso de pedra.
-const CASA_TORRE_COMANDO := Vector2i(CENTRO_BASE + 2, CENTRO_BASE)
+## Casa da torre de comando: 2 casas afastada da face de baixo a direita do castelo
+## (com 1 casa o desenho dela ainda encostava no castelo, issue #9), no piso de pedra.
+const CASA_TORRE_COMANDO := Vector2i(CENTRO_BASE + 3, CENTRO_BASE)
+## Casa antiga da torre (save versao 2 ou mais velho), para o Save mudar de lugar.
+const CASA_TORRE_COMANDO_ANTIGA := Vector2i(CENTRO_BASE + 2, CENTRO_BASE)
+## Praca de piso de pedra em volta do castelo: de CENTRO_BASE - 3 ate CENTRO_BASE + estes
+## valores (vai ate a coluna da torre de comando).
+const PISO_FIM_X := 3
+const PISO_FIM_Y := 2
 ## Distancia (em casas, do pe do heroi ao centro da torre) em que aparece "Subir na
 ## torre". Valor provisorio (o GDD nao define).
 const DISTANCIA_SUBIR_TORRE := 1.5
@@ -161,7 +167,7 @@ func _gerar_chao() -> void:
 			if no_fosso(casa):
 				tipo = AGUA  # a ponte e desenhada por cima
 			# praca de piso de pedra em volta do castelo
-			elif x >= c - 3 and x <= c + 2 and y >= c - 3 and y <= c + 2:
+			elif x >= c - 3 and x <= c + PISO_FIM_X and y >= c - 3 and y <= c + PISO_FIM_Y:
 				tipo = PISO
 			# caminhos em cruz e o anel da divisa
 			elif no_caminho(casa) or na_divisa(casa):

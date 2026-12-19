@@ -277,15 +277,17 @@ func _testes_mapa() -> void:
 	checar("castelo no centro da base (31..32 x 31..32)",
 		casas_castelo == [Vector2i(31, 31), Vector2i(31, 32), Vector2i(32, 31), Vector2i(32, 32)], str(casas_castelo))
 
-	# torre de comando 1 casa afastada da face de baixo a direita do castelo
+	# torre de comando 2 casas afastada da face de baixo a direita do castelo (issue #9)
 	var torre: Node = mapa.get_node_or_null("Objetos/TorreComando")
 	var casa_torre: Vector2i = mapa.CASA_TORRE_COMANDO
-	checar("torre de comando na casa (34, 32), ocupada e nao livre", torre != null and casa_torre == Vector2i(34, 32)
+	checar("torre de comando na casa (35, 32), ocupada e nao livre", torre != null and casa_torre == Vector2i(35, 32)
 		and mapa.ocupacao.get(casa_torre) == torre and not mapa.esta_livre(casa_torre),
 		"torre=%s casa=%s" % [torre, casa_torre])
-	checar("torre de comando separada do castelo por 1 casa livre, no piso",
-		mapa.esta_livre(casa_torre - Vector2i(1, 0)) and mapa.get_node("Chao").get_cell_source_id(casa_torre) == PISO
-		and casas_castelo.has(casa_torre - Vector2i(2, 0)))
+	checar("torre de comando separada do castelo por 2 casas livres, no piso",
+		mapa.esta_livre(casa_torre - Vector2i(1, 0)) and mapa.esta_livre(casa_torre - Vector2i(2, 0))
+		and mapa.get_node("Chao").get_cell_source_id(casa_torre) == PISO
+		and mapa.get_node("Chao").get_cell_source_id(casa_torre - Vector2i(1, 0)) == PISO
+		and casas_castelo.has(casa_torre - Vector2i(3, 0)))
 	checar("torre de comando desenhada no centro da casa com o pe certo", torre != null
 		and torre.position.is_equal_approx(mapa.centro_da_casa(casa_torre)) and torre.offset == -Vector2(32, 84)
 		and not torre.centered, "pos=%s offset=%s" % [torre.position if torre else null, torre.offset if torre else null])

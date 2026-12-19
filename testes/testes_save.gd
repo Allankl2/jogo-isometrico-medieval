@@ -9,6 +9,7 @@ func rodar(r, jogo: Node, save: Node) -> void:
 	_arquivo_ruim(r, jogo, save)
 	_gravacao_agrupada(r, jogo, save)
 	_conversao_v1(r, jogo, save)
+	_conversao_v2(r, jogo, save)
 	jogo.relogio_teste = -1
 	jogo.aplicar_estado(guardado)
 
@@ -140,3 +141,33 @@ func _conversao_v1(r, jogo: Node, save: Node) -> void:
 				ok and pos.is_empty(), str(pos))
 	r.checar("depois de converter, grava na versao nova", save.salvar()
 		and int(JSON.parse_string(FileAccess.get_file_as_string(save.caminho)).versao) == save.VERSAO)
+
+
+## Save da versao 2 (torre de comando na casa antiga): a torre muda para a casa nova e o
+## heroi que estava parado na casa nova vai para o lado dela.
+func _conversao_v2(r, jogo: Node, save: Node) -> void:
+	jogo.novo_jogo()
+	var M = jogo.Mapa
+	var v2: Dictionary = jogo.exportar_estado()
+	v2["versao"] = 2
+	v2["recursos"] = {"ouro": 222, "madeira": 1, "pedra": 2, "comida": 3}
+	for c in v2.construcoes:
+		if c.tipo == "torre_comando":
+			c["casa"] = [M.CASA_TORRE_COMANDO_ANTIGA.x, M.CASA_TORRE_COMANDO_ANTIGA.y]
+	v2["heroi"] = {"vida": 80, "posicoes": {"base": {"casa": [M.CASA_TORRE_COMANDO.x, M.CASA_TORRE_COMANDO.y],
+		"direcao": "sudeste"}}}
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(v2))
+	f.close()
+	var ok: bool = save.carregar()
+	var torre := []
+	for c in jogo.construcoes:
+		if c.tipo == "torre_comando":
+			torre = c.casa
+	var pos: Dictionary = jogo.posicao_heroi("base")
+	r.checar("versao 2: torre de comando vai para a casa nova; recursos e vida mantidos",
+		ok and torre == [M.CASA_TORRE_COMANDO.x, M.CASA_TORRE_COMANDO.y] and jogo.recursos.ouro == 222
+		and jogo.heroi.vida == 80, "torre %s, %s" % [torre, jogo.exportar_estado()])
+	r.checar("versao 2: heroi que estava na casa nova da torre vai para o lado dela",
+		pos.get("casa") == [M.CASA_TORRE_COMANDO.x, M.CASA_TORRE_COMANDO.y + 1], str(pos))
+	jogo.novo_jogo()
