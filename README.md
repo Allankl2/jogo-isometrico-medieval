@@ -38,7 +38,8 @@ game/
 ├── base/       Tela da base: cena, mapa (com fosso e ponte), câmera e TileSet do chão
 ├── inimigos/   Goblins (estados), o bando que os faz nascer e as moedas que soltam
 ├── rua/        A rua: área de luta fora da base, do outro lado da ponte (bioma, TileSet próprio)
-├── construcoes/ Fichas das construções (fichas/*.tres) e a cena que mostra cada uma
+├── construcoes/ Fichas das construções (fichas/*.tres), a cena que mostra cada uma e a barra da obra
+├── construir/  Loja, prévia verde/vermelha e regras de onde construir (modo torre)
 ├── heroi/      O herói: movimento, colisão, animação, espada e a câmera do modo chão
 ├── combate/    Regras dos golpes (gesto, área, dano) e o número de dano
 ├── tropas/     Script da tropa, fichas (fichas/*.tres) e animações (animacoes/)

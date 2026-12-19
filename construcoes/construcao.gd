@@ -5,9 +5,11 @@ extends Sprite2D
 ## y_sort funcionar. Ficha sem textura (arte que ainda nao existe) nao desenha nada.
 
 const ALFA_EM_OBRA := 0.6  ## enquanto a obra nao termina, a construcao fica meio transparente
+const BarraObra := preload("res://construcoes/barra_obra.gd")
 
 var dados: Dictionary   ## a entrada em Jogo.construcoes (a mesma, nao uma copia)
 var ficha: DadosConstrucao
+var barra: Node2D  ## construcoes/barra_obra.gd: tempo que falta, em cima da arte, so na obra
 
 
 ## Liga o no a uma construcao do estado e posiciona no mapa.
@@ -24,6 +26,10 @@ func configurar(c: Dictionary, f: DadosConstrucao, mapa: Node) -> void:
 	set_meta("nome", f.nome)
 	set_meta("casa", frente)
 	set_meta("id_unico", c.id_unico)
+	barra = BarraObra.new()
+	barra.name = "BarraObra"
+	add_child(barra)
+	barra.configurar(c, f)
 	_atualizar()
 
 
@@ -33,4 +39,6 @@ func _ready() -> void:
 
 ## Chamado 1 vez por segundo pelo Timer unico do Jogo (nunca em _process).
 func _atualizar() -> void:
-	modulate.a = 1.0 if Jogo.obra_pronta(dados) else ALFA_EM_OBRA
+	var pronta := Jogo.obra_pronta(dados)
+	self_modulate.a = 1.0 if pronta else ALFA_EM_OBRA  # self_: a barra nao fica transparente
+	barra.atualizar()

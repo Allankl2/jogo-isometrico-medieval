@@ -110,19 +110,21 @@ func _subir_descer() -> void:
 		and not hud.construir.disabled and hud.descer.visible and not hud.heroi_info.visible
 		and not hud.tropas.visible and not hud.atacar.visible and not hud.subir.visible)
 
-	# Construir: so "Em breve"
+	# Construir: abre a loja (o resto da loja e testado em testes_construir.gd)
 	var sel_antes: Vector2 = mapa.selecao.global_position
 	await r._clique(hud.construir.get_global_rect().get_center(), 0)
-	r.checar("Construir mostra \"Em breve\" e nao seleciona o chao", hud.em_breve.visible
+	r.checar("Construir abre a loja e nao seleciona o chao", hud.loja.visible
 		and mapa.selecao.global_position == sel_antes)
-	await r._esperar(hud.TEMPO_EM_BREVE + 0.5)
-	r.checar("\"Em breve\" some sozinho", not hud.em_breve.visible)
+	await r._clique(hud.loja.fechar_botao.get_global_rect().get_center(), 0)
+	r.checar("Fechar fecha a loja", not hud.loja.visible)
+	hud.loja.abrir()
 
 	gravacoes = save.gravacoes
 	await r._clique(hud.descer.get_global_rect().get_center(), 0)
 	await _quadros()
 	r.checar("clicar em Descer volta ao chao e grava na hora", jogo.modo_camera == "chao"
 		and save.gravacoes == gravacoes + 1, "modo %s" % jogo.modo_camera)
+	r.checar("descer da torre fecha a loja", not hud.loja.visible)
 	r.checar("modo chao: heroi de volta, com a camera dele", heroi.visible and heroi.camera.is_current()
 		and mapa.joystick.ativo and hud.subir.visible and not hud.descer.visible)
 

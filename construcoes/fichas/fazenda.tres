@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="DadosConstrucao" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="DadosConstrucao" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://construcoes/dados_construcao.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/construcoes/fazenda/fazenda.png" id="2_textura"]
 
 [resource]
 script = ExtResource("1_script")
@@ -16,5 +17,6 @@ intervalo_ataque = 0.0
 producao_tipo = "comida"
 producao_por_minuto = 6.0
 capacidade = 60
-ponto_apoio = Vector2(0, 0)
-provisorios = PackedStringArray("tamanho", "vida", "producao_por_minuto", "capacidade", "textura", "ponto_apoio")
+textura = ExtResource("2_textura")
+ponto_apoio = Vector2(64, 104)
+provisorios = PackedStringArray("vida", "producao_por_minuto", "capacidade")

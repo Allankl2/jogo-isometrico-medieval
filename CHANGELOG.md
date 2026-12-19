@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Lote C1 (construir): botão Construir abre a loja (cartões com arte, nome e custo; travado pelo nível do castelo, pelo limite por base ou por falta de recurso); prévia com losangos verdes/vermelhos e botões Construir/Cancelar; a área inteira precisa caber (dentro da base, livre, fora do caminho e do lugar do herói); obra com barra de tempo pela hora do sistema; fichas da pedreira e da mina de ouro e arte da fazenda, pedreira e mina (pé em x 64, y 104); quartel limitado a 1 por base (provisório) (435 testes).
 - Bug #9: torre de comando 1 casa mais longe do castelo (35, 32), para o desenho não encostar; praça de pedra maior desse lado; save versão 3 muda a torre de lugar nas partidas antigas.
 
 ## 0.3.1 — 19/12/2026 — Golpe pelo sentido do arrasto

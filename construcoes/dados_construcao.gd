@@ -13,7 +13,8 @@ extends Resource
 @export var tamanho := Vector2i.ONE        ## casas ocupadas: 1x1 ou 2x2
 @export var construivel := true            ## false = nao aparece na loja (ex.: castelo, torre de comando)
 @export var movivel := true                ## false = nao pode ser movida
-@export var maximo_por_base := 0           ## 0 = sem limite
+@export var maximo_por_base := 0           ## 0 = sem limite (obra em andamento ja conta)
+@export var nivel_castelo := 1             ## nivel do castelo que libera esta construcao na loja
 
 @export_group("Combate")
 @export var vida := 0

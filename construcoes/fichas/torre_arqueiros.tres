@@ -10,6 +10,7 @@ nome = "Torre de arqueiros"
 custo = {"madeira": 40, "pedra": 40}
 tempo_obra = 20
 tamanho = Vector2i(1, 1)
+nivel_castelo = 2
 vida = 300
 dano = 10
 alcance = 5.0

@@ -67,6 +67,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_heroi").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	print("\n=== HUD, TORRE E DESEMPENHO ===")
 	await _script_de_teste("testes_hud").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	print("\n=== CONSTRUIR (loja, posicionar, obra) ===")
+	await _script_de_teste("testes_construir").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	print("\n=== PONTE E RUA (troca de cena de verdade; por ultimo) ===")
 	await _testes_ponte()
 

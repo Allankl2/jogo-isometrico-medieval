@@ -50,12 +50,20 @@ const CASA_CHEGADA_PONTE := Vector2i(INICIO_BASE + TAMANHO_BASE, LINHA_PONTE)
 const DIRECAO_CHEGADA_PONTE := "noroeste"
 const TEX_ARVORE := preload("res://assets/natureza/arvore/arvore.png")
 const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png")
+const Posicionador := preload("res://construir/posicionador.gd")
+## Motivos de a area nao servir para construir (o posicionador mostra vermelho).
+const MOTIVO_FORA := "fora da base"
+const MOTIVO_OCUPADA := "casa ocupada"
+const MOTIVO_CAMINHO := "caminho"
+const MOTIVO_RESERVADA := "lugar do herói"
 
 var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
 @onready var selecao_frente: Sprite2D = $SelecaoFrente  ## contorno por cima do objeto (50%)
 @onready var balao: Label = $Balao
 @onready var camera: Camera2D = $Camera  ## camera livre do modo "torre"
+
+var posicionador: Node2D  ## construir/posicionador.gd: previa verde/vermelha antes de construir
 
 var _tween_balao: Tween
 var _perto_torre := false
@@ -82,6 +90,12 @@ func _ready() -> void:
 	camera.toque_no_mundo.connect(_ao_tocar)
 
 	_criar_heroi()
+	posicionador = Posicionador.new()
+	posicionador.name = "Posicionador"
+	add_child(posicionador)
+	posicionador.configurar(self)
+	posicionador.confirmou.connect(construir)
+	hud.construcao_escolhida.connect(posicionador.comecar)
 	hud.configurar_cena(NOME_CENA)
 	joystick.toque_rapido.connect(func(pos_tela: Vector2): _ao_tocar(camera.tela_para_mundo(pos_tela)))
 	Jogo.modo_camera_mudou.connect(_aplicar_modo)
@@ -149,6 +163,80 @@ func casa_inicial_heroi() -> Vector2i:
 	return CASA_TORRE_COMANDO + Vector2i(0, 1)  # ao lado da torre
 
 
+## Casas que uma construcao de "tamanho" ocupa com o canto (menor x e y) em "canto".
+func casas_da_area(canto: Vector2i, tamanho: Vector2i) -> Array[Vector2i]:
+	var casas: Array[Vector2i] = []
+	for dx in tamanho.x:
+		for dy in tamanho.y:
+			casas.append(canto + Vector2i(dx, dy))
+	return casas
+
+
+## Por que essa casa nao serve para construir ("" = serve): precisa estar dentro da base,
+## livre (sem agua, rocha, arvore, pedra, construcao ou obra), fora do caminho de terra
+## e fora do lugar do heroi (onde ele esta e onde ele nasce).
+func motivo_casa_nao_serve(casa: Vector2i) -> String:
+	if not dentro_da_base(casa):
+		return MOTIVO_FORA
+	if not esta_livre(casa):
+		return MOTIVO_OCUPADA
+	if no_caminho(casa):
+		return MOTIVO_CAMINHO
+	if casa == casa_inicial_heroi() or (heroi != null and casa in casas_do_heroi()):
+		return MOTIVO_RESERVADA
+	return ""
+
+
+## Por que a construcao "tipo" nao cabe com o canto em "canto" ("" = cabe): a area
+## inteira precisa servir, nao so a casa tocada.
+func motivo_nao_cabe(tipo: String, canto: Vector2i) -> String:
+	for casa in casas_da_area(canto, Jogo.ficha(tipo).tamanho):
+		var m := motivo_casa_nao_serve(casa)
+		if m != "":
+			return m
+	return ""
+
+
+## Casas que o pe do heroi toca agora (os 4 cantos do pe).
+func casas_do_heroi() -> Array[Vector2i]:
+	var casas: Array[Vector2i] = []
+	var r: float = heroi.RAIO_PE
+	for canto in [Vector2(-r, -r), Vector2(r, -r), Vector2(-r, r), Vector2(r, r)]:
+		var c := Vector2i(roundi(heroi.pos_mapa.x + canto.x), roundi(heroi.pos_mapa.y + canto.y))
+		if not c in casas:
+			casas.append(c)
+	return casas
+
+
+## Constroi de verdade: confere a area e a compra, cobra, cria a obra, poe no mapa e
+## grava na hora (construir e mudanca importante). Devolve true se construiu.
+func construir(tipo: String, canto: Vector2i) -> bool:
+	if motivo_nao_cabe(tipo, canto) != "":
+		return false
+	var c: Dictionary = Jogo.construir(tipo, canto)
+	if c.is_empty():
+		return false
+	colocar_construcao(c)
+	Save.salvar_agora()
+	return true
+
+
+## Cria o no de uma entrada de Jogo.construcoes e marca as casas dela na ocupacao.
+func colocar_construcao(c: Dictionary) -> Node2D:
+	var f: DadosConstrucao = Jogo.ficha(c.tipo)
+	var casas := casas_da_area(Vector2i(c.casa[0], c.casa[1]), f.tamanho)
+	if casas.any(func(k): return ocupacao.has(k) or not dentro_do_mapa(k)):
+		push_warning("Construcao %s em %s sobre casa ocupada ou fora do mapa" % [c.tipo, c.casa])
+	var n: Node2D = CENA_CONSTRUCAO.instantiate()
+	n.configurar(c, f, self)
+	objetos.add_child(n)
+	for k in casas:
+		ocupacao[k] = n
+	if c.tipo == "castelo":
+		castelo = n
+	return n
+
+
 ## Agua e rocha: nada se constroi nem se coloca.
 func _chao_bloqueia_objeto(fonte: int) -> bool:
 	return fonte == AGUA or fonte == ROCHA
@@ -185,20 +273,7 @@ func _montar_construcoes(fixas: bool) -> void:
 		var f: DadosConstrucao = Jogo.ficha(c.tipo)
 		if f == null or f.construivel == fixas:
 			continue
-		var canto := Vector2i(c.casa[0], c.casa[1])
-		var casas := []
-		for dx in f.tamanho.x:
-			for dy in f.tamanho.y:
-				casas.append(canto + Vector2i(dx, dy))
-		if casas.any(func(k): return ocupacao.has(k) or not dentro_do_mapa(k)):
-			push_warning("Construcao %s em %s sobre casa ocupada ou fora do mapa" % [c.tipo, canto])
-		var n: Node2D = CENA_CONSTRUCAO.instantiate()
-		n.configurar(c, f, self)
-		objetos.add_child(n)
-		for k in casas:
-			ocupacao[k] = n
-		if c.tipo == "castelo":
-			castelo = n
+		colocar_construcao(c)
 
 
 ## Espalha objetos em grama livre da base, mais concentrados nas bordas dela.
@@ -225,6 +300,8 @@ func _espalhar(tex: Texture2D, offset: Vector2, nome: String, qtd: int) -> void:
 ## livre comecando no centro da base com o zoom inicial.
 func _aplicar_modo(modo: String) -> void:
 	var no_chao := modo == "chao"
+	if no_chao:
+		posicionador.cancelar()  # construir so na torre
 	camera.definir_livre(not no_chao)
 	heroi.definir_ativo(no_chao)
 	heroi.visible = no_chao
@@ -240,6 +317,9 @@ func _aplicar_modo(modo: String) -> void:
 # ---------------------------------------------------------------- toque
 
 func _ao_tocar(pos_mundo: Vector2) -> void:
+	if posicionador.ativo:
+		posicionador.mover_para(casa_da_posicao(pos_mundo))  # o chao, mesmo sob um objeto
+		return
 	var casa := casa_tocada(pos_mundo)
 	if not dentro_do_mapa(casa):
 		selecao.hide()

@@ -121,11 +121,14 @@ func _sinal_so_com_mudanca(r, jogo: Node) -> void:
 
 func _construcao_sem_arte(r, jogo: Node, mapa: Node) -> void:
 	var c: Dictionary = jogo.adicionar_construcao("fazenda", Vector2i(40, 22), true)
+	# a fazenda ja tem arte: a copia sem textura faz o papel de uma ficha cuja arte ainda nao existe
+	var sem_arte: DadosConstrucao = jogo.ficha("fazenda").duplicate()
+	sem_arte.textura = null
 	var n: Node2D = mapa.CENA_CONSTRUCAO.instantiate()
-	n.configurar(c, jogo.ficha("fazenda"), mapa)
+	n.configurar(c, sem_arte, mapa)
 	mapa.add_child(n)
-	r.checar("construcao sem arte (fazenda) entra no mapa sem erro e sem desenho",
-		n.texture == null and n.get_meta("nome") == "Fazenda")
+	r.checar("construcao sem arte (textura vazia) entra no mapa sem erro e sem desenho",
+		n.texture == null and n.get_meta("nome") == "Fazenda" and jogo.ficha("fazenda").textura != null)
 	n.queue_free()
 	# fichas continuam so leitura depois de tudo isso
 	var f = load("res://construcoes/fichas/serraria.tres")

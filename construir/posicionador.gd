@@ -1,0 +1,157 @@
+extends Node2D
+## Previa de uma construcao antes de construir (modo torre). Mostra a construcao meio
+## transparente e um losango por casa da area: verde (pode) ou vermelho (nao pode).
+## Tocar no chao leva a previa para la (o mapa chama mover_para). Os botoes Confirmar e
+## Cancelar ficam embaixo, no meio da tela.
+## Confirmar so vale no verde e emite "confirmou" uma vez: a previa some na hora, entao um
+## segundo toque rapido no botao nao faz nada (nao cobra duas vezes).
+
+signal confirmou(tipo: String, canto: Vector2i)
+signal cancelou
+
+const Estilo := preload("res://construir/estilo.gd")
+const ALFA_PREVIA := 0.6
+const COR_PODE := Color(0.25, 0.85, 0.3, 0.45)
+const COR_NAO_PODE := Color(0.9, 0.2, 0.2, 0.45)
+const COR_CONTORNO_PODE := Color(0.6, 1.0, 0.6, 0.9)
+const COR_CONTORNO_NAO_PODE := Color(1.0, 0.55, 0.55, 0.9)
+const CAMADA_BOTOES := 5      ## CanvasLayer dos botoes (acima do mapa, junto do HUD)
+const MARGEM_BAIXO := 24.0    ## px entre os botoes e a borda de baixo
+const TEXTO_CONFIRMAR := "Construir"
+const TEXTO_CANCELAR := "Cancelar"
+const GRUPO_HUD := "hud_bloqueia"
+
+var ativo := false
+var tipo := ""
+var canto := Vector2i.ZERO
+var mapa: Node2D
+var ficha: DadosConstrucao
+
+var _previa: Sprite2D
+var _camada: CanvasLayer
+var _botoes: HBoxContainer
+var confirmar: Button
+var cancelar_botao: Button
+
+
+## Liga ao mapa da base (precisa de centro_da_casa, casas_da_area e motivo_nao_cabe).
+func configurar(m: Node2D) -> void:
+	mapa = m
+	z_index = 10  # por cima das construcoes e arvores
+	_previa = Sprite2D.new()
+	_previa.centered = false
+	_previa.modulate.a = ALFA_PREVIA
+	add_child(_previa)
+	_camada = CanvasLayer.new()
+	_camada.layer = CAMADA_BOTOES
+	add_child(_camada)
+	_botoes = HBoxContainer.new()
+	_botoes.add_to_group(GRUPO_HUD)
+	_botoes.add_theme_constant_override("separation", 16)
+	_botoes.theme = load("res://ui/tema.tres")
+	_camada.add_child(_botoes)
+	cancelar_botao = Button.new()
+	cancelar_botao.text = TEXTO_CANCELAR
+	cancelar_botao.custom_minimum_size = Vector2(140, 52)
+	cancelar_botao.pressed.connect(cancelar)
+	Estilo.aplicar_ouro(cancelar_botao)
+	_botoes.add_child(cancelar_botao)
+	confirmar = Button.new()
+	confirmar.text = TEXTO_CONFIRMAR
+	confirmar.custom_minimum_size = Vector2(140, 52)
+	confirmar.pressed.connect(_ao_confirmar)
+	Estilo.aplicar_ouro(confirmar)
+	_botoes.add_child(confirmar)
+	get_viewport().size_changed.connect(_posicionar_botoes)
+	_parar()
+
+
+## Comeca a posicionar uma construcao, com a previa na casa do meio da tela.
+func comecar(t: String) -> void:
+	tipo = t
+	ficha = Jogo.ficha(t)
+	_previa.texture = ficha.textura
+	_previa.offset = -ficha.ponto_apoio
+	ativo = true
+	visible = true
+	_camada.visible = true
+	var meio: Vector2 = get_viewport().get_camera_2d().get_screen_center_position() \
+		if get_viewport().get_camera_2d() else Vector2.ZERO
+	mover_para(mapa.casa_da_posicao(meio))
+	_posicionar_botoes()
+
+
+## Leva a previa para a casa tocada (ela vira o canto de menor x e y da area).
+func mover_para(casa: Vector2i) -> void:
+	if not ativo:
+		return
+	canto = casa
+	var frente := canto + ficha.tamanho - Vector2i.ONE
+	_previa.position = (mapa.centro_da_casa(canto) + mapa.centro_da_casa(frente)) / 2.0
+	_atualizar()
+
+
+## true se a construcao cabe onde a previa esta (todas as casas verdes).
+func pode() -> bool:
+	return ativo and mapa.motivo_nao_cabe(tipo, canto) == ""
+
+
+## Casa da area -> true (verde) ou false (vermelho).
+func cores() -> Dictionary:
+	var d := {}
+	for casa in mapa.casas_da_area(canto, ficha.tamanho):
+		d[casa] = mapa.motivo_casa_nao_serve(casa) == ""
+	return d
+
+
+## Desiste sem construir (botao Cancelar, ou o heroi desceu da torre).
+func cancelar() -> void:
+	if not ativo:
+		return
+	_parar()
+	cancelou.emit()
+
+
+func _ao_confirmar() -> void:
+	if not pode():
+		return
+	var t := tipo
+	var c := canto
+	_parar()  # antes de emitir: um segundo toque ja nao encontra nada para confirmar
+	confirmou.emit(t, c)
+
+
+func _parar() -> void:
+	ativo = false
+	visible = false
+	if _camada:
+		_camada.visible = false
+	queue_redraw()
+
+
+func _atualizar() -> void:
+	confirmar.disabled = not pode()
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not ativo:
+		return
+	var cs := cores()
+	var o: Vector2 = mapa.centro_da_casa(Vector2i.ZERO)
+	var ex: Vector2 = (mapa.centro_da_casa(Vector2i(1, 0)) - o) / 2.0
+	var ey: Vector2 = (mapa.centro_da_casa(Vector2i(0, 1)) - o) / 2.0
+	for casa in cs:
+		var c: Vector2 = to_local(mapa.centro_da_casa(casa))
+		var pontos := PackedVector2Array([c - ex - ey, c + ex - ey, c + ex + ey, c - ex + ey])
+		draw_colored_polygon(pontos, COR_PODE if cs[casa] else COR_NAO_PODE)
+		pontos.append(pontos[0])
+		draw_polyline(pontos, COR_CONTORNO_PODE if cs[casa] else COR_CONTORNO_NAO_PODE, 1.0)
+
+
+func _posicionar_botoes() -> void:
+	if _botoes == null:
+		return
+	var tela := get_viewport().get_visible_rect().size
+	_botoes.reset_size()
+	_botoes.position = Vector2((tela.x - _botoes.size.x) / 2.0, tela.y - _botoes.size.y - MARGEM_BAIXO)

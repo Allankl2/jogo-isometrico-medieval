@@ -81,6 +81,9 @@ Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torr
 | quartel | construcoes/quartel/quartel.png | 128x128 (2x2 tiles) | x 60, y 104 | 2026-12-17 | aprovado |
 | serraria | construcoes/serraria/serraria.png | 128x128 (2x2 tiles) | x 64, y 104 | 2026-12-17 | aprovado |
 | torre de arqueiros | construcoes/torre_arqueiros/torre_arqueiros.png | 64x96 (1 tile) | x 32, y 84 | 2026-12-17 | aprovado |
+| fazenda | construcoes/fazenda/fazenda.png | 128x128 (2x2 tiles) | x 64, y 104 | 2026-12-19 | aprovado (recebida pronta, fora dos scripts; ponto de apoio conferido no chão em 19/12/2026) |
+| pedreira | construcoes/pedreira/pedreira.png | 128x128 (2x2 tiles) | x 64, y 104 | 2026-12-19 | aprovado (recebida pronta, fora dos scripts; ponto de apoio conferido no chão em 19/12/2026) |
+| mina de ouro | construcoes/mina_de_ouro/mina_de_ouro.png | 128x128 (2x2 tiles) | x 64, y 104 | 2026-12-19 | aprovado (recebida pronta, fora dos scripts; ponto de apoio conferido no chão em 19/12/2026) |
 | muro reto A | construcoes/muro/muro_reto_a.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
 | muro reto B | construcoes/muro/muro_reto_b.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
 | muro poste | construcoes/muro/muro_poste.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
@@ -100,4 +103,7 @@ Peças que ainda não têm arte e são desenhadas com `_draw()` no código. Quan
 | seta da ponte | `ui/seta_borda.gd` | triângulo dourado com contorno escuro e o texto "Ponte para a base" |
 | número de dano | `combate/numero_dano.gd` | texto branco com contorno escuro que sobe e some |
 | moeda | `inimigos/moeda.gd` | losango dourado pequeno com sombra e brilho piscando |
+| loja de construções | `construir/loja.gd`, `construir/estilo.gd` | janela marrom escura com cartões (arte da construção reduzida, nome, custo com ícones) e botão dourado |
+| prévia de construir | `construir/posicionador.gd` | a arte meio transparente e losangos verdes (pode) ou vermelhos (não pode) por casa; botões dourados Cancelar e Construir |
+| barra da obra | `construcoes/barra_obra.gd` | barra dourada em fundo escuro em cima da construção, com os segundos que faltam |
 

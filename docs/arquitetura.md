@@ -277,7 +277,27 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 - Uma casa está **livre** se está dentro do mapa, não está na `ocupacao` e o chão não bloqueia (água ou rocha) (`esta_livre`). Nada se constrói no fosso.
 - O herói pode **pisar** (`pode_andar`) nas casas livres e nas casas da ponte.
 - Todo objeto colocado no mapa **precisa** ser registrado na `ocupacao` e ter os metadados `nome` e `casa`.
-- Na Etapa 2 (construir), mover e remover construções vai passar por aqui: é o ponto central para testar.
+- Construir (lote C1) passa por aqui: a obra marca as casas dela na `ocupacao` na hora em que é paga. Mover e remover (C3, C4) também vão passar por aqui.
+
+## Construir (Etapa 2B)
+
+Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/loja.gd`) → escolhe um cartão → **prévia** (`construir/posicionador.gd`) → toca no chão para levar a prévia → **Construir** (confirma) ou **Cancelar**.
+
+| Peça | Arquivo | O que faz |
+| --- | --- | --- |
+| Regras de compra | `autoload/jogo.gd` | `TIPOS_LOJA` (ordem dos cartões), `nivel_castelo()`, `contar(tipo)` (obra em andamento conta), `motivo_nao_compra(tipo)` ("" = pode; senão "Castelo nível N", "Limite: N" ou "Falta recurso") e `construir(tipo, casa)` (confere de novo, cobra e cria a obra) |
+| Regras da área | `base/mapa_base.gd` | `casas_da_area(canto, tamanho)`, `motivo_casa_nao_serve(casa)`, `motivo_nao_cabe(tipo, canto)`, `construir(tipo, canto)` (confere, cobra pelo `Jogo`, põe no mapa e grava na hora) e `colocar_construcao(c)` |
+| Loja | `construir/loja.gd` | cartão por construção (arte, nome, custo); apagado com o motivo quando não dá para comprar; atualiza quando os recursos mudam |
+| Prévia | `construir/posicionador.gd` | arte meio transparente + losango verde/vermelho por casa; Construir desligado no vermelho |
+| Barra da obra | `construcoes/barra_obra.gd` | barra e segundos que faltam em cima da construção; atualiza no tique de 1 s; some quando termina |
+
+**Onde pode construir** (`motivo_casa_nao_serve`): a **área inteira** (não só a casa tocada) precisa estar dentro da base (24x24; a divisa e a borda não), em casa livre (sem água, rocha, árvore, pedra, construção ou **obra em andamento**), fora do caminho de terra e fora do lugar do herói (as casas do pé dele e a casa onde ele nasce, ao lado da torre).
+
+**Nível do castelo:** `nivel_castelo` na ficha; nível 1 libera serraria, fazenda e quartel; nível 2 libera pedreira, mina e torre de arqueiros. O castelo ainda não sobe de nível (botão "Melhorar castelo" no lote C4); o nível fica em `nivel` na entrada do castelo, 1 quando não existe.
+
+**Confirmar cobra uma vez só:** a prévia some **antes** de avisar o mapa, então um segundo toque rápido em Construir não encontra nada; e `Jogo.construir` confere de novo recurso e limite.
+
+**Obra:** termina pela hora do sistema (`fim_obra` = hora da compra + `tempo_obra`), então termina com o jogo fechado; se a hora do aparelho voltar, `verificar_relogio()` recua `fim_obra` e a obra continua faltando o mesmo. A construção fica meio transparente (`self_modulate`, para a barra não ficar transparente junto).
 
 ## Herói e modos da câmera
 
@@ -334,10 +354,10 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 
 | Ficha | Script | Arquivos |
 | --- | --- | --- |
-| Construção | `construcoes/dados_construcao.gd` (`DadosConstrucao`) | `construcoes/fichas/<id>.tres`: castelo, torre_comando, serraria, fazenda, quartel, torre_arqueiros |
+| Construção | `construcoes/dados_construcao.gd` (`DadosConstrucao`) | `construcoes/fichas/<id>.tres`: castelo, torre_comando, serraria, fazenda, quartel, torre_arqueiros, pedreira, mina_de_ouro |
 | Tropa e monstro | `tropas/dados_tropa.gd` (`DadosTropa`) | `tropas/fichas/<id>.tres`: soldado, arqueiro, mago, goblin, esqueleto, ogro |
 
-**Campos de `DadosConstrucao`:** `id`, `nome`, `custo` (ex.: `{"ouro": 50}`), `tempo_obra` (s), `tamanho` (1x1 ou 2x2); combate: `vida`, `dano`, `alcance` (casas), `intervalo_ataque` (s) — `dano` 0 = não ataca; produção: `producao_tipo`, `producao_por_minuto`, `capacidade`; visual: `textura`, `ponto_apoio`.
+**Campos de `DadosConstrucao`:** `id`, `nome`, `custo` (ex.: `{"ouro": 50}`), `tempo_obra` (s), `tamanho` (1x1 ou 2x2), `construivel`, `movivel`, `maximo_por_base` (0 = sem limite), `nivel_castelo` (nível que libera na loja); combate: `vida`, `dano`, `alcance` (casas), `intervalo_ataque` (s) — `dano` 0 = não ataca; produção: `producao_tipo`, `producao_por_minuto`, `capacidade`; visual: `textura`, `ponto_apoio`.
 
 **Campos de `DadosTropa`:** `id`, `nome`, `custo` (vazio nos monstros), `tempo_treino` (s), `vida`, `dano`, `alcance` (casas; 1 = corpo a corpo), `velocidade` (px/s), `intervalo_ataque` (s), `animacoes` (SpriteFrames de `tropas/animacoes/`).
 
@@ -347,7 +367,7 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 - Para usar um valor que vai mudar, copie: `var vida := ficha.vida`. Para dicionários, `ficha.custo.duplicate()` antes de alterar.
 - O teste "fichas continuam iguais ao disco" roda as operações e compara cada ficha com uma cópia lida de novo do disco.
 
-**Valores provisórios:** o que o GDD ainda não define tem valor de partida e o nome do campo listado em `provisorios` na própria ficha. Fica num campo, e não num comentário, porque o editor da Godot apaga comentários ao salvar um `.tres`. Arte que ainda não existe (hoje: a fazenda) deixa `textura` vazia e `"textura"` em `provisorios`.
+**Valores provisórios:** o que o GDD ainda não define tem valor de partida e o nome do campo listado em `provisorios` na própria ficha. Fica num campo, e não num comentário, porque o editor da Godot apaga comentários ao salvar um `.tres`. Arte que ainda não existe deixa `textura` vazia e `"textura"` em `provisorios` (hoje todas as construções têm arte).
 
 **Animações das tropas:** `tropas/animacoes/<id>.tres`, gerados por `tools/gera_spriteframes.py`. Recursos iniciais: `autoload/jogo.gd`.
 

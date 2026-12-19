@@ -4,7 +4,8 @@ extends RefCounted
 
 const PASTA_CONSTRUCOES := "res://construcoes/fichas/"
 const PASTA_TROPAS := "res://tropas/fichas/"
-const CONSTRUCOES := ["castelo", "torre_comando", "serraria", "fazenda", "quartel", "torre_arqueiros"]
+const CONSTRUCOES := ["castelo", "torre_comando", "serraria", "fazenda", "quartel", "torre_arqueiros",
+	"pedreira", "mina_de_ouro"]
 const TROPAS := ["soldado", "arqueiro", "mago", "goblin", "esqueleto", "ogro"]
 
 
@@ -69,6 +70,23 @@ func _valores_do_gdd(r) -> void:
 	r.checar("GDD: fazenda 30 madeira, 10 s", c.call("fazenda").custo == {"madeira": 30} and c.call("fazenda").tempo_obra == 10)
 	r.checar("GDD: quartel 60 madeira + 40 pedra, 20 s", c.call("quartel").custo == {"madeira": 60, "pedra": 40} and c.call("quartel").tempo_obra == 20)
 	r.checar("GDD: torre 40 madeira + 40 pedra, 20 s", c.call("torre_arqueiros").custo == {"madeira": 40, "pedra": 40} and c.call("torre_arqueiros").tempo_obra == 20)
+	r.checar("GDD: pedreira 50 ouro + 20 madeira, 10 s, produz pedra", c.call("pedreira").custo == {"ouro": 50, "madeira": 20}
+		and c.call("pedreira").tempo_obra == 10 and c.call("pedreira").producao_tipo == "pedra")
+	r.checar("GDD: mina de ouro 40 madeira + 20 pedra, 15 s, produz ouro", c.call("mina_de_ouro").custo == {"madeira": 40, "pedra": 20}
+		and c.call("mina_de_ouro").tempo_obra == 15 and c.call("mina_de_ouro").producao_tipo == "ouro")
+	var nivel := {}
+	for id in ["serraria", "fazenda", "quartel", "pedreira", "mina_de_ouro", "torre_arqueiros"]:
+		nivel[id] = c.call(id).nivel_castelo
+	r.checar("GDD: castelo nivel 1 libera serraria, fazenda e quartel; nivel 2 pedreira, mina e torre",
+		nivel == {"serraria": 1, "fazenda": 1, "quartel": 1, "pedreira": 2, "mina_de_ouro": 2, "torre_arqueiros": 2},
+		str(nivel))
+	var novas := []
+	for id in ["fazenda", "pedreira", "mina_de_ouro"]:
+		var f = c.call(id)
+		if f.textura == null or f.textura.get_size() != Vector2(128, 128) or f.tamanho != Vector2i(2, 2) \
+				or f.ponto_apoio != Vector2(64, 104):
+			novas.append(id)
+	r.checar("arte nova: fazenda, pedreira e mina 128x128, 2x2, pe em x 64, y 104", novas.is_empty(), str(novas))
 	r.checar("GDD: castelo 200 ouro, 30 s, 2x2", c.call("castelo").custo == {"ouro": 200} and c.call("castelo").tempo_obra == 30 and c.call("castelo").tamanho == Vector2i(2, 2))
 	var tc = c.call("torre_comando")
 	r.checar("torre de comando: sem custo, nao constroi, nao move, 1 por base",

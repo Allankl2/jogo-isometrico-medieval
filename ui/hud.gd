@@ -2,14 +2,17 @@ extends CanvasLayer
 ## HUD da base. Muda com o modo da camera (sinal Jogo.modo_camera_mudou):
 ## - chao: retrato e vida do heroi, botoes Tropas e Atacar, e "Subir na torre"
 ##   quando o mapa avisa que o heroi esta perto da torre (mostrar_subir).
-## - torre: selo "Torre de comando", botoes Construir ("Em breve") e Descer.
+## - torre: selo "Torre de comando", botoes Construir (abre a loja) e Descer.
 ## - rua (configurar_cena("rua")): retrato e vida, selo do saque (ouro juntado na rua,
 ##   vira ouro ao voltar pela ponte), bolinha de ataque, sem torre e sem os botoes da base.
 ## Recursos no topo (atualizam na hora, pelo sinal Jogo.recursos_mudaram) e aviso de
 ## ataque embaixo deles. Os paineis e botoes estao no grupo "hud_bloqueia": a camera e
 ## o joystick ignoram toques que comecam neles.
 
+signal construcao_escolhida(tipo: String)  ## escolheu na loja: o mapa comeca a posicionar
+
 const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
+const Loja := preload("res://construir/loja.gd")
 
 @onready var _valores := {
 	"ouro": $Raiz/Topo/Linha/Ouro/Valor,
@@ -32,6 +35,7 @@ const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 @onready var em_breve: Label = $Raiz/EmBreve
 @onready var bolinha_ataque: Control = $Raiz/BolinhaAtaque  ## ui/bolinha_ataque.gd (rua)
 
+var loja: PanelContainer  ## construir/loja.gd (criada aqui, dentro da Raiz)
 var _perto_torre := false
 var _cena := "base"
 var _tween_em_breve: Tween
@@ -44,7 +48,11 @@ func _ready() -> void:
 	Jogo.modo_camera_mudou.connect(_aplicar_modo)
 	subir.pressed.connect(_ao_subir)
 	descer.pressed.connect(_ao_descer)
-	construir.pressed.connect(mostrar_em_breve)
+	loja = Loja.new()
+	loja.name = "Loja"
+	_raiz.add_child(loja)
+	construir.pressed.connect(loja.abrir)
+	loja.escolheu.connect(func(tipo: String): construcao_escolhida.emit(tipo))
 	_atualizar()
 	_atualizar_aviso()
 	_atualizar_heroi()
@@ -90,6 +98,8 @@ func _aplicar_modo(modo: String) -> void:
 	construir.visible = not no_chao
 	descer.visible = not no_chao
 	em_breve.hide()
+	if loja:
+		loja.fechar()
 
 
 func _ao_subir() -> void:

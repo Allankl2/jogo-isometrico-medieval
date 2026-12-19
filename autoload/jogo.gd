@@ -69,6 +69,56 @@ func novo_jogo() -> void:
 	estado_mudou.emit()
 
 
+# ---------------------------------------------------------------- loja
+
+## Construcoes da loja, na ordem dos cartoes (lista fixa: no APK a pasta das fichas
+## nao pode ser listada com seguranca).
+const TIPOS_LOJA := ["serraria", "fazenda", "quartel", "pedreira", "mina_de_ouro", "torre_arqueiros"]
+## Motivos de nao poder comprar (mostrados no cartao da loja).
+const MOTIVO_NIVEL := "Castelo nível %d"
+const MOTIVO_LIMITE := "Limite: %d"
+const MOTIVO_RECURSO := "Falta recurso"
+
+
+## Nivel do castelo (1 enquanto nao da para melhorar; o botao vem no lote C4).
+func nivel_castelo() -> int:
+	for c in construcoes:
+		if c.tipo == "castelo":
+			return int(c.get("nivel", 1))
+	return 1
+
+
+## Quantas construcoes desse tipo existem, contando as que ainda estao em obra.
+func contar(tipo: String) -> int:
+	return construcoes.filter(func(c): return c.tipo == tipo).size()
+
+
+## Por que a loja nao deixa comprar esse tipo agora ("" = pode): nivel do castelo,
+## limite por base (obra em andamento conta) ou recurso.
+func motivo_nao_compra(tipo: String) -> String:
+	var f := ficha(tipo)
+	if f == null or not f.construivel:
+		return "?"
+	if nivel_castelo() < f.nivel_castelo:
+		return MOTIVO_NIVEL % f.nivel_castelo
+	if f.maximo_por_base > 0 and contar(tipo) >= f.maximo_por_base:
+		return MOTIVO_LIMITE % f.maximo_por_base
+	if not tem(f.custo):
+		return MOTIVO_RECURSO
+	return ""
+
+
+## Compra: confere de novo, cobra o custo e registra a obra (termina daqui a tempo_obra
+## segundos, pela hora do sistema). Devolve a entrada nova, ou {} se nao pode.
+## Nao confere o mapa: quem chama (mapa_base.construir) ja conferiu a area.
+func construir(tipo: String, casa: Vector2i) -> Dictionary:
+	if motivo_nao_compra(tipo) != "":
+		return {}
+	if not gastar(ficha(tipo).custo):
+		return {}
+	return adicionar_construcao(tipo, casa)
+
+
 ## Ficha (so leitura) de um tipo de construcao. Guardada aqui para nao procurar o arquivo
 ## toda vez.
 func ficha(tipo: String) -> DadosConstrucao:
