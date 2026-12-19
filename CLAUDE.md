@@ -24,6 +24,7 @@ Godot (use o executável `_console` pelo terminal):
 - GDScript seguindo o guia oficial: tipagem estática, comentários `##` nas funções públicas, sinais no passado (`recursos_mudaram`).
 - Ao mover arquivos, mova junto o `.uid`/`.import`, atualize os caminhos `res://` e rode os testes.
 - **Commit a cada lote de alterações aprovado** (um commit por etapa/fase, como no histórico), com os testes passando. Mensagens em português, curtas, sem acento.
+- **Linha do canal em todo commit:** toda mensagem de commit termina com uma linha `Canal: <nome do canal do Claude Duet ou da sessão do Claude Code>` (ex.: `Canal: debatedor-de-ideias`), para saber quem fez cada commit. Vale para todos os canais e sessões.
 
 ## Regras técnicas (sempre)
 
