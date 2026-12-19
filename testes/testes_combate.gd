@@ -313,6 +313,12 @@ func _bolinha() -> void:
 	r.checar("bolinha de ataque na rua, uns 120 px, no canto de baixo a direita", b.is_visible_in_tree()
 		and is_equal_approx(b.size.x, 120.0) and b.centro().x > rua.get_viewport().get_visible_rect().size.x * 0.75
 		and b.centro().y > rua.get_viewport().get_visible_rect().size.y * 0.6, "%s %s" % [b.size, b.centro()])
+	var tela: Vector2 = rua.get_viewport().get_visible_rect().size
+	var raiz: Rect2 = rua.hud.get_node("Raiz").get_global_rect()
+	r.checar("bolinha afastada do canto (100 px da direita, 80 px de baixo; celular com canto curvo)",
+		is_equal_approx(raiz.end.x - b.get_global_rect().end.x, 100.0)
+		and is_equal_approx(raiz.end.y - b.get_global_rect().end.y, 80.0) and raiz.end.x <= tela.x + 0.5,
+		"%s na tela %s" % [b.get_global_rect(), tela])
 	var pedidos := []
 	var ouvir := func(g): pedidos.append(g)
 	b.golpe_pedido.connect(ouvir)

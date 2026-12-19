@@ -318,7 +318,7 @@ func _aplicar_modo(modo: String) -> void:
 
 func _ao_tocar(pos_mundo: Vector2) -> void:
 	if posicionador.ativo:
-		posicionador.mover_para(casa_da_posicao(pos_mundo))  # o chao, mesmo sob um objeto
+		posicionador.mover_para_ponto(pos_mundo)  # o chao, mesmo sob um objeto
 		return
 	var casa := casa_tocada(pos_mundo)
 	if not dentro_do_mapa(casa):
@@ -332,6 +332,8 @@ func _ao_tocar(pos_mundo: Vector2) -> void:
 	selecao_frente.visible = obj != null
 	if obj and obj.get_meta("nome", "") in ["Árvore", "Pedra"]:
 		_mostrar_balao(obj.get_meta("nome"), obj.position + Vector2(0, -44))
+	elif obj and obj.has_method("coletar"):
+		obj.coletar()  # coletar vale nas duas visoes (chao e torre)
 
 
 ## Balaozinho temporario (so teste; a coleta vem na etapa 2).

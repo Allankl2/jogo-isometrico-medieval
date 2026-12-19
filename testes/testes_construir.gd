@@ -1,6 +1,7 @@
 extends RefCounted
-## Testes do construir (lote C1): loja, regras da area, posicionador verde/vermelho,
-## confirmar (cobra uma vez so), limite por base, obra com barra de tempo e hora do sistema.
+## Testes do construir: loja, regras da area, posicionador verde/vermelho (centrado no
+## dedo), confirmar (cobra uma vez so), limite por base, obra com barra de tempo e hora do
+## sistema (lote C1); producao, icone de cheia e coleta nas duas visoes (lote C2).
 ## Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save). Deixa a partida como achou.
 
 const T0 := 1_900_000_000  ## hora simulada (Jogo.relogio_teste)
@@ -38,6 +39,8 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_limite_conta_obra()
 	await _obra_e_hora()
 	_descer_cancela()
+	_descer_nao_desfaz_obra()
+	_coleta()
 
 	_limpar()
 	jogo.construcoes = guardado.construcoes
@@ -174,9 +177,18 @@ func _posicionador() -> void:
 	pos.confirmar.pressed.emit()
 	r.checar("confirmar no vermelho nao constroi nem cobra", pos.ativo and jogo.recursos.ouro == 1000
 		and jogo.contar("serraria") == 0)
-	# tocar no mundo move a previa (o mapa manda o toque para o posicionador)
-	mapa._ao_tocar(mapa.centro_da_casa(livre))
-	r.checar("tocar no chao leva a previa para a casa tocada", pos.canto == livre, str(pos.canto))
+	# tocar no mundo move a previa (o mapa manda o toque para o posicionador), com o MEIO
+	# da area embaixo do dedo
+	var meio_livre: Vector2 = (mapa.centro_da_casa(livre) + mapa.centro_da_casa(livre + Vector2i.ONE)) / 2.0
+	mapa._ao_tocar(meio_livre)
+	r.checar("tocar no chao centraliza a previa 2x2 no dedo", pos.canto == livre, str(pos.canto))
+	var erros := []
+	for k in [Vector2(-10, 0), Vector2(10, 0), Vector2(0, -5), Vector2(0, 5)]:
+		mapa._ao_tocar(meio_livre + k)  # perto do meio: continua a mesma area
+		if pos.canto != livre:
+			erros.append([k, pos.canto])
+	r.checar("toque perto do meio da area continua centrado nela", erros.is_empty(), str(erros))
+	mapa._ao_tocar(meio_livre)
 	var previa: Sprite2D = pos._previa
 	var esperado: Vector2 = (mapa.centro_da_casa(livre) + mapa.centro_da_casa(livre + Vector2i.ONE)) / 2.0
 	r.checar("previa meio transparente, no pe certo (como a construcao de verdade)",
@@ -254,6 +266,9 @@ func _obra_e_hora() -> void:
 	r.checar("barra anda com a hora: faltam 6 s, 40%", n.barra.faltam == 6 and is_equal_approx(n.barra.fracao, 0.4),
 		"faltam %d fracao %s" % [n.barra.faltam, n.barra.fracao])
 	r.checar("barra em cima da arte", n.barra.position.y < -n.ficha.ponto_apoio.y + 60.0, str(n.barra.position))
+	r.checar("barra por cima de tudo (camada absoluta acima do mapa e da previa) e texto maior",
+		not n.barra.z_as_relative and n.barra.z_index > pos.z_index and n.barra.TAMANHO_TEXTO >= 14,
+		"z %d relativo %s texto %d" % [n.barra.z_index, n.barra.z_as_relative, n.barra.TAMANHO_TEXTO])
 
 	# relogio voltando: a obra nao quebra nem acelera (continua faltando 6 s)
 	jogo.relogio_teste = T0 + 4 - 3600
@@ -294,3 +309,99 @@ func _descer_cancela() -> void:
 	jogo.mudar_modo_camera("chao")
 	r.checar("descer da torre cancela a previa", not pos.ativo and not pos.visible)
 	jogo.mudar_modo_camera("torre")
+
+
+## Descer da torre cancela so a previa: a obra ja paga continua, sem devolver nem perder.
+func _descer_nao_desfaz_obra() -> void:
+	_dar(50, 0, 0)
+	jogo.relogio_teste = T0 + 1000
+	jogo.hora_maxima = T0 + 1000
+	var canto := _canto_livre("serraria")
+	mapa.construir("serraria", canto)
+	var c: Dictionary = jogo.construcoes.back()
+	var fim: int = c.fim_obra
+	var qtd: int = jogo.contar("serraria")
+	pos.comecar("fazenda")  # uma previa aberta junto, que deve sumir
+	jogo.mudar_modo_camera("chao")
+	r.checar("descer com obra paga: a previa some, a obra continua (mesmo fim) no Jogo e no mapa",
+		not pos.ativo and jogo.contar("serraria") == qtd and c in jogo.construcoes and c.fim_obra == fim
+		and _no_de(c) != null and mapa.ocupacao.get(canto) == _no_de(c))
+	r.checar("descer com obra paga: o recurso nao volta nem some de novo", jogo.recursos.ouro == 0
+		and jogo.recursos.madeira == 0)
+	jogo.mudar_modo_camera("torre")
+	r.checar("subir de novo: a obra continua la", _no_de(c) != null and not jogo.obra_pronta(c))
+
+
+## Producao e coleta (lote C2): enche com a hora do sistema, icone quando cheia, tocar
+## coleta qualquer quantidade nas duas visoes, "+N recurso" subindo.
+func _coleta() -> void:
+	_dar(1000, 0, 0)
+	jogo.relogio_teste = T0 + 5000
+	jogo.hora_maxima = T0 + 5000
+	var canto := _canto_livre("serraria")
+	mapa.construir("serraria", canto)
+	var c: Dictionary = jogo.construcoes.back()
+	var n := _no_de(c)
+	var ponto: Vector2 = mapa.centro_da_casa(canto + Vector2i.ONE)  # casa da frente: a arte cobre
+	r.checar("toque na serraria acha a serraria (teste valido)", mapa.casa_tocada(ponto) in
+		mapa.casas_da_area(canto, Vector2i(2, 2)) and mapa.ocupacao.get(mapa.casa_tocada(ponto)) == n)
+
+	# em obra: nao produz, nao coleta
+	mapa._ao_tocar(ponto)
+	r.checar("em obra: tocar nao coleta nada", jogo.recursos.madeira == 0 and not n.icone_cheia.visible)
+
+	# pronta ha 5 min: 30 de 60, ainda nao cheia
+	jogo.relogio_teste = c.fim_obra + 300
+	n._atualizar()
+	r.checar("producao pela hora do sistema: 5 min = 30 madeira (6/min), sem icone de cheia",
+		jogo.producao_acumulada(c) == 30 and not n.cheia() and not n.icone_cheia.visible)
+	var gravacoes: int = save.gravacoes
+	mapa._ao_tocar(ponto)
+	r.checar("modo torre: tocar coleta o que tem (30 madeira) e zera a contagem", jogo.recursos.madeira == 30
+		and jogo.producao_acumulada(c) == 0 and c.ultima_coleta == c.fim_obra + 300, str(jogo.recursos))
+	var texto: Label = mapa.objetos.get_node_or_null("TextoColeta")
+	r.checar("coleta mostra \"+30 madeira\" subindo em cima da construcao", texto != null
+		and texto.text == "+30 madeira")
+	r.checar("coleta marca o save (grava agrupado, nao na hora)", save.tem_mudanca()
+		and save.gravacoes == gravacoes)
+	mapa._ao_tocar(ponto)
+	r.checar("tocar de novo logo depois nao coleta nada", jogo.recursos.madeira == 30)
+
+	# cheia: icone aparece e nao passa da capacidade
+	jogo.relogio_teste = c.fim_obra + 300 + 3600
+	n._atualizar()
+	r.checar("1 h depois: cheia (60, a capacidade), com o icone da madeira em cima",
+		jogo.producao_acumulada(c) == 60 and n.cheia() and n.icone_cheia.visible
+		and n.icone_cheia.texture == n.ICONES.madeira and n.icone_cheia.position.y < n.topo)
+	r.checar("icone por cima de tudo (como a barra)", not n.icone_cheia.z_as_relative
+		and n.icone_cheia.z_index > pos.z_index)
+
+	# modo chao: o mesmo toque (vem do joystick ou da camera) tambem coleta
+	jogo.mudar_modo_camera("chao")
+	mapa._ao_tocar(ponto)
+	r.checar("modo chao: tocar na construcao cheia coleta (60) e o icone some", jogo.recursos.madeira == 90
+		and not n.icone_cheia.visible, str(jogo.recursos))
+	jogo.mudar_modo_camera("torre")
+
+	# previa aberta: o toque move a previa, nao coleta
+	jogo.relogio_teste = c.fim_obra + 300 + 3600 + 600
+	pos.comecar("fazenda")
+	mapa._ao_tocar(ponto)
+	r.checar("com a previa aberta, tocar move a previa e nao coleta", jogo.recursos.madeira == 90
+		and jogo.producao_acumulada(c) == 60)
+	pos.cancelar()
+
+	# construcao que nao produz: nada acontece
+	var q: Dictionary = {}
+	for k in jogo.construcoes:
+		if k.tipo == "quartel":
+			q = k
+	if not q.is_empty():
+		var antes: Dictionary = jogo.recursos.duplicate()
+		var nq := _no_de(q)
+		r.checar("quartel (nao produz): sem icone e tocar nao muda recurso", nq.coletar() == 0
+			and not nq.icone_cheia.visible and jogo.recursos == antes)
+	var f = load("res://construcoes/fichas/serraria.tres")
+	var d = ResourceLoader.load("res://construcoes/fichas/serraria.tres", "", ResourceLoader.CACHE_MODE_IGNORE)
+	r.checar("ficha da serraria igual ao disco depois da coleta", f.capacidade == d.capacidade
+		and f.producao_por_minuto == d.producao_por_minuto)

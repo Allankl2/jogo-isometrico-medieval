@@ -223,7 +223,7 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 
 ## Combate do herói
 
-**Bolinha de ataque** (`ui/bolinha_ataque.gd`, 120 px, canto de baixo à direita, só na rua): segue só o dedo que começou nela (`index`), então funciona junto com o joystick. O golpe é decidido **ao soltar**, por `Golpes.classificar_gesto(arrasto, ms, direcao)`: arrasto < 20 px e < 250 ms = estocada; senão o golpe **sai para o lado em que o dedo foi**. Mais de lado: virado para sudeste/nordeste, direita = horizontal e esquerda = horizontal_invertido; em sudoeste/noroeste (`DIRECOES_ESPELHADAS`) é o contrário. Mais para cima/baixo: baixo = vertical, cima = vertical_subindo, em qualquer direção. A bolinha lê a direção do `heroi` que a rua entrega a ela. O mouse funciona no PC (o mouse "de mentira" que a Godot cria do toque é ignorado). Sinal `golpe_pedido` → `heroi.atacar()`.
+**Bolinha de ataque** (`ui/bolinha_ataque.gd`, 120 px, embaixo à direita, a 100 px da borda direita e 80 px da de baixo, longe do canto curvo do celular, só na rua): segue só o dedo que começou nela (`index`), então funciona junto com o joystick. O golpe é decidido **ao soltar**, por `Golpes.classificar_gesto(arrasto, ms, direcao)`: arrasto < 20 px e < 250 ms = estocada; senão o golpe **sai para o lado em que o dedo foi**. Mais de lado: virado para sudeste/nordeste, direita = horizontal e esquerda = horizontal_invertido; em sudoeste/noroeste (`DIRECOES_ESPELHADAS`) é o contrário. Mais para cima/baixo: baixo = vertical, cima = vertical_subindo, em qualquer direção. A bolinha lê a direção do `heroi` que a rua entrega a ela. O mouse funciona no PC (o mouse "de mentira" que a Godot cria do toque é ignorado). Sinal `golpe_pedido` → `heroi.atacar()`.
 
 **Golpes** (`combate/golpes.gd`, constantes provisórias):
 
@@ -288,7 +288,7 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 | Regras de compra | `autoload/jogo.gd` | `TIPOS_LOJA` (ordem dos cartões), `nivel_castelo()`, `contar(tipo)` (obra em andamento conta), `motivo_nao_compra(tipo)` ("" = pode; senão "Castelo nível N", "Limite: N" ou "Falta recurso") e `construir(tipo, casa)` (confere de novo, cobra e cria a obra) |
 | Regras da área | `base/mapa_base.gd` | `casas_da_area(canto, tamanho)`, `motivo_casa_nao_serve(casa)`, `motivo_nao_cabe(tipo, canto)`, `construir(tipo, canto)` (confere, cobra pelo `Jogo`, põe no mapa e grava na hora) e `colocar_construcao(c)` |
 | Loja | `construir/loja.gd` | cartão por construção (arte, nome, custo); apagado com o motivo quando não dá para comprar; atualiza quando os recursos mudam |
-| Prévia | `construir/posicionador.gd` | arte meio transparente + losango verde/vermelho por casa; Construir desligado no vermelho |
+| Prévia | `construir/posicionador.gd` | arte meio transparente + losango verde/vermelho por casa, com o **meio da área embaixo do dedo** (`mover_para_ponto`: no celular o dedo cobre a casa tocada); Construir desligado no vermelho |
 | Barra da obra | `construcoes/barra_obra.gd` | barra e segundos que faltam em cima da construção; atualiza no tique de 1 s; some quando termina |
 
 **Onde pode construir** (`motivo_casa_nao_serve`): a **área inteira** (não só a casa tocada) precisa estar dentro da base (24x24; a divisa e a borda não), em casa livre (sem água, rocha, árvore, pedra, construção ou **obra em andamento**), fora do caminho de terra e fora do lugar do herói (as casas do pé dele e a casa onde ele nasce, ao lado da torre).
@@ -298,6 +298,17 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 **Confirmar cobra uma vez só:** a prévia some **antes** de avisar o mapa, então um segundo toque rápido em Construir não encontra nada; e `Jogo.construir` confere de novo recurso e limite.
 
 **Obra:** termina pela hora do sistema (`fim_obra` = hora da compra + `tempo_obra`), então termina com o jogo fechado; se a hora do aparelho voltar, `verificar_relogio()` recua `fim_obra` e a obra continua faltando o mesmo. A construção fica meio transparente (`self_modulate`, para a barra não ficar transparente junto).
+
+**Descer da torre** cancela só a prévia (nada é cobrado); uma obra já paga continua (mesmo `fim_obra`), sem devolver nem perder o recurso.
+
+**Barra da obra e ícone de cheia** ficam numa camada absoluta (`z_as_relative = false`, `z_index` 40), acima de todo o mapa e da prévia: nunca somem atrás de outra construção. O texto da barra usa a fonte do jogo (PixelifySans, 14) com contorno.
+
+### Produção e coleta (lote C2)
+
+- A construção que produz enche pela hora do sistema: `Jogo.producao_acumulada(c)` = tempo desde a última coleta (ou do fim da obra) × `producao_por_minuto`, até a `capacidade`. Conta com o jogo fechado.
+- **Cheia** (guardou a capacidade inteira): mostra em cima o ícone do recurso (`icone_cheia`, os mesmos ícones do HUD). Atualiza no tique de 1 s.
+- **Tocar** numa construção que produz **coleta** o que tiver guardado (qualquer quantidade, não só cheia), nas duas visões (chão e torre): `construcao.coletar()` → `Jogo.coletar(c)` e um "+N recurso" sobe em cima dela. Na obra ou sem nada guardado, nada acontece. Com a prévia de construir aberta, o toque move a prévia e não coleta.
+- Coletar só marca o save (`estado_mudou`): grava no agrupamento de 10 s, não na hora.
 
 ## Herói e modos da câmera
 
@@ -309,7 +320,7 @@ O jogo tem dois modos, guardados em `Jogo.modo_camera` e trocados só por `Jogo.
 | Herói | anda (joystick, WASD/setas) | escondido e parado |
 | Joystick | ligado | desligado |
 | Arrastar / pinça / rodinha | nada | move e dá zoom |
-| Toque no mapa | seleciona a casa | seleciona a casa |
+| Toque no mapa | seleciona a casa; numa construção que produz, coleta | seleciona a casa; numa construção que produz, coleta (com a prévia aberta, move a prévia) |
 | HUD | retrato e vida, Tropas, Atacar, "Subir na torre" (perto da torre) | selo "Torre de comando", Construir ("Em breve"), Descer |
 
 **Como troca:** o mapa confere a cada quadro se o herói está a até `DISTANCIA_SUBIR_TORRE` (1,5 casa, provisória) da torre e chama `hud.mostrar_subir()` só quando isso muda. Os botões Subir e Descer chamam `Jogo.mudar_modo_camera()` e depois `Save.salvar_agora()` (troca de modo é mudança importante). Uma partida salva na torre já abre na torre.

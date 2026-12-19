@@ -1,7 +1,7 @@
 extends Node2D
 ## Previa de uma construcao antes de construir (modo torre). Mostra a construcao meio
 ## transparente e um losango por casa da area: verde (pode) ou vermelho (nao pode).
-## Tocar no chao leva a previa para la (o mapa chama mover_para). Os botoes Confirmar e
+## Tocar no chao leva a previa para la, centrada no dedo (o mapa chama mover_para_ponto). Os botoes Confirmar e
 ## Cancelar ficam embaixo, no meio da tela.
 ## Confirmar so vale no verde e emite "confirmou" uma vez: a previa some na hora, entao um
 ## segundo toque rapido no botao nao faz nada (nao cobra duas vezes).
@@ -66,7 +66,7 @@ func configurar(m: Node2D) -> void:
 	_parar()
 
 
-## Comeca a posicionar uma construcao, com a previa na casa do meio da tela.
+## Comeca a posicionar uma construcao, com a previa no meio da tela.
 func comecar(t: String) -> void:
 	tipo = t
 	ficha = Jogo.ficha(t)
@@ -77,11 +77,20 @@ func comecar(t: String) -> void:
 	_camada.visible = true
 	var meio: Vector2 = get_viewport().get_camera_2d().get_screen_center_position() \
 		if get_viewport().get_camera_2d() else Vector2.ZERO
-	mover_para(mapa.casa_da_posicao(meio))
+	mover_para_ponto(meio)
 	_posicionar_botoes()
 
 
-## Leva a previa para a casa tocada (ela vira o canto de menor x e y da area).
+## Leva a previa para o ponto tocado (mundo), com o MEIO da area embaixo do dedo
+## (no celular o dedo cobre a casa tocada; o canto ficaria escondido).
+func mover_para_ponto(pos_mundo: Vector2) -> void:
+	if not ativo:
+		return
+	var meio_area: Vector2 = (mapa.centro_da_casa(ficha.tamanho - Vector2i.ONE) - mapa.centro_da_casa(Vector2i.ZERO)) / 2.0
+	mover_para(mapa.casa_da_posicao(pos_mundo - meio_area))
+
+
+## Leva a previa para que "casa" seja o canto (menor x e y) da area.
 func mover_para(casa: Vector2i) -> void:
 	if not ativo:
 		return

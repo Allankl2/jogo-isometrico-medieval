@@ -8,8 +8,13 @@ const ALTURA := 7.0
 const FOLGA_ACIMA := 6.0       ## px entre o topo da arte e a barra
 const COR_FUNDO := Color(0.118, 0.078, 0.059, 0.85)
 const COR_CHEIA := Color("f2c14e")
-const COR_TEXTO := Color.WHITE
-const TAMANHO_TEXTO := 10
+const COR_TEXTO := Color(1, 0.97, 0.88)
+const COR_CONTORNO_TEXTO := Color(0.118, 0.078, 0.059)
+const TAMANHO_TEXTO := 14
+const CONTORNO_TEXTO := 4
+## Acima de todo o mapa (construcoes, arvores, previa): a barra nunca some atras de nada.
+const CAMADA := 40
+const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
 
 var dados: Dictionary
 var ficha: DadosConstrucao
@@ -17,16 +22,13 @@ var fracao := 0.0     ## 0 = obra comecando, 1 = pronta
 var faltam := 0       ## segundos
 
 
-## Liga a barra a uma construcao e poe em cima do desenho (topo da parte opaca da arte).
-func configurar(c: Dictionary, f: DadosConstrucao) -> void:
+## Liga a barra a uma construcao e poe em cima do desenho ("topo": y local do topo da
+## parte opaca da arte, calculado pela construcao).
+func configurar(c: Dictionary, f: DadosConstrucao, topo: float) -> void:
 	dados = c
 	ficha = f
-	z_index = 5  # por cima das construcoes vizinhas
-	var topo := -f.ponto_apoio.y
-	if f.textura:
-		var img := f.textura.get_image()
-		if img:
-			topo += img.get_used_rect().position.y
+	z_as_relative = false
+	z_index = CAMADA
 	position = Vector2(0, topo - FOLGA_ACIMA - ALTURA)
 	atualizar()
 
@@ -44,7 +46,9 @@ func _draw() -> void:
 	var r := Rect2(-LARGURA / 2.0, 0, LARGURA, ALTURA)
 	draw_rect(r.grow(1.0), COR_FUNDO)
 	draw_rect(Rect2(r.position, Vector2(r.size.x * fracao, r.size.y)), COR_CHEIA)
-	var fonte := ThemeDB.fallback_font
 	var texto := "%d s" % faltam
-	var largura := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, TAMANHO_TEXTO).x
-	draw_string(fonte, Vector2(-largura / 2.0, -2), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, TAMANHO_TEXTO, COR_TEXTO)
+	var largura := FONTE.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, TAMANHO_TEXTO).x
+	var p := Vector2(-largura / 2.0, -3)
+	draw_string_outline(FONTE, p, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, TAMANHO_TEXTO, CONTORNO_TEXTO,
+		COR_CONTORNO_TEXTO)
+	draw_string(FONTE, p, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, TAMANHO_TEXTO, COR_TEXTO)

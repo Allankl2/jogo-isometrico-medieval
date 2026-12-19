@@ -21,7 +21,11 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Subir**: o herói some, o joystick não aparece mais, a câmera vai para o centro da base afastada (1x) e aparece o selo "Torre de comando".
 - [ ] **Pinça suave na torre**: aproximar e afastar com dois dedos; ao soltar, o zoom desliza para perto (2x) ou longe (1x), sem tranco.
 - [ ] **Arrastar com 1 dedo na torre**: o mapa segue o dedo; nas bordas para e não treme.
-- [ ] **Construir** mostra "Em breve".
+- [ ] **Construir** abre a loja: serraria, fazenda e quartel liberados; pedreira, mina e torre de arqueiros com "Castelo nível 2".
+- [ ] **Prévia**: escolher na loja mostra a construção meio transparente com o meio embaixo do dedo; verde onde pode, vermelho onde não pode (caminho, árvore, borda da base).
+- [ ] **Construir** cobra uma vez só (tocar duas vezes rápido) e aparece a obra com a barra de tempo legível, por cima de tudo.
+- [ ] **Descer com a prévia aberta**: a prévia some e nada é cobrado; uma obra já paga continua lá.
+- [ ] **Coletar**: depois de pronta, a construção enche com o tempo (ícone do recurso em cima quando cheia); tocar nela coleta, mostra "+N recurso" e soma no topo, no chão e na torre.
 - [ ] **Descer**: volta o herói no mesmo lugar, com a câmera dele e o joystick.
 - [ ] **Subir de novo**: a câmera da torre volta ao centro, afastada, mesmo que antes estivesse em outro lugar.
 
@@ -56,7 +60,7 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Seta "Ponte para a base"** aparece na borda quando a ponte sai da tela, apontando certo, e some quando ela volta.
 
 ## Combate (lote R3)
-- [ ] **Bolinha de ataque** no canto de baixo à direita, só na rua, fácil de acertar com o polegar.
+- [ ] **Bolinha de ataque** embaixo à direita, afastada do canto (sem ficar na curva da tela), só na rua, fácil de acertar com o polegar.
 - [ ] **Toque rápido** na bolinha faz a estocada; arrastar faz o golpe **sair para o lado do dedo**: direita, esquerda, cima (espada sobe) e baixo (espada desce).
 - [ ] **Os 4 sentidos nas 4 direções**: virado para cada lado (sudeste, sudoeste, nordeste, noroeste), a luz da espada termina do lado para onde o dedo foi.
 - [ ] **Andar e atacar juntos**: joystick com o polegar esquerdo e golpes com o direito, sem um atrapalhar o outro.
