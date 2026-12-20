@@ -87,8 +87,9 @@ const MOTIVO_RECURSO := "Falta recurso"
 const NIVEL_MAXIMO_CASTELO := 3   ## GDD: castelo nivel 3 libera o mago
 const MOTIVO_NIVEL_MAXIMO := "Nível máximo"
 const MOTIVO_MELHORANDO := "Melhorando"
-## Limpar terreno (provisorio, o GDD nao da o numero): o que cada objeto rende, de graca.
-const RENDE_LIMPAR := {"Árvore": ["madeira", 10], "Pedra": ["pedra", 10]}
+## Limpar terreno: o que cada objeto rende, de graca e na hora (decidido pelo Allan em
+## 20/12/2026: 15, cerca de 2,5 min de producao de uma serraria ou pedreira).
+const RENDE_LIMPAR := {"Árvore": ["madeira", 15], "Pedra": ["pedra", 15]}
 
 
 ## A entrada do castelo em construcoes ({} se nao houver).

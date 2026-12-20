@@ -309,7 +309,7 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 
 Na torre, tocar numa árvore, numa pedra ou no castelo mostra o **balão de ação** (`construir/balao_acao.gd`, no HUD, segue o objeto): título, um botão dourado e o motivo quando o botão está desligado. O balão some no toque seguinte, ao descer da torre e ao escolher na loja. No chão, tocar na árvore só mostra o nome, como antes.
 
-- **Limpar** (árvore ou pedra): de graça e na hora; rende `Jogo.RENDE_LIMPAR` (provisório: árvore +10 madeira, pedra +10 pedra), mostra "+10 madeira" e grava na hora. A casa fica livre para construir. `Jogo.removidos` guarda as casas limpas; ao abrir, a base gera as árvores e pedras pela semente e tira as de `removidos` antes de montar as construções do jogador (issue #8).
+- **Limpar** (árvore ou pedra): de graça e na hora; rende `Jogo.RENDE_LIMPAR` (árvore +15 madeira, pedra +15 pedra, decidido em 20/12/2026), mostra "+15 madeira" e grava na hora. A casa fica livre para construir. `Jogo.removidos` guarda as casas limpas; ao abrir, a base gera as árvores e pedras pela semente e tira as de `removidos` antes de montar as construções do jogador (issue #8).
 - **Melhorar castelo**: custo e tempo da ficha do castelo (200 ouro, 30 s). O castelo entra em obra (meio transparente, barra de tempo) e o nível novo só vale quando a obra termina (`Jogo.nivel_castelo()` devolve o nível de antes durante a melhoria). Grava na hora. Motivos: "Falta recurso", "Melhorando", "Nível máximo". O HUD mostra "Castelo nível N" no topo (só na base), atualizado pelo estado e pelo tique de 1 s.
 - Botão apertado duas vezes rápido cobra e rende uma vez só: o balão some antes de fazer a ação.
 

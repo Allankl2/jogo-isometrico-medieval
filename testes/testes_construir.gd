@@ -794,30 +794,30 @@ func _limpar_terreno() -> void:
 	jogo.mudar_modo_camera("torre")
 	mapa._ao_tocar(arvore.position + Vector2(0, -10))
 	var b = mapa.balao_acao
-	r.checar("na torre, tocar na arvore mostra o balao com \"Limpar (+10 madeira)\"", b.visible
-		and b.titulo.text == "Árvore" and b.botao.text == "Limpar (+10 madeira)" and not b.botao.disabled,
+	r.checar("na torre, tocar na arvore mostra o balao com \"Limpar (+15 madeira)\"", b.visible
+		and b.titulo.text == "Árvore" and b.botao.text == "Limpar (+15 madeira)" and not b.botao.disabled,
 		"%s / %s" % [b.titulo.text, b.botao.text])
 	var gravacoes: int = save.gravacoes
 	b.botao.pressed.emit()
 	b.botao.pressed.emit()  # segundo toque rapido
-	r.checar("Limpar: a arvore sai do mapa e da ocupacao, +10 madeira uma vez so, de graca",
+	r.checar("Limpar: a arvore sai do mapa e da ocupacao, +15 madeira uma vez so, de graca",
 		not is_instance_valid(arvore) or arvore.is_queued_for_deletion()
-		and not mapa.ocupacao.has(casa_arvore) and jogo.recursos.madeira == 10 and jogo.recursos.ouro == 0,
+		and not mapa.ocupacao.has(casa_arvore) and jogo.recursos.madeira == 15 and jogo.recursos.ouro == 0,
 		str(jogo.recursos))
 	r.checar("Limpar grava na hora e guarda a casa em removidos", save.gravacoes == gravacoes + 1
 		and [casa_arvore.x, casa_arvore.y] in jogo.removidos)
-	r.checar("Limpar mostra \"+10 madeira\" subindo", mapa.objetos.get_node_or_null("TextoGanho") != null
-		and mapa.objetos.get_node("TextoGanho").text == "+10 madeira")
+	r.checar("Limpar mostra \"+15 madeira\" subindo", mapa.objetos.get_node_or_null("TextoGanho") != null
+		and mapa.objetos.get_node("TextoGanho").text == "+15 madeira")
 	r.checar("a casa limpa fica livre", mapa.esta_livre(casa_arvore))
 	r.checar("a mesma casa nao rende de novo", jogo.limpar_terreno(casa_arvore, "Árvore") == 0
-		and jogo.recursos.madeira == 10)
+		and jogo.recursos.madeira == 15)
 
 	var pedra := _natureza("Pedra")
 	var casa_pedra: Vector2i = pedra.get_meta("casa")
 	mapa._ao_tocar(pedra.position + Vector2(0, -8))
-	r.checar("pedra: balao \"Limpar (+10 pedra)\"", b.visible and b.botao.text == "Limpar (+10 pedra)")
+	r.checar("pedra: balao \"Limpar (+15 pedra)\"", b.visible and b.botao.text == "Limpar (+15 pedra)")
 	b.botao.pressed.emit()
-	r.checar("Limpar a pedra: +10 pedra e a casa fica livre", jogo.recursos.pedra == 10
+	r.checar("Limpar a pedra: +15 pedra e a casa fica livre", jogo.recursos.pedra == 15
 		and not mapa.ocupacao.has(casa_pedra))
 
 	# reabrir o jogo: a base nasce de novo pela semente, mas o que foi limpo nao volta

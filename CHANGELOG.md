@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Limpar terreno rende 15 (madeira por árvore, pedra por pedra), decidido pelo Allan; deixa de ser provisório.
 - Ajustes do QA no C4: toque cortado pelo sistema (ex.: barra de notificações) ou o app perder o foco no meio do arrasto de mover agora cancela (a construção volta, nada grava); nível do castelo no topo do HUD, só na base (526 testes).
 - Lote C4 (limpar terreno e melhorar o castelo): na torre, tocar numa árvore ou pedra mostra o balão "Limpar" (de graça, +10 madeira ou +10 pedra, provisório); o que foi limpo fica salvo e não volta ao abrir (issue #8); tocar no castelo mostra o nível e "Melhorar" (200 ouro, 30 s): o castelo fica em obra e o nível novo libera pedreira, mina e torre de arqueiros; save versão 4 (521 testes).
 - Correção (PC): na torre, um clique da rodinha do mouse aproximava um pouco e a câmera voltava sozinha (o encaixe arredondava para o zoom de antes); agora cada clique vai para o próximo zoom inteiro (1x ↔ 2x), em volta do ponteiro.
