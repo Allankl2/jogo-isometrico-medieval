@@ -319,12 +319,21 @@ func producao_acumulada(c: Dictionary) -> int:
 
 
 ## Passa o que esta guardado na construcao para os recursos. Devolve quanto coletou.
+## Guarda o resto: a contagem nova comeca do tempo que as unidades coletadas gastaram,
+## e nao de agora (a 6/min, 25 s viram 2 de madeira e os 5 s que sobram continuam
+## contando). Cheia e diferente: o que passou da capacidade nao produziu, recomeca agora.
 func coletar(c: Dictionary) -> int:
 	verificar_relogio()
 	var qtd := producao_acumulada(c)
 	if qtd <= 0:
 		return 0
-	c.ultima_coleta = agora()
+	var f := ficha(c.tipo)
+	if qtd >= f.capacidade:
+		c.ultima_coleta = agora()
+	else:
+		var desde: int = maxi(c.ultima_coleta, c.fim_obra)
+		var gasto := ceili(qtd * 60.0 / f.producao_por_minuto)  # segundos que as unidades levaram
+		c.ultima_coleta = mini(desde + gasto, agora())
 	adicionar(ficha(c.tipo).producao_tipo, qtd)
 	return qtd
 

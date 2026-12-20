@@ -44,6 +44,8 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_coleta()
 	_gravar_ao_sair()
 	await _mover()
+	await _mover_casos_do_qa()
+	_producao_casos_do_qa()
 
 	_limpar()
 	jogo.construcoes = guardado.construcoes
@@ -608,3 +610,160 @@ func _mover() -> void:
 	var f = load("res://construcoes/fichas/serraria.tres")
 	var d = ResourceLoader.load("res://construcoes/fichas/serraria.tres", "", ResourceLoader.CACHE_MODE_IGNORE)
 	r.checar("ficha da serraria igual ao disco depois de mover", f.tamanho == d.tamanho and f.movivel == d.movivel)
+
+
+
+## Troca as entradas dos nos do mapa pelas do Jogo (depois de save.carregar()).
+func _religar_nos() -> void:
+	for k in jogo.construcoes:
+		var no := _no_de(k)
+		if no:
+			no.dados = k
+
+
+func _entrada(id_unico: int) -> Dictionary:
+	for k in jogo.construcoes:
+		if k.id_unico == id_unico:
+			return k
+	return {}
+
+
+## Os 5 casos que o QA pediu para o mover (lote C3).
+func _mover_casos_do_qa() -> void:
+	var mov: Node2D = mapa.movedor
+	var cam: Camera2D = mapa.camera
+	jogo.mudar_modo_camera("torre")
+	await r.process_frame
+	_dar(1000, 0, 0)
+	jogo.relogio_teste = T0 + 30000
+	jogo.hora_maxima = T0 + 30000
+
+	# 1) obra em andamento: mover nao zera nem pausa o tempo
+	var o1 := _canto_isolado("serraria")
+	mapa.construir("serraria", o1)
+	var obra: Dictionary = jogo.construcoes.back()
+	var n_obra := _no_de(obra)
+	jogo.relogio_teste = T0 + 30004
+	jogo.verificar_relogio()
+	var faltam: int = jogo.segundos_para_terminar(obra)
+	var d1 := _canto_isolado("serraria", [o1])
+	var moveu: bool = mapa.mover_construcao(n_obra, d1)
+	r.checar("QA C3: mover obra em andamento nao zera nem pausa o tempo (faltam os mesmos 6 s)", moveu
+		and faltam == 6 and jogo.segundos_para_terminar(obra) == 6 and not jogo.obra_pronta(obra))
+	jogo.relogio_teste = T0 + 30010
+	n_obra._atualizar()
+	r.checar("QA C3: a obra movida termina na hora de antes", jogo.obra_pronta(obra) and not n_obra.barra.visible)
+
+	# 2) producao guardada continua depois de mover
+	jogo.relogio_teste = obra.fim_obra + 300  # 30 de madeira guardados
+	var guardado: int = jogo.producao_acumulada(obra)
+	var ultima: int = obra.ultima_coleta
+	var d2 := _canto_isolado("serraria", [o1, d1])
+	moveu = mapa.mover_construcao(n_obra, d2)
+	r.checar("QA C3: a producao guardada continua la depois de mover (30)", moveu and guardado == 30
+		and jogo.producao_acumulada(obra) == 30 and obra.ultima_coleta == ultima)
+
+	# 3) lugar parecido: soltar em parte do proprio lugar antigo da verde (arrastando de verdade)
+	cam.position = n_obra.position
+	await r.process_frame
+	var dedo := _tela_de(mapa.centro_da_casa(d2 + Vector2i.ONE))
+	r.checar("QA C3: o toque cai na serraria (teste valido)", mov._construcao_em(dedo) == n_obra)
+	r._dedo(0, dedo, true)
+	await _segurar(500)
+	var parecido := d2 + Vector2i(1, 0)
+	var dedo_parecido := _tela_de(_pe_em(parecido, Vector2i(2, 2)) - mov._pega)
+	r._arrastar_dedo(0, dedo, dedo_parecido)
+	await r.process_frame
+	var verde: bool = mov.movendo and mov.canto == parecido and mov.pode() \
+		and mov.alvo != null and mapa.casas_da_area(parecido, Vector2i(2, 2)).all(
+			func(k): return mapa.motivo_casa_nao_serve(k, n_obra) == "")
+	var gravacoes: int = save.gravacoes
+	r._dedo(0, dedo_parecido, false)
+	await r.process_frame
+	r.checar("QA C3: soltar em parte do proprio lugar antigo da verde e muda", verde
+		and obra.casa == [parecido.x, parecido.y], "verde %s casa %s" % [verde, obra.casa])
+
+	# 4) salvar na hora: mover e fechar logo em seguida mantem o lugar novo
+	r.checar("QA C3: mover grava na hora", save.gravacoes == gravacoes + 1 and not save.tem_mudanca())
+	var id_obra: int = obra.id_unico
+	var ok: bool = save.carregar()  # "fechou e abriu": le so o que esta no arquivo
+	var lida := _entrada(id_obra)
+	r.checar("QA C3: mover e fechar logo em seguida: ao abrir, o lugar novo esta salvo", ok
+		and lida.get("casa") == [parecido.x, parecido.y], str(lida.get("casa")))
+	_religar_nos()
+
+	# 5) descer da torre no meio do arrasto: volta para onde estava
+	n_obra = _no_de(lida)
+	cam.position = n_obra.position
+	await r.process_frame
+	dedo = _tela_de(mapa.centro_da_casa(parecido + Vector2i.ONE))
+	r._dedo(0, dedo, true)
+	await _segurar(500)
+	var levantou: bool = mov.movendo
+	r._arrastar_dedo(0, dedo, dedo + Vector2(-80, 40))
+	await r.process_frame
+	var andou: bool = not n_obra.position.is_equal_approx(_pe_em(parecido, Vector2i(2, 2)))
+	jogo.mudar_modo_camera("chao")
+	r._dedo(0, dedo + Vector2(-80, 40), false)
+	await r.process_frame
+	r.checar("QA C3: descer da torre no meio do arrasto: a construcao volta para onde estava", levantou
+		and andou and not mov.movendo and lida.casa == [parecido.x, parecido.y]
+		and n_obra.position.is_equal_approx(_pe_em(parecido, Vector2i(2, 2)))
+		and mapa.ocupacao.get(parecido) == n_obra, "levantou %s andou %s" % [levantou, andou])
+	jogo.mudar_modo_camera("torre")
+	await r.process_frame
+
+
+## As pendencias do QA no C2: producao com o jogo fechado, hora do PC voltada e o resto
+## da producao guardado na coleta.
+func _producao_casos_do_qa() -> void:
+	_dar(1000, 0, 0)
+	jogo.relogio_teste = T0 + 40000
+	jogo.hora_maxima = T0 + 40000
+	mapa.construir("serraria", _canto_livre("serraria"))
+	var c: Dictionary = jogo.construcoes.back()
+	var id_c: int = c.id_unico
+	var pronta: int = c.fim_obra
+
+	# grava, fecha, reabre depois: a producao encheu com o jogo fechado
+	jogo.relogio_teste = pronta
+	jogo.verificar_relogio()
+	save.salvar()
+	jogo.relogio_teste = pronta + 300   # fechado 5 min
+	var ok: bool = save.carregar()
+	c = _entrada(id_c)
+	r.checar("QA C2: fechado 5 min, ao abrir a producao tem 30 (encheu com o jogo fechado)", ok
+		and jogo.producao_acumulada(c) == 30, str(jogo.producao_acumulada(c)))
+	save.salvar()
+	jogo.relogio_teste = pronta + 3600  # fechado mais tempo: para na capacidade
+	ok = save.carregar()
+	c = _entrada(id_c)
+	r.checar("QA C2: fechado 1 h, ao abrir esta cheia (60, a capacidade)", ok
+		and jogo.producao_acumulada(c) == 60)
+	_religar_nos()
+	var n := _no_de(c)
+	r.checar("QA C2: coletar cheia passa os 60", n.coletar() == 60)
+
+	# hora do PC voltada: o que ja foi produzido nao some e a contagem segue normal
+	jogo.relogio_teste = pronta + 3600 + 100   # 10 de madeira
+	jogo.verificar_relogio()
+	r.checar("QA C2: 100 s depois de coletar, 10 guardados", jogo.producao_acumulada(c) == 10)
+	jogo.relogio_teste = pronta + 3600 + 100 - 7200  # hora do PC voltou 2 h
+	jogo.verificar_relogio()
+	r.checar("QA C2: hora do PC voltou 2 h: continua com 10 (nao some, nao zera)", jogo.producao_acumulada(c) == 10,
+		str(jogo.producao_acumulada(c)))
+	jogo.relogio_teste = pronta + 3600 + 100 - 7200 + 50
+	r.checar("QA C2: depois de voltar a hora, conta normal (50 s = +5)", jogo.producao_acumulada(c) == 15,
+		str(jogo.producao_acumulada(c)))
+	n.coletar()
+
+	# resto guardado: coletar no meio de uma unidade nao joga fora o tempo ja feito
+	var t: int = jogo.agora()
+	var madeira: int = jogo.recursos.madeira
+	jogo.relogio_teste = t + 25   # 2 unidades (20 s) e 5 s de uma terceira
+	r.checar("QA C2: 25 s = 2 de madeira", n.coletar() == 2 and jogo.recursos.madeira == madeira + 2)
+	jogo.relogio_teste = t + 30   # mais 5 s: a terceira completa com os 5 s que sobraram
+	r.checar("QA C2: os 5 s que sobraram contam (5 s depois ja tem 1)", jogo.producao_acumulada(c) == 1,
+		str(jogo.producao_acumulada(c)))
+	jogo.relogio_teste = t + 29
+	r.checar("QA C2: e nao antes da hora (4 s depois ainda 0)", jogo.producao_acumulada(c) == 0)
