@@ -162,7 +162,7 @@ Obra, produção e treino contam pela **hora do sistema** (`Jogo.agora()`, que u
 | `obra_pronta(c)` | `agora() >= fim_obra` |
 | `segundos_para_terminar(c)` | quanto falta, nunca negativo |
 | `producao_acumulada(c)` | mínimo entre a capacidade e (tempo desde a última coleta × taxa); só conta depois da obra |
-| `coletar(c)` | passa a produção para os recursos e zera a contagem |
+| `coletar(c)` | passa a produção para os recursos; a contagem nova começa do tempo que as unidades coletadas gastaram (o resto de uma unidade pela metade não se perde); cheia, recomeça agora |
 | `decorrido(desde)` | segundos desde um momento, nunca negativo |
 
 **O jogador pode mudar o relógio do aparelho** (a documentação da Godot avisa disso):
@@ -365,7 +365,7 @@ Painel novo do HUD que deve bloquear o toque no mapa: adicione ao grupo `hud_blo
 
 - Filtro **Nearest** no projeto inteiro (`default_texture_filter=0`).
 - Câmera do herói: zoom fixo 3x (`ZOOM_CAMERA`, provisório).
-- Zoom da câmera da torre: durante o gesto pode ter valor quebrado, mas ao soltar **encaixa em 1 ou 2** (`ZOOM_MIN`, `ZOOM_MAX`; começa em `ZOOM_INICIAL` = 1). Nunca deixe zoom quebrado parado.
+- Zoom da câmera da torre: cada clique da **rodinha do mouse** vai direto para o próximo zoom inteiro (1x ↔ 2x), em volta do ponteiro, como as teclas + e −. Na **pinça**, durante o gesto pode ter valor quebrado, mas ao soltar **encaixa em 1 ou 2** (`ZOOM_MIN`, `ZOOM_MAX`; começa em `ZOOM_INICIAL` = 1). Nunca deixe zoom quebrado parado.
 - Tela base 1280 x 720, stretch `canvas_items` com aspecto `expand`; orientação `sensor_landscape` (paisagem para os dois lados).
 - HUD afastado do recorte da câmera do celular pela área segura (`DisplayServer.get_display_safe_area`), refeito ao girar.
 

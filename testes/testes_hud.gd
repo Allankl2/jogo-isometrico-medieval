@@ -110,6 +110,25 @@ func _subir_descer() -> void:
 		and not hud.construir.disabled and hud.descer.visible and not hud.heroi_info.visible
 		and not hud.tropas.visible and not hud.atacar.visible and not hud.subir.visible)
 
+	# rodinha na torre (bug do PC): 1 clique aproxima de verdade e a camera nao volta
+	var ponto: Vector2 = r._tela() / 2.0 + Vector2(100, 40)
+	var mundo_antes: Vector2 = cam.tela_para_mundo(ponto)
+	r._rodinha(true, ponto)
+	await _esperar_real(500)
+	r.checar("torre: 1 clique de rodinha aproxima para 2x e fica (a camera nao volta)",
+		is_equal_approx(cam.zoom.x, 2.0) and cam.is_current() and jogo.modo_camera == "torre",
+		"zoom %s" % cam.zoom.x)
+	r.checar("torre: o ponto embaixo do mouse fica parado no zoom da rodinha",
+		cam.tela_para_mundo(ponto).distance_to(mundo_antes) < 1.0,
+		"%s -> %s" % [mundo_antes, cam.tela_para_mundo(ponto)])
+	r._rodinha(true, ponto)
+	await _esperar_real(500)
+	r.checar("torre: outro clique para dentro fica no maximo (2x)", is_equal_approx(cam.zoom.x, 2.0))
+	r._rodinha(false, ponto)
+	await _esperar_real(500)
+	r.checar("torre: 1 clique de rodinha para fora volta para 1x e fica", is_equal_approx(cam.zoom.x, 1.0),
+		"zoom %s" % cam.zoom.x)
+
 	# Construir: abre a loja (o resto da loja e testado em testes_construir.gd)
 	var sel_antes: Vector2 = mapa.selecao.global_position
 	await r._clique(hud.construir.get_global_rect().get_center(), 0)
@@ -196,3 +215,10 @@ func _tecla(k: Key) -> void:
 		e.keycode = k
 		e.pressed = apertada
 		r.vp.push_input(e, true)
+
+
+## Espera pelo relogio real (um timer do jogo pode acabar cedo depois de um quadro lento).
+func _esperar_real(ms: int) -> void:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < ms:
+		await r.process_frame

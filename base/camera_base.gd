@@ -13,7 +13,6 @@ const ZOOM_INICIAL := 1.0      ## ao subir na torre a camera volta para este zoo
 const TEMPO_ENCAIXE := 0.15     ## s: tween ate o zoom inteiro ao fim do gesto
 const PAUSA_GESTO := 0.15       ## s sem rodinha/pinca do sistema = gesto acabou
 const LIMIAR_TOQUE := 10.0      ## px de tela
-const PASSO_RODA := 1.1         ## zoom por clique da rodinha
 const VEL_TECLADO := 320.0      ## px de tela por segundo (WASD / setas)
 const GRUPO_HUD := "hud_bloqueia"  ## controles do HUD que bloqueiam o toque no mapa
 
@@ -34,6 +33,7 @@ var _modo_pinca := ""
 var _fim_gesto: Timer
 var _foco_zoom := Vector2.ZERO  ## ponto da tela que fica parado no encaixe
 var _tween_zoom: Tween
+var _zoom_alvo := 1.0            ## zoom inteiro para onde o tween esta indo
 
 # mouse
 var _mouse_apertado := false
@@ -159,6 +159,7 @@ func _encaixar_zoom() -> void:
 
 func _ir_para_zoom(alvo: float, pos_tela: Vector2) -> void:
 	alvo = clampf(alvo, ZOOM_MIN, ZOOM_MAX)
+	_zoom_alvo = alvo
 	if _tween_zoom:
 		_tween_zoom.kill()
 	if is_equal_approx(zoom.x, alvo):
@@ -223,10 +224,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _botao_mouse(e: InputEventMouseButton) -> void:
 	match e.button_index:
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+			# cada clique da rodinha vai para o proximo zoom inteiro, em volta do ponteiro.
+			# (Antes cada clique multiplicava o zoom por 1,1 e o encaixe arredondava de volta:
+			# 1 clique aproximava um pouco e a camera voltava sozinha para onde estava.)
 			if e.pressed and livre:
-				var f := PASSO_RODA if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / PASSO_RODA
-				_zoom_em(f, e.position)
-				_fim_gesto.start()
+				var passo := 1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+				var base := _zoom_alvo if _tween_zoom and _tween_zoom.is_running() else roundf(zoom.x)
+				_ir_para_zoom(base + passo, e.position)
 		MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				if _sobre_hud(e.position):

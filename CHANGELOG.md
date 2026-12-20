@@ -6,6 +6,9 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Correção (PC): na torre, um clique da rodinha do mouse aproximava um pouco e a câmera voltava sozinha (o encaixe arredondava para o zoom de antes); agora cada clique vai para o próximo zoom inteiro (1x ↔ 2x), em volta do ponteiro.
+- Correção: coletar não joga mais fora a parte da produção já feita (até 9 s por coleta); o resto continua contando.
+- Testes do QA: mover obra em andamento, produção guardada, soltar em parte do lugar antigo, mover e fechar, descer no meio do arrasto; produção com o jogo fechado e com a hora do PC voltada (494 testes).
 - Lote C3 (mover construção): na torre, segurar 0,4 s em cima de uma construção levanta ela; arrastar mostra verde/vermelho (pode cair por cima da própria área antiga) e o mapa não se mexe; soltar no verde muda de lugar e grava, no vermelho volta; castelo agora também não se move (`movivel = false`); descer da torre com ela levantada faz voltar (473 testes).
 - Lote C2 (produção e coleta): construção cheia mostra o ícone do recurso em cima; tocar nela coleta o que tiver guardado, no chão e na torre, com "+N recurso" subindo, e grava na hora; o save também grava quando o app perde o foco; prévia de construir com o meio da área embaixo do dedo; barra da obra com texto maior (fonte do jogo) e por cima de tudo; descer da torre cancela só a prévia, a obra paga continua (457 testes).
 - Correção: botão de ataque da rua afastado do canto da tela (100 px da direita e 80 px de baixo), por causa do canto curvo do celular.
