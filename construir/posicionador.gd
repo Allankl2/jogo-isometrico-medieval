@@ -105,11 +105,13 @@ func pode() -> bool:
 	return ativo and mapa.motivo_nao_cabe(tipo, canto) == ""
 
 
-## Casa da area -> true (verde) ou false (vermelho).
+## Casa da area (e do patio, no quartel) -> true (verde) ou false (vermelho).
 func cores() -> Dictionary:
 	var d := {}
 	for casa in mapa.casas_da_area(canto, ficha.tamanho):
 		d[casa] = mapa.motivo_casa_nao_serve(casa) == ""
+	for casa in mapa.casas_patio(tipo, canto):
+		d[casa] = mapa.motivo_casa_patio(casa) == ""
 	return d
 
 

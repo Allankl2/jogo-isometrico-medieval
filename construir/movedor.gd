@@ -50,7 +50,11 @@ func cancelar() -> void:
 
 ## true se a construcao levantada cabe onde esta agora.
 func pode() -> bool:
-	return movendo and mapa.motivo_nao_cabe(alvo.dados.tipo, canto, alvo) == ""
+	return movendo and mapa.motivo_nao_cabe(alvo.dados.tipo, canto, alvo, _nivel()) == ""
+
+
+func _nivel() -> int:
+	return int(alvo.dados.get("nivel", 1))
 
 
 func _ativo() -> bool:
@@ -185,8 +189,13 @@ func _draw() -> void:
 	var o: Vector2 = mapa.centro_da_casa(Vector2i.ZERO)
 	var ex: Vector2 = (mapa.centro_da_casa(Vector2i(1, 0)) - o) / 2.0
 	var ey: Vector2 = (mapa.centro_da_casa(Vector2i(0, 1)) - o) / 2.0
+	var cs := {}
 	for casa in mapa.casas_da_area(canto, alvo.ficha.tamanho):
-		var ok: bool = mapa.motivo_casa_nao_serve(casa, alvo) == ""
+		cs[casa] = mapa.motivo_casa_nao_serve(casa, alvo) == ""
+	for casa in mapa.casas_patio(alvo.ficha.id, canto, _nivel()):
+		cs[casa] = mapa.motivo_casa_patio(casa, alvo) == ""
+	for casa in cs:
+		var ok: bool = cs[casa]
 		var c: Vector2 = to_local(mapa.centro_da_casa(casa))
 		var pontos := PackedVector2Array([c - ex - ey, c + ex - ey, c + ex + ey, c - ex + ey])
 		draw_colored_polygon(pontos, COR_PODE if ok else COR_NAO_PODE)

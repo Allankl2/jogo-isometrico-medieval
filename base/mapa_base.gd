@@ -66,6 +66,17 @@ const MOTIVO_FORA := "fora da base"
 const MOTIVO_OCUPADA := "casa ocupada"
 const MOTIVO_CAMINHO := "caminho"
 const MOTIVO_RESERVADA := "lugar do herói"
+const MOTIVO_PATIO := "pátio do quartel"
+const MOTIVO_SEM_PATIO := "sem espaço para o pátio"
+## Lado (em casas) da area da base por nivel do castelo, centrada no castelo (decisao do
+## Allan, 20/12/2026). A area so cresce; o nivel 4 muda so o visual.
+const LADO_AREA_POR_NIVEL := {1: 14, 2: 18, 3: 24, 4: 24}
+## Patio na frente do quartel (a porta fica na face de y maior): lado por nivel do
+## quartel (decisao do Allan). As tropas ficam nele (Etapa 3).
+const TIPOS_COM_PATIO := ["quartel"]
+const LADO_PATIO_POR_NIVEL := {1: 3, 2: 3, 3: 4}
+const TEXTO_AVISO_PATIO := "O quartel precisa de espaço livre na frente para o pátio: mova-o"
+const AreaBase := preload("res://construir/area_base.gd")
 
 var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
@@ -76,6 +87,8 @@ var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 var posicionador: Node2D  ## construir/posicionador.gd: previa verde/vermelha antes de construir
 var movedor: Node2D  ## construir/movedor.gd: segurar e arrastar uma construcao (modo torre)
 var balao_acao: PanelContainer  ## construir/balao_acao.gd: Limpar (arvore/pedra) e Melhorar (castelo)
+var area_base: Node2D  ## construir/area_base.gd: area travada escura e patios (modo torre)
+var aviso_patio: Label  ## "mova o quartel" quando um quartel nao tem espaco para o patio
 
 var _tween_balao: Tween
 var _perto_torre := false
@@ -113,6 +126,21 @@ func _ready() -> void:
 	movedor.name = "Movedor"
 	add_child(movedor)
 	movedor.configurar(self)
+	area_base = AreaBase.new()
+	area_base.name = "AreaBase"
+	add_child(area_base)
+	move_child(area_base, objetos.get_index())  # por cima do chao, por baixo das construcoes
+	area_base.configurar(self)
+	aviso_patio = Label.new()
+	aviso_patio.name = "AvisoPatio"
+	aviso_patio.text = TEXTO_AVISO_PATIO
+	aviso_patio.add_theme_color_override("font_color", Color(1.0, 0.6, 0.5))
+	aviso_patio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aviso_patio.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	aviso_patio.position.y = 64
+	hud.get_node("Raiz").add_child(aviso_patio)
+	Jogo.estado_mudou.connect(atualizar_aviso_patio)
+	atualizar_aviso_patio()
 	balao_acao = BalaoAcao.new()
 	balao_acao.name = "BalaoAcao"
 	hud.get_node("Raiz").add_child(balao_acao)
@@ -150,7 +178,30 @@ func dentro_do_mapa(casa: Vector2i) -> bool:
 		and casa.x <= ULTIMA_CASA and casa.y <= ULTIMA_CASA
 
 
-## true se a casa esta na base do jogador (24x24), onde se constroi.
+## Lado da area da base agora (pelo nivel do castelo em uso).
+func lado_area() -> int:
+	return LADO_AREA_POR_NIVEL.get(Jogo.nivel_castelo(), TAMANHO_BASE)
+
+
+## Primeira e ultima casa (x e y) da area da base agora, centrada no castelo.
+func inicio_area() -> int:
+	return CENTRO_BASE - lado_area() / 2
+
+
+func fim_area() -> int:
+	return inicio_area() + lado_area() - 1
+
+
+## true se a casa esta na area da base liberada pelo nivel do castelo (onde se constroi).
+## Construcao que ja existe fora dela (save antigo) continua onde esta.
+func dentro_da_area(casa: Vector2i) -> bool:
+	var a := inicio_area()
+	var b := fim_area()
+	return casa.x >= a and casa.y >= a and casa.x <= b and casa.y <= b
+
+
+## true se a casa esta na base do jogador (24x24, a maior area; o chao e os objetos sao
+## gerados nela). Para construir vale dentro_da_area().
 func dentro_da_base(casa: Vector2i) -> bool:
 	return casa.x >= INICIO_BASE and casa.y >= INICIO_BASE \
 		and casa.x < INICIO_BASE + TAMANHO_BASE and casa.y < INICIO_BASE + TAMANHO_BASE
@@ -198,7 +249,7 @@ func casas_da_area(canto: Vector2i, tamanho: Vector2i) -> Array[Vector2i]:
 ## e fora do lugar do heroi (onde ele esta e onde ele nasce).
 ## ignorar: no que esta sendo movido (as casas dele contam como livres).
 func motivo_casa_nao_serve(casa: Vector2i, ignorar: Node = null) -> String:
-	if not dentro_da_base(casa):
+	if not dentro_da_area(casa):
 		return MOTIVO_FORA
 	var livre := esta_livre(casa)
 	if not livre and ignorar != null and ocupacao.get(casa) == ignorar:
@@ -209,17 +260,82 @@ func motivo_casa_nao_serve(casa: Vector2i, ignorar: Node = null) -> String:
 		return MOTIVO_CAMINHO
 	if casa == casa_inicial_heroi() or (heroi != null and casa in casas_do_heroi()):
 		return MOTIVO_RESERVADA
+	if patios(ignorar).has(casa):
+		return MOTIVO_PATIO
 	return ""
 
 
 ## Por que a construcao "tipo" nao cabe com o canto em "canto" ("" = cabe): a area
-## inteira precisa servir, nao so a casa tocada. ignorar: no que esta sendo movido.
-func motivo_nao_cabe(tipo: String, canto: Vector2i, ignorar: Node = null) -> String:
+## inteira precisa servir, nao so a casa tocada; o quartel precisa tambem do patio na
+## frente. ignorar: no que esta sendo movido. nivel: nivel da construcao (tamanho do patio).
+func motivo_nao_cabe(tipo: String, canto: Vector2i, ignorar: Node = null, nivel := 1) -> String:
 	for casa in casas_da_area(canto, Jogo.ficha(tipo).tamanho):
 		var m := motivo_casa_nao_serve(casa, ignorar)
 		if m != "":
 			return m
+	for casa in casas_patio(tipo, canto, nivel):
+		if motivo_casa_patio(casa, ignorar) != "":
+			return MOTIVO_SEM_PATIO
 	return ""
+
+
+## Casas do patio de uma construcao (so o quartel tem): na frente da face da porta (y
+## maior), centrado nela. Vazio para os outros tipos.
+func casas_patio(tipo: String, canto: Vector2i, nivel := 1) -> Array[Vector2i]:
+	if not tipo in TIPOS_COM_PATIO:
+		return []
+	var lado: int = LADO_PATIO_POR_NIVEL.get(nivel, LADO_PATIO_POR_NIVEL[1])
+	return casas_da_area(canto + Vector2i(-1, Jogo.ficha(tipo).tamanho.y), Vector2i(lado, lado))
+
+
+## Por que a casa nao serve para patio ("" = serve): dentro da area, sem construcao, arvore,
+## pedra ou agua, fora do patio de outro quartel. Caminho e o lugar do heroi servem (e chao
+## de andar). ignorar: o quartel sendo movido (as casas dele contam como livres).
+func motivo_casa_patio(casa: Vector2i, ignorar: Node = null) -> String:
+	if not dentro_da_area(casa):
+		return MOTIVO_FORA
+	if _chao_bloqueia_objeto(chao.get_cell_source_id(casa)):
+		return MOTIVO_OCUPADA
+	var dono = ocupacao.get(casa)
+	if dono != null and dono != ignorar:
+		return MOTIVO_OCUPADA
+	if patios(ignorar).has(casa):
+		return MOTIVO_PATIO
+	return ""
+
+
+## Casa -> no do quartel dono, para os patios dos quarteis no mapa (menos "ignorar").
+func patios(ignorar: Node = null) -> Dictionary:
+	var d := {}
+	for n in objetos.get_children():
+		if n == ignorar or not ("dados" in n) or n.ficha == null or not n.ficha.id in TIPOS_COM_PATIO:
+			continue
+		for casa in casas_patio(n.ficha.id, Vector2i(n.dados.casa[0], n.dados.casa[1]), int(n.dados.get("nivel", 1))):
+			d[casa] = n
+	return d
+
+
+## Quarteis cujo patio nao cabe onde estao (save antigo, ou algo mudou): o jogo avisa
+## para mover.
+func quarteis_sem_patio() -> Array:
+	var lista := []
+	for n in objetos.get_children():
+		if not ("dados" in n) or n.ficha == null or not n.ficha.id in TIPOS_COM_PATIO:
+			continue
+		var canto := Vector2i(n.dados.casa[0], n.dados.casa[1])
+		for casa in casas_patio(n.ficha.id, canto, int(n.dados.get("nivel", 1))):
+			if motivo_casa_patio(casa, n) != "":
+				lista.append(n)
+				break
+	return lista
+
+
+## Mostra ou esconde o aviso "mova o quartel".
+func atualizar_aviso_patio() -> void:
+	if aviso_patio:
+		aviso_patio.visible = not quarteis_sem_patio().is_empty()
+	if area_base:
+		area_base.queue_redraw()
 
 
 ## Casas que o pe do heroi toca agora (os 4 cantos do pe).
@@ -242,6 +358,7 @@ func construir(tipo: String, canto: Vector2i) -> bool:
 	if c.is_empty():
 		return false
 	colocar_construcao(c)
+	atualizar_aviso_patio()
 	Save.salvar_agora()
 	return true
 
@@ -252,7 +369,7 @@ func construir(tipo: String, canto: Vector2i) -> bool:
 func mover_construcao(n: Node2D, canto: Vector2i) -> bool:
 	var c: Dictionary = n.dados
 	var f: DadosConstrucao = n.ficha
-	if not f.movivel or motivo_nao_cabe(c.tipo, canto, n) != "":
+	if not f.movivel or motivo_nao_cabe(c.tipo, canto, n, int(c.get("nivel", 1))) != "":
 		return false
 	if Vector2i(c.casa[0], c.casa[1]) == canto:
 		return false
@@ -263,6 +380,7 @@ func mover_construcao(n: Node2D, canto: Vector2i) -> bool:
 	for k in casas_da_area(canto, f.tamanho):
 		ocupacao[k] = n
 	n.posicionar(self)
+	atualizar_aviso_patio()
 	Save.salvar_agora()
 	return true
 
@@ -334,6 +452,11 @@ func _mostrar_balao_castelo() -> void:
 func colocar_construcao(c: Dictionary) -> Node2D:
 	var f: DadosConstrucao = Jogo.ficha(c.tipo)
 	var casas := casas_da_area(Vector2i(c.casa[0], c.casa[1]), f.tamanho)
+	for k in casas:
+		# a base gera arvores e pedras pela semente: a construcao do jogador ganha da natureza
+		var o = ocupacao.get(k)
+		if o != null and o.get_meta("nome", "") in NATUREZA:
+			_tirar_objeto(o)
 	if casas.any(func(k): return ocupacao.has(k) or not dentro_do_mapa(k)):
 		push_warning("Construcao %s em %s sobre casa ocupada ou fora do mapa" % [c.tipo, c.casa])
 	var n: Node2D = CENA_CONSTRUCAO.instantiate()

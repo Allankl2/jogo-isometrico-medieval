@@ -1,0 +1,290 @@
+extends RefCounted
+## Testes da area da base pelo nivel do castelo e do patio do quartel (lote "area e
+## patio", antes das tropas). Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save).
+## Deixa a partida como achou.
+
+const T0 := 1_950_000_000
+
+var r
+var jogo: Node
+var mapa: Node
+var save: Node
+var _ids_antes := []
+
+
+func rodar(executor, j: Node, m: Node, s: Node) -> void:
+	r = executor
+	jogo = j
+	mapa = m
+	save = s
+	var guardado := {"construcoes": jogo.construcoes.duplicate(true), "recursos": jogo.recursos.duplicate(),
+		"proximo_id": jogo.proximo_id, "modo": jogo.modo_camera, "relogio": jogo.relogio_teste,
+		"hora_maxima": jogo.hora_maxima, "removidos": jogo.removidos.duplicate(true)}
+	_ids_antes = jogo.construcoes.map(func(c): return c.id_unico)
+	jogo.relogio_teste = T0
+	jogo.hora_maxima = T0
+	jogo.mudar_modo_camera("torre")
+	await r.process_frame
+
+	_area_por_nivel()
+	_construcao_fora_da_area_fica()
+	await _natureza_nao_nasce_em_construcao()
+	_patio()
+	await _quartel_antigo_sem_patio()
+
+	_limpar()
+	jogo.construcoes = guardado.construcoes
+	jogo.recursos = guardado.recursos
+	jogo.proximo_id = guardado.proximo_id
+	jogo.relogio_teste = guardado.relogio
+	jogo.hora_maxima = guardado.hora_maxima
+	jogo.removidos = guardado.removidos
+	_religar_nos()
+	jogo.mudar_modo_camera(guardado.modo)
+	jogo.recursos_mudaram.emit()
+	mapa.atualizar_aviso_patio()
+	await r.process_frame
+
+
+# ---------------------------------------------------------------- ajudantes
+
+func _dar(ouro: int, madeira: int, pedra: int) -> void:
+	jogo.recursos = {"ouro": ouro, "madeira": madeira, "pedra": pedra, "comida": 0}
+	jogo.recursos_mudaram.emit()
+
+
+func _nivel(n: int) -> void:
+	var c: Dictionary = jogo.castelo()
+	c["nivel"] = n
+	c.fim_obra = jogo.agora() - 1
+
+
+func _no_de(c: Dictionary) -> Node2D:
+	for n in mapa.objetos.get_children():
+		if n.has_meta("id_unico") and n.get_meta("id_unico") == c.id_unico:
+			return n
+	return null
+
+
+func _religar_nos() -> void:
+	for k in jogo.construcoes:
+		var no := _no_de(k)
+		if no:
+			no.dados = k
+			no.barra.dados = k
+
+
+## Poe uma construcao no Jogo e no mapa direto (como um save antigo), sem conferir nada.
+func _por(tipo: String, canto: Vector2i) -> Node2D:
+	var c: Dictionary = jogo.adicionar_construcao(tipo, canto, true)
+	return mapa.colocar_construcao(c)
+
+
+func _limpar() -> void:
+	for n in mapa.objetos.get_children():
+		if n.has_meta("id_unico") and not n.get_meta("id_unico") in _ids_antes:
+			for casa in mapa.ocupacao.keys():
+				if mapa.ocupacao[casa] == n:
+					mapa.ocupacao.erase(casa)
+			mapa.objetos.remove_child(n)
+			n.queue_free()
+	jogo.construcoes = jogo.construcoes.filter(func(c): return c.id_unico in _ids_antes)
+
+
+## Primeiro canto (varrendo a area) onde a construcao cabe inteira (com o patio).
+func _canto_livre(tipo: String) -> Vector2i:
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			if mapa.motivo_nao_cabe(tipo, Vector2i(x, y)) == "":
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+## Canto onde o quartel em si cabe, mas uma arvore ou pedra esta no patio.
+func _canto_patio_com_arvore() -> Vector2i:
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			var c := Vector2i(x, y)
+			var area_ok := true
+			for k in mapa.casas_da_area(c, Vector2i(2, 2)):
+				if mapa.motivo_casa_nao_serve(k) != "":
+					area_ok = false
+			if not area_ok:
+				continue
+			for k in mapa.casas_patio("quartel", c):
+				var o = mapa.ocupacao.get(k)
+				if o != null and o.get_meta("nome", "") in mapa.NATUREZA and mapa.dentro_da_area(k):
+					return c
+	return Vector2i(-1, -1)
+
+
+# ---------------------------------------------------------------- testes
+
+func _area_por_nivel() -> void:
+	var esperado := {1: [14, 25, 38], 2: [18, 23, 40], 3: [24, 20, 43], 4: [24, 20, 43]}
+	var erros := []
+	for n in esperado:
+		_nivel(n)
+		var e: Array = esperado[n]
+		if mapa.lado_area() != e[0] or mapa.inicio_area() != e[1] or mapa.fim_area() != e[2]:
+			erros.append([n, mapa.lado_area(), mapa.inicio_area(), mapa.fim_area()])
+	r.checar("area da base pelo nivel do castelo: 14x14, 18x18, 24x24, 24x24, centrada no castelo",
+		erros.is_empty(), str(erros))
+	_nivel(1)
+	r.checar("nivel 1: castelo e torre de comando dentro da area", mapa.dentro_da_area(Vector2i(31, 31))
+		and mapa.dentro_da_area(Vector2i(32, 32)) and mapa.dentro_da_area(mapa.CASA_TORRE_COMANDO))
+	var fora := Vector2i(mapa.INICIO_BASE + 2, mapa.INICIO_BASE + 2)  # na base 24x24, fora da 14x14
+	r.checar("nivel 1: casa da base fora dos 14x14 nao serve (fora da area)",
+		mapa.motivo_casa_nao_serve(fora) == mapa.MOTIVO_FORA)
+	# nivel 2 em obra: a area so cresce quando a melhoria termina
+	var c: Dictionary = jogo.castelo()
+	c["nivel"] = 2
+	c.fim_obra = jogo.agora() + 30
+	r.checar("melhoria do castelo em obra: a area continua 14x14", mapa.lado_area() == 14)
+	c.fim_obra = jogo.agora() - 1
+	var anel := Vector2i(mapa.CENTRO_BASE - 9, mapa.CENTRO_BASE - 9)  # 23, 23: anel novo do nivel 2
+	r.checar("melhoria pronta: o anel novo (18x18) passa a contar como area", mapa.lado_area() == 18
+		and mapa.dentro_da_area(anel) and mapa.motivo_casa_nao_serve(anel) != mapa.MOTIVO_FORA)
+	_nivel(1)
+
+
+## Save antigo com construcao fora da area nova: continua la; so nao entra outra la fora.
+func _construcao_fora_da_area_fica() -> void:
+	_nivel(1)
+	var fora := Vector2i(-1, -1)
+	for y in range(mapa.INICIO_BASE, mapa.INICIO_BASE + 4):
+		for x in range(mapa.INICIO_BASE, mapa.INICIO_BASE + 4):
+			var k := Vector2i(x, y)
+			if mapa.esta_livre(k) and not mapa.no_caminho(k):
+				fora = k
+	r.checar("achei casa livre fora da area (teste valido)", fora.x >= 0 and not mapa.dentro_da_area(fora))
+	var n := _por("torre_arqueiros", fora)
+	r.checar("construcao fora da area (save antigo) continua no mapa", mapa.ocupacao.get(fora) == n)
+	var dentro := _canto_livre("torre_arqueiros")
+	r.checar("ela pode ser movida para dentro da area", mapa.mover_construcao(n, dentro))
+	r.checar("mas nao volta para fora da area", not mapa.mover_construcao(n, fora)
+		and n.dados.casa == [dentro.x, dentro.y])
+
+
+## A base gera arvores e pedras pela semente; uma construcao (save antigo, ou a area
+## crescendo) onde haveria uma arvore ganha dela.
+func _natureza_nao_nasce_em_construcao() -> void:
+	var arvore: Node2D = null
+	for k in mapa.ocupacao:
+		var o: Node = mapa.ocupacao[k]
+		if o.get_meta("nome", "") == "Árvore":
+			arvore = o
+	var casa_arvore: Vector2i = arvore.get_meta("casa")
+	# no Jogo, uma torre de arqueiros em cima de onde a semente poe a arvore
+	var c: Dictionary = jogo.adicionar_construcao("torre_arqueiros", casa_arvore, true)
+	var outra: Node = load("res://base/base.tscn").instantiate()
+	r.root.add_child(outra)
+	await r.process_frame
+	var na_casa = outra.ocupacao.get(casa_arvore)
+	r.checar("reabrir: a construcao ganha da arvore da semente (a arvore nao nasce em cima)",
+		na_casa != null and na_casa.has_meta("id_unico") and na_casa.get_meta("id_unico") == c.id_unico,
+		str(na_casa))
+	var sobrepostas := 0
+	for k in outra.ocupacao:
+		var o: Node = outra.ocupacao[k]
+		if o.get_meta("nome", "") in outra.NATUREZA and k in outra.casas_da_area(casa_arvore, Vector2i.ONE):
+			sobrepostas += 1
+	r.checar("nenhuma arvore ou pedra registrada na casa da construcao", sobrepostas == 0)
+	r.root.remove_child(outra)
+	outra.free()
+	jogo.construcoes.erase(c)
+	mapa._aplicar_modo(jogo.modo_camera)
+	await r.process_frame
+
+
+func _patio() -> void:
+	_nivel(3)  # area grande para achar lugares
+	_dar(1000, 1000, 1000)
+	var c := Vector2i(30, 25)
+	var esperado: Array = mapa.casas_da_area(Vector2i(29, 27), Vector2i(3, 3))
+	r.checar("patio do quartel nivel 1: 3x3 na frente da porta (y maior), centrado nela",
+		mapa.casas_patio("quartel", c) == esperado, str(mapa.casas_patio("quartel", c)))
+	r.checar("patio do quartel nivel 3: 4x4", mapa.casas_patio("quartel", c, 3).size() == 16
+		and mapa.casas_patio("quartel", c, 3)[0] == Vector2i(29, 27))
+	r.checar("outras construcoes nao tem patio", mapa.casas_patio("serraria", c).is_empty())
+
+	# posicionar: o patio tambem precisa caber (arvore no patio = nao pode)
+	var ruim := _canto_patio_com_arvore()
+	r.checar("achei lugar com arvore no patio (teste valido)", ruim.x >= 0, str(ruim))
+	r.checar("arvore no patio: o quartel nao cabe (sem espaco para o patio)",
+		mapa.motivo_nao_cabe("quartel", ruim) == mapa.MOTIVO_SEM_PATIO)
+	var pos: Node2D = mapa.posicionador
+	pos.comecar("quartel")
+	pos.mover_para(ruim)
+	var cores: Dictionary = pos.cores()
+	r.checar("previa do quartel mostra a area e o patio (4 + 9 losangos), com vermelho no patio",
+		cores.size() == 13 and cores.values().has(false) and not pos.pode(), str(cores.size()))
+	pos.cancelar()
+
+	var bom := _canto_livre("quartel")
+	r.checar("construir o quartel com o patio livre", mapa.construir("quartel", bom))
+	var q: Dictionary = jogo.construcoes.back()
+	var nq := _no_de(q)
+	var patio: Array = mapa.casas_patio("quartel", bom)
+	var reservado := true
+	var algum_patio := false
+	for k in patio:
+		var m: String = mapa.motivo_casa_nao_serve(k)
+		if m == "":
+			reservado = false
+		if m == mapa.MOTIVO_PATIO:
+			algum_patio = true
+	r.checar("o patio fica reservado: outra construcao nao entra nele", reservado and algum_patio)
+	r.checar("o patio nao bloqueia o heroi (e chao de andar)", patio.all(
+		func(k): return not mapa.ocupacao.has(k)))
+
+	# mover o quartel leva o patio junto; nao pode deixar o patio em cima de algo
+	var destino := Vector2i(-1, -1)
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			var k := Vector2i(x, y)
+			if k == bom or mapa.motivo_nao_cabe("quartel", k, nq) != "":
+				continue
+			var cobre_patio := false
+			for z in mapa.casas_da_area(k, Vector2i(2, 2)):
+				if z in patio:
+					cobre_patio = true
+			if not cobre_patio:
+				destino = k
+	var moveu: bool = mapa.mover_construcao(nq, destino)
+	var junto := true
+	var p: Dictionary = mapa.patios()
+	for k in p:
+		if p[k] == nq and not k in mapa.casas_patio("quartel", destino):
+			junto = false
+	for k in mapa.casas_patio("quartel", destino):
+		if p.get(k) != nq:
+			junto = false
+	r.checar("mover o quartel: o patio vai junto", moveu and junto, str(destino))
+	r.checar("mover o quartel para onde o patio cai em arvore: nao deixa", not mapa.mover_construcao(nq, ruim)
+		and q.casa == [destino.x, destino.y])
+	r.checar("quartel bem posto: sem aviso de mover", not mapa.aviso_patio.visible)
+	_nivel(1)
+
+
+## Save antigo (v4) com quartel sem espaco para o patio: carrega e o jogo avisa para mover.
+func _quartel_antigo_sem_patio() -> void:
+	_nivel(3)
+	var ruim := _canto_patio_com_arvore()
+	var c: Dictionary = jogo.adicionar_construcao("quartel", ruim, true)
+	var n: Node2D = mapa.colocar_construcao(c)
+	mapa.atualizar_aviso_patio()
+	r.checar("quartel antigo com arvore no patio: o jogo avisa para mover", mapa.aviso_patio.visible
+		and n in mapa.quarteis_sem_patio())
+	# o save da versao 4 (sem nivel no quartel) carrega igual
+	save.salvar()
+	var bruto = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	var ok: bool = save.carregar()
+	r.checar("save v4 com esse quartel carrega sem perder nada", ok and int(bruto.versao) == save.VERSAO
+		and jogo.construcoes.any(func(k): return k.id_unico == c.id_unico and k.casa == [ruim.x, ruim.y]))
+	_religar_nos()
+	c = n.dados
+	var bom := _canto_livre("quartel")
+	r.checar("mover o quartel para um lugar com patio livre tira o aviso", mapa.mover_construcao(n, bom)
+		and not mapa.aviso_patio.visible)
+	_nivel(1)

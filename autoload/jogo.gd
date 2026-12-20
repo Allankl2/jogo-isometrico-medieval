@@ -84,7 +84,9 @@ const MOTIVO_LIMITE := "Limite: %d"
 const MOTIVO_RECURSO := "Falta recurso"
 
 
-const NIVEL_MAXIMO_CASTELO := 3   ## GDD: castelo nivel 3 libera o mago
+## GDD: nivel 3 libera o mago. Nivel 4 (decisao do Allan, 20/12/2026): estagio
+## "fortificado" da arte; a area da base continua 24x24.
+const NIVEL_MAXIMO_CASTELO := 4
 const MOTIVO_NIVEL_MAXIMO := "Nível máximo"
 const MOTIVO_MELHORANDO := "Melhorando"
 ## Limpar terreno: o que cada objeto rende, de graca e na hora (decidido pelo Allan em

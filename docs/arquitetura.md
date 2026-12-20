@@ -295,7 +295,7 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 
 **Onde pode construir** (`motivo_casa_nao_serve`): a **área inteira** (não só a casa tocada) precisa estar dentro da base (24x24; a divisa e a borda não), em casa livre (sem água, rocha, árvore, pedra, construção ou **obra em andamento**), fora do caminho de terra e fora do lugar do herói (as casas do pé dele e a casa onde ele nasce, ao lado da torre).
 
-**Nível do castelo:** `nivel_castelo` na ficha; nível 1 libera serraria, fazenda e quartel; nível 2 libera pedreira, mina e torre de arqueiros. O nível fica em `nivel` na entrada do castelo (1 quando não existe; máximo `NIVEL_MAXIMO_CASTELO` = 3) e sobe pelo botão Melhorar (lote C4).
+**Nível do castelo:** `nivel_castelo` na ficha; nível 1 libera serraria, fazenda e quartel; nível 2 libera pedreira, mina e torre de arqueiros. O nível fica em `nivel` na entrada do castelo (1 quando não existe; máximo `NIVEL_MAXIMO_CASTELO` = 4, o estágio fortificado) e sobe pelo botão Melhorar (lote C4).
 
 **Confirmar cobra uma vez só:** a prévia some **antes** de avisar o mapa, então um segundo toque rápido em Construir não encontra nada; e `Jogo.construir` confere de novo recurso e limite.
 
@@ -304,6 +304,16 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 **Descer da torre** cancela só a prévia (nada é cobrado); uma obra já paga continua (mesmo `fim_obra`), sem devolver nem perder o recurso.
 
 **Barra da obra e ícone de cheia** ficam numa camada absoluta (`z_as_relative = false`, `z_index` 40), acima de todo o mapa e da prévia: nunca somem atrás de outra construção. O texto da barra usa a fonte do jogo (PixelifySans, 14) com contorno.
+
+### Área da base e pátio do quartel (antes das tropas)
+
+**Área por nível do castelo** (`mapa_base.LADO_AREA_POR_NIVEL`, decisão do Allan): nível 1 = 14x14, nível 2 = 18x18, nível 3 = 24x24, nível 4 = 24x24 (só muda o visual, estágio "fortificado"). Centrada no castelo: `inicio_area()`/`fim_area()`/`dentro_da_area()`. O chão, o fosso e as árvores e pedras continuam gerados na base 24x24 (`dentro_da_base()`); **construir e mover só dentro da área** (`MOTIVO_FORA`). A área só cresce quando a melhoria do castelo termina. Construção que já existe fora dela (save antigo) continua onde está; só não volta para fora se for movida.
+
+**Natureza x construção:** ao montar uma construção, uma árvore ou pedra da semente na mesma casa sai (a construção ganha). O que foi limpo continua limpo (`removidos`).
+
+**Pátio do quartel** (`casas_patio`): 3x3 (quartel nível 1 e 2) ou 4x4 (nível 3), na frente da face da porta (y maior), centrado nela; as tropas vão ficar nele (Etapa 3). Posicionar e mover o quartel conferem o pátio (`motivo_casa_patio`: dentro da área, sem construção, árvore, pedra ou água, fora de outro pátio; caminho e o lugar do herói servem) — a prévia mostra os losangos do pátio também. Outra construção não entra num pátio (`MOTIVO_PATIO`). Quartel cujo pátio não cabe (save antigo) faz aparecer o aviso "mova o quartel" no topo (`quarteis_sem_patio()`, `atualizar_aviso_patio()`).
+
+**Na torre** (`construir/area_base.gd`): as casas travadas ficam escuras, a área liberada tem contorno dourado e os pátios aparecem (vermelhos quando não cabem).
 
 ### Limpar terreno e melhorar o castelo (lote C4)
 

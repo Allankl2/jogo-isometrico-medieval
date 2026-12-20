@@ -26,6 +26,8 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Construir** cobra uma vez só (tocar duas vezes rápido) e aparece a obra com a barra de tempo legível, por cima de tudo.
 - [ ] **Descer com a prévia aberta**: a prévia some e nada é cobrado; uma obra já paga continua lá.
 - [ ] **Mover**: segurar o dedo parado em cima de uma construção levanta ela; arrastar mostra verde/vermelho e o mapa não se mexe; soltar no verde muda de lugar, no vermelho volta. Castelo e torre de comando não levantam. Um toque rápido continua coletando.
+- [ ] **Área da base** (torre): com o castelo nível 1 só dá para construir no quadrado do meio (14x14, contorno dourado); o resto fica escuro. Melhorar o castelo abre o anel seguinte.
+- [ ] **Pátio do quartel**: a prévia do quartel mostra o pátio na frente da porta; árvore no pátio deixa vermelho.
 - [ ] **Mover e puxar a barra de notificações** no meio do arrasto: a construção volta para onde estava.
 - [ ] **Nível do castelo** aparece no topo, na base (não na rua), e muda quando a melhoria termina.
 - [ ] **Limpar terreno** (torre): tocar numa árvore ou pedra mostra "Limpar (+15 madeira/pedra)"; limpar some com ela, soma o recurso e a casa fica livre. Fechar e abrir: ela não volta.

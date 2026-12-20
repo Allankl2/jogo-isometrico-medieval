@@ -135,10 +135,10 @@ func _regras_da_area() -> void:
 	r.checar("achei area livre 2x2 na base (teste valido)", livre.x >= 0, str(livre))
 	r.checar("area livre: cabe", mapa.motivo_nao_cabe("serraria", livre) == "")
 
-	# borda da base: a casa tocada e da base, mas a area 2x2 passa para a divisa
-	var ultima: int = mapa.INICIO_BASE + mapa.TAMANHO_BASE - 1
+	# borda da area da base: a casa tocada e da area, mas a area 2x2 passa para fora
+	var ultima: int = mapa.fim_area()
 	var borda := Vector2i(-1, -1)
-	for y in range(mapa.INICIO_BASE, ultima):
+	for y in range(mapa.inicio_area(), ultima):
 		var c := Vector2i(ultima, y)
 		# as 2 casas da base servem: o unico problema da area e sair da base
 		if mapa.motivo_casa_nao_serve(c) == "" and mapa.motivo_casa_nao_serve(c + Vector2i(0, 1)) == "":
@@ -160,7 +160,7 @@ func _regras_da_area() -> void:
 		and mapa.motivo_nao_cabe("serraria", meio_ocupado) == mapa.MOTIVO_OCUPADA, str(meio_ocupado))
 
 	r.checar("caminho de terra nao serve", mapa.motivo_casa_nao_serve(
-		Vector2i(mapa.INICIO_BASE + 2, mapa.CENTRO_BASE)) == mapa.MOTIVO_CAMINHO)
+		Vector2i(mapa.inicio_area() + 2, mapa.CENTRO_BASE)) == mapa.MOTIVO_CAMINHO)
 	r.checar("fosso, agua e fora do mapa nao servem", mapa.motivo_casa_nao_serve(mapa.CASAS_PONTE[0]) != ""
 		and mapa.motivo_casa_nao_serve(Vector2i(0, 0)) != "")
 	r.checar("lugar onde o heroi nasce nao serve", mapa.motivo_casa_nao_serve(mapa.casa_inicial_heroi())
@@ -910,11 +910,15 @@ func _melhorar_castelo() -> void:
 		hud.nivel_castelo.text)
 	b.esconder()
 
-	# nivel maximo (3)
+	# nivel maximo (4: estagio fortificado; a area para em 24x24)
 	_dar(1000, 0, 0)
 	mapa.melhorar_castelo()
 	jogo.relogio_teste = jogo.relogio_teste + 31
-	r.checar("nivel 3 e o maximo: Melhorar desligado com \"Nível máximo\"", jogo.nivel_castelo() == 3
+	r.checar("nivel 3: area 24x24", jogo.nivel_castelo() == 3 and mapa.lado_area() == 24)
+	mapa.melhorar_castelo()
+	jogo.relogio_teste = jogo.relogio_teste + 31
+	r.checar("nivel 4 e o maximo: Melhorar desligado com \"Nível máximo\" e a area continua 24x24",
+		jogo.nivel_castelo() == 4 and mapa.lado_area() == 24
 		and jogo.motivo_nao_melhorar() == jogo.MOTIVO_NIVEL_MAXIMO and not mapa.melhorar_castelo())
 	var f = load("res://construcoes/fichas/castelo.tres")
 	var d = ResourceLoader.load("res://construcoes/fichas/castelo.tres", "", ResourceLoader.CACHE_MODE_IGNORE)
