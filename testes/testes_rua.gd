@@ -173,6 +173,7 @@ func _hud(jogo: Node) -> void:
 	jogo.marcar_mudanca()
 	r.checar("HUD da rua: selo do saque com o valor, sem selo da torre",
 		hud.saque.visible and hud.saque.text == "Saque: 12" and not hud.selo.visible, hud.saque.text)
+	r.checar("HUD da rua: sem o nivel do castelo (so na base)", not hud.nivel_castelo.visible)
 	r.checar("barra de vida mostra a vida do heroi", is_equal_approx(hud.vida.value, 70.0), str(hud.vida.value))
 	jogo.saque_saida = 0
 	jogo.heroi.vida = jogo.VIDA_MAXIMA_HEROI

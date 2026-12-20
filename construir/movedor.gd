@@ -5,6 +5,8 @@ extends Node2D
 ## vermelho volta para onde estava. Enquanto arrasta, a camera nao se mexe.
 ## Toque rapido continua sendo toque (coletar, selecionar): so o segurar parado levanta.
 ## Castelo e torre de comando (movivel = false) nao se movem.
+## Toque cortado pelo sistema (ex.: puxar a barra de notificacoes) ou o app perder o foco
+## (Alt+Tab no PC) no meio do arrasto conta como cancelar: a construcao volta, nada grava.
 
 signal moveu(n: Node2D)
 
@@ -58,6 +60,13 @@ func _ativo() -> bool:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
+		if event.canceled and not event.pressed:
+			if event.index == _dedo:
+				var estava_movendo := movendo
+				cancelar()  # cortado pelo sistema: nao e soltar
+				if estava_movendo:
+					get_viewport().set_input_as_handled()
+			return
 		_apertar(event.index, event.position, event.pressed)
 	elif event is InputEventScreenDrag and event.index == _dedo:
 		_arrastar(event.position)
@@ -67,6 +76,12 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _dedo == DEDO_MOUSE \
 			and event.device != InputEvent.DEVICE_ID_EMULATION:
 		_arrastar(event.position)
+
+
+func _notification(what: int) -> void:
+	# perdeu o foco no meio (Alt+Tab, outro app por cima): o soltar pode nunca chegar
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _dedo != -1:
+		cancelar()
 
 
 func _process(_delta: float) -> void:

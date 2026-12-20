@@ -5,6 +5,8 @@ extends CanvasLayer
 ## - torre: selo "Torre de comando", botoes Construir (abre a loja) e Descer.
 ## - rua (configurar_cena("rua")): retrato e vida, selo do saque (ouro juntado na rua,
 ##   vira ouro ao voltar pela ponte), bolinha de ataque, sem torre e sem os botoes da base.
+## Nivel do castelo no canto de cima (so na base), como o GDD pede; atualiza com o
+## estado e a cada segundo (a melhoria termina pelo relogio).
 ## Recursos no topo (atualizam na hora, pelo sinal Jogo.recursos_mudaram) e aviso de
 ## ataque embaixo deles. Os paineis e botoes estao no grupo "hud_bloqueia": a camera e
 ## o joystick ignoram toques que comecam neles.
@@ -13,6 +15,7 @@ signal construcao_escolhida(tipo: String)  ## escolheu na loja: o mapa comeca a 
 
 const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 const Loja := preload("res://construir/loja.gd")
+const TEXTO_NIVEL_CASTELO := "Castelo nível %d"
 
 @onready var _valores := {
 	"ouro": $Raiz/Topo/Linha/Ouro/Valor,
@@ -36,6 +39,7 @@ const Loja := preload("res://construir/loja.gd")
 @onready var bolinha_ataque: Control = $Raiz/BolinhaAtaque  ## ui/bolinha_ataque.gd (rua)
 
 var loja: PanelContainer  ## construir/loja.gd (criada aqui, dentro da Raiz)
+var nivel_castelo: Label  ## selo "Castelo nível N" no topo (criado aqui)
 var _perto_torre := false
 var _cena := "base"
 var _tween_em_breve: Tween
@@ -48,6 +52,17 @@ func _ready() -> void:
 	Jogo.modo_camera_mudou.connect(_aplicar_modo)
 	subir.pressed.connect(_ao_subir)
 	descer.pressed.connect(_ao_descer)
+	nivel_castelo = Label.new()
+	nivel_castelo.name = "NivelCastelo"
+	nivel_castelo.add_theme_stylebox_override("normal", selo.get_theme_stylebox("normal"))
+	nivel_castelo.add_theme_color_override("font_color", selo.get_theme_color("font_color"))
+	nivel_castelo.add_theme_constant_override("outline_size", 0)
+	nivel_castelo.add_theme_font_size_override("font_size", selo.get_theme_font_size("font_size"))
+	nivel_castelo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	saque.add_sibling(nivel_castelo)
+	Jogo.estado_mudou.connect(_atualizar_nivel)
+	Jogo.segundo_passou.connect(_atualizar_nivel)
+	_atualizar_nivel()
 	loja = Loja.new()
 	loja.name = "Loja"
 	_raiz.add_child(loja)
@@ -96,6 +111,8 @@ func _aplicar_modo(modo: String) -> void:
 	saque.visible = not na_base
 	bolinha_ataque.visible = not na_base
 	construir.visible = not no_chao
+	if nivel_castelo:
+		nivel_castelo.visible = na_base
 	descer.visible = not no_chao
 	em_breve.hide()
 	if loja:
@@ -142,6 +159,10 @@ func _atualizar_heroi() -> void:
 	vida.max_value = Jogo.VIDA_MAXIMA_HEROI
 	vida.value = Jogo.heroi.get("vida", Jogo.VIDA_MAXIMA_HEROI)
 	saque.text = "Saque: %d" % Jogo.saque_saida
+
+
+func _atualizar_nivel() -> void:
+	nivel_castelo.text = TEXTO_NIVEL_CASTELO % Jogo.nivel_castelo()
 
 
 func _atualizar() -> void:

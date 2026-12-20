@@ -49,6 +49,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_producao_casos_do_qa()
 	await _limpar_terreno()
 	_melhorar_castelo()
+	await _toque_cortado()
 
 	_limpar()
 	jogo.construcoes = guardado.construcoes
@@ -870,6 +871,8 @@ func _melhorar_castelo() -> void:
 	r.checar("Melhorar: cobra 200 ouro uma vez so e o castelo entra em obra (30 s)", jogo.recursos.ouro == 200
 		and c.fim_obra == T0 + 50030 and c.nivel == 2, str(c))
 	r.checar("Melhorar grava na hora", save.gravacoes == gravacoes + 1)
+	r.checar("HUD: \"Castelo nível 1\" no canto de cima durante a melhoria", hud.nivel_castelo.visible
+		and hud.nivel_castelo.text == "Castelo nível 1", hud.nivel_castelo.text)
 	cast._atualizar()
 	r.checar("durante a melhoria: castelo com a barra de 30 s e ainda nivel 1 (loja travada)",
 		cast.barra.visible and cast.barra.faltam == 30 and jogo.nivel_castelo() == 1
@@ -902,6 +905,9 @@ func _melhorar_castelo() -> void:
 		and jogo.motivo_nao_compra("mina_de_ouro") == "" and jogo.motivo_nao_compra("torre_arqueiros") == "")
 	mapa._ao_tocar(mapa.centro_da_casa(Vector2i(mapa.CENTRO_BASE, mapa.CENTRO_BASE)))
 	r.checar("balao mostra \"Castelo nível 2\"", b.visible and b.titulo.text == "Castelo nível 2")
+	jogo.segundo_passou.emit()  # o tique de 1 s atualiza o canto quando a melhoria termina
+	r.checar("HUD: o canto passa para \"Castelo nível 2\"", hud.nivel_castelo.text == "Castelo nível 2",
+		hud.nivel_castelo.text)
 	b.esconder()
 
 	# nivel maximo (3)
@@ -915,3 +921,46 @@ func _melhorar_castelo() -> void:
 	r.checar("ficha do castelo igual ao disco depois de melhorar", f.custo == d.custo and f.tempo_obra == d.tempo_obra)
 	c.erase("nivel")
 	c.fim_obra = jogo.agora() - 1
+
+
+
+## Toque cortado pelo sistema (barra de notificacoes) ou perder o foco no meio do
+## arrasto de mover: cancela, a construcao volta e nada grava.
+func _toque_cortado() -> void:
+	var mov: Node2D = mapa.movedor
+	var cam: Camera2D = mapa.camera
+	jogo.mudar_modo_camera("torre")
+	await r.process_frame
+	_dar(1000, 0, 0)
+	var origem := _canto_isolado("serraria")
+	mapa.construir("serraria", origem)
+	var c: Dictionary = jogo.construcoes.back()
+	var n := _no_de(c)
+	var pe: Vector2 = _pe_em(origem, Vector2i(2, 2))
+	for caso in ["toque cortado pelo sistema", "app perdeu o foco"]:
+		cam.position = n.position
+		await r.process_frame
+		var dedo := _tela_de(mapa.centro_da_casa(origem + Vector2i.ONE))
+		r._dedo(0, dedo, true)
+		await _segurar(500)
+		var destino := _canto_isolado("serraria", [origem])
+		var dedo_destino := _tela_de(_pe_em(destino, Vector2i(2, 2)) - mov._pega)
+		r._arrastar_dedo(0, dedo, dedo_destino)
+		await r.process_frame
+		var verde: bool = mov.movendo and mov.pode()
+		var gravacoes: int = save.gravacoes
+		if caso == "toque cortado pelo sistema":
+			var e := InputEventScreenTouch.new()
+			e.index = 0
+			e.position = dedo_destino
+			e.pressed = false
+			e.canceled = true
+			r.root.push_input(e, true)
+		else:
+			mov.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			r._dedo(0, dedo_destino, false)  # o soltar que chega depois nao muda nada
+		await r.process_frame
+		r.checar("%s no meio do arrasto (no verde): volta ao lugar antigo e nao grava" % caso, verde
+			and not mov.movendo and c.casa == [origem.x, origem.y] and n.position.is_equal_approx(pe)
+			and mapa.ocupacao.get(origem) == n and save.gravacoes == gravacoes
+			and is_equal_approx(n.modulate.a, 1.0), "verde %s casa %s" % [verde, c.casa])

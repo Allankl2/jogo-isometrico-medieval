@@ -310,7 +310,7 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 Na torre, tocar numa árvore, numa pedra ou no castelo mostra o **balão de ação** (`construir/balao_acao.gd`, no HUD, segue o objeto): título, um botão dourado e o motivo quando o botão está desligado. O balão some no toque seguinte, ao descer da torre e ao escolher na loja. No chão, tocar na árvore só mostra o nome, como antes.
 
 - **Limpar** (árvore ou pedra): de graça e na hora; rende `Jogo.RENDE_LIMPAR` (provisório: árvore +10 madeira, pedra +10 pedra), mostra "+10 madeira" e grava na hora. A casa fica livre para construir. `Jogo.removidos` guarda as casas limpas; ao abrir, a base gera as árvores e pedras pela semente e tira as de `removidos` antes de montar as construções do jogador (issue #8).
-- **Melhorar castelo**: custo e tempo da ficha do castelo (200 ouro, 30 s). O castelo entra em obra (meio transparente, barra de tempo) e o nível novo só vale quando a obra termina (`Jogo.nivel_castelo()` devolve o nível de antes durante a melhoria). Grava na hora. Motivos: "Falta recurso", "Melhorando", "Nível máximo".
+- **Melhorar castelo**: custo e tempo da ficha do castelo (200 ouro, 30 s). O castelo entra em obra (meio transparente, barra de tempo) e o nível novo só vale quando a obra termina (`Jogo.nivel_castelo()` devolve o nível de antes durante a melhoria). Grava na hora. Motivos: "Falta recurso", "Melhorando", "Nível máximo". O HUD mostra "Castelo nível N" no topo (só na base), atualizado pelo estado e pelo tique de 1 s.
 - Botão apertado duas vezes rápido cobra e rende uma vez só: o balão some antes de fazer a ação.
 
 ### Mover construção (lote C3)
@@ -321,6 +321,7 @@ Na torre, tocar numa árvore, numa pedra ou no castelo mostra o **balão de aç�
 - Ao levantar, o movedor chama `camera.soltar_gestos()`: o resto do gesto não arrasta o mapa e o soltar não vira toque.
 - Castelo e torre de comando têm `movivel = false` e não levantam.
 - A obra e a produção continuam iguais (só `casa` muda). Descer da torre com a construção levantada faz ela voltar.
+- **Toque cortado pelo sistema** (`canceled`, ex.: puxar a barra de notificações) ou o app **perder o foco** (`NOTIFICATION_APPLICATION_FOCUS_OUT`, ex.: Alt+Tab) no meio do arrasto contam como cancelar: a construção volta e nada grava (igual à câmera, que não trata toque cortado como toque).
 - O tempo de segurar usa o relógio do sistema em ms (`Time.get_ticks_msec`): é um gesto de interface, nada é salvo.
 
 ### Produção e coleta (lote C2)
