@@ -52,6 +52,15 @@ const TEX_ARVORE := preload("res://assets/natureza/arvore/arvore.png")
 const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png")
 const Posicionador := preload("res://construir/posicionador.gd")
 const Movedor := preload("res://construir/movedor.gd")
+const BalaoAcao := preload("res://construir/balao_acao.gd")
+const NumeroDano := preload("res://combate/numero_dano.gd")
+const NATUREZA := ["Árvore", "Pedra"]
+const TEXTO_LIMPAR := "Limpar (+%d %s)"
+const TEXTO_MELHORAR := "Melhorar (%s, %d s)"
+const TEXTO_CASTELO := "Castelo nível %d"
+const TAMANHO_TEXTO_GANHO := 12
+const COR_TEXTO_GANHO := Color(1, 0.97, 0.88)
+const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
 ## Motivos de a area nao servir para construir (o posicionador mostra vermelho).
 const MOTIVO_FORA := "fora da base"
 const MOTIVO_OCUPADA := "casa ocupada"
@@ -66,6 +75,7 @@ var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 
 var posicionador: Node2D  ## construir/posicionador.gd: previa verde/vermelha antes de construir
 var movedor: Node2D  ## construir/movedor.gd: segurar e arrastar uma construcao (modo torre)
+var balao_acao: PanelContainer  ## construir/balao_acao.gd: Limpar (arvore/pedra) e Melhorar (castelo)
 
 var _tween_balao: Tween
 var _perto_torre := false
@@ -81,6 +91,7 @@ func _ready() -> void:
 	_montar_construcoes(true)
 	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES)
 	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS)
+	_tirar_removidos()  # antes das demais construcoes: elas podem estar onde havia arvore
 	_montar_construcoes(false)
 	_montar_ponte(CASAS_PONTE, CASAS_SAIDA_PONTE, "rua")
 
@@ -102,6 +113,10 @@ func _ready() -> void:
 	movedor.name = "Movedor"
 	add_child(movedor)
 	movedor.configurar(self)
+	balao_acao = BalaoAcao.new()
+	balao_acao.name = "BalaoAcao"
+	hud.get_node("Raiz").add_child(balao_acao)
+	hud.construcao_escolhida.connect(func(_t): balao_acao.esconder())
 	hud.configurar_cena(NOME_CENA)
 	joystick.toque_rapido.connect(func(pos_tela: Vector2): _ao_tocar(camera.tela_para_mundo(pos_tela)))
 	Jogo.modo_camera_mudou.connect(_aplicar_modo)
@@ -252,6 +267,69 @@ func mover_construcao(n: Node2D, canto: Vector2i) -> bool:
 	return true
 
 
+## Limpar terreno (modo torre): tira a arvore ou pedra do mapa, soma o que ela rende
+## (Jogo.RENDE_LIMPAR), mostra "+N recurso" e grava na hora. Devolve quanto rendeu.
+func limpar(obj: Node2D) -> int:
+	if obj == null or not obj.get_meta("nome", "") in NATUREZA:
+		return 0
+	var casa: Vector2i = obj.get_meta("casa")
+	var qtd := Jogo.limpar_terreno(casa, obj.get_meta("nome"))
+	if qtd <= 0:
+		return 0
+	_tirar_objeto(obj)
+	var recurso: String = Jogo.RENDE_LIMPAR[obj.get_meta("nome")][0]
+	_mostrar_ganho(centro_da_casa(casa) + Vector2(0, -20), "+%d %s" % [qtd, recurso])
+	Save.salvar_agora()
+	return qtd
+
+
+## Melhorar o castelo (modo torre): cobra, o castelo entra em obra com a barra e o nivel
+## novo vale quando ela termina. Grava na hora. Devolve true se comecou.
+func melhorar_castelo() -> bool:
+	if not Jogo.melhorar_castelo():
+		return false
+	castelo._atualizar()
+	Save.salvar_agora()
+	return true
+
+
+## Tira um objeto (arvore, pedra) do mapa e da ocupacao.
+func _tirar_objeto(obj: Node2D) -> void:
+	for k in ocupacao.keys():
+		if ocupacao[k] == obj:
+			ocupacao.erase(k)
+	selecao_frente.hide()
+	if obj.get_parent():
+		obj.get_parent().remove_child(obj)
+	obj.queue_free()
+
+
+## Tira do mapa as arvores e pedras que o jogador ja limpou (Jogo.removidos).
+func _tirar_removidos() -> void:
+	for k in Jogo.removidos:
+		var obj = ocupacao.get(Vector2i(k[0], k[1]))
+		if obj and obj.get_meta("nome", "") in NATUREZA:
+			_tirar_objeto(obj)
+
+
+## "+N recurso" subindo, na fonte do jogo (limpar).
+func _mostrar_ganho(pos_mundo: Vector2, texto: String) -> void:
+	var n := NumeroDano.mostrar(objetos, pos_mundo, 0, COR_TEXTO_GANHO)
+	n.text = texto
+	n.name = "TextoGanho"
+	n.add_theme_font_override("font", FONTE)
+	n.add_theme_font_size_override("font_size", TAMANHO_TEXTO_GANHO)
+	n.position = pos_mundo - n.get_minimum_size() / 2.0
+
+
+## Balao do castelo: nivel e o botao Melhorar (com o motivo quando nao da).
+func _mostrar_balao_castelo() -> void:
+	var f: DadosConstrucao = Jogo.ficha("castelo")
+	var custo := ", ".join(f.custo.keys().map(func(k): return "%d %s" % [f.custo[k], k]))
+	balao_acao.mostrar(TEXTO_CASTELO % Jogo.nivel_castelo(), TEXTO_MELHORAR % [custo, f.tempo_obra],
+		Jogo.motivo_nao_melhorar(), castelo.global_position + Vector2(0, castelo.topo), melhorar_castelo)
+
+
 ## Cria o no de uma entrada de Jogo.construcoes e marca as casas dela na ocupacao.
 func colocar_construcao(c: Dictionary) -> Node2D:
 	var f: DadosConstrucao = Jogo.ficha(c.tipo)
@@ -331,6 +409,7 @@ func _espalhar(tex: Texture2D, offset: Vector2, nome: String, qtd: int) -> void:
 ## livre comecando no centro da base com o zoom inicial.
 func _aplicar_modo(modo: String) -> void:
 	var no_chao := modo == "chao"
+	balao_acao.esconder()
 	if no_chao:
 		posicionador.cancelar()  # construir e mover so na torre
 		movedor.cancelar()
@@ -352,6 +431,7 @@ func _ao_tocar(pos_mundo: Vector2) -> void:
 	if posicionador.ativo:
 		posicionador.mover_para_ponto(pos_mundo)  # o chao, mesmo sob um objeto
 		return
+	balao_acao.esconder()
 	var casa := casa_tocada(pos_mundo)
 	if not dentro_do_mapa(casa):
 		selecao.hide()
@@ -362,8 +442,17 @@ func _ao_tocar(pos_mundo: Vector2) -> void:
 	var obj: Node = ocupacao.get(casa)
 	selecao_frente.position = selecao.position
 	selecao_frente.visible = obj != null
-	if obj and obj.get_meta("nome", "") in ["Árvore", "Pedra"]:
-		_mostrar_balao(obj.get_meta("nome"), obj.position + Vector2(0, -44))
+	var na_torre := Jogo.modo_camera == "torre"
+	if obj and obj.get_meta("nome", "") in NATUREZA:
+		var nome: String = obj.get_meta("nome")
+		if na_torre:  # limpar terreno: so na torre, como construir
+			var r: Array = Jogo.RENDE_LIMPAR[nome]
+			balao_acao.mostrar(nome, TEXTO_LIMPAR % [r[1], r[0]], "", obj.position + Vector2(0, -44),
+				limpar.bind(obj))
+		else:
+			_mostrar_balao(nome, obj.position + Vector2(0, -44))
+	elif obj and obj == castelo and na_torre:
+		_mostrar_balao_castelo()
 	elif obj and obj.has_method("coletar"):
 		obj.coletar()  # coletar vale nas duas visoes (chao e torre)
 

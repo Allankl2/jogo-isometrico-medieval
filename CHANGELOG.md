@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Lote C4 (limpar terreno e melhorar o castelo): na torre, tocar numa árvore ou pedra mostra o balão "Limpar" (de graça, +10 madeira ou +10 pedra, provisório); o que foi limpo fica salvo e não volta ao abrir (issue #8); tocar no castelo mostra o nível e "Melhorar" (200 ouro, 30 s): o castelo fica em obra e o nível novo libera pedreira, mina e torre de arqueiros; save versão 4 (521 testes).
 - Correção (PC): na torre, um clique da rodinha do mouse aproximava um pouco e a câmera voltava sozinha (o encaixe arredondava para o zoom de antes); agora cada clique vai para o próximo zoom inteiro (1x ↔ 2x), em volta do ponteiro.
 - Correção: coletar não joga mais fora a parte da produção já feita (até 9 s por coleta); o resto continua contando.
 - Testes do QA: mover obra em andamento, produção guardada, soltar em parte do lugar antigo, mover e fechar, descer no meio do arrasto; produção com o jogo fechado e com a hora do PC voltada (494 testes).

@@ -2,7 +2,8 @@ extends RefCounted
 ## Testes do construir: loja, regras da area, posicionador verde/vermelho (centrado no
 ## dedo), confirmar (cobra uma vez so), limite por base, obra com barra de tempo e hora do
 ## sistema (lote C1); producao, icone de cheia e coleta nas duas visoes (lote C2);
-## mover construcao segurando e arrastando (lote C3).
+## mover construcao segurando e arrastando (lote C3); limpar terreno e melhorar o castelo
+## (lote C4).
 ## Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save). Deixa a partida como achou.
 
 const T0 := 1_900_000_000  ## hora simulada (Jogo.relogio_teste)
@@ -25,7 +26,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	pos = mapa.posicionador
 	var guardado := {"construcoes": jogo.construcoes.duplicate(true), "recursos": jogo.recursos.duplicate(),
 		"proximo_id": jogo.proximo_id, "modo": jogo.modo_camera, "relogio": jogo.relogio_teste,
-		"hora_maxima": jogo.hora_maxima}
+		"hora_maxima": jogo.hora_maxima, "removidos": jogo.removidos.duplicate(true)}
 	_ids_antes = jogo.construcoes.map(func(c): return c.id_unico)
 	jogo.relogio_teste = T0
 	jogo.hora_maxima = T0
@@ -46,6 +47,8 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	await _mover()
 	await _mover_casos_do_qa()
 	_producao_casos_do_qa()
+	await _limpar_terreno()
+	_melhorar_castelo()
 
 	_limpar()
 	jogo.construcoes = guardado.construcoes
@@ -53,6 +56,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	jogo.proximo_id = guardado.proximo_id
 	jogo.relogio_teste = guardado.relogio
 	jogo.hora_maxima = guardado.hora_maxima
+	jogo.removidos = guardado.removidos
 	jogo.mudar_modo_camera(guardado.modo)
 	jogo.recursos_mudaram.emit()
 	await r.process_frame
@@ -302,10 +306,7 @@ func _obra_e_hora() -> void:
 	r.checar("a obra termina com o jogo fechado (ao abrir ja esta pronta)", ok and not depois.is_empty()
 		and jogo.obra_pronta(depois), str(depois))
 	# o carregar trocou as entradas do Jogo: os nos do mapa passam a apontar para as novas
-	for k in jogo.construcoes:
-		var no := _no_de(k)
-		if no:
-			no.dados = k
+	_religar_nos()
 
 
 func _descer_cancela() -> void:
@@ -380,10 +381,7 @@ func _coleta() -> void:
 	r.checar("coletar e fechar logo: ao abrir, a madeira coletada esta la e a serraria nao enche de novo",
 		ok and jogo.recursos.madeira == 30 and not lida.is_empty() and jogo.producao_acumulada(lida) == 0,
 		"madeira %d, guardado %s" % [jogo.recursos.madeira, jogo.producao_acumulada(lida) if not lida.is_empty() else -1])
-	for k in jogo.construcoes:  # o carregar trocou as entradas: os nos apontam para as novas
-		var no := _no_de(k)
-		if no:
-			no.dados = k
+	_religar_nos()  # o carregar trocou as entradas: os nos apontam para as novas
 	c = lida
 	n = _no_de(c)
 	mapa._ao_tocar(ponto)
@@ -613,12 +611,14 @@ func _mover() -> void:
 
 
 
-## Troca as entradas dos nos do mapa pelas do Jogo (depois de save.carregar()).
+## Troca as entradas dos nos do mapa (e das barras de obra) pelas do Jogo, depois de
+## save.carregar() (no jogo o carregar so acontece antes de o mapa existir).
 func _religar_nos() -> void:
 	for k in jogo.construcoes:
 		var no := _no_de(k)
 		if no:
 			no.dados = k
+			no.barra.dados = k
 
 
 func _entrada(id_unico: int) -> Dictionary:
@@ -767,3 +767,151 @@ func _producao_casos_do_qa() -> void:
 		str(jogo.producao_acumulada(c)))
 	jogo.relogio_teste = t + 29
 	r.checar("QA C2: e nao antes da hora (4 s depois ainda 0)", jogo.producao_acumulada(c) == 0)
+
+
+
+# ---------------------------------------------------------------- lote C4
+
+## Primeiro objeto da natureza (nome) no mapa, de preferencia longe da borda.
+func _natureza(nome: String) -> Node2D:
+	for casa in mapa.ocupacao:
+		var o: Node = mapa.ocupacao[casa]
+		if o.get_meta("nome", "") == nome:
+			return o
+	return null
+
+
+func _limpar_terreno() -> void:
+	jogo.mudar_modo_camera("torre")
+	_dar(0, 0, 0)
+	var arvore := _natureza("Árvore")
+	var casa_arvore: Vector2i = arvore.get_meta("casa")
+	# no chao: so o nome (limpar e na torre)
+	jogo.mudar_modo_camera("chao")
+	mapa._ao_tocar(arvore.position + Vector2(0, -10))
+	r.checar("no chao, tocar na arvore nao oferece Limpar", not mapa.balao_acao.visible)
+	jogo.mudar_modo_camera("torre")
+	mapa._ao_tocar(arvore.position + Vector2(0, -10))
+	var b = mapa.balao_acao
+	r.checar("na torre, tocar na arvore mostra o balao com \"Limpar (+10 madeira)\"", b.visible
+		and b.titulo.text == "Árvore" and b.botao.text == "Limpar (+10 madeira)" and not b.botao.disabled,
+		"%s / %s" % [b.titulo.text, b.botao.text])
+	var gravacoes: int = save.gravacoes
+	b.botao.pressed.emit()
+	b.botao.pressed.emit()  # segundo toque rapido
+	r.checar("Limpar: a arvore sai do mapa e da ocupacao, +10 madeira uma vez so, de graca",
+		not is_instance_valid(arvore) or arvore.is_queued_for_deletion()
+		and not mapa.ocupacao.has(casa_arvore) and jogo.recursos.madeira == 10 and jogo.recursos.ouro == 0,
+		str(jogo.recursos))
+	r.checar("Limpar grava na hora e guarda a casa em removidos", save.gravacoes == gravacoes + 1
+		and [casa_arvore.x, casa_arvore.y] in jogo.removidos)
+	r.checar("Limpar mostra \"+10 madeira\" subindo", mapa.objetos.get_node_or_null("TextoGanho") != null
+		and mapa.objetos.get_node("TextoGanho").text == "+10 madeira")
+	r.checar("a casa limpa fica livre", mapa.esta_livre(casa_arvore))
+	r.checar("a mesma casa nao rende de novo", jogo.limpar_terreno(casa_arvore, "Árvore") == 0
+		and jogo.recursos.madeira == 10)
+
+	var pedra := _natureza("Pedra")
+	var casa_pedra: Vector2i = pedra.get_meta("casa")
+	mapa._ao_tocar(pedra.position + Vector2(0, -8))
+	r.checar("pedra: balao \"Limpar (+10 pedra)\"", b.visible and b.botao.text == "Limpar (+10 pedra)")
+	b.botao.pressed.emit()
+	r.checar("Limpar a pedra: +10 pedra e a casa fica livre", jogo.recursos.pedra == 10
+		and not mapa.ocupacao.has(casa_pedra))
+
+	# reabrir o jogo: a base nasce de novo pela semente, mas o que foi limpo nao volta
+	save.salvar()
+	var ok: bool = save.carregar()
+	var outra: Node = load("res://base/base.tscn").instantiate()
+	r.root.add_child(outra)
+	await r.process_frame
+	var volta_arvore = outra.ocupacao.get(casa_arvore)
+	var volta_pedra = outra.ocupacao.get(casa_pedra)
+	r.checar("reabrir: a arvore e a pedra limpas nao voltam (issue #8)", ok
+		and (volta_arvore == null or volta_arvore.get_meta("nome", "") != "Árvore")
+		and (volta_pedra == null or volta_pedra.get_meta("nome", "") != "Pedra"),
+		"%s %s" % [volta_arvore, volta_pedra])
+	var arvores_outra := 0
+	var arvores_esta := 0
+	for k in outra.ocupacao:
+		if outra.ocupacao[k].get_meta("nome", "") == "Árvore":
+			arvores_outra += 1
+	for k in mapa.ocupacao:
+		if mapa.ocupacao[k].get_meta("nome", "") == "Árvore":
+			arvores_esta += 1
+	r.checar("reabrir: as outras arvores continuam no mesmo lugar", arvores_outra == arvores_esta
+		and arvores_esta == mapa.QTD_ARVORES - 1, "%d / %d" % [arvores_outra, arvores_esta])
+	r.root.remove_child(outra)
+	outra.free()
+	_religar_nos()
+	mapa._aplicar_modo(jogo.modo_camera)  # a outra base tinha trocado a camera atual
+	await r.process_frame
+
+
+func _melhorar_castelo() -> void:
+	jogo.mudar_modo_camera("torre")
+	jogo.relogio_teste = T0 + 50000
+	jogo.hora_maxima = T0 + 50000
+	_dar(199, 1000, 1000)
+	var b = mapa.balao_acao
+	var cast: Node2D = mapa.castelo
+	mapa._ao_tocar(mapa.centro_da_casa(Vector2i(mapa.CENTRO_BASE, mapa.CENTRO_BASE)))
+	r.checar("tocar no castelo (torre): \"Castelo nível 1\" e Melhorar (200 ouro, 30 s)", b.visible
+		and b.titulo.text == "Castelo nível 1" and b.botao.text == "Melhorar (200 ouro, 30 s)",
+		"%s / %s" % [b.titulo.text, b.botao.text])
+	r.checar("sem 200 ouro: Melhorar desligado com \"Falta recurso\"", b.botao.disabled
+		and b.motivo.text == jogo.MOTIVO_RECURSO)
+	_dar(400, 1000, 1000)
+	mapa._ao_tocar(mapa.centro_da_casa(Vector2i(mapa.CENTRO_BASE, mapa.CENTRO_BASE)))
+	var gravacoes: int = save.gravacoes
+	b.botao.pressed.emit()
+	b.botao.pressed.emit()  # segundo toque rapido
+	var c: Dictionary = jogo.castelo()
+	r.checar("Melhorar: cobra 200 ouro uma vez so e o castelo entra em obra (30 s)", jogo.recursos.ouro == 200
+		and c.fim_obra == T0 + 50030 and c.nivel == 2, str(c))
+	r.checar("Melhorar grava na hora", save.gravacoes == gravacoes + 1)
+	cast._atualizar()
+	r.checar("durante a melhoria: castelo com a barra de 30 s e ainda nivel 1 (loja travada)",
+		cast.barra.visible and cast.barra.faltam == 30 and jogo.nivel_castelo() == 1
+		and jogo.motivo_nao_compra("pedreira") == jogo.MOTIVO_NIVEL % 2,
+		"barra %s faltam %d nivel %d pedreira '%s' mesmo dict %s" % [cast.barra.visible, cast.barra.faltam,
+		jogo.nivel_castelo(), jogo.motivo_nao_compra("pedreira"), cast.dados == c])
+	r.checar("durante a melhoria: nao melhora de novo", jogo.motivo_nao_melhorar() == jogo.MOTIVO_MELHORANDO
+		and not mapa.melhorar_castelo() and jogo.recursos.ouro == 200)
+	r.checar("castelo continua sem mover e ocupando as 4 casas", not mapa.movedor.pode_mover(cast)
+		and mapa.ocupacao.get(Vector2i(mapa.CENTRO_BASE, mapa.CENTRO_BASE)) == cast)
+
+	# hora do PC voltada no meio: nao quebra nem acelera a melhoria
+	jogo.relogio_teste = T0 + 50010
+	jogo.verificar_relogio()
+	jogo.relogio_teste = T0 + 50010 - 3600
+	jogo.verificar_relogio()
+	r.checar("hora do PC voltou: a melhoria continua faltando 20 s", jogo.segundos_para_terminar(c) == 20)
+
+	# fechar e abrir no meio: o nivel em andamento fica salvo
+	save.salvar()
+	jogo.relogio_teste = T0 + 50010 - 3600 + 25   # passou o tempo com o jogo fechado
+	var ok: bool = save.carregar()
+	c = jogo.castelo()
+	r.checar("fechado ate o fim da melhoria: ao abrir, castelo nivel 2 (o campo nivel e salvo)", ok
+		and c.get("nivel") == 2 and jogo.nivel_castelo() == 2, str(c))
+	_religar_nos()
+	cast._atualizar()
+	r.checar("nivel 2: barra some e a loja libera pedreira, mina e torre de arqueiros",
+		not cast.barra.visible and jogo.motivo_nao_compra("pedreira") == ""
+		and jogo.motivo_nao_compra("mina_de_ouro") == "" and jogo.motivo_nao_compra("torre_arqueiros") == "")
+	mapa._ao_tocar(mapa.centro_da_casa(Vector2i(mapa.CENTRO_BASE, mapa.CENTRO_BASE)))
+	r.checar("balao mostra \"Castelo nível 2\"", b.visible and b.titulo.text == "Castelo nível 2")
+	b.esconder()
+
+	# nivel maximo (3)
+	_dar(1000, 0, 0)
+	mapa.melhorar_castelo()
+	jogo.relogio_teste = jogo.relogio_teste + 31
+	r.checar("nivel 3 e o maximo: Melhorar desligado com \"Nível máximo\"", jogo.nivel_castelo() == 3
+		and jogo.motivo_nao_melhorar() == jogo.MOTIVO_NIVEL_MAXIMO and not mapa.melhorar_castelo())
+	var f = load("res://construcoes/fichas/castelo.tres")
+	var d = ResourceLoader.load("res://construcoes/fichas/castelo.tres", "", ResourceLoader.CACHE_MODE_IGNORE)
+	r.checar("ficha do castelo igual ao disco depois de melhorar", f.custo == d.custo and f.tempo_obra == d.tempo_obra)
+	c.erase("nivel")
+	c.fim_obra = jogo.agora() - 1

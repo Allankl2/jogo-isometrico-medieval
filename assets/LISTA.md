@@ -105,5 +105,6 @@ Peças que ainda não têm arte e são desenhadas com `_draw()` no código. Quan
 | moeda | `inimigos/moeda.gd` | losango dourado pequeno com sombra e brilho piscando |
 | loja de construções | `construir/loja.gd`, `construir/estilo.gd` | janela marrom escura com cartões (arte da construção reduzida, nome, custo com ícones) e botão dourado |
 | prévia de construir | `construir/posicionador.gd` | a arte meio transparente e losangos verdes (pode) ou vermelhos (não pode) por casa; botões dourados Cancelar e Construir |
+| balão de ação | `construir/balao_acao.gd` | janela marrom escura com título e botão dourado (Limpar, Melhorar) em cima do objeto |
 | barra da obra | `construcoes/barra_obra.gd` | barra dourada em fundo escuro em cima da construção, com os segundos que faltam |
 

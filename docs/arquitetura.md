@@ -116,7 +116,7 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 
 ```json
 {
-	"versao": 3,
+	"versao": 4,
 	"recursos": {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50},
 	"construcoes": [
 		{"id_unico": 1, "tipo": "castelo", "casa": [31, 31], "fim_obra": 1765990000, "ultima_coleta": 1765990000},
@@ -128,7 +128,8 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 	"modo_camera": "chao",
 	"batalhas_desde_ataque": 0,
 	"proximo_id": 3,
-	"hora_maxima": 1765990000
+	"hora_maxima": 1765990000,
+	"removidos": []
 }
 ```
 
@@ -146,10 +147,11 @@ O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do heró
 
 **Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro): guarda uma cópia em `save.corrompido.json`, começa um jogo novo e registra um aviso, sem travar.
 
-**Versão:** `Save.VERSAO` (hoje 3). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
+**Versão:** `Save.VERSAO` (hoje 4). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
 
 - **1 → 2** (lote R1): o herói `{casa, direcao}` vira `posicoes.base` (se a casa ainda existe no mapa novo; senão ele nasce ao lado da torre), vida cheia, `cena_atual` = base, saque 0.
 - **2 → 3** (19/12/2026): a torre de comando muda de (34, 32) para (35, 32); se o herói estava parado na casa nova, vai para a casa ao lado dela.
+- **3 → 4** (20/12/2026): campo `removidos` (casas das árvores e pedras limpas, vazio ao converter); a entrada do castelo pode ter `nivel` (opcional, 1 a 3).
 
 **Testes:** usam `user://save_teste.json` e começam de um jogo novo; nunca mexem no save de verdade.
 
@@ -293,7 +295,7 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 
 **Onde pode construir** (`motivo_casa_nao_serve`): a **área inteira** (não só a casa tocada) precisa estar dentro da base (24x24; a divisa e a borda não), em casa livre (sem água, rocha, árvore, pedra, construção ou **obra em andamento**), fora do caminho de terra e fora do lugar do herói (as casas do pé dele e a casa onde ele nasce, ao lado da torre).
 
-**Nível do castelo:** `nivel_castelo` na ficha; nível 1 libera serraria, fazenda e quartel; nível 2 libera pedreira, mina e torre de arqueiros. O castelo ainda não sobe de nível (botão "Melhorar castelo" no lote C4); o nível fica em `nivel` na entrada do castelo, 1 quando não existe.
+**Nível do castelo:** `nivel_castelo` na ficha; nível 1 libera serraria, fazenda e quartel; nível 2 libera pedreira, mina e torre de arqueiros. O nível fica em `nivel` na entrada do castelo (1 quando não existe; máximo `NIVEL_MAXIMO_CASTELO` = 3) e sobe pelo botão Melhorar (lote C4).
 
 **Confirmar cobra uma vez só:** a prévia some **antes** de avisar o mapa, então um segundo toque rápido em Construir não encontra nada; e `Jogo.construir` confere de novo recurso e limite.
 
@@ -302,6 +304,14 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 **Descer da torre** cancela só a prévia (nada é cobrado); uma obra já paga continua (mesmo `fim_obra`), sem devolver nem perder o recurso.
 
 **Barra da obra e ícone de cheia** ficam numa camada absoluta (`z_as_relative = false`, `z_index` 40), acima de todo o mapa e da prévia: nunca somem atrás de outra construção. O texto da barra usa a fonte do jogo (PixelifySans, 14) com contorno.
+
+### Limpar terreno e melhorar o castelo (lote C4)
+
+Na torre, tocar numa árvore, numa pedra ou no castelo mostra o **balão de ação** (`construir/balao_acao.gd`, no HUD, segue o objeto): título, um botão dourado e o motivo quando o botão está desligado. O balão some no toque seguinte, ao descer da torre e ao escolher na loja. No chão, tocar na árvore só mostra o nome, como antes.
+
+- **Limpar** (árvore ou pedra): de graça e na hora; rende `Jogo.RENDE_LIMPAR` (provisório: árvore +10 madeira, pedra +10 pedra), mostra "+10 madeira" e grava na hora. A casa fica livre para construir. `Jogo.removidos` guarda as casas limpas; ao abrir, a base gera as árvores e pedras pela semente e tira as de `removidos` antes de montar as construções do jogador (issue #8).
+- **Melhorar castelo**: custo e tempo da ficha do castelo (200 ouro, 30 s). O castelo entra em obra (meio transparente, barra de tempo) e o nível novo só vale quando a obra termina (`Jogo.nivel_castelo()` devolve o nível de antes durante a melhoria). Grava na hora. Motivos: "Falta recurso", "Melhorando", "Nível máximo".
+- Botão apertado duas vezes rápido cobra e rende uma vez só: o balão some antes de fazer a ação.
 
 ### Mover construção (lote C3)
 

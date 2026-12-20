@@ -10,6 +10,7 @@ func rodar(r, jogo: Node, save: Node) -> void:
 	_gravacao_agrupada(r, jogo, save)
 	_conversao_v1(r, jogo, save)
 	_conversao_v2(r, jogo, save)
+	_conversao_v3(r, jogo, save)
 	jogo.relogio_teste = -1
 	jogo.aplicar_estado(guardado)
 
@@ -170,4 +171,34 @@ func _conversao_v2(r, jogo: Node, save: Node) -> void:
 		and jogo.heroi.vida == 80, "torre %s, %s" % [torre, jogo.exportar_estado()])
 	r.checar("versao 2: heroi que estava na casa nova da torre vai para o lado dela",
 		pos.get("casa") == [M.CASA_TORRE_COMANDO.x, M.CASA_TORRE_COMANDO.y + 1], str(pos))
+	jogo.novo_jogo()
+
+
+## Save da versao 3 (sem "removidos"): converte com a lista vazia; o nivel do castelo e
+## opcional e e guardado quando existe; "removidos" estragado = corrompido.
+func _conversao_v3(r, jogo: Node, save: Node) -> void:
+	jogo.novo_jogo()
+	var v3: Dictionary = jogo.exportar_estado()
+	v3.erase("removidos")
+	v3["versao"] = 3
+	v3["recursos"] = {"ouro": 333, "madeira": 1, "pedra": 2, "comida": 3}
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(v3))
+	f.close()
+	var ok: bool = save.carregar()
+	r.checar("versao 3: carrega com removidos vazio e castelo nivel 1", ok and jogo.recursos.ouro == 333
+		and jogo.removidos == [] and jogo.nivel_castelo() == 1, str(jogo.removidos))
+	jogo.castelo()["nivel"] = 2
+	jogo.removidos = [[25, 26]]
+	save.salvar()
+	ok = save.carregar()
+	r.checar("nivel do castelo e removidos voltam do arquivo", ok and jogo.castelo().get("nivel") == 2
+		and jogo.removidos == [[25, 26]], "%s %s" % [jogo.castelo(), jogo.removidos])
+	var ruim: Dictionary = jogo.exportar_estado()
+	ruim["versao"] = save.VERSAO
+	ruim["removidos"] = [["a", 1]]
+	f = FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(ruim))
+	f.close()
+	r.checar("removidos estragado: nao carrega (vira corrompido)", not save.carregar() or jogo.removidos == [])
 	jogo.novo_jogo()

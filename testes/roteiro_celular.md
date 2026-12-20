@@ -26,6 +26,8 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Construir** cobra uma vez só (tocar duas vezes rápido) e aparece a obra com a barra de tempo legível, por cima de tudo.
 - [ ] **Descer com a prévia aberta**: a prévia some e nada é cobrado; uma obra já paga continua lá.
 - [ ] **Mover**: segurar o dedo parado em cima de uma construção levanta ela; arrastar mostra verde/vermelho e o mapa não se mexe; soltar no verde muda de lugar, no vermelho volta. Castelo e torre de comando não levantam. Um toque rápido continua coletando.
+- [ ] **Limpar terreno** (torre): tocar numa árvore ou pedra mostra "Limpar (+10 madeira/pedra)"; limpar some com ela, soma o recurso e a casa fica livre. Fechar e abrir: ela não volta.
+- [ ] **Melhorar castelo** (torre): tocar no castelo mostra o nível e "Melhorar (200 ouro, 30 s)"; o castelo fica em obra com a barra; ao terminar, a loja libera pedreira, mina e torre de arqueiros.
 - [ ] **Coletar**: depois de pronta, a construção enche com o tempo (ícone do recurso em cima quando cheia); tocar nela coleta, mostra "+N recurso" e soma no topo, no chão e na torre.
 - [ ] **Descer**: volta o herói no mesmo lugar, com a câmera dele e o joystick.
 - [ ] **Subir de novo**: a câmera da torre volta ao centro, afastada, mesmo que antes estivesse em outro lugar.

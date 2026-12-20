@@ -28,6 +28,9 @@ const MODOS_CAMERA := ["chao", "torre"]
 var modo_camera := "chao"        ## "chao" (segue o heroi) ou "torre" (camera livre)
 var batalhas_desde_ataque := 0   ## a cada 2 batalhas, ataque a base (so o contador por enquanto)
 var proximo_id := 1
+## Casas [x, y] das arvores e pedras da base que o jogador limpou (a base gera sempre os
+## mesmos objetos pela semente; estes nao voltam).
+var removidos: Array = []
 ## Maior hora ja vista (segundos Unix). Serve para perceber o relogio voltando.
 var hora_maxima := 0
 
@@ -62,6 +65,7 @@ func novo_jogo() -> void:
 	modo_camera = "chao"
 	batalhas_desde_ataque = 0
 	proximo_id = 1
+	removidos = []
 	hora_maxima = agora()
 	adicionar_construcao("castelo", Vector2i(Mapa.CENTRO_BASE - 1, Mapa.CENTRO_BASE - 1), true)
 	adicionar_construcao("torre_comando", Mapa.CASA_TORRE_COMANDO, true)
@@ -80,12 +84,71 @@ const MOTIVO_LIMITE := "Limite: %d"
 const MOTIVO_RECURSO := "Falta recurso"
 
 
-## Nivel do castelo (1 enquanto nao da para melhorar; o botao vem no lote C4).
-func nivel_castelo() -> int:
+const NIVEL_MAXIMO_CASTELO := 3   ## GDD: castelo nivel 3 libera o mago
+const MOTIVO_NIVEL_MAXIMO := "Nível máximo"
+const MOTIVO_MELHORANDO := "Melhorando"
+## Limpar terreno (provisorio, o GDD nao da o numero): o que cada objeto rende, de graca.
+const RENDE_LIMPAR := {"Árvore": ["madeira", 10], "Pedra": ["pedra", 10]}
+
+
+## A entrada do castelo em construcoes ({} se nao houver).
+func castelo() -> Dictionary:
 	for c in construcoes:
 		if c.tipo == "castelo":
-			return int(c.get("nivel", 1))
-	return 1
+			return c
+	return {}
+
+
+## Nivel do castelo em uso. Durante a melhoria (obra do castelo) vale o nivel de antes;
+## o novo comeca quando a obra termina. Sem o campo "nivel" (saves antigos), 1.
+func nivel_castelo() -> int:
+	var c := castelo()
+	if c.is_empty():
+		return 1
+	var n := int(c.get("nivel", 1))
+	return n if obra_pronta(c) else maxi(1, n - 1)
+
+
+## Por que o castelo nao pode ser melhorado agora ("" = pode).
+func motivo_nao_melhorar() -> String:
+	var c := castelo()
+	if c.is_empty():
+		return "?"
+	if not obra_pronta(c):
+		return MOTIVO_MELHORANDO
+	if nivel_castelo() >= NIVEL_MAXIMO_CASTELO:
+		return MOTIVO_NIVEL_MAXIMO
+	if not tem(ficha("castelo").custo):
+		return MOTIVO_RECURSO
+	return ""
+
+
+## Melhorar o castelo: cobra o custo da ficha (200 ouro) e o castelo entra em obra pelo
+## tempo da ficha (30 s); o nivel novo vale quando a obra termina. Devolve true se comecou.
+func melhorar_castelo() -> bool:
+	if motivo_nao_melhorar() != "":
+		return false
+	var f := ficha("castelo")
+	if not gastar(f.custo):
+		return false
+	var c := castelo()
+	c["nivel"] = nivel_castelo() + 1
+	c.fim_obra = agora() + f.tempo_obra
+	c.ultima_coleta = c.fim_obra
+	estado_mudou.emit()
+	return true
+
+
+## Limpar terreno: registra a arvore ou pedra da casa como removida e soma o que ela
+## rende. Devolve quanto rendeu (0 se nao e arvore/pedra ou ja foi limpa).
+func limpar_terreno(casa: Vector2i, nome: String) -> int:
+	if not RENDE_LIMPAR.has(nome) or [casa.x, casa.y] in removidos:
+		return 0
+	removidos.append([casa.x, casa.y])
+	var r: Array = RENDE_LIMPAR[nome]
+	adicionar(r[0], r[1])
+	estado_mudou.emit()
+	return r[1]
 
 
 ## Quantas construcoes desse tipo existem, contando as que ainda estao em obra.
@@ -159,7 +222,7 @@ func exportar_estado() -> Dictionary:
 		"heroi": heroi.duplicate(true), "modo_camera": modo_camera,
 		"cena_atual": cena_atual, "saque_saida": saque_saida,
 		"batalhas_desde_ataque": batalhas_desde_ataque, "proximo_id": proximo_id,
-		"hora_maxima": hora_maxima,
+		"hora_maxima": hora_maxima, "removidos": removidos.duplicate(true),
 	}
 
 
@@ -175,6 +238,7 @@ func aplicar_estado(d: Dictionary) -> void:
 	batalhas_desde_ataque = d.batalhas_desde_ataque
 	proximo_id = d.proximo_id
 	hora_maxima = d.hora_maxima
+	removidos = d.get("removidos", [])
 	recursos_mudaram.emit()
 
 

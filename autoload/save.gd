@@ -11,7 +11,7 @@ extends Node
 
 ## Formato do arquivo; suba ao mudar campos e converta o antigo em _converter().
 ## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
-const VERSAO := 3
+const VERSAO := 4
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -128,9 +128,14 @@ func _validar(d):
 				or not _numero(c.get("ultima_coleta")) \
 				or not ResourceLoader.exists(Jogo.PASTA_FICHAS + c.tipo + ".tres"):
 			return null
-		construcoes.append({"id_unico": int(c.id_unico), "tipo": c.tipo,
+		var limpa := {"id_unico": int(c.id_unico), "tipo": c.tipo,
 			"casa": [int(c.casa[0]), int(c.casa[1])], "fim_obra": int(c.fim_obra),
-			"ultima_coleta": int(c.ultima_coleta)})
+			"ultima_coleta": int(c.ultima_coleta)}
+		if c.has("nivel"):
+			if not _numero(c.nivel):
+				return null
+			limpa["nivel"] = clampi(int(c.nivel), 1, Jogo.NIVEL_MAXIMO_CASTELO)
+		construcoes.append(limpa)
 	var h = d.get("heroi")
 	if not (h is Dictionary) or not _numero(h.get("vida")) or not (h.get("posicoes") is Dictionary):
 		return null
@@ -146,12 +151,21 @@ func _validar(d):
 	for campo in ["batalhas_desde_ataque", "proximo_id", "hora_maxima", "saque_saida"]:
 		if not _numero(d.get(campo)):
 			return null
+	var lista_removidos = d.get("removidos")
+	if not (lista_removidos is Array):
+		return null
+	var removidos := []
+	for k in lista_removidos:
+		if not _casa(k):
+			return null
+		removidos.append([int(k[0]), int(k[1])])
 	return {
 		"recursos": recursos, "construcoes": construcoes,
 		"heroi": {"vida": clampi(int(h.vida), 1, Jogo.VIDA_MAXIMA_HEROI), "posicoes": posicoes},
 		"cena_atual": d.cena_atual, "saque_saida": maxi(0, int(d.saque_saida)),
 		"modo_camera": d.modo_camera, "batalhas_desde_ataque": int(d.batalhas_desde_ataque),
 		"proximo_id": int(d.proximo_id), "hora_maxima": int(d.hora_maxima),
+		"removidos": removidos,
 	}
 
 
@@ -191,6 +205,11 @@ func _converter(d: Dictionary) -> Dictionary:
 			if _casa(b.get("casa")) and [int(b.casa[0]), int(b.casa[1])] == nova:
 				b["casa"] = [nova[0], nova[1] + 1]
 		d["versao"] = 3
+	if int(d.versao) == 3:
+		# v3 -> v4: lista das arvores e pedras limpas (nenhuma ainda); o nivel do castelo
+		# e opcional na entrada dele (sem o campo = nivel 1).
+		d["removidos"] = []
+		d["versao"] = 4
 	return d
 
 
