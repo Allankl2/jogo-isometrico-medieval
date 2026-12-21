@@ -260,7 +260,7 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 
 #### Status
 - 6 status: Força, Vigor, Agilidade, Inteligência, Percepção e Lábia.
-- Todo status começa em 1. O jogador distribui 12 pontos, com no máximo 5 em cada status.
+- Todo status começa em 1 e vai até 6. O jogador distribui 12 pontos (as 12 brasas da tela), com no máximo 5 em cada status (1 de base + até 5 brasas).
 - Pontos por escolha, sem dado (o dado fica para os começos diferentes).
 
 | Status | O que faz |
@@ -274,7 +274,10 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 
 #### Dá para fazer agora
 - A tela de status antes da história, com os 6 status e os 12 pontos.
-- Força, Vigor e Agilidade já fazem efeito, porque o herói já tem dano, vida e velocidade.
+- Força, Vigor e Agilidade já fazem efeito, porque o herói já tem dano, vida e velocidade. Números provisórios, por brasa acima de 1 (com tudo em 1, o herói fica como hoje):
+  - Força: +6% de dano da espada (até +30%).
+  - Vigor: +6 de vida máxima (de 100 a 130).
+  - Agilidade: +4% de velocidade de andar e −4% de recarga do golpe (até 20%).
 - Inteligência, Percepção e Lábia aparecem na tela, mas só fazem efeito quando existirem a magia do herói e o porteiro.
 
 #### Para depois
