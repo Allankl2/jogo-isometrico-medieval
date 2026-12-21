@@ -209,7 +209,6 @@ const MOTIVO_QUARTEL_OBRA := "Quartel em obra"
 const MOTIVO_NIVEL_QUARTEL := "Quartel nível %d"
 const MOTIVO_FILA_CHEIA := "Fila cheia"
 const MOTIVO_EXERCITO_CHEIO := "Exército cheio"
-const MOTIVO_FILA_OCUPADA := "Espere a fila acabar"
 const MOTIVO_NIVEL_CASTELO_QUARTEL := "Melhore o castelo antes"
 
 var _fichas_tropa := {}
@@ -252,12 +251,20 @@ func total_exercito() -> int:
 	return n
 
 
-## Por que nao da para treinar essa tropa agora ("" = pode).
+## true se o quartel esta sendo melhorado (obra de um nivel acima do que esta em uso).
+func quartel_melhorando() -> bool:
+	var q := quartel()
+	return not q.is_empty() and not obra_pronta(q) and int(q.get("nivel", 1)) > nivel_quartel()
+
+
+## Por que nao da para treinar essa tropa agora ("" = pode). Durante a MELHORIA o quartel
+## continua treinando (decisao do Allan, 21/12/2026), com as tropas e os limites do nivel
+## atual; so a obra da construcao (quartel ainda nao pronto) impede.
 func motivo_nao_treinar(tipo: String) -> String:
 	var q := quartel()
 	if q.is_empty():
 		return MOTIVO_SEM_QUARTEL
-	if not obra_pronta(q):
+	if not obra_pronta(q) and not quartel_melhorando():
 		return MOTIVO_QUARTEL_OBRA
 	var regras := regras_quartel()
 	if not tipo in regras.tropas:
@@ -340,15 +347,14 @@ func motivo_nao_melhorar_quartel() -> String:
 		return MOTIVO_NIVEL_MAXIMO
 	if n + 1 > nivel_castelo():
 		return MOTIVO_NIVEL_CASTELO_QUARTEL
-	if not fila.is_empty():
-		return MOTIVO_FILA_OCUPADA
 	if not tem(ficha("quartel").custo):
 		return MOTIVO_RECURSO
 	return ""
 
 
-## Melhorar o quartel: custo e tempo da ficha do quartel (provisorio, o Allan nao definiu);
-## o quartel entra em obra e o nivel novo vale quando ela termina.
+## Melhorar o quartel: custo e tempo da ficha do quartel (60 madeira + 40 pedra, 20 s;
+## decidido pelo Allan); o quartel entra em obra, a fila continua treinando, e o nivel novo
+## (tropas, fila, exercito, patio) vale quando a obra termina.
 func melhorar_quartel() -> bool:
 	if motivo_nao_melhorar_quartel() != "":
 		return false

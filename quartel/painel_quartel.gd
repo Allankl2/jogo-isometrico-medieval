@@ -15,6 +15,7 @@ const ICONES := {
 	"comida": preload("res://assets/ui/icones/comida.png"),
 }
 const TEXTO_TITULO := "Quartel nível %d"
+const TEXTO_MELHORANDO := " (melhorando: treina como nível %d)"
 const TEXTO_SEM_QUARTEL := "Sem quartel"
 const TEXTO_FILA := "Fila de treino (%d/%d)"
 const TEXTO_EXERCITO := "Exército: %d/%d (a fila conta)"
@@ -119,6 +120,8 @@ func fechar() -> void:
 func atualizar() -> void:
 	var n := Jogo.nivel_quartel()
 	titulo.text = TEXTO_TITULO % n if n > 0 else TEXTO_SEM_QUARTEL
+	if Jogo.quartel_melhorando():
+		titulo.text += TEXTO_MELHORANDO % n
 	for tipo in cartoes:
 		var motivo := Jogo.motivo_nao_treinar(tipo)
 		var b: Button = cartoes[tipo]

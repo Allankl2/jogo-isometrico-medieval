@@ -41,6 +41,8 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_limites()
 	_fechado_e_hora_voltada()
 	_melhorar_quartel()
+	_treina_durante_melhoria()
+	_mover_com_fila()
 	await _painel_e_toque()
 	_save_v4_para_v5()
 
@@ -293,17 +295,29 @@ func _melhorar_quartel() -> void:
 	_dar(1000, 1000, 1000, 1000)
 	r.checar("o quartel nao passa o nivel do castelo", jogo.motivo_nao_melhorar_quartel()
 		== jogo.MOTIVO_NIVEL_CASTELO_QUARTEL and not mapa.melhorar_quartel())
+	# QA 2: mesmo com recurso sobrando, quartel 2 com castelo 2 nao vai para 3
+	_nivel_castelo(2)
+	_quartel_nivel(2)
+	_dar(99999, 99999, 99999, 99999)
+	painel.abrir()
+	r.checar("QA: quartel 2 com castelo 2 e recurso sobrando nao passa para 3 (\"Melhore o castelo antes\")",
+		jogo.motivo_nao_melhorar_quartel() == jogo.MOTIVO_NIVEL_CASTELO_QUARTEL and not mapa.melhorar_quartel()
+		and painel.melhorar_botao.disabled and jogo.recursos.madeira == 99999 and jogo.nivel_quartel() == 2)
+	painel.fechar()
+	_quartel_nivel(1)
 	_nivel_castelo(3)
-	jogo.treinar("soldado")
-	r.checar("com tropa na fila nao melhora (\"Espere a fila acabar\")", jogo.motivo_nao_melhorar_quartel()
-		== jogo.MOTIVO_FILA_OCUPADA and not mapa.melhorar_quartel())
-	jogo.cancelar_treino(jogo.fila[0].id)
+	_dar(1000, 1000, 1000, 1000)
+	# QA 1: dois toques rapidos em Melhorar cobram uma vez so
 	var gravacoes: int = save.gravacoes
-	r.checar("melhorar o quartel: cobra (60 madeira, 40 pedra), entra em obra e grava", mapa.melhorar_quartel()
-		and jogo.recursos.madeira == 940 and jogo.recursos.pedra == 960 and not jogo.obra_pronta(q)
-		and save.gravacoes == gravacoes + 1)
-	r.checar("durante a melhoria: vale o nivel 1 e nao treina", jogo.nivel_quartel() == 1
-		and jogo.motivo_nao_treinar("soldado") == jogo.MOTIVO_QUARTEL_OBRA)
+	painel.abrir()
+	painel.melhorar_botao.pressed.emit()
+	painel.melhorar_botao.pressed.emit()
+	r.checar("QA: dois toques rapidos em Melhorar cobram uma vez so (60 madeira, 40 pedra), em obra, grava",
+		jogo.recursos.madeira == 940 and jogo.recursos.pedra == 960 and not jogo.obra_pronta(q)
+		and q.nivel == 2 and save.gravacoes == gravacoes + 1, str(jogo.recursos))
+	painel.fechar()
+	r.checar("durante a melhoria: vale o nivel 1 (o novo so quando a obra termina)", jogo.nivel_quartel() == 1
+		and jogo.quartel_melhorando())
 	_hora(int(q.fim_obra))
 	r.checar("melhoria pronta: quartel nivel 2 libera o arqueiro", jogo.nivel_quartel() == 2
 		and jogo.motivo_nao_treinar("arqueiro") == "")
@@ -394,3 +408,84 @@ func _save_v4_para_v5() -> void:
 	f.close()
 	r.checar("fila com tropa que nao existe: nao carrega (vira corrompido)", not save.carregar())
 	_religar_nos()
+
+
+
+## QA 3 (regra do Allan): o quartel continua treinando durante a melhoria, com as tropas e
+## os limites do nivel atual; os do nivel novo so quando a melhoria termina. Tambem com o
+## jogo fechado no meio da melhoria e treino na fila.
+func _treina_durante_melhoria() -> void:
+	_hora(T0 + 5000)
+	_quartel_nivel(1)
+	_nivel_castelo(3)
+	_dar(1000, 1000, 1000, 1000)
+	jogo.treinar("soldado")  # ja tinha um na fila: a melhoria comeca com a fila andando
+	r.checar("QA: da para melhorar com treino na fila (a fila continua)", mapa.melhorar_quartel()
+		and jogo.fila.size() == 1 and jogo.quartel_melhorando())
+	var t0: int = jogo.agora()
+	r.checar("QA: durante a melhoria treina soldado (nivel 1)", jogo.motivo_nao_treinar("soldado") == ""
+		and not jogo.treinar("soldado").is_empty())
+	r.checar("QA: durante a melhoria o arqueiro ainda pede o nivel 2", jogo.motivo_nao_treinar("arqueiro")
+		== jogo.MOTIVO_NIVEL_QUARTEL % 2)
+	jogo.treinar("soldado")
+	r.checar("QA: durante a melhoria vale a fila do nivel 1 (3) e nao a do 2 (4)", jogo.fila.size() == 3
+		and jogo.motivo_nao_treinar("soldado") == jogo.MOTIVO_FILA_CHEIA)
+	painel.abrir()
+	r.checar("QA: o painel diz que esta melhorando e treina como nivel 1", painel.titulo.text.contains("melhorando")
+		and painel.cartoes["arqueiro"].disabled and not painel.cartoes["soldado"].disabled == jogo.fila.size() < 3)
+	painel.fechar()
+	# fecha o jogo no meio da melhoria, com 3 na fila; abre depois que tudo acabou
+	save.salvar()
+	var fim_melhoria: int = int(q.fim_obra)
+	_hora(t0 + 60)   # melhoria (20 s) e os 3 soldados (15 s) acabaram com o jogo fechado
+	var ok: bool = save.carregar()
+	_religar_nos()
+	r.checar("QA: fechado no meio da melhoria: ao abrir, quartel nivel 2 e os 3 soldados prontos", ok
+		and jogo.nivel_quartel() == 2 and not jogo.quartel_melhorando() and jogo.fila.is_empty()
+		and jogo.exercito.get("soldado", 0) == 3 and fim_melhoria <= jogo.agora(), str(jogo.exercito))
+	r.checar("QA: depois da melhoria valem as regras do nivel 2 (arqueiro, fila 4, exercito 7)",
+		jogo.motivo_nao_treinar("arqueiro") == "" and jogo.regras_quartel().fila == 4
+		and jogo.regras_quartel().exercito == 7)
+	# fecha no meio da melhoria com treino ainda pela metade
+	_quartel_nivel(1)
+	_dar(1000, 1000, 1000, 1000)
+	var t1: int = jogo.agora()
+	mapa.melhorar_quartel()
+	jogo.treinar("soldado")
+	save.salvar()
+	_hora(t1 + 3)   # 3 s: soldado (5 s) e melhoria (20 s) ainda no meio
+	ok = save.carregar()
+	_religar_nos()
+	r.checar("QA: fechado 3 s no meio: ao abrir, ainda melhorando (nivel 1) e o soldado faltando 2 s", ok
+		and jogo.quartel_melhorando() and jogo.nivel_quartel() == 1 and jogo.fila.size() == 1
+		and int(jogo.fila[0].fim) - jogo.agora() == 2)
+	_hora(int(q.fim_obra))
+	jogo.atualizar_treino()
+	_quartel_nivel(1)
+
+
+## QA 4: mover o quartel com treino na fila: a fila continua do mesmo ponto.
+func _mover_com_fila() -> void:
+	_hora(T0 + 8000)
+	_quartel_nivel(1)
+	_nivel_castelo(3)
+	_dar(0, 0, 0, 100)
+	var t0: int = jogo.agora()
+	jogo.treinar("soldado")
+	jogo.treinar("soldado")
+	_hora(t0 + 2)
+	var fila_antes: Array = jogo.fila.duplicate(true)
+	var destino := Vector2i(-1, -1)
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			var k := Vector2i(x, y)
+			if destino.x < 0 and k != Vector2i(q.casa[0], q.casa[1]) and mapa.motivo_nao_cabe("quartel", k, nq) == "":
+				destino = k
+	r.checar("QA: mover o quartel com 2 na fila", mapa.mover_construcao(nq, destino))
+	r.checar("QA: a fila continua do mesmo ponto (mesmos inicios e fins, nenhuma tropa perdida)",
+		jogo.fila == fila_antes and jogo.exercito.is_empty())
+	_hora(t0 + 10)
+	jogo.atualizar_treino()
+	r.checar("QA: depois de mover, os 2 soldados ficam prontos na hora de antes (10 s)",
+		jogo.exercito.get("soldado", 0) == 2 and jogo.fila.is_empty())
+	_quartel_nivel(1)

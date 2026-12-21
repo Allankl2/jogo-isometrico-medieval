@@ -290,7 +290,9 @@ Tocar no quartel (no chão ou na torre) ou o botão **Tropas** (chão) abre o **
 - **Fila** (`Jogo.fila`: `{id, tipo, inicio, fim}`): um treino por vez, pela hora do sistema; cada um começa quando o anterior termina. Termina com o jogo fechado (`atualizar_treino()` no tique de 1 s e ao carregar passa os prontos para `Jogo.exercito`); a hora do aparelho voltando recua `inicio`/`fim` (`verificar_relogio()`), então não quebra nem acelera. O quartel mostra a barra do treino da vez.
 - **Treinar** cobra o custo da ficha da tropa e grava na hora. **Cancelar** (X de cada item) devolve o custo inteiro e adianta os que vinham depois; um id que já saiu não devolve de novo, e o painel ignora um segundo toque no X por 0,35 s (`TRAVA_CANCELAR_MS`), porque a fila remontada põe o X seguinte embaixo do dedo.
 - **Motivos** (cartão apagado): "Construa um quartel", "Quartel em obra", "Quartel nível N", "Fila cheia", "Exército cheio", "Falta recurso".
-- **Melhorar quartel**: custo e tempo da ficha do quartel (60 madeira + 40 pedra, 20 s; provisório, o Allan não definiu); entra em obra e o nível novo vale quando ela termina. Precisa da fila vazia, do castelo num nível acima e de espaço para o pátio do nível novo (4x4 no nível 3; `mapa_base.motivo_patio_melhoria_quartel()`).
+- **Melhorar quartel**: custo e tempo da ficha do quartel (60 madeira + 40 pedra, 20 s, decidido pelo Allan); entra em obra e o nível novo vale quando ela termina. Precisa do castelo num nível acima e de espaço para o pátio do nível novo (4x4 no nível 3; `mapa_base.motivo_patio_melhoria_quartel()`).
+- **Durante a melhoria o quartel continua treinando** (decisão do Allan, 21/12/2026; `Jogo.quartel_melhorando()`): a fila não para, e valem as tropas e os limites do nível atual; os do nível novo só quando a melhoria termina. Só a obra da construção (quartel ainda não pronto) impede treinar. A barra em cima do quartel mostra a melhoria enquanto ela dura; o título do painel diz "melhorando".
+- Mover o quartel não mexe na fila (só `casa` muda).
 
 ## Grade de ocupação
 
