@@ -1,12 +1,12 @@
 extends RefCounted
 ## Botao "Voltar" igual em toda tela e painel (menos a tela inicial sem painel): sempre no
-## canto de baixo a esquerda, grande para o polegar (180x64), dourado com margem interna.
+## canto de baixo a esquerda, grande para o polegar (180x80), dourado com margem interna.
 
 const Estilo := preload("res://construir/estilo.gd")
 const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
 const TEXTO := "Voltar"
 const MARGEM := 24.0               ## px da borda da tela
-const TAMANHO := Vector2(180, 64)
+const TAMANHO := Vector2(180, 80)  ## 80 px de altura: area de toque minima (polegar)
 
 
 ## Cria o botao dentro de "pai" (que ocupa a tela toda) e liga a acao.

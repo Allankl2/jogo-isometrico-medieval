@@ -285,6 +285,8 @@ func _paineis_voltar_e_cabe() -> void:
 			var p: Array = UiCabe.problemas(tela, Rect2(tela.global_position, lado))
 			r.checar("tela inicial %dx%d (%s): tudo cabe e nenhum texto encosta na borda do botao" % [lado.x, lado.y, caso],
 				p.is_empty(), str(p))
+			r.checar("tela inicial %dx%d (%s): todo botao com area de toque de 80 px ou mais" % [lado.x, lado.y, caso],
+				UiCabe.botoes_pequenos(tela).is_empty(), str(UiCabe.botoes_pequenos(tela)))
 			var b: Button = tela.botao_voltar
 			if caso == "menu":
 				r.checar("tela inicial %dx%d sem painel: sem botao Voltar" % [lado.x, lado.y], not b.visible)
@@ -293,8 +295,6 @@ func _paineis_voltar_e_cabe() -> void:
 				r.checar("tela inicial %dx%d (%s): botao Voltar no canto de baixo a esquerda" % [lado.x, lado.y, caso],
 					b.is_visible_in_tree() and is_equal_approx(g.position.x - tela.global_position.x, 24.0)
 					and is_equal_approx(tela.global_position.y + lado.y - g.end.y, 24.0), str(g))
-		r.checar("tela inicial %dx%d: botoes do tamanho do polegar" % [lado.x, lado.y],
-			UiCabe.botoes_pequenos(tela).is_empty(), str(UiCabe.botoes_pequenos(tela)))
 	# Voltar dos paineis: fecha o painel, nao mexe no save nem fecha o jogo
 	var texto := _partida_salva(321)
 	save.carregar()

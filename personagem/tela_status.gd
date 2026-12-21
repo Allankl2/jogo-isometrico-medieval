@@ -11,6 +11,7 @@ signal voltou   ## testes: o Voltar foi tocado (com navegar = false)
 const Status := preload("res://personagem/status.gd")
 const BotaoVoltar := preload("res://ui/botao_voltar.gd")
 const MARGEM_BOTAO := 14.0   ## margem interna dos botoes: o texto nunca encosta na borda
+const ALTURA_TOQUE := 80.0   ## area de toque minima de todo botao (uns 8 mm no Redmi 13C)
 const RETRATO := preload("res://assets/ui/retratos/heroi_novo.png")
 const ESCALA_RETRATO := 5                      ## 48x48 -> 240x240 (zoom inteiro)
 const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
@@ -297,7 +298,7 @@ func _coluna_esquerda() -> Control:
 func _coluna_meio() -> Control:
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 6)   # 6 linhas de 80 px cabem em 720
 	col.add_child(_texto("ANTES DA FLORESTA", 18, COR_LARANJA))
 	col.add_child(_texto("Do que você é feito?", 40, COR_TEXTO))
 	var dica := _texto("Toque num status para ler o que ele faz. Gaste as 12 brasas com + e -.", 19, COR_TEXTO_2)
@@ -310,11 +311,11 @@ func _coluna_meio() -> Control:
 
 func _linha(n: String) -> Control:
 	var fundo := PanelContainer.new()
-	fundo.custom_minimum_size = Vector2(0, 66)
+	fundo.custom_minimum_size = Vector2(0, ALTURA_TOQUE)
 	var linha := HBoxContainer.new()
 	linha.add_theme_constant_override("separation", 12)   # espaco entre os botoes (polegar)
 	fundo.add_child(linha)
-	var nome := _botao("", 26, Vector2(0, 58))
+	var nome := _botao("", 26, Vector2(0, ALTURA_TOQUE))
 	nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nome.flat = true
 	nome.pressed.connect(func(): escolher(n))
@@ -344,7 +345,7 @@ func _linha(n: String) -> Control:
 		caixa_pips.add_child(p)
 		pips.append(p)
 	linha.add_child(nome)
-	var b_menos := _botao("-", 34, Vector2(60, 60))
+	var b_menos := _botao("-", 34, Vector2(64, ALTURA_TOQUE))
 	b_menos.pressed.connect(func(): menos(n))
 	linha.add_child(b_menos)
 	var valor := _texto("1", 34, COR_TEXTO)
@@ -352,7 +353,7 @@ func _linha(n: String) -> Control:
 	valor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	valor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	linha.add_child(valor)
-	var b_mais := _botao("+", 34, Vector2(60, 60))
+	var b_mais := _botao("+", 34, Vector2(64, ALTURA_TOQUE))
 	b_mais.pressed.connect(func(): mais(n))
 	linha.add_child(b_mais)
 	linhas[n] = {"fundo": fundo, "pips": pips, "mais": b_mais, "menos": b_menos, "valor": valor, "nome": nome}
@@ -397,15 +398,15 @@ func _coluna_direita() -> Control:
 	var baixo := VBoxContainer.new()
 	baixo.add_theme_constant_override("separation", 12)
 	col.add_child(baixo)
-	botao_faltam = _botao("", 22, Vector2(0, 64))
+	botao_faltam = _botao("", 22, Vector2(0, ALTURA_TOQUE))
 	botao_faltam.disabled = true
 	_pintar_botao(botao_faltam, COR_DESLIGADO, Color("B3AABD"))
 	baixo.add_child(botao_faltam)
-	botao_seguir = _botao("Seguir", 24, Vector2(0, 64))
+	botao_seguir = _botao("Seguir", 24, Vector2(0, ALTURA_TOQUE))
 	_pintar_botao(botao_seguir, COR_MAIS, COR_TEXTO)
 	botao_seguir.pressed.connect(seguir)
 	baixo.add_child(botao_seguir)
-	botao_recomecar = _botao("Recomeçar", 20, Vector2(0, 56))
+	botao_recomecar = _botao("Recomeçar", 20, Vector2(0, ALTURA_TOQUE))
 	_pintar_botao(botao_recomecar, Color("2A2030"), COR_TEXTO)
 	botao_recomecar.pressed.connect(recomecar)
 	baixo.add_child(botao_recomecar)

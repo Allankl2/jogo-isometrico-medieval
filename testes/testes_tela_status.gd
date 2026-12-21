@@ -149,8 +149,8 @@ func _voltar() -> void:
 	var b: Button = tela.botao_voltar
 	var g: Rect2 = b.get_global_rect()
 	var tela_g: Rect2 = tela.get_global_rect()
-	r.checar("tela de status: botao Voltar no canto de baixo a esquerda, grande (180x64)", b != null
-		and b.is_visible_in_tree() and b.size.x >= 180 and b.size.y >= 64
+	r.checar("tela de status: botao Voltar no canto de baixo a esquerda, grande (180x80)", b != null
+		and b.is_visible_in_tree() and b.size.x >= 180 and b.size.y >= 80
 		and is_equal_approx(g.position.x - tela_g.position.x, 24.0)
 		and is_equal_approx(tela_g.end.y - g.end.y, 24.0), str(g))
 	var save: Node = r.root.get_node("Save")
@@ -183,7 +183,10 @@ func _cabe_na_tela() -> void:
 			var p: Array = UiCabe.problemas(tela, area)
 			r.checar("tela de status %dx%d (%d brasas sobrando): tudo cabe e nenhum texto encosta na borda do botao"
 				% [lado.x, lado.y, sobra], p.is_empty(), str(p))
-		r.checar("tela de status %dx%d: botoes do tamanho do polegar (44 px ou mais)" % [lado.x, lado.y],
+			var sob: Array = UiCabe.sobrepostos(tela)
+			r.checar("tela de status %dx%d (%d brasas sobrando): nenhum botao por cima de outro" % [lado.x, lado.y, sobra],
+				sob.is_empty(), str(sob))
+		r.checar("tela de status %dx%d: todo botao com area de toque de 80 px ou mais" % [lado.x, lado.y],
 			UiCabe.botoes_pequenos(tela).is_empty(), str(UiCabe.botoes_pequenos(tela)))
 	tela.recomecar()
 	tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

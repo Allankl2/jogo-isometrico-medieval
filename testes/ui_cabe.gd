@@ -34,12 +34,26 @@ static func problemas(raiz: Control, area: Rect2) -> Array:
 	return lista
 
 
-## Botoes visiveis que sao pequenos demais para o polegar (menos de "minimo" de altura).
-static func botoes_pequenos(raiz: Control, minimo := 44.0) -> Array:
+## Botoes visiveis (todos, inclusive os so de texto) com area de toque menor que "minimo"
+## de altura (80 px: uns 8 mm no Redmi 13C, o recomendado para o polegar).
+static func botoes_pequenos(raiz: Control, minimo := 80.0) -> Array:
 	var lista := []
 	for c in _controles(raiz):
-		if c is Button and c.is_visible_in_tree() and not c.flat and c.size.y < minimo:
+		if c is Button and c.is_visible_in_tree() and c.size.y < minimo - 0.5:
 			lista.append("%s: %s" % [_nome(c), c.size])
+	return lista
+
+
+## Pares de botoes visiveis que ficam um por cima do outro (nada pode sobrepor).
+static func sobrepostos(raiz: Control) -> Array:
+	var botoes := _controles(raiz).filter(func(c): return c is Button and c.is_visible_in_tree())
+	var lista := []
+	for i in botoes.size():
+		for j in range(i + 1, botoes.size()):
+			var a: Rect2 = botoes[i].get_global_rect().grow(-0.5)
+			var b: Rect2 = botoes[j].get_global_rect().grow(-0.5)
+			if a.intersects(b):
+				lista.append("%s x %s" % [_nome(botoes[i]), _nome(botoes[j])])
 	return lista
 
 

@@ -27,6 +27,7 @@ const TITULO := "Hollowstone"
 const FRASE := "A noite é longa. Mantenha o fogo aceso."
 const PERGUNTA_APAGAR := "Começar de novo apaga o seu reino atual. Tem certeza?"
 const LARGURA_SOMBRA := 720.0     ## faixa escura da esquerda (como no canvas)
+const ALTURA_TOQUE := 80.0        ## area de toque minima de todo botao
 
 const COR_TEXTO := Color("FFF7E0")
 const COR_ITEM := Color("CFC4B8")
@@ -243,8 +244,8 @@ func _montar() -> void:
 	add_child(faixa)
 
 	var coluna := VBoxContainer.new()
-	coluna.position = Vector2(80, 96)
-	coluna.add_theme_constant_override("separation", 40)
+	coluna.position = Vector2(80, 80)
+	coluna.add_theme_constant_override("separation", 32)
 	add_child(coluna)
 	var cabeca := VBoxContainer.new()
 	cabeca.add_theme_constant_override("separation", 10)
@@ -264,7 +265,7 @@ func _montar() -> void:
 	cabeca.add_theme_constant_override("separation", 0)
 
 	_menu = VBoxContainer.new()
-	_menu.add_theme_constant_override("separation", 6)
+	_menu.add_theme_constant_override("separation", 4)
 	coluna.add_child(_menu)
 	for par in [["continuar", "Continuar", continuar], ["novo", "Novo jogo", novo_jogo],
 			["opcoes", "Opções", abrir_opcoes], ["sair", "Sair", sair]]:
@@ -306,7 +307,7 @@ func _item(chave: String, texto: String, acao: Callable) -> Button:
 	var b := Button.new()
 	b.name = chave.to_pascal_case()
 	b.flat = true
-	b.custom_minimum_size = Vector2(420, 68)
+	b.custom_minimum_size = Vector2(420, ALTURA_TOQUE)
 	b.focus_mode = Control.FOCUS_NONE
 	var linha := HBoxContainer.new()
 	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -367,14 +368,14 @@ func _painel_confirmar() -> PanelContainer:
 	var cancelar := Button.new()
 	cancelar.name = "Cancelar"
 	cancelar.text = "Cancelar"
-	cancelar.custom_minimum_size = Vector2(180, 64)
+	cancelar.custom_minimum_size = Vector2(180, ALTURA_TOQUE)
 	Estilo.aplicar_ouro(cancelar)
 	cancelar.pressed.connect(cancelar_apagar)
 	linha.add_child(cancelar)
 	var apagar := Button.new()
 	apagar.name = "Apagar"
 	apagar.text = "Apagar"
-	apagar.custom_minimum_size = Vector2(180, 64)
+	apagar.custom_minimum_size = Vector2(180, ALTURA_TOQUE)
 	Estilo.aplicar_ouro(apagar)
 	apagar.add_theme_stylebox_override("normal", _caixa_vermelha())
 	apagar.add_theme_stylebox_override("hover", _caixa_vermelha())
@@ -410,7 +411,7 @@ func _painel_opcoes() -> PanelContainer:
 	caixa_tela_cheia = Button.new()
 	caixa_tela_cheia.name = "TelaCheia"
 	caixa_tela_cheia.toggle_mode = true
-	caixa_tela_cheia.custom_minimum_size = Vector2(0, 64)
+	caixa_tela_cheia.custom_minimum_size = Vector2(0, ALTURA_TOQUE)
 	Estilo.aplicar_ouro(caixa_tela_cheia)
 	caixa_tela_cheia.add_theme_font_size_override("font_size", 22)
 	caixa_tela_cheia.toggled.connect(_mudou_opcao)
