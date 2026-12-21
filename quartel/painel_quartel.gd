@@ -22,8 +22,9 @@ const TEXTO_EXERCITO := "Exército: %d/%d (a fila conta)"
 const TEXTO_MELHORAR := "Melhorar quartel (%s, %d s)"
 const TEXTO_FECHAR := "Fechar"
 const TEXTO_TEMPO := "%d s"
-## Depois de cancelar, a fila e remontada e o X seguinte cai embaixo do dedo: um segundo
-## toque rapido nao pode cancelar outro treino. ms (gesto de interface, nada salvo).
+## Sempre que a fila e remontada com o painel aberto (cancelou, ou um treino terminou), os X
+## andam e o X seguinte cai embaixo do dedo: um toque logo depois nao pode cancelar outro
+## treino. ms (gesto de interface, nada salvo).
 const TRAVA_CANCELAR_MS := 350
 const LADO_ARTE := 48.0
 const LADO_ICONE := 18.0
@@ -40,7 +41,7 @@ var fila_caixa: HBoxContainer
 var botoes_cancelar := []  ## Button por item da fila, na ordem
 var _tempos := []          ## Label do tempo de cada item da fila
 var _ids_fila := []        ## ids da fila desenhada (remonta so quando muda)
-var _ultimo_cancelar_ms := -100000
+var _trava_x_ms := -100000   ## hora (ms) em que a fila foi remontada ou um X foi usado
 var exercito_texto: Label
 var melhorar_botao: Button
 var melhorar_motivo: Label
@@ -105,6 +106,8 @@ func _ready() -> void:
 ## Mostra o painel no meio da tela, atualizado.
 func abrir() -> void:
 	Jogo.atualizar_treino()
+	_ids_fila = []  # ao abrir, a fila e montada do zero (sem trava)
+	_trava_x_ms = -100000
 	show()
 	atualizar()
 	reset_size()
@@ -153,6 +156,10 @@ func _montar_fila() -> void:
 	if ids == _ids_fila:
 		_atualizar_tempos()  # mesma fila: so os segundos (o X nao e recriado embaixo do dedo)
 		return
+	# algum item saiu (terminou ou foi cancelado): os X andaram, trava um instante.
+	# (Acrescentar no fim nao mexe nos X que ja estavam la.)
+	if visible and _ids_fila.any(func(i): return not i in ids):
+		_trava_x_ms = Time.get_ticks_msec()
 	_ids_fila = ids
 	_tempos.clear()
 	for c in fila_caixa.get_children():
@@ -194,10 +201,10 @@ func _atualizar_tempos() -> void:
 
 
 func _cancelar(id: int) -> void:
-	if Time.get_ticks_msec() - _ultimo_cancelar_ms < TRAVA_CANCELAR_MS:
-		return  # toque duplo: o segundo cairia no X do proximo
+	if Time.get_ticks_msec() - _trava_x_ms < TRAVA_CANCELAR_MS:
+		return  # os X acabaram de andar: o toque era para outro treino
 	if Jogo.cancelar_treino(id):
-		_ultimo_cancelar_ms = Time.get_ticks_msec()
+		_trava_x_ms = Time.get_ticks_msec()
 		Save.salvar_agora()
 
 

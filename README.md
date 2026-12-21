@@ -23,7 +23,7 @@ Instalar o Pillow: `pip install -r tools/requirements.txt`
 & "C:\Users\Allan\Desktop\Godot_v4.7\Godot_v4.7-stable_mono_win64_console.exe" --headless --path . -s res://testes/rodar_testes.gd
 ```
 
-Mostra `TOTAL: N OK, 0 FALHOU` e sai com código 1 se algum teste falhar.
+Mostra `TOTAL: N OK, 0 FALHOU (N testes rodaram)` e sai com código 1 se algum teste falhar. Erro de script dentro de um teste também conta como FALHOU.
 
 - **APK de teste para Android:** siga [`docs/exportar-android.md`](docs/exportar-android.md). O APK sai em `builds/android/`.
 

@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Testes: erro de script dentro de um teste agora conta como FALHOU e o total mostra quantos testes rodaram (nenhuma falha escondida apareceu). Quartel: a trava do X liga sempre que um item sai da fila (também quando um treino termina com o painel aberto); treino já terminado não pode mais ser cancelado (626 testes).
 - Pátio 3x3 do quartel: a casa que sobra passa para a direita (decisão do Allan); quartel de save antigo cujo pátio deixa de caber mostra o aviso "mova o quartel", sem sumir nada (622 testes).
 - Correção: quando a melhoria do castelo termina sozinha pelo relógio, o aviso "mova o quartel" agora se atualiza junto com a área; testes do QA: hora voltada não encolhe a área, quartel sem espaço para o pátio não cobra (619 testes).
 - Quartel continua treinando durante a melhoria (decisão do Allan), com as tropas e os limites do nível atual; melhorar não precisa mais da fila vazia; custo de melhorar o quartel fica 60 madeira + 40 pedra, 20 s; testes do QA: dois toques em Melhorar, quartel sem passar o castelo, fechar no meio da melhoria com fila, mover o quartel com fila (613 testes).

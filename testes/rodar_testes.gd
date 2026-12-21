@@ -2,6 +2,9 @@ extends SceneTree
 ## Testes automaticos da etapa 1 (sem plugin).
 ## Rodar:  godot --headless --path . -s res://testes/rodar_testes.gd
 ## Sai com codigo 1 se algum teste falhar.
+## Erro de script dentro de um teste (que para a funcao em silencio) conta como FALHOU:
+## um Logger pega cada erro de script, e ele aparece como FALHOU no fim da secao em que
+## aconteceu. O total mostra quantos testes rodaram.
 
 const CAMINHO_SAVE_TESTE := "user://save_teste.json"
 const GRAMA := 0
@@ -11,6 +14,33 @@ const PISO := 4
 
 var _ok := 0
 var _falhas := 0
+var _erros: ContadorErros
+
+
+## Recebe os erros da Godot; guarda so os de script (tipo SCRIPT). Pode ser chamado de
+## outras threads (carregamento em segundo plano), por isso o Mutex.
+class ContadorErros extends Logger:
+	var _lista := []
+	var _trava := Mutex.new()
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_SCRIPT:
+			return
+		_trava.lock()
+		_lista.append("%s (%s:%d)" % [rationale if rationale != "" else code, file, line])
+		_trava.unlock()
+
+	func _log_message(_message: String, _error: bool) -> void:
+		pass
+
+	## Devolve os erros guardados desde a ultima vez e limpa a lista.
+	func pegar() -> Array:
+		_trava.lock()
+		var l := _lista.duplicate()
+		_lista.clear()
+		_trava.unlock()
+		return l
 var mapa
 var cam
 var jogo
@@ -21,12 +51,34 @@ const LIMITE_SEGUNDOS := 180.0  ## vigia: se os testes travarem, falha em vez de
 
 
 func _initialize() -> void:
+	_erros = ContadorErros.new()
+	OS.add_logger(_erros)
 	# ignora pausa e time_scale, para nao travar junto com o jogo
 	create_timer(LIMITE_SEGUNDOS, true, false, true).timeout.connect(func():
-		print("\n  FALHOU  os testes passaram de %d s (travou?)" % LIMITE_SEGUNDOS)
-		print("\n=== TOTAL: %d OK, %d FALHOU ===" % [_ok, _falhas + 1])
-		quit(1))
+		checar("os testes passaram de %d s (travou?)" % LIMITE_SEGUNDOS, false)
+		_fim())
 	_rodar()
+
+
+## Fim: conta os erros de script que sobraram e imprime o total.
+func _fim() -> void:
+	_contar_erros_de_script()
+	print("\n=== TOTAL: %d OK, %d FALHOU (%d testes rodaram) ===" % [_ok, _falhas, _ok + _falhas])
+	quit(1 if _falhas > 0 else 0)
+
+
+## Cabecalho de uma secao. Antes, os erros de script da secao anterior viram FALHOU.
+func _titulo(nome: String) -> void:
+	_contar_erros_de_script()
+	print("\n=== %s ===" % nome)
+
+
+## Cada erro de script guardado pelo Logger vira um FALHOU (o teste parou no meio).
+func _contar_erros_de_script() -> void:
+	if _erros == null:
+		return
+	for e in _erros.pegar():
+		checar("erro de script (o teste parou no meio)", false, e)
 
 
 func _rodar() -> void:
@@ -45,44 +97,51 @@ func _rodar() -> void:
 	cam = mapa.get_node("Camera")
 	jogo = root.get_node_or_null("Jogo")
 
-	print("\n=== SCRIPTS DE TESTE ===")
+	_titulo("SCRIPTS DE TESTE")
 	_conferir_scripts()
-	print("\n=== RECURSOS ===")
+	_titulo("RECURSOS")
 	_testes_recursos()
-	print("\n=== FICHAS ===")
+	_titulo("FICHAS")
 	_script_de_teste("testes_fichas").new().rodar(self, jogo)
-	print("\n=== ESTADO E TEMPO REAL ===")
+	_titulo("ESTADO E TEMPO REAL")
 	_script_de_teste("testes_estado").new().rodar(self, jogo, mapa)
-	print("\n=== SALVAMENTO ===")
+	_titulo("SALVAMENTO")
 	_script_de_teste("testes_save").new().rodar(self, jogo, root.get_node("Save"))
-	print("\n=== MAPA ===")
+	_titulo("MAPA")
 	_testes_mapa()
-	print("\n=== CAMERA ===")
+	_titulo("CAMERA")
 	jogo.mudar_modo_camera("torre")  # testes da camera livre (a do heroi fica em HEROI)
 	checar("modo torre: camera da torre e a atual", cam.is_current() and cam.livre)
 	await _testes_camera()
-	print("\n=== EXTRAS (correcoes) ===")
+	_titulo("EXTRAS (correcoes)")
 	await _testes_extras()
-	print("\n=== HEROI, JOYSTICK E MODO DA CAMERA ===")
+	_titulo("HEROI, JOYSTICK E MODO DA CAMERA")
 	await _script_de_teste("testes_heroi").new().rodar(self, jogo, mapa, root.get_node("Save"))
-	print("\n=== HUD, TORRE E DESEMPENHO ===")
+	_titulo("HUD, TORRE E DESEMPENHO")
 	await _script_de_teste("testes_hud").new().rodar(self, jogo, mapa, root.get_node("Save"))
-	print("\n=== CONSTRUIR (loja, posicionar, obra) ===")
+	_titulo("CONSTRUIR (loja, posicionar, obra)")
 	await _script_de_teste("testes_construir").new().rodar(self, jogo, mapa, root.get_node("Save"))
-	print("\n=== AREA DA BASE E PATIO DO QUARTEL ===")
+	_titulo("AREA DA BASE E PATIO DO QUARTEL")
 	await _script_de_teste("testes_area").new().rodar(self, jogo, mapa, root.get_node("Save"))
-	print("\n=== QUARTEL E TREINO (lote T1) ===")
+	_titulo("QUARTEL E TREINO (lote T1)")
 	await _script_de_teste("testes_quartel").new().rodar(self, jogo, mapa, root.get_node("Save"))
-	print("\n=== PONTE E RUA (troca de cena de verdade; por ultimo) ===")
+	_titulo("PONTE E RUA (troca de cena de verdade; por ultimo)")
 	await _testes_ponte()
 
-	print("\n=== TOTAL: %d OK, %d FALHOU ===" % [_ok, _falhas])
-	quit(1 if _falhas > 0 else 0)
+	_fim()
 
 
 ## Todo testes/testes_*.gd precisa compilar: um erro de digitacao num deles nao pode
 ## fazer os testes dele sumirem em silencio (e o total sair "0 FALHOU").
 func _conferir_scripts() -> void:
+	# o proprio contador: um erro de script de proposito tem que ser pego (e nao conta)
+	_erros.pegar()
+	var quebrado := GDScript.new()
+	quebrado.source_code = "extends RefCounted\nfunc f():\n\tvar a = null\n\treturn a.x\n"
+	quebrado.reload()
+	quebrado.new().f()
+	var pegos: Array = _erros.pegar()
+	checar("o executor pega erro de script dentro de um teste (vira FALHOU)", pegos.size() == 1, str(pegos))
 	for arq in DirAccess.get_files_at("res://testes"):
 		if arq.begins_with("testes_") and arq.ends_with(".gd"):
 			var s: GDScript = load("res://testes/" + arq)
@@ -733,14 +792,14 @@ func _testes_ponte() -> void:
 	checar("rua: fosso de agua na borda e ponte 2x2 por cima", not rua.pode_andar(Vector2i(0, rua.LINHA_PONTE + 2))
 		and not rua.pode_andar(Vector2i(1, rua.LINHA_PONTE - 1)) and rua.pode_andar(Vector2i(1, rua.LINHA_PONTE + 1))
 		and rua.pode_andar(rua.CASA_SAIDA_PONTE) and rua.pode_andar(rua.CASA_CHEGADA_PONTE))
-	print("\n=== GOBLINS: BANDO INICIAL ===")
+	_titulo("GOBLINS: BANDO INICIAL")
 	var tg = _script_de_teste("testes_goblins").new()
 	tg.nascimento(self, jogo, rua)
-	print("\n=== RUA: BIOMA E HUD ===")
+	_titulo("RUA: BIOMA E HUD")
 	await _script_de_teste("testes_rua").new().rodar(self, jogo, rua)
-	print("\n=== COMBATE DO HEROI ===")
+	_titulo("COMBATE DO HEROI")
 	await _script_de_teste("testes_combate").new().rodar(self, jogo, rua)
-	print("\n=== GOBLINS, MOEDAS E RENASCER ===")
+	_titulo("GOBLINS, MOEDAS E RENASCER")
 	await tg.rodar(self, jogo, rua)
 
 	# rua -> base com saque
@@ -769,5 +828,5 @@ func _testes_ponte() -> void:
 	checar("abrir_cena_salva so vale uma vez (depois nao troca mais)", not telas.abrir_cena_salva("base"))
 
 	if current_scene.nome_cena() == "rua":
-		print("\n=== DESMAIO NA RUA ===")
+		_titulo("DESMAIO NA RUA")
 		await _script_de_teste("testes_goblins").new().desmaio(self, jogo, current_scene)

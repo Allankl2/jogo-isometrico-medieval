@@ -38,6 +38,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_construir_quartel()
 	_treinar_e_fila()
 	_cancelar()
+	await _x_novo_e_treino_terminado()
 	_limites()
 	_fechado_e_hora_voltada()
 	_melhorar_quartel()
@@ -488,4 +489,50 @@ func _mover_com_fila() -> void:
 	jogo.atualizar_treino()
 	r.checar("QA: depois de mover, os 2 soldados ficam prontos na hora de antes (10 s)",
 		jogo.exercito.get("soldado", 0) == 2 and jogo.fila.is_empty())
+	_quartel_nivel(1)
+
+
+
+## Espera pelo relogio real.
+func _segurar(ms: int) -> void:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < ms:
+		await r.process_frame
+
+
+## Quando um treino termina com o painel aberto, a fila e remontada e o X do proximo cai
+## embaixo do dedo: um toque logo depois (no X NOVO) nao cancela. E um treino que ja
+## terminou pelo relogio nao pode mais ser cancelado, mesmo antes do tique de 1 s.
+func _x_novo_e_treino_terminado() -> void:
+	_quartel_nivel(1)
+	_dar(0, 0, 0, 30)
+	var t0: int = jogo.agora()
+	jogo.treinar("soldado")
+	jogo.treinar("soldado")
+	painel.abrir()
+	await _segurar(400)  # passa a trava de abrir
+	var x_antigo: Button = painel.botoes_cancelar[0]
+	_hora(t0 + 5)          # o primeiro terminou
+	jogo.atualizar_treino()  # o tique: estado_mudou remonta a fila no painel
+	var x_novo: Button = painel.botoes_cancelar[0]
+	var segundo_id: int = jogo.fila[0].id
+	x_novo.pressed.emit()  # o toque chega logo depois, no X que ficou embaixo do dedo
+	r.checar("QA: treino terminou e a fila foi remontada: o toque no X NOVO logo depois nao cancela o proximo",
+		x_novo != x_antigo and jogo.fila.size() == 1 and jogo.fila[0].id == segundo_id
+		and jogo.recursos.comida == 10 and jogo.exercito.get("soldado", 0) == 1)
+	await _segurar(400)
+	painel.botoes_cancelar[0].pressed.emit()
+	r.checar("QA: depois da trava (0,35 s), o X cancela normalmente", jogo.fila.is_empty()
+		and jogo.recursos.comida == 20)
+	painel.fechar()
+
+	# treino que ja terminou pelo relogio, antes do tique: cancelar nao devolve
+	_quartel_nivel(1)
+	_dar(0, 0, 0, 10)
+	var t1: int = jogo.agora()
+	var t: Dictionary = jogo.treinar("soldado")
+	_hora(t1 + 6)  # ja passou do fim (5 s), sem o tique rodar
+	r.checar("QA: treino ja terminado nao pode ser cancelado: vai para o exercito e nao devolve a comida",
+		not jogo.cancelar_treino(t.id) and jogo.exercito.get("soldado", 0) == 1 and jogo.fila.is_empty()
+		and jogo.recursos.comida == 0)
 	_quartel_nivel(1)

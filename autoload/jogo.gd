@@ -300,8 +300,9 @@ func treinar(tipo: String) -> Dictionary:
 
 
 ## Tira da fila o treino com esse id e devolve o custo inteiro. Os que vinham depois
-## andam para a frente. Id que nao esta na fila (ja cancelado) nao faz nada.
+## andam para a frente. Id que nao esta na fila (ja cancelado, ou ja terminou) nao faz nada.
 func cancelar_treino(id: int) -> bool:
+	atualizar_treino()  # o que ja terminou vai para o exercito antes (nao da mais para cancelar)
 	var k := -1
 	for i in fila.size():
 		if int(fila[i].id) == id:
