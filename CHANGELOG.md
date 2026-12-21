@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- P3 (tela de status "Status A"): 12 brasas, 6 status de 1 a 6 com − e +, painel com o que cada status faz, Recomeçar e Seguir só com as 12 brasas usadas; cabe em 1280x720 e 1600x720; ainda fora do caminho do jogo (entra no P4) (681 testes).
 - P2 (status no jogo, sem tela ainda): 6 status de 1 a 6 e 12 pontos; Força +6% de dano por ponto (até +30%), Vigor +6 de vida (100 a 130), Agilidade +4% de velocidade e −4% de recarga (até 20%); com tudo em 1 o herói fica igual; ao carregar, a vida vai até o máximo com o Vigor; save versão 6 (657 testes).
 - P1 (herói novo): o herói passa a usar a arte do garoto da abertura (as mesmas 32 animações, mesmo pé e mesma área de acerto: a luta não muda) e o HUD mostra o retrato novo 48x48; os avisos de ataque e de "mova o quartel" desceram, porque a barra de cima ficou mais alta (634 testes).
 - P0 (criação de personagem): juntados na main o GDD com o começo do jogo e a criação de personagem (6 status, 12 pontos) e a arte do herói novo (garoto da abertura: 32 tiras e retrato 48x48), registrada no assets/LISTA.md; o herói novo ainda não aparece no jogo (P1).

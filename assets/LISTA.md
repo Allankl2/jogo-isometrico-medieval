@@ -113,6 +113,7 @@ Peças que ainda não têm arte e são desenhadas com `_draw()` no código. Quan
 | loja de construções | `construir/loja.gd`, `construir/estilo.gd` | janela marrom escura com cartões (arte da construção reduzida, nome, custo com ícones) e botão dourado |
 | prévia de construir | `construir/posicionador.gd` | a arte meio transparente e losangos verdes (pode) ou vermelhos (não pode) por casa; botões dourados Cancelar e Construir |
 | área da base e pátios | `construir/area_base.gd` | casas travadas escurecidas, contorno dourado da área e losangos claros (vermelhos se não cabem) dos pátios, só na torre |
+| tela de status | `personagem/tela_status.gd` | ficha escura com molduras marrons, brasas laranja, botões − vermelho e + azul, painel do status escolhido (cores e textos do canvas "Status A") |
 | balão de ação | `construir/balao_acao.gd` | janela marrom escura com título e botão dourado (Limpar, Melhorar) em cima do objeto |
 | barra da obra | `construcoes/barra_obra.gd` | barra dourada em fundo escuro em cima da construção, com os segundos que faltam |
 

@@ -285,6 +285,7 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 - Efeitos provisórios por ponto acima de 1 (com tudo em 1, o herói fica como era): **Força** +6% de dano da espada (`espada.dano_de()`, arredondado; até +30%); **Vigor** +6 de vida máxima (`Jogo.vida_maxima_heroi()`, de 100 a 130); **Agilidade** +4% de velocidade (`heroi.velocidade_atual()`) e −4% de recarga do golpe (`espada.recarga_de()`), até 20%. Inteligência, Percepção e Lábia são guardadas e ainda não fazem efeito. A tabela dos golpes (`combate/golpes.gd`) não muda: o efeito é calculado na hora.
 - `Jogo.definir_status()` só aceita status válidos e baixa a vida se o novo máximo for menor. Ao carregar, a vida vai até a vida máxima com o Vigor (não é cortada em 100).
 - `criado` = false até o jogador passar pelas telas de status e nome (P3/P4); o save antigo convertido fica com `criado` = false para mostrar as telas uma vez.
+- **Tela de status** (`personagem/tela_status.tscn`, lote P3, desenho "Status A" do canvas): três colunas (retrato 240x240 e as 12 brasas; os 6 status com − e +; o painel do status escolhido com o texto do canvas e "Já vale no começo" ou quando vale). Cada status de 1 a 6; o + desliga no 6 ou sem brasa, o − no 1. "Seguir" só aparece com as 12 brasas usadas: grava pelo `Jogo.definir_status()` e emite `terminou(status)`. Cabe em 1280x720 (PC) e 1600x720 (Redmi 13C). Ainda não está no caminho do jogo: entra no fluxo no P4 (e pela tela inicial).
 
 ## Quartel e treino (Etapa 3, lote T1)
 
