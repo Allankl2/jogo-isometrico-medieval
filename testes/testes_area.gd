@@ -30,6 +30,9 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_construcao_fora_da_area_fica()
 	await _castelo_melhorado_fechado()
 	await _arrasto_volta_para_fora()
+	_aviso_patio_com_area_crescendo()
+	_hora_voltada_nao_encolhe_area()
+	_quartel_sem_patio_nao_cobra()
 	await _natureza_nao_nasce_em_construcao()
 	_patio()
 	await _quartel_antigo_sem_patio()
@@ -375,3 +378,99 @@ func _arrasto_volta_para_fora() -> void:
 			and n.position.is_equal_approx(pe) and n.dados.casa == [fora.x, fora.y]
 			and mapa.ocupacao.get(fora) == n and n.dados in jogo.construcoes and save.gravacoes == gravacoes,
 			"levantou no vermelho %s casa %s" % [levantou_vermelho, n.dados.casa])
+
+
+
+## Aviso "mova o quartel" quando a melhoria do castelo termina sozinha pelo relogio: o patio
+## que caia fora da area 14x14 passa a caber na 18x18 e o aviso some no tique seguinte.
+func _aviso_patio_com_area_crescendo() -> void:
+	_nivel(1)
+	var canto := Vector2i(-1, -1)
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			var c := Vector2i(x, y)
+			if canto.x >= 0:
+				continue
+			var area_ok := true
+			for k in mapa.casas_da_area(c, Vector2i(2, 2)):
+				if mapa.motivo_casa_nao_serve(k) != "":
+					area_ok = false
+			if not area_ok:
+				continue
+			var patio: Array = mapa.casas_patio("quartel", c)
+			var fora := false
+			var livre := true
+			for k in patio:
+				if not mapa.dentro_da_area(k):
+					fora = true
+				# no 18x18 tem que servir: dentro, sem nada, sem agua
+				if k.x < mapa.CENTRO_BASE - 9 or k.y < mapa.CENTRO_BASE - 9 or k.x > mapa.CENTRO_BASE + 8 \
+						or k.y > mapa.CENTRO_BASE + 8 or mapa.ocupacao.has(k) \
+						or mapa._chao_bloqueia_objeto(mapa.chao.get_cell_source_id(k)) or mapa.patios().has(k):
+					livre = false
+			if fora and livre:
+				canto = c
+	r.checar("QA area: achei quartel com patio fora do 14x14 e livre no 18x18 (teste valido)", canto.x >= 0)
+	var c: Dictionary = jogo.adicionar_construcao("quartel", canto, true)
+	var n: Node2D = mapa.colocar_construcao(c)
+	mapa.atualizar_aviso_patio()
+	r.checar("QA area: castelo nivel 1: o patio sai da area e o aviso aparece", mapa.aviso_patio.visible)
+	var cast: Dictionary = jogo.castelo()
+	cast["nivel"] = 2
+	cast.fim_obra = jogo.agora() + 30   # melhoria em andamento
+	mapa.area_base._atualizar()
+	jogo.relogio_teste = jogo.agora() + 31   # a melhoria termina pelo relogio
+	jogo.segundo_passou.emit()            # so o tique de 1 s, nenhuma outra acao
+	r.checar("QA area: a melhoria terminou sozinha: area 18x18 e o aviso some no tique seguinte",
+		mapa.lado_area() == 18 and not mapa.aviso_patio.visible)
+	for k in mapa.ocupacao.keys():
+		if mapa.ocupacao[k] == n:
+			mapa.ocupacao.erase(k)
+	mapa.objetos.remove_child(n)
+	n.free()
+	jogo.construcoes.erase(c)
+	jogo.relogio_teste = T0
+	jogo.hora_maxima = T0
+	_nivel(1)
+	mapa.area_base._atualizar()
+	mapa.atualizar_aviso_patio()
+
+
+## Com a melhoria do castelo pronta, voltar a hora do aparelho nao encolhe a area.
+func _hora_voltada_nao_encolhe_area() -> void:
+	_nivel(1)
+	_dar(200, 0, 0)
+	var t: int = jogo.agora()
+	mapa.melhorar_castelo()
+	jogo.relogio_teste = t + 31
+	jogo.verificar_relogio()
+	r.checar("QA area: melhoria pronta, area 18x18", mapa.lado_area() == 18)
+	jogo.relogio_teste = t + 31 - 7200   # hora do aparelho voltou 2 h
+	jogo.verificar_relogio()
+	jogo.segundo_passou.emit()
+	r.checar("QA area: hora do aparelho voltou 2 h: a area continua 18x18 (nao encolhe)",
+		mapa.lado_area() == 18 and jogo.nivel_castelo() == 2 and mapa.area_base._lado_desenhado == 18)
+	jogo.relogio_teste = T0
+	jogo.hora_maxima = T0
+	_nivel(1)
+	mapa.area_base._atualizar()
+
+
+## Tentar construir um quartel sem espaco para o patio nao cobra nada.
+func _quartel_sem_patio_nao_cobra() -> void:
+	_nivel(3)
+	_dar(0, 500, 500)
+	var ruim := _canto_patio_com_arvore()
+	var antes: Dictionary = jogo.recursos.duplicate()
+	var qtd: int = jogo.contar("quartel")
+	var pos: Node2D = mapa.posicionador
+	pos.comecar("quartel")
+	pos.mover_para(ruim)
+	var desligado: bool = pos.confirmar.disabled
+	pos.confirmar.pressed.emit()
+	var ok_direto: bool = mapa.construir("quartel", ruim)
+	r.checar("QA area: quartel sem espaco para o patio: Construir desligado e nada e cobrado",
+		desligado and not ok_direto and jogo.recursos == antes and jogo.contar("quartel") == qtd,
+		str(jogo.recursos))
+	pos.cancelar()
+	_nivel(1)

@@ -432,7 +432,7 @@ func _treina_durante_melhoria() -> void:
 		and jogo.motivo_nao_treinar("soldado") == jogo.MOTIVO_FILA_CHEIA)
 	painel.abrir()
 	r.checar("QA: o painel diz que esta melhorando e treina como nivel 1", painel.titulo.text.contains("melhorando")
-		and painel.cartoes["arqueiro"].disabled and not painel.cartoes["soldado"].disabled == jogo.fila.size() < 3)
+		and painel.cartoes["arqueiro"].disabled and painel.cartoes["soldado"].disabled)  # fila do nivel 1 cheia (3)
 	painel.fechar()
 	# fecha o jogo no meio da melhoria, com 3 na fila; abre depois que tudo acabou
 	save.salvar()

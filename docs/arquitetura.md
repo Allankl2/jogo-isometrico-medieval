@@ -335,7 +335,7 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 
 **Pátio do quartel** (`casas_patio`): 3x3 (quartel nível 1 e 2) ou 4x4 (nível 3), na frente da face da porta (y maior), centrado nela; as tropas vão ficar nele (Etapa 3). Posicionar e mover o quartel conferem o pátio (`motivo_casa_patio`: dentro da área, sem construção, árvore, pedra ou água, fora de outro pátio; caminho e o lugar do herói servem) — a prévia mostra os losangos do pátio também. Outra construção não entra num pátio (`MOTIVO_PATIO`). Quartel cujo pátio não cabe (save antigo) faz aparecer o aviso "mova o quartel" no topo (`quarteis_sem_patio()`, `atualizar_aviso_patio()`).
 
-**Na torre** (`construir/area_base.gd`): as casas travadas ficam escuras, a área liberada tem contorno dourado e os pátios aparecem (vermelhos quando não cabem).
+**Na torre** (`construir/area_base.gd`): as casas travadas ficam escuras, a área liberada tem contorno dourado e os pátios aparecem (vermelhos quando não cabem). Quando a melhoria do castelo termina pelo relógio, o tique de 1 s redesenha a área e confere de novo o aviso "mova o quartel".
 
 ### Limpar terreno e melhorar o castelo (lote C4)
 

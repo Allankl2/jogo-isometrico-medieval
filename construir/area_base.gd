@@ -29,9 +29,12 @@ func _atualizar() -> void:
 	queue_redraw()
 
 
+## A melhoria do castelo termina pelo relogio: quando a area muda, redesenha e confere de
+## novo o aviso "mova o quartel" (um patio pode ter passado a caber).
 func _atualizar_se_mudou() -> void:
 	if mapa.lado_area() != _lado_desenhado:
 		_atualizar()
+		mapa.atualizar_aviso_patio()
 
 
 func _losango(casa: Vector2i) -> PackedVector2Array:
