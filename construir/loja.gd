@@ -46,7 +46,7 @@ func _ready() -> void:
 	topo.add_child(titulo)
 	fechar_botao = Button.new()
 	fechar_botao.text = TEXTO_FECHAR
-	fechar_botao.custom_minimum_size = Vector2(100, 44)
+	fechar_botao.custom_minimum_size = Vector2(100, 80)
 	fechar_botao.pressed.connect(fechar)
 	Estilo.aplicar_ouro(fechar_botao)
 	topo.add_child(fechar_botao)

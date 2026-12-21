@@ -82,8 +82,21 @@ var _seguiu := false       ## Seguir trava depois do primeiro toque
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	valores = Status.iniciais()
+	if navegar:
+		get_tree().quit_on_go_back = false  # o Voltar do Android volta ao inicio (nao fecha o jogo)
 	_montar()
 	atualizar()
+
+
+func _exit_tree() -> void:
+	if navegar:
+		get_tree().quit_on_go_back = true
+
+
+## Voltar do Android: faz o mesmo que o botao Voltar.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree() and navegar:
+		voltar()
 
 
 ## Brasas que ainda sobram (12 - pontos usados).

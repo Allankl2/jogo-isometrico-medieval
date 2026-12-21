@@ -1,7 +1,10 @@
 extends RefCounted
 ## Testes do Lote D2: botao "Subir na torre" (distancia), troca de modo pelos botoes
 ## (com gravacao na hora), camera da torre ao subir, HUD de cada modo, aviso de ataque,
-## recursos na hora e contador de desempenho. Chamado por rodar_testes.gd.
+## recursos na hora e contador de desempenho; botoes da base com area de toque de 80 px.
+## Chamado por rodar_testes.gd.
+
+const UiCabe := preload("res://testes/ui_cabe.gd")
 
 var r
 var jogo
@@ -31,6 +34,7 @@ func rodar(runner, j, m, s) -> void:
 	await _carregar_na_torre()
 	_aviso_e_recursos()
 	await _desempenho()
+	await _botoes_de_polegar()
 
 	jogo.mudar_modo_camera("chao")
 	_colocar(Vector2(mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)))
@@ -222,3 +226,55 @@ func _esperar_real(ms: int) -> void:
 	var t := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t < ms:
 		await r.process_frame
+
+
+## Botoes da base (HUD do chao e da torre, loja, Construir/Cancelar da previa e balao de
+## acao) em 1280x720 (PC) e 1600x720 (Redmi 13C): area de toque de 80 px ou mais, tudo
+## cabe na tela, o texto cabe dentro do botao e nenhum botao fica por cima de outro.
+## (O painel do quartel e conferido em testes_quartel.gd, com a fila cheia.)
+func _botoes_de_polegar() -> void:
+	var tamanho_antes: Vector2i = r.root.size
+	var tipo: String = jogo.TIPOS_LOJA[0]
+	for lado in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		r.root.size = lado
+		for caso in ["chao", "torre", "loja", "previa", "balao"]:
+			match caso:
+				"chao":
+					jogo.mudar_modo_camera("chao")
+					_colocar(Vector2(mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)))
+					hud.mostrar_subir(true)
+				"torre":
+					jogo.mudar_modo_camera("torre")
+				"loja":
+					hud.loja.abrir()
+				"previa":
+					hud.loja.fechar()
+					mapa.posicionador.comecar(tipo)
+				"balao":
+					mapa.posicionador.cancelar()
+					mapa.balao_acao.mostrar("Árvore", "Limpar", "Falta madeira para limpar",
+						cam.get_screen_center_position(), func(): pass)
+			await _quadros(3)
+			var raizes := [hud, mapa.posicionador._camada]
+			var nome := "base %dx%d (%s)" % [lado.x, lado.y, caso]
+			var p: Array = UiCabe.problemas(raizes, Rect2(Vector2.ZERO, Vector2(lado)))
+			r.checar(nome + ": tudo cabe na tela e nenhum texto encosta na borda do botao", p.is_empty(), str(p))
+			var peq: Array = UiCabe.botoes_pequenos(raizes)
+			r.checar(nome + ": todo botao com area de toque de 80 px ou mais", peq.is_empty(), str(peq))
+			var sob: Array = UiCabe.sobrepostos(raizes)
+			r.checar(nome + ": nenhum botao por cima de outro", sob.is_empty(), str(sob))
+		r.checar("base %dx%d: os botoes de cada modo aparecem (Tropas, Atacar e Subir no chao; Construir e Descer na torre)"
+			% [lado.x, lado.y], _visiveis_por_modo())
+		mapa.balao_acao.esconder()
+	r.root.size = tamanho_antes
+	jogo.mudar_modo_camera("chao")
+	await _quadros(2)
+
+
+## Confere de novo cada modo (o teste acima so serve se os botoes estiverem na tela).
+func _visiveis_por_modo() -> bool:
+	jogo.mudar_modo_camera("chao")
+	hud.mostrar_subir(true)
+	var chao: bool = hud.tropas.visible and hud.atacar.visible and hud.subir.visible
+	jogo.mudar_modo_camera("torre")
+	return chao and hud.construir.visible and hud.descer.visible

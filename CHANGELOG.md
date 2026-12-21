@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Botões da base com área de toque de 80 px: Construir, Tropas e Atacar (ícone em 2x), Subir e Descer, Fechar da loja e do painel do quartel, X da fila, Melhorar, Construir/Cancelar da prévia e o botão do balão; testado em 1280x720 e 1600x720 (nada cortado, nada por cima). Voltar do Android na tela de status faz o mesmo que o botão Voltar (volta ao início, sem fechar o jogo). Teste novo pelo caminho de verdade Novo jogo > Apagar > Voltar: o save fica igual e não aparece save.anterior.json (814 testes).
 - Arte dos 4 estágios das construções (castelo, quartel, serraria, fazenda, pedreira, mina e muralha) juntada e registrada no assets/LISTA.md, ainda sem usar no jogo.
 - Área de toque mínima de 80 px de altura em todo botão da tela inicial e da tela de status (inclusive + e −, 64x80); a tela de status continua cabendo em 720 de altura; o teste confere 80 px, nada cortado e nenhum botão por cima de outro, em 1280x720 e 1600x720 (754 testes).
 - Ajustes da tela inicial e da tela de status (pedido do Allan): botão Voltar no mesmo canto em toda tela e painel; o Apagar do Novo jogo só apaga o save no Seguir da tela de status (Voltar deixa o save antigo intacto); Seguir trava depois do primeiro toque; Voltar do Android que fecha o jogo grava antes; margem interna nos botões e nada cortado em 1280x720 e 1600x720 (testado); "Tela cheia" virou um botão liga/desliga; com painel aberto o menu não responde (744 testes).

@@ -138,6 +138,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_tela_inicial").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("PONTE E RUA (troca de cena de verdade; por ultimo)")
 	await _testes_ponte()
+	_titulo("NOVO JOGO > APAGAR > VOLTAR (troca de cena de verdade)")
+	await _testes_criacao_de_verdade()
 
 	_fim()
 
@@ -841,3 +843,50 @@ func _testes_ponte() -> void:
 	if current_scene.nome_cena() == "rua":
 		_titulo("DESMAIO NA RUA")
 		await _script_de_teste("testes_goblins").new().desmaio(self, jogo, current_scene)
+
+
+# ================================================= NOVO JOGO > APAGAR > VOLTAR
+
+## Novo jogo > Apagar > Voltar pelo caminho de verdade (tela inicial, Telas.comecar_criacao,
+## tela de status e troca de cena): o save.json fica igual e nenhum save.anterior.json
+## aparece. Duas vezes: pelo botao Voltar e pelo Voltar do Android. No fim volta para a base.
+func _testes_criacao_de_verdade() -> void:
+	var telas: Node = root.get_node("Telas")
+	var save: Node = root.get_node("Save")
+	var antes: Node = current_scene
+	save.salvar()
+	DirAccess.remove_absolute(save.caminho_anterior())
+	var texto := FileAccess.get_file_as_string(save.caminho)
+	var ouro: int = jogo.recursos.ouro
+	checar("ha um save gravado antes do Novo jogo", texto != "")
+	for jeito in ["botao Voltar", "Voltar do Android"]:
+		var ok: bool = telas.ir_para("inicio", "salvo") and await _esperar_troca(antes)
+		var inicio: Node = current_scene
+		checar("%s: abriu a tela inicial" % jeito, ok and inicio.has_method("novo_jogo"), str(current_scene))
+		if not ok or not inicio.has_method("novo_jogo"):
+			return
+		inicio.novo_jogo()
+		var apagar: Button = inicio.painel_confirmar.find_child("Apagar", true, false)
+		apagar.pressed.emit()
+		ok = await _esperar_troca(inicio)
+		var status: Node = current_scene
+		checar("%s: Novo jogo > Apagar abre a tela de status pelo Telas, com o Novo jogo pendente" % jeito,
+			ok and status.has_method("seguir") and telas.novo_pendente, str(current_scene))
+		if not ok or not status.has_method("seguir"):
+			return
+		checar("%s: na tela de status o Voltar do Android nao fecha o jogo" % jeito, not quit_on_go_back)
+		checar("%s: na tela de status o save antigo ainda esta intacto" % jeito,
+			FileAccess.get_file_as_string(save.caminho) == texto and not FileAccess.file_exists(save.caminho_anterior()))
+		if jeito == "botao Voltar":
+			status.botao_voltar.pressed.emit()
+		else:
+			root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		ok = await _esperar_troca(status)
+		checar("%s: volta para a tela inicial" % jeito, ok and current_scene.has_method("novo_jogo"), str(current_scene))
+		checar("%s: save.json igual, sem save.anterior.json novo, partida igual e Novo jogo cancelado" % jeito,
+			FileAccess.get_file_as_string(save.caminho) == texto and not FileAccess.file_exists(save.caminho_anterior())
+			and jogo.recursos.ouro == ouro and not telas.novo_pendente)
+		antes = current_scene
+	var ok_base: bool = telas.ir_para("base", "salvo") and await _esperar_troca(antes)
+	checar("de volta na base o Voltar do Android fecha o jogo de novo (como antes)",
+		ok_base and current_scene.has_method("nome_cena") and current_scene.nome_cena() == "base" and quit_on_go_back)

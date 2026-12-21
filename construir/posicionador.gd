@@ -52,13 +52,13 @@ func configurar(m: Node2D) -> void:
 	_camada.add_child(_botoes)
 	cancelar_botao = Button.new()
 	cancelar_botao.text = TEXTO_CANCELAR
-	cancelar_botao.custom_minimum_size = Vector2(140, 52)
+	cancelar_botao.custom_minimum_size = Vector2(140, 80)
 	cancelar_botao.pressed.connect(cancelar)
 	Estilo.aplicar_ouro(cancelar_botao)
 	_botoes.add_child(cancelar_botao)
 	confirmar = Button.new()
 	confirmar.text = TEXTO_CONFIRMAR
-	confirmar.custom_minimum_size = Vector2(140, 52)
+	confirmar.custom_minimum_size = Vector2(140, 80)
 	confirmar.pressed.connect(_ao_confirmar)
 	Estilo.aplicar_ouro(confirmar)
 	_botoes.add_child(confirmar)

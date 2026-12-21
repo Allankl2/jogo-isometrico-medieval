@@ -4,6 +4,7 @@ extends RefCounted
 ## Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save). Deixa a partida como achou.
 
 const T0 := 1_960_000_000
+const UiCabe := preload("res://testes/ui_cabe.gd")
 
 var r
 var jogo: Node
@@ -45,6 +46,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_treina_durante_melhoria()
 	_mover_com_fila()
 	await _painel_e_toque()
+	await _painel_de_polegar()
 	_save_v4_para_v5()
 
 	painel.fechar()
@@ -536,4 +538,42 @@ func _x_novo_e_treino_terminado() -> void:
 	r.checar("QA: treino ja terminado nao pode ser cancelado: vai para o exercito e nao devolve a comida",
 		not jogo.cancelar_treino(t.id) and jogo.exercito.get("soldado", 0) == 1 and jogo.fila.is_empty()
 		and jogo.recursos.comida == 0)
+	_quartel_nivel(1)
+
+
+## Painel do quartel com a fila cheia (nivel 3: 5 na fila, um X em cada), em 1280x720 (PC)
+## e 1600x720 (Redmi 13C): todo botao (Fechar, cartoes, X, Melhorar) com area de toque de
+## 80 px ou mais, tudo cabe na tela e nenhum botao por cima de outro.
+func _painel_de_polegar() -> void:
+	var tamanho_antes: Vector2i = r.root.size
+	jogo.mudar_modo_camera("torre")
+	_quartel_nivel(3)
+	_dar(5000, 5000, 5000, 5000)
+	for tipo in ["soldado", "arqueiro", "mago", "soldado", "arqueiro"]:
+		jogo.treinar(tipo)
+	for nivel in [3, 1]:
+		if nivel == 1:
+			_quartel_nivel(1)  # nivel 1: o Melhorar fica ligado (texto e cor de botao ligado)
+			jogo.treinar("soldado")
+		for lado in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+			r.root.size = lado
+			painel.abrir()
+			await r.process_frame
+			await r.process_frame
+			painel.abrir()  # centraliza de novo com o tamanho final
+			await r.process_frame
+			var nome := "painel do quartel nivel %d, fila com %d, %dx%d" % [nivel, jogo.fila.size(), lado.x, lado.y]
+			var p: Array = UiCabe.problemas(painel, Rect2(Vector2.ZERO, Vector2(lado)))
+			if not Rect2(Vector2.ZERO, Vector2(lado)).encloses(painel.get_global_rect()):
+				p.append("painel fora da tela: %s" % painel.get_global_rect())
+			r.checar(nome + ": tudo cabe na tela e nenhum texto encosta na borda do botao", p.is_empty(), str(p))
+			var peq: Array = UiCabe.botoes_pequenos(painel)
+			r.checar(nome + ": todo botao com area de toque de 80 px ou mais", peq.is_empty(), str(peq))
+			var sob: Array = UiCabe.sobrepostos(painel)
+			r.checar(nome + ": nenhum botao por cima de outro", sob.is_empty(), str(sob))
+			if nivel == 3:
+				r.checar(nome + ": a fila cheia tem um X para cada um dos 5", painel.botoes_cancelar.size() == 5
+					and jogo.fila.size() == 5, "%d X, fila %d" % [painel.botoes_cancelar.size(), jogo.fila.size()])
+	painel.fechar()
+	r.root.size = tamanho_antes
 	_quartel_nivel(1)

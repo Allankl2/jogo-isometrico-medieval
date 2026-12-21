@@ -27,7 +27,7 @@ func _ready() -> void:
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	coluna.add_child(titulo)
 	botao = Button.new()
-	botao.custom_minimum_size = Vector2(0, 44)
+	botao.custom_minimum_size = Vector2(0, 80)
 	Estilo.aplicar_ouro(botao)
 	botao.pressed.connect(_apertou)
 	coluna.add_child(botao)

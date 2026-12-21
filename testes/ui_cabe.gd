@@ -3,8 +3,9 @@ extends RefCounted
 ## e que o texto de cada botao cabe dentro dele, com a margem interna (nao encosta na borda).
 
 
-## Problemas encontrados em "raiz" (que tem o tamanho da tela "area"). Vazio = tudo cabe.
-static func problemas(raiz: Control, area: Rect2) -> Array:
+## Problemas encontrados em "raiz" (um no ou uma lista de nos; a tela tem o tamanho "area").
+## Vazio = tudo cabe.
+static func problemas(raiz, area: Rect2) -> Array:
 	var lista := []
 	for c in _controles(raiz):
 		if not c.is_visible_in_tree() or c.size == Vector2.ZERO:
@@ -35,8 +36,8 @@ static func problemas(raiz: Control, area: Rect2) -> Array:
 
 
 ## Botoes visiveis (todos, inclusive os so de texto) com area de toque menor que "minimo"
-## de altura (80 px: uns 8 mm no Redmi 13C, o recomendado para o polegar).
-static func botoes_pequenos(raiz: Control, minimo := 80.0) -> Array:
+## de altura (80 px: uns 8 mm no Redmi 13C, o recomendado para o polegar). raiz: no ou lista.
+static func botoes_pequenos(raiz, minimo := 80.0) -> Array:
 	var lista := []
 	for c in _controles(raiz):
 		if c is Button and c.is_visible_in_tree() and c.size.y < minimo - 0.5:
@@ -44,8 +45,9 @@ static func botoes_pequenos(raiz: Control, minimo := 80.0) -> Array:
 	return lista
 
 
-## Pares de botoes visiveis que ficam um por cima do outro (nada pode sobrepor).
-static func sobrepostos(raiz: Control) -> Array:
+## Pares de botoes visiveis que ficam um por cima do outro (nada pode sobrepor). raiz: no ou
+## lista (para conferir camadas diferentes juntas, como o HUD e os botoes da previa).
+static func sobrepostos(raiz) -> Array:
 	var botoes := _controles(raiz).filter(func(c): return c is Button and c.is_visible_in_tree())
 	var lista := []
 	for i in botoes.size():
@@ -57,8 +59,12 @@ static func sobrepostos(raiz: Control) -> Array:
 	return lista
 
 
-static func _controles(raiz: Node) -> Array:
+static func _controles(raiz) -> Array:
 	var lista := []
+	if raiz is Array:
+		for n in raiz:
+			lista.append_array(_controles(n))
+		return lista
 	for f in raiz.get_children():
 		if f is Control:
 			lista.append(f)
