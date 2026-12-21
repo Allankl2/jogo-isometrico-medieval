@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- P0 (criação de personagem): juntados na main o GDD com o começo do jogo e a criação de personagem (6 status, 12 pontos) e a arte do herói novo (garoto da abertura: 32 tiras e retrato 48x48), registrada no assets/LISTA.md; o herói novo ainda não aparece no jogo (P1).
 - Testes: erro de script dentro de um teste agora conta como FALHOU e o total mostra quantos testes rodaram (nenhuma falha escondida apareceu). Quartel: a trava do X liga sempre que um item sai da fila (também quando um treino termina com o painel aberto); treino já terminado não pode mais ser cancelado (626 testes).
 - Pátio 3x3 do quartel: a casa que sobra passa para a direita (decisão do Allan); quartel de save antigo cujo pátio deixa de caber mostra o aviso "mova o quartel", sem sumir nada (622 testes).
 - Correção: quando a melhoria do castelo termina sozinha pelo relógio, o aviso "mova o quartel" agora se atualiza junto com a área; testes do QA: hora voltada não encolhe a área, quartel sem espaço para o pátio não cobra (619 testes).
