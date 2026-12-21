@@ -1,0 +1,162 @@
+extends RefCounted
+## Testes do lote P2: status do personagem no jogo (sem tela ainda). Limites de 1 a 6 e os
+## 12 pontos; tudo em 1 = os numeros de antes; o valor maximo de cada efeito (Forca, Vigor,
+## Agilidade); vida maxima com o Vigor ao salvar e abrir; save v5 -> v6.
+## Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save). Deixa a partida como achou.
+
+const Status := preload("res://personagem/status.gd")
+const Golpes := preload("res://combate/golpes.gd")
+
+var r
+var jogo: Node
+var mapa: Node
+var save: Node
+
+
+func rodar(executor, j: Node, m: Node, s: Node) -> void:
+	r = executor
+	jogo = j
+	mapa = m
+	save = s
+	var guardado := {"personagem": jogo.personagem.duplicate(true), "heroi": jogo.heroi.duplicate(true)}
+
+	_novo_igual_a_antes()
+	_limites()
+	_efeitos_maximos()
+	_vida_com_vigor_salvar_abrir()
+	_save_v5_para_v6()
+
+	jogo.personagem = guardado.personagem
+	jogo.heroi = guardado.heroi
+	_religar_nos()
+	jogo.marcar_mudanca()
+
+
+## O carregar troca as entradas do Jogo: os nos do mapa passam a apontar para as novas.
+func _religar_nos() -> void:
+	for n in mapa.objetos.get_children():
+		if not n.has_meta("id_unico"):
+			continue
+		for k in jogo.construcoes:
+			if k.id_unico == n.get_meta("id_unico"):
+				n.dados = k
+				n.barra.dados = k
+
+
+## Status com "extras" pontos em cada nome (0 a 5) e o resto em 1.
+func _com(extras: Dictionary) -> Dictionary:
+	var d := Status.iniciais()
+	for n in extras:
+		d[n] = 1 + int(extras[n])
+	return d
+
+
+func _novo_igual_a_antes() -> void:
+	jogo.personagem = {"nome": "", "status": Status.iniciais(), "criado": false}
+	var espada: Node = mapa.heroi.espada
+	r.checar("personagem novo: os 6 status em 1, sem nome, criacao por fazer",
+		jogo.personagem.status == {"forca": 1, "vigor": 1, "agilidade": 1, "inteligencia": 1, "percepcao": 1,
+		"labia": 1} and jogo.personagem.nome == "" and not jogo.personagem.criado)
+	r.checar("tudo em 1: o heroi fica como era (dano 6/5/12, vida 100, andar 2,5, recarga 0,35/0,6/0,8)",
+		espada.dano_de("estocada") == 6 and espada.dano_de("horizontal") == 5 and espada.dano_de("vertical") == 12
+		and jogo.vida_maxima_heroi() == 100 and is_equal_approx(mapa.heroi.velocidade_atual(), 2.5)
+		and is_equal_approx(espada.recarga_de("estocada"), 0.35) and is_equal_approx(espada.recarga_de("horizontal"), 0.6)
+		and is_equal_approx(espada.recarga_de("vertical"), 0.8))
+
+
+func _limites() -> void:
+	r.checar("12 pontos usados, cada status de 1 a 6: serve", Status.validos(_com({"forca": 5, "vigor": 5, "agilidade": 2})))
+	r.checar("um status em 7 (6 pontos nele) nao serve", not Status.validos(_com({"forca": 6, "vigor": 6})))
+	var zero := _com({"forca": 5, "vigor": 5, "agilidade": 2})
+	zero["labia"] = 0
+	r.checar("um status em 0 nao serve", not Status.validos(zero))
+	r.checar("11 ou 13 pontos nao servem (a tela so segue com as 12 brasas)",
+		not Status.validos(_com({"forca": 5, "vigor": 5, "agilidade": 1}))
+		and not Status.validos(_com({"forca": 5, "vigor": 5, "agilidade": 3})))
+	r.checar("faltando um status ou com nome a mais nao serve", not Status.validos({"forca": 6})
+		and not Status.validos(_com({"forca": 5, "vigor": 5, "agilidade": 2}).merged({"sorte": 1})))
+	var antes: Dictionary = jogo.personagem.status.duplicate()
+	r.checar("definir status invalido nao muda nada", not jogo.definir_status(_com({"forca": 6, "vigor": 6}))
+		and jogo.personagem.status == antes)
+	r.checar("na tela (parcial), pontos sobrando servem, mas passar de 12 nao",
+		Status.validos(_com({"forca": 3}), true) and not Status.validos(_com({"forca": 5, "vigor": 5, "agilidade": 3}), true))
+
+
+func _efeitos_maximos() -> void:
+	var espada: Node = mapa.heroi.espada
+	r.checar("Forca 6 (5 brasas): dano da espada x1,30 (+30%) -> 8/7/16", jogo.definir_status(_com(
+		{"forca": 5, "vigor": 5, "agilidade": 2})) and is_equal_approx(jogo.multiplicador_dano(), 1.30)
+		and espada.dano_de("estocada") == 8 and espada.dano_de("horizontal") == 7 and espada.dano_de("vertical") == 16,
+		"%s %d %d %d" % [jogo.multiplicador_dano(), espada.dano_de("estocada"), espada.dano_de("horizontal"),
+		espada.dano_de("vertical")])
+	r.checar("Vigor 6 (5 brasas): vida maxima 130", jogo.vida_maxima_heroi() == 130)
+	jogo.definir_status(_com({"agilidade": 5, "forca": 5, "vigor": 2}))
+	r.checar("Agilidade 6 (5 brasas): andar x1,20 (3 casas/s) e recarga x0,80 (0,28/0,48/0,64)",
+		is_equal_approx(jogo.multiplicador_velocidade(), 1.20) and is_equal_approx(mapa.heroi.velocidade_atual(), 3.0)
+		and is_equal_approx(jogo.multiplicador_recarga(), 0.80) and is_equal_approx(espada.recarga_de("estocada"), 0.28)
+		and is_equal_approx(espada.recarga_de("horizontal"), 0.48) and is_equal_approx(espada.recarga_de("vertical"), 0.64))
+	var erros := []
+	for n in ["inteligencia", "percepcao", "labia"]:
+		var st := _com({n: 5, "forca": 5, "vigor": 2})
+		jogo.definir_status(st)
+		if jogo.vida_maxima_heroi() != 112 or not is_equal_approx(jogo.multiplicador_velocidade(), 1.0) \
+				or not is_equal_approx(jogo.multiplicador_recarga(), 1.0):
+			erros.append(n)
+	r.checar("Inteligencia, Percepcao e Labia ainda nao mexem em vida, andar nem recarga", erros.is_empty(), str(erros))
+	r.checar("a tabela dos golpes nao muda (o efeito e calculado na hora)", Golpes.GOLPES.estocada.dano == 6
+		and Golpes.GOLPES.vertical.dano == 12 and is_equal_approx(Golpes.GOLPES.horizontal.recarga, 0.6))
+
+
+func _vida_com_vigor_salvar_abrir() -> void:
+	jogo.definir_status(_com({"vigor": 5, "forca": 5, "agilidade": 2}))
+	jogo.curar_heroi()
+	jogo.marcar_mudanca()  # o HUD atualiza com o estado
+	r.checar("Vigor 6: curar enche ate 130 e o HUD mostra 130 de maximo", jogo.heroi.vida == 130
+		and is_equal_approx(mapa.hud.vida.max_value, 130.0), "%d %s" % [jogo.heroi.vida, mapa.hud.vida.max_value])
+	save.salvar()
+	var ok: bool = save.carregar()
+	r.checar("QA: Vigor 6, vida 130, fechar e abrir: a vida continua 130 (nao e cortada em 100)", ok
+		and jogo.heroi.vida == 130 and jogo.status("vigor") == 6, str(jogo.heroi.vida))
+	var bruto: Dictionary = jogo.exportar_estado()
+	bruto["versao"] = save.VERSAO
+	bruto.heroi.vida = 500
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(bruto))
+	f.close()
+	ok = save.carregar()
+	r.checar("vida acima do maximo no arquivo fica no maximo com o Vigor (130)", ok and jogo.heroi.vida == 130)
+	jogo.definir_status(_com({"forca": 5, "agilidade": 5, "vigor": 2}))
+	r.checar("Vigor menor: a vida desce para o novo maximo (112)", jogo.heroi.vida == 112
+		and jogo.vida_maxima_heroi() == 112)
+
+
+func _save_v5_para_v6() -> void:
+	var v5: Dictionary = jogo.exportar_estado()
+	v5.erase("personagem")
+	v5["versao"] = 5
+	v5.heroi.vida = 90
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(v5))
+	f.close()
+	var ok: bool = save.carregar()
+	r.checar("save v5 vira v6: status em 1, criacao por fazer, vida e o resto mantidos", ok
+		and jogo.personagem.status == Status.iniciais() and not jogo.personagem.criado and jogo.heroi.vida == 90)
+	jogo.definir_status(_com({"forca": 4, "vigor": 4, "agilidade": 4}))
+	jogo.personagem["nome"] = "Teo"
+	jogo.personagem["criado"] = true
+	save.salvar()
+	var bruto = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	ok = save.carregar()
+	r.checar("personagem volta do arquivo (versao 6)", ok and int(bruto.versao) == 6 and jogo.personagem.nome == "Teo"
+		and jogo.personagem.criado and jogo.status("forca") == 5 and jogo.status("labia") == 1)
+	var ruim: Dictionary = jogo.exportar_estado()
+	ruim["versao"] = save.VERSAO
+	ruim.personagem.status.forca = 7
+	# o validador direto (carregar um save estragado comecaria um jogo novo no meio dos testes)
+	var json_ruim = JSON.parse_string(JSON.stringify(ruim))
+	r.checar("status fora de 1 a 6 no arquivo: o save e recusado (vira corrompido)", save._validar(json_ruim) == null)
+	var criado_errado = JSON.parse_string(JSON.stringify(jogo.exportar_estado()))
+	criado_errado["versao"] = save.VERSAO
+	criado_errado.personagem.status = Status.iniciais()
+	criado_errado.personagem.criado = true
+	r.checar("criacao feita sem usar os 12 pontos: o save e recusado", save._validar(criado_errado) == null)

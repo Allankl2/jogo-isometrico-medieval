@@ -11,7 +11,7 @@ extends Node
 
 ## Formato do arquivo; suba ao mudar campos e converta o antigo em _converter().
 ## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
-const VERSAO := 5
+const VERSAO := 6
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -175,13 +175,29 @@ func _validar(d):
 		if not (tipo in Jogo.TROPAS_TREINO) or not _numero(dic_exercito[tipo]):
 			return null
 		exercito[tipo] = maxi(0, int(dic_exercito[tipo]))
+	var p = d.get("personagem")
+	if not (p is Dictionary) or not (p.get("nome") is String) or not (p.get("criado") is bool) \
+			or not (p.get("status") is Dictionary):
+		return null
+	var st := {}
+	for n in p.status:
+		if not _numero(p.status[n]):
+			return null
+		st[n] = int(p.status[n])
+	if not Jogo.Status.validos(st, true):  # 1 a 6 cada; ate 12 pontos (todos, depois da criacao)
+		return null
+	if p.criado and not Jogo.Status.validos(st):
+		return null
+	var personagem := {"nome": p.nome, "status": st, "criado": p.criado}
 	return {
 		"recursos": recursos, "construcoes": construcoes,
-		"heroi": {"vida": clampi(int(h.vida), 1, Jogo.VIDA_MAXIMA_HEROI), "posicoes": posicoes},
+		# a vida vai ate a vida maxima com o Vigor (100 a 130), nao so ate a base
+		"heroi": {"vida": clampi(int(h.vida), 1, Jogo.Status.vida_maxima(Jogo.VIDA_BASE_HEROI, st)),
+			"posicoes": posicoes},
 		"cena_atual": d.cena_atual, "saque_saida": maxi(0, int(d.saque_saida)),
 		"modo_camera": d.modo_camera, "batalhas_desde_ataque": int(d.batalhas_desde_ataque),
 		"proximo_id": int(d.proximo_id), "hora_maxima": int(d.hora_maxima),
-		"removidos": removidos, "fila": fila, "exercito": exercito,
+		"removidos": removidos, "fila": fila, "exercito": exercito, "personagem": personagem,
 	}
 
 
@@ -199,7 +215,7 @@ func _converter(d: Dictionary) -> Dictionary:
 			var y := int(h.casa[1])
 			if x >= M.PRIMEIRA_CASA and x <= M.ULTIMA_CASA and y >= M.PRIMEIRA_CASA and y <= M.ULTIMA_CASA:
 				posicoes["base"] = {"casa": [x, y], "direcao": h.direcao}
-		d["heroi"] = {"vida": Jogo.VIDA_MAXIMA_HEROI, "posicoes": posicoes}
+		d["heroi"] = {"vida": Jogo.VIDA_BASE_HEROI, "posicoes": posicoes}
 		d["cena_atual"] = "base"
 		d["saque_saida"] = 0
 		d["versao"] = 2
@@ -231,6 +247,11 @@ func _converter(d: Dictionary) -> Dictionary:
 		d["fila"] = []
 		d["exercito"] = {}
 		d["versao"] = 5
+	if int(d.versao) == 5:
+		# v5 -> v6: personagem com os status todos em 1 (o heroi fica como era) e a criacao
+		# ainda por fazer: o save antigo mostra a tela de status e a de nome uma vez (P4).
+		d["personagem"] = {"nome": "", "status": Jogo.Status.iniciais(), "criado": false}
+		d["versao"] = 6
 	return d
 
 

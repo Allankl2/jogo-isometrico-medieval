@@ -176,7 +176,7 @@ func _hud(jogo: Node) -> void:
 	r.checar("HUD da rua: sem o nivel do castelo (so na base)", not hud.nivel_castelo.visible)
 	r.checar("barra de vida mostra a vida do heroi", is_equal_approx(hud.vida.value, 70.0), str(hud.vida.value))
 	jogo.saque_saida = 0
-	jogo.heroi.vida = jogo.VIDA_MAXIMA_HEROI
+	jogo.heroi.vida = jogo.vida_maxima_heroi()
 	jogo.marcar_mudanca()
 	var seta: Control = rua.seta_ponte
 	var heroi: Node2D = rua.heroi

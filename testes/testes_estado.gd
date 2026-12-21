@@ -40,7 +40,7 @@ func _jogo_novo(r, jogo: Node, mapa: Node) -> void:
 	r.checar("heroi comeca numa casa livre ao lado da torre", mapa.esta_livre(casa_heroi)
 		and (casa_heroi - mapa.CASA_TORRE_COMANDO).length() <= 1.5, str(jogo.heroi))
 	r.checar("jogo novo: na base, sem saque, heroi com vida cheia e sem posicao na rua",
-		jogo.cena_atual == "base" and jogo.saque_saida == 0 and jogo.heroi.vida == jogo.VIDA_MAXIMA_HEROI
+		jogo.cena_atual == "base" and jogo.saque_saida == 0 and jogo.heroi.vida == jogo.vida_maxima_heroi()
 		and jogo.posicao_heroi("rua").is_empty())
 	r.checar("estado so tem dados simples (passa por JSON sem perder nada)",
 		JSON.parse_string(JSON.stringify(jogo.construcoes)) != null and _so_dados_simples(jogo.construcoes)

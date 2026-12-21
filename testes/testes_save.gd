@@ -134,7 +134,7 @@ func _conversao_v1(r, jogo: Node, save: Node) -> void:
 		if caso[1]:
 			r.checar("save da versao 1 carrega: recursos mantidos, cena base, sem saque, vida cheia",
 				ok and jogo.recursos.ouro == 321 and jogo.cena_atual == "base" and jogo.saque_saida == 0
-				and jogo.heroi.vida == jogo.VIDA_MAXIMA_HEROI, str(jogo.exportar_estado()))
+				and jogo.heroi.vida == jogo.vida_maxima_heroi(), str(jogo.exportar_estado()))
 			r.checar("versao 1: heroi dentro da base continua no mesmo lugar",
 				pos.get("casa") == [36, 25] and pos.get("direcao") == "noroeste", str(pos))
 		else:

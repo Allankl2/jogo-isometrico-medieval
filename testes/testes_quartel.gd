@@ -399,10 +399,10 @@ func _save_v4_para_v5() -> void:
 	save.salvar()
 	var bruto = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
 	ok = save.carregar()
-	r.checar("fila e exercito voltam do arquivo (versao 5)", ok and int(bruto.versao) == 5
+	r.checar("fila e exercito voltam do arquivo (versao atual)", ok and int(bruto.versao) == save.VERSAO
 		and jogo.fila.size() == 1 and jogo.fila[0].tipo == "arqueiro" and jogo.exercito.get("soldado") == 3)
 	var ruim: Dictionary = jogo.exportar_estado()
-	ruim["versao"] = 5
+	ruim["versao"] = save.VERSAO
 	ruim["fila"] = [{"id": 1, "tipo": "dragao", "inicio": 0, "fim": 1}]
 	f = FileAccess.open(save.caminho, FileAccess.WRITE)
 	f.store_string(JSON.stringify(ruim))

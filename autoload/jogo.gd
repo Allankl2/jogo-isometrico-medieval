@@ -15,7 +15,8 @@ const PASTA_FICHAS := "res://construcoes/fichas/"
 const Mapa := preload("res://base/mapa_base.gd")
 const MapaRua := preload("res://rua/mapa_rua.gd")
 const CENAS := ["base", "rua"]
-const VIDA_MAXIMA_HEROI := 100  ## provisorio (o GDD nao define)
+const VIDA_BASE_HEROI := 100  ## vida maxima com Vigor 1 (provisorio; o Vigor soma, ver personagem/status.gd)
+const Status := preload("res://personagem/status.gd")
 
 var recursos := {}
 ## Lista de {id_unico, tipo, casa: [x, y], fim_obra, ultima_coleta}; tempos em segundos Unix.
@@ -28,6 +29,9 @@ const MODOS_CAMERA := ["chao", "torre"]
 var modo_camera := "chao"        ## "chao" (segue o heroi) ou "torre" (camera livre)
 var batalhas_desde_ataque := 0   ## a cada 2 batalhas, ataque a base (so o contador por enquanto)
 var proximo_id := 1
+## O personagem: nome, status (personagem/status.gd) e se a criacao ja foi feita (as telas
+## de status e de nome vem nos lotes P3 e P4; ate la os status ficam todos em 1).
+var personagem := {}
 ## Casas [x, y] das arvores e pedras da base que o jogador limpou (a base gera sempre os
 ## mesmos objetos pela semente; estes nao voltam).
 var removidos: Array = []
@@ -63,7 +67,8 @@ func novo_jogo() -> void:
 	recursos = RECURSOS_INICIAIS.duplicate()
 	construcoes = []
 	var casa_heroi: Vector2i = Mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)  # ao lado da torre
-	heroi = {"vida": VIDA_MAXIMA_HEROI,
+	personagem = {"nome": "", "status": Status.iniciais(), "criado": false}
+	heroi = {"vida": VIDA_BASE_HEROI,
 		"posicoes": {"base": {"casa": [casa_heroi.x, casa_heroi.y], "direcao": "sudeste"}}}
 	cena_atual = "base"
 	saque_saida = 0
@@ -190,6 +195,42 @@ func construir(tipo: String, casa: Vector2i) -> Dictionary:
 	if not gastar(ficha(tipo).custo):
 		return {}
 	return adicionar_construcao(tipo, casa)
+
+
+# ---------------------------------------------------------------- personagem e status
+
+## Valor de um status (1 a 6).
+func status(nome: String) -> int:
+	return int(personagem.get("status", {}).get(nome, Status.MINIMO))
+
+
+## Troca os status do personagem (tela de status). false se nao servem (fora de 1 a 6 ou
+## sem usar os 12 pontos) e nada muda. A vida acompanha a vida maxima nova.
+func definir_status(s: Dictionary) -> bool:
+	if not Status.validos(s):
+		return false
+	personagem["status"] = s.duplicate()
+	heroi["vida"] = mini(int(heroi.get("vida", VIDA_BASE_HEROI)), vida_maxima_heroi())
+	estado_mudou.emit()
+	return true
+
+
+## Vida maxima do heroi com o Vigor (100 a 130).
+func vida_maxima_heroi() -> int:
+	return Status.vida_maxima(VIDA_BASE_HEROI, personagem.get("status", {}))
+
+
+## Multiplicadores da Forca (dano da espada) e da Agilidade (andar e recarga do golpe).
+func multiplicador_dano() -> float:
+	return Status.multiplicador_dano(personagem.get("status", {}))
+
+
+func multiplicador_velocidade() -> float:
+	return Status.multiplicador_velocidade(personagem.get("status", {}))
+
+
+func multiplicador_recarga() -> float:
+	return Status.multiplicador_recarga(personagem.get("status", {}))
 
 
 # ---------------------------------------------------------------- quartel e treino
@@ -412,6 +453,7 @@ func exportar_estado() -> Dictionary:
 		"batalhas_desde_ataque": batalhas_desde_ataque, "proximo_id": proximo_id,
 		"hora_maxima": hora_maxima, "removidos": removidos.duplicate(true),
 		"fila": fila.duplicate(true), "exercito": exercito.duplicate(),
+		"personagem": personagem.duplicate(true),
 	}
 
 
@@ -430,6 +472,7 @@ func aplicar_estado(d: Dictionary) -> void:
 	removidos = d.get("removidos", [])
 	fila = d.get("fila", [])
 	exercito = d.get("exercito", {})
+	personagem = d.get("personagem", {"nome": "", "status": Status.iniciais(), "criado": false})
 	atualizar_treino()
 	recursos_mudaram.emit()
 
@@ -460,7 +503,7 @@ func guardar_posicao_heroi(cena: String, casa: Vector2i, direcao: String) -> voi
 
 ## Tira vida do heroi (nunca abaixo de 0) e avisa. Devolve a vida que sobrou.
 func ferir_heroi(dano: int) -> int:
-	var vida: int = maxi(int(heroi.get("vida", VIDA_MAXIMA_HEROI)) - maxi(dano, 0), 0)
+	var vida: int = maxi(int(heroi.get("vida", vida_maxima_heroi())) - maxi(dano, 0), 0)
 	heroi["vida"] = vida
 	estado_mudou.emit()
 	return vida
@@ -478,7 +521,7 @@ func somar_saque(qtd: int) -> void:
 ## vida cheia, no modo chao. Nao grava: quem chama (o Telas) grava logo depois.
 func voltar_desmaiado() -> void:
 	saque_saida = 0
-	heroi["vida"] = VIDA_MAXIMA_HEROI
+	heroi["vida"] = vida_maxima_heroi()
 	var casa: Vector2i = Mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)
 	heroi.posicoes["base"] = {"casa": [casa.x, casa.y], "direcao": "sudeste"}
 	cena_atual = "base"
@@ -488,7 +531,7 @@ func voltar_desmaiado() -> void:
 
 ## Vida cheia de novo.
 func curar_heroi() -> void:
-	heroi["vida"] = VIDA_MAXIMA_HEROI
+	heroi["vida"] = vida_maxima_heroi()
 	estado_mudou.emit()
 
 

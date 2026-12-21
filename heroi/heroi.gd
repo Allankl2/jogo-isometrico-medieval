@@ -133,10 +133,15 @@ func casa_livre_perto(casa: Vector2i) -> Vector2i:
 	return casa
 
 
+## Velocidade de andar agora (casas/s): a base com a Agilidade do personagem (ate +20%).
+func velocidade_atual() -> float:
+	return velocidade * Jogo.multiplicador_velocidade()
+
+
 ## Anda um quadro: entrada e a direcao na tela (tamanho 0 a 1), dt em segundos.
 ## Se bater, tenta escorregar so por um eixo do mapa de cada vez.
 func passo(entrada: Vector2, dt: float) -> void:
-	var m := direcao_mapa(entrada) * velocidade * dt
+	var m := direcao_mapa(entrada) * velocidade_atual() * dt
 	if espada.golpeando:
 		m *= espada.FRACAO_VELOCIDADE  # durante o golpe anda devagar e nao vira
 	var parou := andando and m == Vector2.ZERO

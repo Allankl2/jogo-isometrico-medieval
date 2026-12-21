@@ -54,6 +54,16 @@ func _process(delta: float) -> void:
 		_acertar()  # a luz da espada pega quem entra na area
 
 
+## Dano do golpe com a Forca do personagem (arredondado): 1,00 a 1,30 vezes o da tabela.
+func dano_de(nome: String) -> int:
+	return roundi(Golpes.GOLPES[nome].dano * Jogo.multiplicador_dano())
+
+
+## Recarga do golpe com a Agilidade do personagem: 1,00 a 0,80 vezes a da tabela.
+func recarga_de(nome: String) -> float:
+	return Golpes.GOLPES[nome].recarga * Jogo.multiplicador_recarga()
+
+
 ## true se a recarga acabou e nao ha golpe em andamento.
 func pode_atacar() -> bool:
 	return not golpeando and relogio >= pronto_em
@@ -66,7 +76,7 @@ func atacar(nome: String) -> bool:
 	var g: Dictionary = Golpes.GOLPES[nome]
 	golpe = nome
 	golpeando = true
-	pronto_em = relogio + g.recarga
+	pronto_em = relogio + recarga_de(nome)
 	_frente = Golpes.FRENTE.get(heroi.direcao, Vector2.RIGHT)
 	_atingidos.clear()
 	_quadro = -1
@@ -152,10 +162,11 @@ func _acertar() -> void:
 		_atingidos.append(alvo)
 		var para_tras: Vector2 = (alvo.pos_mapa - heroi.pos_mapa)
 		para_tras = (para_tras.normalized() if para_tras.length() > 0.01 else _frente) * EMPURRAO
-		alvo.receber_golpe(g.dano, para_tras)
+		var dano := dano_de(golpe)
+		alvo.receber_golpe(dano, para_tras)
 		if alvo is Node2D and heroi.mapa != null:
-			NumeroDano.mostrar(heroi.mapa, alvo.global_position + Vector2(0, -22), g.dano)
-		acertou.emit(alvo, g.dano)
+			NumeroDano.mostrar(heroi.mapa, alvo.global_position + Vector2(0, -22), dano)
+		acertou.emit(alvo, dano)
 	if not escolhidos.is_empty():
 		_pausa_impacto()
 		if golpe in [Golpes.VERTICAL, Golpes.VERTICAL_SUBINDO]:

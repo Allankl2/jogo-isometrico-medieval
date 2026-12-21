@@ -164,8 +164,8 @@ func _ajustar_area_segura() -> void:
 
 ## Vida do heroi na barra do retrato e o saque no selo (rua).
 func _atualizar_heroi() -> void:
-	vida.max_value = Jogo.VIDA_MAXIMA_HEROI
-	vida.value = Jogo.heroi.get("vida", Jogo.VIDA_MAXIMA_HEROI)
+	vida.max_value = Jogo.vida_maxima_heroi()
+	vida.value = Jogo.heroi.get("vida", Jogo.vida_maxima_heroi())
 	saque.text = "Saque: %d" % Jogo.saque_saida
 
 

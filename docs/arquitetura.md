@@ -116,7 +116,7 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 
 ```json
 {
-	"versao": 5,
+	"versao": 6,
 	"recursos": {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50},
 	"construcoes": [
 		{"id_unico": 1, "tipo": "castelo", "casa": [31, 31], "fim_obra": 1765990000, "ultima_coleta": 1765990000},
@@ -131,7 +131,8 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 	"hora_maxima": 1765990000,
 	"removidos": [],
 	"fila": [],
-	"exercito": {}
+	"exercito": {},
+	"personagem": {"nome": "", "status": {"forca": 1, "vigor": 1, "agilidade": 1, "inteligencia": 1, "percepcao": 1, "labia": 1}, "criado": false}
 }
 ```
 
@@ -149,12 +150,13 @@ O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do heró
 
 **Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro): guarda uma cópia em `save.corrompido.json`, começa um jogo novo e registra um aviso, sem travar.
 
-**Versão:** `Save.VERSAO` (hoje 5). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
+**Versão:** `Save.VERSAO` (hoje 6). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
 
 - **1 → 2** (lote R1): o herói `{casa, direcao}` vira `posicoes.base` (se a casa ainda existe no mapa novo; senão ele nasce ao lado da torre), vida cheia, `cena_atual` = base, saque 0.
 - **2 → 3** (19/12/2026): a torre de comando muda de (34, 32) para (35, 32); se o herói estava parado na casa nova, vai para a casa ao lado dela.
 - **3 → 4** (20/12/2026): campo `removidos` (casas das árvores e pedras limpas, vazio ao converter); a entrada do castelo pode ter `nivel` (opcional, 1 a 3).
 - **4 → 5** (21/12/2026): campos `fila` (treinos do quartel) e `exercito` (tropas prontas), vazios ao converter; a entrada do quartel pode ter `nivel` (1 a 3).
+- **5 → 6** (21/12/2026): campo `personagem` (`{nome, status, criado}`), com os status todos em 1 e `criado` = false ao converter (o save antigo mostra a criação uma vez).
 
 **Testes:** usam `user://save_teste.json` e começam de um jogo novo; nunca mexem no save de verdade.
 
@@ -274,6 +276,15 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 **Desmaio:** vida 0 → `heroi.desmaiar()` (animação `morrer`, não anda, não ataca, não leva dano) e o sinal `desmaiou`. A rua escurece, mostra "Você desmaiou… o saque se perdeu" e, depois de 2,5 s, chama `Telas.ir_para("base", "desmaio")`: o `Jogo.voltar_desmaiado()` zera o saque, enche a vida e põe o herói ao lado da torre; o Telas grava.
 
 **Desempenho (18/12/2026, PC com GTX 1050 Ti, janela, sem vsync):** os números no PC variaram demais entre rodadas (335 FPS com 5 goblins numa rodada; 12 a 49 FPS em outras, até sem goblins), por causa da janela do Windows (foco, segundo plano, editor aberto), e não servem de referência. Com vsync ficou em 60 FPS. **O número que vale é o do celular:** contador de desempenho (3 dedos) na rua com 5 goblins; está no roteiro.
+
+## Personagem e status (lote P2)
+
+`Jogo.personagem` = `{nome, status, criado}`. As regras ficam em funções puras em `personagem/status.gd` (decisões do Allan, 21/12/2026):
+
+- 6 status (`forca`, `vigor`, `agilidade`, `inteligencia`, `percepcao`, `labia`), todos começam em 1 e vão até 6; 12 pontos (brasas) para distribuir, no máximo 5 em cada (`Status.validos()`; `parcial` aceita pontos sobrando enquanto a tela está aberta).
+- Efeitos provisórios por ponto acima de 1 (com tudo em 1, o herói fica como era): **Força** +6% de dano da espada (`espada.dano_de()`, arredondado; até +30%); **Vigor** +6 de vida máxima (`Jogo.vida_maxima_heroi()`, de 100 a 130); **Agilidade** +4% de velocidade (`heroi.velocidade_atual()`) e −4% de recarga do golpe (`espada.recarga_de()`), até 20%. Inteligência, Percepção e Lábia são guardadas e ainda não fazem efeito. A tabela dos golpes (`combate/golpes.gd`) não muda: o efeito é calculado na hora.
+- `Jogo.definir_status()` só aceita status válidos e baixa a vida se o novo máximo for menor. Ao carregar, a vida vai até a vida máxima com o Vigor (não é cortada em 100).
+- `criado` = false até o jogador passar pelas telas de status e nome (P3/P4); o save antigo convertido fica com `criado` = false para mostrar as telas uma vez.
 
 ## Quartel e treino (Etapa 3, lote T1)
 

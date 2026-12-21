@@ -41,6 +41,7 @@ game/
 ├── construcoes/ Fichas das construções (fichas/*.tres), a cena que mostra cada uma e a barra da obra
 ├── construir/  Loja, prévia verde/vermelha e regras de onde construir (modo torre)
 ├── quartel/    Painel do quartel: treinar tropas, fila, exército e melhorar o quartel
+├── personagem/ Status do personagem (regras) e, nos próximos lotes, as telas de criação
 ├── heroi/      O herói: movimento, colisão, animação, espada e a câmera do modo chão
 ├── combate/    Regras dos golpes (gesto, área, dano) e o número de dano
 ├── tropas/     Script da tropa, fichas (fichas/*.tres) e animações (animacoes/)
