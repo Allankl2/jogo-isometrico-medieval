@@ -18,6 +18,9 @@ var _caminho := ""
 var _abertura_feita := false  ## a primeira cena do jogo ja foi conferida
 var _tela: Control
 var _destino_criacao := "base"  ## para onde vai quando a criacao do personagem termina
+## Novo jogo esperando o Seguir da tela de status: so entao o save antigo e apagado
+## (guardando save.anterior.json). O Voltar desiste e o save antigo fica intacto.
+var novo_pendente := false
 ## Musica da tela inicial e da criacao (para na abertura). Sem arquivo ainda: fica em silencio.
 var musica: AudioStreamPlayer
 
@@ -78,22 +81,41 @@ func marcar_abertura() -> void:
 	_abertura_feita = true
 
 
-## Comeca (ou retoma) a criacao do personagem: tela de status; ao terminar, vai para "destino".
-func comecar_criacao(destino: String) -> bool:
+## Comeca (ou retoma) a criacao do personagem: tela de status; ao terminar, vai para
+## "destino". novo = true (Novo jogo): o save antigo so e apagado no Seguir.
+func comecar_criacao(destino: String, novo := false) -> bool:
 	_destino_criacao = destino if CENAS.has(destino) else "base"
+	novo_pendente = novo
 	return ir_para("status", "salvo")
 
 
-## A tela de status terminou: enche a vida (com o Vigor novo), grava e devolve para onde ir.
-func fim_status() -> String:
+## A tela de status terminou (Seguir): num Novo jogo, agora sim apaga o save antigo (com
+## save.anterior.json) e comeca do zero; grava os status, enche a vida (com o Vigor novo)
+## e grava. Devolve para onde ir.
+func concluir_status(status: Dictionary) -> String:
+	if novo_pendente:
+		Save.apagar_e_recomecar()
+		novo_pendente = false
+	Jogo.definir_status(status)
 	Jogo.curar_heroi()
 	Save.salvar_agora()
 	return _destino_criacao
 
 
 ## Chamado pela tela de status quando ela e a cena aberta: segue a criacao.
-func terminou_status() -> void:
-	ir_para(fim_status(), "salvo")
+func terminou_status(status: Dictionary) -> void:
+	ir_para(concluir_status(status), "salvo")
+
+
+## Desiste da criacao: o Novo jogo pendente e cancelado (o save antigo fica como estava).
+func desistir_criacao() -> void:
+	novo_pendente = false
+
+
+## Voltar da tela de status: desiste e volta ao inicio, sem mexer no save.
+func voltar_da_criacao() -> void:
+	desistir_criacao()
+	ir_para("inicio", "salvo")
 
 
 ## Musica da tela inicial (sem arquivo ainda: nada toca).

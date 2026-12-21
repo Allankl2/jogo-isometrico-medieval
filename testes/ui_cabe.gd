@@ -1,0 +1,57 @@
+extends RefCounted
+## Ajudante dos testes de tela: confere que cada botao e texto visivel cabe inteiro na tela
+## e que o texto de cada botao cabe dentro dele, com a margem interna (nao encosta na borda).
+
+
+## Problemas encontrados em "raiz" (que tem o tamanho da tela "area"). Vazio = tudo cabe.
+static func problemas(raiz: Control, area: Rect2) -> Array:
+	var lista := []
+	for c in _controles(raiz):
+		if not c.is_visible_in_tree() or c.size == Vector2.ZERO:
+			continue
+		var g: Rect2 = c.get_global_rect()
+		if (c is Button or c is Label) and not area.grow(0.5).encloses(g):
+			lista.append("%s fora da tela: %s" % [_nome(c), g])
+		if c is Button and c.text != "":
+			var fonte: Font = c.get_theme_font("font")
+			var tam: int = c.get_theme_font_size("font_size")
+			var largura: float = fonte.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+			var caixa: StyleBox = c.get_theme_stylebox("disabled" if c.disabled else "normal")
+			var margem := caixa.get_margin(SIDE_LEFT) + caixa.get_margin(SIDE_RIGHT)
+			if margem < 8.0:
+				lista.append("%s sem margem interna (%s)" % [_nome(c), margem])
+			if largura + margem > c.size.x + 0.5:
+				lista.append("%s texto \"%s\" nao cabe (%d + %d > %d)" % [_nome(c), c.text, largura, margem, c.size.x])
+		elif c is Label and c.autowrap_mode == TextServer.AUTOWRAP_OFF and c.text != "":
+			var fonte: Font = c.get_theme_font("font")
+			var tam: int = c.get_theme_font_size("font_size")
+			var largura: float = fonte.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+			if largura > c.size.x + 0.5:
+				lista.append("%s texto \"%s\" cortado (%d > %d)" % [_nome(c), c.text, largura, c.size.x])
+			var pai: Node = c.get_parent()
+			if pai is Button and not pai.get_global_rect().grow(0.5).encloses(g):
+				lista.append("%s sai do botao %s" % [_nome(c), _nome(pai)])
+	return lista
+
+
+## Botoes visiveis que sao pequenos demais para o polegar (menos de "minimo" de altura).
+static func botoes_pequenos(raiz: Control, minimo := 44.0) -> Array:
+	var lista := []
+	for c in _controles(raiz):
+		if c is Button and c.is_visible_in_tree() and not c.flat and c.size.y < minimo:
+			lista.append("%s: %s" % [_nome(c), c.size])
+	return lista
+
+
+static func _controles(raiz: Node) -> Array:
+	var lista := []
+	for f in raiz.get_children():
+		if f is Control:
+			lista.append(f)
+		lista.append_array(_controles(f))
+	return lista
+
+
+static func _nome(c: Node) -> String:
+	var t: String = c.text if "text" in c else ""
+	return "%s(%s)" % [c.name, t]

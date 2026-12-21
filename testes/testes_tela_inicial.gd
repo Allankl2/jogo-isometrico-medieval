@@ -8,6 +8,7 @@ extends RefCounted
 const CENA := preload("res://inicio/tela_inicial.tscn")
 const Opcoes := preload("res://inicio/opcoes.gd")
 const Status := preload("res://personagem/status.gd")
+const UiCabe := preload("res://testes/ui_cabe.gd")
 const CAMINHO_OPCOES := "user://opcoes_teste.cfg"
 
 var r
@@ -42,6 +43,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	await _novo_jogo_com_save()
 	await _save_estragado()
 	await _opcoes_sair_voltar()
+	await _paineis_voltar_e_cabe()
 
 	if tela:
 		tela.queue_free()
@@ -94,6 +96,14 @@ func _partida_salva(ouro: int) -> String:
 	return FileAccess.get_file_as_string(save.caminho)
 
 
+func _status_validos() -> Dictionary:
+	var st := Status.iniciais()
+	st.vigor = 6
+	st.forca = 6
+	st.agilidade = 3
+	return st
+
+
 func _visiveis() -> Array:
 	return ["continuar", "novo", "opcoes", "sair"].filter(func(k): return tela.itens[k].visible)
 
@@ -124,14 +134,11 @@ func _com_save_continuar() -> void:
 	tela.itens.continuar.pressed.emit()
 	r.checar("Continuar com save antigo (status por escolher): passa pela tela de status e volta para a cena salva",
 		idas == [["status", "base"]])
-	# a tela de status termina: status escolhidos, vida cheia com o Vigor, grava
-	var st := Status.iniciais()
-	st.vigor = 6
-	st.forca = 6
-	st.agilidade = 3
-	jogo.definir_status(st)
+	# a tela de status termina (Seguir): status escolhidos, vida cheia com o Vigor, grava
+	var st := _status_validos()
 	jogo.heroi.vida = 40
-	var destino: String = Telas.fim_status()
+	Telas.novo_pendente = false
+	var destino: String = Telas.concluir_status(st)
 	r.checar("fim da criacao enche a vida com o Vigor novo (Vigor 6 = 130) e grava", destino == "base"
 		and jogo.heroi.vida == 130 and not save.tem_mudanca())
 	var depois: Dictionary = jogo.exportar_estado()
@@ -165,11 +172,26 @@ func _novo_jogo_com_save() -> void:
 		and FileAccess.get_file_as_string(save.caminho) == texto and jogo.recursos.ouro == 555 and idas.is_empty())
 	tela.novo_jogo()
 	var apagar: Button = tela.painel_confirmar.find_child("Apagar", true, false)
+	DirAccess.remove_absolute(save.caminho_anterior())
 	apagar.pressed.emit()
 	apagar.pressed.emit()  # toque duplo
-	r.checar("Apagar: guarda save.anterior.json, apaga o save e comeca do zero (uma vez so)",
-		FileAccess.get_file_as_string(save.caminho_anterior()) == texto and not FileAccess.file_exists(save.caminho)
-		and jogo.recursos.ouro == jogo.RECURSOS_INICIAIS.ouro and idas == [["status", "base"]])
+	r.checar("Apagar so leva para a tela de status (uma vez); o save antigo continua intacto ate o Seguir",
+		idas == [["status", "base"]] and tela.pediu_novo and FileAccess.get_file_as_string(save.caminho) == texto
+		and not FileAccess.file_exists(save.caminho_anterior()) and jogo.recursos.ouro == 555)
+	# Voltar da tela de status: desiste e nada muda
+	Telas.novo_pendente = true
+	Telas.desistir_criacao()
+	r.checar("Voltar da tela de status: o save antigo fica intacto e a partida tambem", not Telas.novo_pendente
+		and FileAccess.get_file_as_string(save.caminho) == texto and jogo.recursos.ouro == 555
+		and not FileAccess.file_exists(save.caminho_anterior()))
+	# Seguir na tela de status: agora sim apaga (guardando save.anterior.json) e comeca do zero
+	Telas.novo_pendente = true
+	var destino: String = Telas.concluir_status(_status_validos())
+	var novo = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	r.checar("Seguir no Novo jogo: guarda save.anterior.json, comeca do zero com os status escolhidos e grava",
+		destino == "base" and FileAccess.get_file_as_string(save.caminho_anterior()) == texto
+		and jogo.recursos.ouro == jogo.RECURSOS_INICIAIS.ouro and jogo.status("vigor") == 6 and jogo.heroi.vida == 130
+		and novo is Dictionary and int(novo.recursos.ouro) == jogo.RECURSOS_INICIAIS.ouro and not Telas.novo_pendente)
 
 
 func _save_estragado() -> void:
@@ -182,7 +204,13 @@ func _save_estragado() -> void:
 	r.checar("save estragado: Novo jogo pergunta antes de apagar (o arquivo continua no aparelho)",
 		tela.painel_confirmar.visible and FileAccess.file_exists(save.caminho) and idas.is_empty())
 	tela.confirmar_apagar()
-	r.checar("depois do Apagar a gravacao volta a funcionar", not save.bloqueado and save.salvar())
+	r.checar("save estragado + Apagar: ainda nao grava nada (so no Seguir da tela de status)", save.bloqueado
+		and FileAccess.get_file_as_string(save.caminho) == "{ isto nao e um save")
+	Telas.novo_pendente = true
+	Telas.concluir_status(_status_validos())
+	r.checar("depois do Seguir a gravacao volta a funcionar (e o arquivo estragado fica no save.anterior.json)",
+		not save.bloqueado and save.salvar() and FileAccess.get_file_as_string(save.caminho_anterior())
+		== "{ isto nao e um save")
 
 
 func _opcoes_sair_voltar() -> void:
@@ -200,8 +228,13 @@ func _opcoes_sair_voltar() -> void:
 		and AudioServer.is_bus_mute(AudioServer.get_bus_index(Opcoes.CANAL_EFEITOS)))
 	tela.fechar_opcoes()
 	tela.abrir_opcoes()
-	r.checar("Opcoes: ao abrir de novo mostra o que foi salvo", is_equal_approx(tela.slider_musica.value, 30.0)
-		and tela.caixa_tela_cheia.button_pressed)
+	r.checar("Opcoes: ao abrir de novo mostra o que foi salvo (\"Tela cheia: ligada\")",
+		is_equal_approx(tela.slider_musica.value, 30.0) and tela.caixa_tela_cheia.button_pressed
+		and tela.caixa_tela_cheia.text == "Tela cheia: ligada")
+	idas.clear()
+	tela.itens.novo.pressed.emit()
+	r.checar("com um painel aberto, o menu atras dele nao responde", idas.is_empty()
+		and not tela.painel_confirmar.visible)
 	Opcoes.salvar(Opcoes.PADRAO)
 	Opcoes.aplicar(Opcoes.PADRAO, true)
 
@@ -227,3 +260,70 @@ func _opcoes_sair_voltar() -> void:
 	tela.sair()
 	r.checar("celular: sem Sair e sem Tela cheia (o Voltar fecha)", not tela.itens.sair.visible
 		and not tela.caixa_tela_cheia.visible and saidas == 0)
+
+
+
+## Botao Voltar nos paineis e tudo cabendo, nos dois tamanhos; Voltar que fecha o jogo grava
+## antes (e nao grava nada se o save foi recusado).
+func _paineis_voltar_e_cabe() -> void:
+	await _nova_tela()
+	tela.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	for lado in [Vector2(1280, 720), Vector2(1600, 720)]:
+		for caso in ["menu", "opcoes", "pergunta"]:
+			tela.fechar_opcoes()
+			tela.cancelar_apagar()
+			tela.position = Vector2.ZERO
+			tela.size = lado
+			if caso == "opcoes":
+				tela.abrir_opcoes()
+			elif caso == "pergunta":
+				tela._abrir(tela.painel_confirmar)
+			await r.process_frame
+			await r.process_frame
+			tela._centralizar(tela.painel_opcoes if caso == "opcoes" else tela.painel_confirmar)
+			await r.process_frame
+			var p: Array = UiCabe.problemas(tela, Rect2(tela.global_position, lado))
+			r.checar("tela inicial %dx%d (%s): tudo cabe e nenhum texto encosta na borda do botao" % [lado.x, lado.y, caso],
+				p.is_empty(), str(p))
+			var b: Button = tela.botao_voltar
+			if caso == "menu":
+				r.checar("tela inicial %dx%d sem painel: sem botao Voltar" % [lado.x, lado.y], not b.visible)
+			else:
+				var g: Rect2 = b.get_global_rect()
+				r.checar("tela inicial %dx%d (%s): botao Voltar no canto de baixo a esquerda" % [lado.x, lado.y, caso],
+					b.is_visible_in_tree() and is_equal_approx(g.position.x - tela.global_position.x, 24.0)
+					and is_equal_approx(tela.global_position.y + lado.y - g.end.y, 24.0), str(g))
+		r.checar("tela inicial %dx%d: botoes do tamanho do polegar" % [lado.x, lado.y],
+			UiCabe.botoes_pequenos(tela).is_empty(), str(UiCabe.botoes_pequenos(tela)))
+	# Voltar dos paineis: fecha o painel, nao mexe no save nem fecha o jogo
+	var texto := _partida_salva(321)
+	save.carregar()
+	saidas = 0
+	tela.cancelar_apagar()
+	tela.fechar_opcoes()
+	tela.abrir_opcoes()
+	tela.botao_voltar.pressed.emit()
+	r.checar("Voltar das Opcoes: fecha o painel e some", not tela.painel_opcoes.visible and not tela.botao_voltar.visible
+		and saidas == 0 and FileAccess.get_file_as_string(save.caminho) == texto)
+	tela.novo_jogo()
+	tela.botao_voltar.pressed.emit()
+	r.checar("Voltar da pergunta de apagar: fecha a pergunta e o save fica intacto", not tela.painel_confirmar.visible
+		and saidas == 0 and FileAccess.get_file_as_string(save.caminho) == texto and jogo.recursos.ouro == 321)
+	# Voltar do Android que fecha o jogo: grava antes
+	jogo.recursos.ouro = 999
+	jogo.marcar_mudanca()
+	var gravacoes: int = save.gravacoes
+	tela.voltar()
+	var lido = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	r.checar("Voltar do Android fecha o jogo gravando antes (ouro 999 no arquivo)", saidas == 1
+		and save.gravacoes == gravacoes + 1 and int(lido.recursos.ouro) == 999)
+	# com save recusado: fecha sem gravar nada
+	_escrever("{ estragado")
+	save.carregar()
+	saidas = 0
+	jogo.marcar_mudanca()
+	tela.voltar()
+	r.checar("Voltar do Android com save recusado: fecha sem gravar nada por cima", saidas == 1
+		and FileAccess.get_file_as_string(save.caminho) == "{ estragado")
+	save.bloqueado = false
+	tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -5,9 +5,13 @@ extends Control
 ## - Continuar: so com save que carregou certo. Leva a cena salva; um save antigo sem os
 ##   status escolhidos passa antes pela tela de status, uma vez.
 ## - Novo jogo: sem save comeca direto; com save (mesmo estragado) pergunta antes de apagar.
-##   Apagar guarda save.anterior.json, comeca do zero e vai para a criacao (status -> base).
+##   Apagar vai para a criacao (status -> base); o save antigo so e apagado (guardando
+##   save.anterior.json) quando o jogador toca Seguir na tela de status. Voltar da status
+##   deixa o save antigo intacto.
 ## - Opcoes: volume da musica, dos efeitos e tela cheia (so no PC), em user://opcoes.cfg.
-## - Sair: so no PC. No celular, o Voltar fecha o jogo (ou um painel aberto).
+## - Sair: so no PC. No celular, o Voltar do Android fecha o painel aberto ou o jogo.
+## Sair e fechar pelo Voltar gravam antes (nada e gravado se o save foi recusado).
+## Paineis (Opcoes, pergunta de apagar) tem o botao Voltar no canto de baixo a esquerda.
 ## Versao do jogo no canto. A musica (ainda sem arquivo) fica pronta em silencio.
 
 signal foi_para(cena: String, destino: String)   ## testes: para onde iria (com navegar = false)
@@ -15,6 +19,7 @@ signal foi_para(cena: String, destino: String)   ## testes: para onde iria (com 
 const Status := preload("res://personagem/status.gd")
 const Opcoes := preload("res://inicio/opcoes.gd")
 const Estilo := preload("res://construir/estilo.gd")
+const BotaoVoltar := preload("res://ui/botao_voltar.gd")
 const FUNDO := preload("res://assets/ui/inicial/inicial_fogueira.png")
 const CHAMA := preload("res://assets/ui/inicial/chama_menu.png")   ## 48x120 = desenho 24x60 em dobro
 const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
@@ -46,8 +51,11 @@ var painel_confirmar: PanelContainer
 var painel_opcoes: PanelContainer
 var slider_musica: HSlider
 var slider_efeitos: HSlider
-var caixa_tela_cheia: CheckBox
+var caixa_tela_cheia: Button   ## botao liga/desliga (toggle) "Tela cheia: ligada/desligada"
 var versao: Label
+var frase: Label
+var botao_voltar: Button   ## so aparece com um painel aberto (fecha o painel)
+var pediu_novo := false    ## testes: o ultimo foi_para("status") e um Novo jogo
 var _menu: VBoxContainer
 
 
@@ -107,19 +115,19 @@ func continuar() -> void:
 
 func novo_jogo() -> void:
 	if FileAccess.file_exists(Save.caminho):
-		painel_confirmar.show()  # com save (mesmo estragado): pergunta antes de apagar
+		_abrir(painel_confirmar)  # com save (mesmo estragado): pergunta antes de apagar
 	else:
 		_comecar_do_zero()
 
 
 func cancelar_apagar() -> void:
-	painel_confirmar.hide()
+	_fechar(painel_confirmar)
 
 
 func confirmar_apagar() -> void:
 	if not painel_confirmar.visible:
 		return
-	painel_confirmar.hide()
+	_fechar(painel_confirmar)
 	_comecar_do_zero()
 
 
@@ -128,16 +136,37 @@ func abrir_opcoes() -> void:
 	slider_musica.set_value_no_signal(d.musica * 100.0)
 	slider_efeitos.set_value_no_signal(d.efeitos * 100.0)
 	caixa_tela_cheia.set_pressed_no_signal(d.tela_cheia)
-	painel_opcoes.show()
+	_texto_tela_cheia()
+	_abrir(painel_opcoes)
 
 
 func fechar_opcoes() -> void:
-	painel_opcoes.hide()
+	_fechar(painel_opcoes)
 
 
 func sair() -> void:
 	if not eh_celular:
-		pedir_saida.call()
+		_gravar_e_sair()
+
+
+## Grava (se puder: um save recusado nao e gravado) e fecha o jogo.
+func _gravar_e_sair() -> void:
+	if not Save.bloqueado:
+		Save.salvar_agora()
+	pedir_saida.call()
+
+
+func _abrir(p: Control) -> void:
+	p.show()
+	botao_voltar.show()
+	frase.hide()   # o Voltar fica no canto da frase
+
+
+func _fechar(p: Control) -> void:
+	p.hide()
+	if not painel_aberto():
+		botao_voltar.hide()
+		frase.show()
 
 
 ## Algum painel (confirmar ou opcoes) aberto?
@@ -152,7 +181,7 @@ func voltar() -> void:
 	elif painel_opcoes.visible:
 		fechar_opcoes()
 	else:
-		pedir_saida.call()
+		_gravar_e_sair()
 
 
 func _notification(what: int) -> void:
@@ -160,9 +189,10 @@ func _notification(what: int) -> void:
 		voltar()
 
 
+## Novo jogo: vai para a criacao. Nada e apagado agora: o Telas apaga o save antigo so no
+## Seguir da tela de status.
 func _comecar_do_zero() -> void:
-	Save.apagar_e_recomecar()
-	_ir("status", "base")
+	_ir("status", "base", true)
 
 
 func _mudou_opcao(_v = null) -> void:
@@ -173,12 +203,13 @@ func _mudou_opcao(_v = null) -> void:
 
 
 ## Vai para uma cena. "status" comeca a criacao e depois segue para "destino".
-func _ir(cena: String, destino: String) -> void:
+func _ir(cena: String, destino: String, novo := false) -> void:
 	if not navegar:
+		pediu_novo = novo
 		foi_para.emit(cena, destino)
 		return
 	if cena == "status":
-		Telas.comecar_criacao(destino)
+		Telas.comecar_criacao(destino, novo)
 	else:
 		Telas.ir_para(cena, "salvo")
 
@@ -247,7 +278,7 @@ func _montar() -> void:
 	chama.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(chama)
 
-	var frase := _texto(FRASE, 18, COR_FRASE)
+	frase = _texto(FRASE, 18, COR_FRASE)
 	frase.anchor_top = 1.0
 	frase.anchor_bottom = 1.0
 	frase.offset_left = 80
@@ -266,6 +297,8 @@ func _montar() -> void:
 	add_child(painel_confirmar)
 	painel_opcoes = _painel_opcoes()
 	add_child(painel_opcoes)
+	botao_voltar = BotaoVoltar.criar(self, voltar)
+	botao_voltar.hide()
 
 
 ## Item do menu: botao so com texto; a tocha entra na frente do marcado.
@@ -293,8 +326,10 @@ func _item(chave: String, texto: String, acao: Callable) -> Button:
 	b.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 	b.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.mouse_entered.connect(func(): marcar(chave))
+	b.mouse_entered.connect(func(): if not painel_aberto(): marcar(chave))
 	b.pressed.connect(func():
+		if painel_aberto():
+			return  # com um painel aberto, o menu atras dele nao responde
 		marcar(chave)
 		acao.call())
 	itens[chave] = b
@@ -312,7 +347,7 @@ func _caixa_painel() -> PanelContainer:
 
 func _centralizar(p: Control) -> void:
 	p.reset_size()
-	p.position = ((get_viewport_rect().size - p.size) / 2.0).round()
+	p.position = ((size - p.size) / 2.0).round()
 
 
 func _painel_confirmar() -> PanelContainer:
@@ -326,20 +361,20 @@ func _painel_confirmar() -> PanelContainer:
 	t.custom_minimum_size = Vector2(520, 0)
 	col.add_child(t)
 	var linha := HBoxContainer.new()
-	linha.add_theme_constant_override("separation", 16)
+	linha.add_theme_constant_override("separation", 24)   # espaco para o polegar
 	linha.alignment = BoxContainer.ALIGNMENT_END
 	col.add_child(linha)
 	var cancelar := Button.new()
 	cancelar.name = "Cancelar"
 	cancelar.text = "Cancelar"
-	cancelar.custom_minimum_size = Vector2(160, 56)
+	cancelar.custom_minimum_size = Vector2(180, 64)
 	Estilo.aplicar_ouro(cancelar)
 	cancelar.pressed.connect(cancelar_apagar)
 	linha.add_child(cancelar)
 	var apagar := Button.new()
 	apagar.name = "Apagar"
 	apagar.text = "Apagar"
-	apagar.custom_minimum_size = Vector2(160, 56)
+	apagar.custom_minimum_size = Vector2(180, 64)
 	Estilo.aplicar_ouro(apagar)
 	apagar.add_theme_stylebox_override("normal", _caixa_vermelha())
 	apagar.add_theme_stylebox_override("hover", _caixa_vermelha())
@@ -358,6 +393,8 @@ func _caixa_vermelha() -> StyleBoxFlat:
 	s.set_border_width_all(3)
 	s.set_corner_radius_all(4)
 	s.set_content_margin_all(6)
+	s.content_margin_left = Estilo.MARGEM_BOTAO_LADO
+	s.content_margin_right = Estilo.MARGEM_BOTAO_LADO
 	return s
 
 
@@ -370,22 +407,22 @@ func _painel_opcoes() -> PanelContainer:
 	col.add_child(_texto("Opções", 32, COR_TEXTO))
 	slider_musica = _linha_slider(col, "Música")
 	slider_efeitos = _linha_slider(col, "Efeitos")
-	caixa_tela_cheia = CheckBox.new()
-	caixa_tela_cheia.text = "Tela cheia"
-	caixa_tela_cheia.add_theme_font_override("font", FONTE)
-	caixa_tela_cheia.add_theme_font_size_override("font_size", 24)
+	caixa_tela_cheia = Button.new()
+	caixa_tela_cheia.name = "TelaCheia"
+	caixa_tela_cheia.toggle_mode = true
+	caixa_tela_cheia.custom_minimum_size = Vector2(0, 64)
+	Estilo.aplicar_ouro(caixa_tela_cheia)
+	caixa_tela_cheia.add_theme_font_size_override("font_size", 22)
 	caixa_tela_cheia.toggled.connect(_mudou_opcao)
-	col.add_child(caixa_tela_cheia)
-	var fechar := Button.new()
-	fechar.name = "Fechar"
-	fechar.text = "Fechar"
-	fechar.custom_minimum_size = Vector2(160, 56)
-	fechar.size_flags_horizontal = Control.SIZE_SHRINK_END
-	Estilo.aplicar_ouro(fechar)
-	fechar.pressed.connect(fechar_opcoes)
-	col.add_child(fechar)
+	caixa_tela_cheia.toggled.connect(func(_l): _texto_tela_cheia())
+	_texto_tela_cheia()
+	col.add_child(caixa_tela_cheia)  # fechar: o botao Voltar do canto
 	p.visibility_changed.connect(func(): if p.visible: _centralizar(p))
 	return p
+
+
+func _texto_tela_cheia() -> void:
+	caixa_tela_cheia.text = "Tela cheia: ligada" if caixa_tela_cheia.button_pressed else "Tela cheia: desligada"
 
 
 func _linha_slider(col: Control, nome: String) -> HSlider:

@@ -6,8 +6,11 @@ extends Control
 ## Desenho e textos: canvas "Criacao de personagem", pagina Escolhidas (Status A).
 
 signal terminou(status: Dictionary)
+signal voltou   ## testes: o Voltar foi tocado (com navegar = false)
 
 const Status := preload("res://personagem/status.gd")
+const BotaoVoltar := preload("res://ui/botao_voltar.gd")
+const MARGEM_BOTAO := 14.0   ## margem interna dos botoes: o texto nunca encosta na borda
 const RETRATO := preload("res://assets/ui/retratos/heroi_novo.png")
 const ESCALA_RETRATO := 5                      ## 48x48 -> 240x240 (zoom inteiro)
 const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
@@ -53,6 +56,8 @@ const TEXTO_NIVEL := "nível %d de %d"
 const TEXTO_FALTA_1 := "Falta 1 brasa"
 const TEXTO_FALTAM := "Faltam %d brasas"
 
+## false nos testes: Seguir grava direto no Jogo e Voltar so avisa (sem trocar de cena).
+var navegar := true
 var valores := {}          ## nome -> 1 a 6
 var selecionado := "forca"
 
@@ -69,6 +74,8 @@ var botao_seguir: Button
 var botao_faltam: Button
 var botao_recomecar: Button
 var retrato: TextureRect
+var botao_voltar: Button
+var _seguiu := false       ## Seguir trava depois do primeiro toque
 
 
 func _ready() -> void:
@@ -112,13 +119,36 @@ func recomecar() -> void:
 	atualizar()
 
 
-## Seguir: so com as 12 brasas usadas; grava no Jogo e avisa.
+## Seguir: so com as 12 brasas usadas, e uma vez so (trava depois do primeiro toque).
+## Na criacao, o Telas grava (e, num Novo jogo, so agora apaga o save antigo); fora dela
+## (testes), grava direto no Jogo.
 func seguir() -> void:
-	if sobra() != 0 or not Jogo.definir_status(valores):
+	if _seguiu or sobra() != 0:
 		return
+	if _na_criacao():
+		_seguiu = true
+		botao_seguir.disabled = true
+		terminou.emit(valores.duplicate())
+		Telas.terminou_status(valores.duplicate())
+		return
+	if not Jogo.definir_status(valores):
+		return
+	_seguiu = true
+	botao_seguir.disabled = true
 	terminou.emit(valores.duplicate())
-	if get_tree().current_scene == self:  # aberta pela criacao: segue o caminho
-		Telas.terminou_status()
+
+
+## Voltar: volta para a tela inicial sem mexer no save (num Novo jogo, o save antigo fica).
+func voltar() -> void:
+	if _seguiu:
+		return
+	voltou.emit()
+	if _na_criacao():
+		Telas.voltar_da_criacao()
+
+
+func _na_criacao() -> bool:
+	return navegar and is_inside_tree() and get_tree().current_scene == self
 
 
 ## Redesenha tudo a partir dos valores.
@@ -190,7 +220,10 @@ func _botao(t: String, tamanho: int, lado: Vector2) -> Button:
 
 func _pintar_botao(b: Button, fundo: Color, texto: Color) -> void:
 	for estado in ["normal", "hover", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(estado, _caixa(fundo, COR_BORDA_DENTRO, 4, 0))
+		var c := _caixa(fundo, COR_BORDA_DENTRO, 4, 0)
+		c.content_margin_left = MARGEM_BOTAO
+		c.content_margin_right = MARGEM_BOTAO
+		b.add_theme_stylebox_override(estado, c)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
 		b.add_theme_color_override(c, texto)
 
@@ -211,6 +244,7 @@ func _montar() -> void:
 	colunas.add_child(_coluna_esquerda())
 	colunas.add_child(_coluna_meio())
 	colunas.add_child(_coluna_direita())
+	botao_voltar = BotaoVoltar.criar(self, voltar)
 
 
 func _coluna_esquerda() -> Control:
@@ -278,7 +312,7 @@ func _linha(n: String) -> Control:
 	var fundo := PanelContainer.new()
 	fundo.custom_minimum_size = Vector2(0, 66)
 	var linha := HBoxContainer.new()
-	linha.add_theme_constant_override("separation", 10)
+	linha.add_theme_constant_override("separation", 12)   # espaco entre os botoes (polegar)
 	fundo.add_child(linha)
 	var nome := _botao("", 26, Vector2(0, 58))
 	nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -310,7 +344,7 @@ func _linha(n: String) -> Control:
 		caixa_pips.add_child(p)
 		pips.append(p)
 	linha.add_child(nome)
-	var b_menos := _botao("-", 34, Vector2(58, 58))
+	var b_menos := _botao("-", 34, Vector2(60, 60))
 	b_menos.pressed.connect(func(): menos(n))
 	linha.add_child(b_menos)
 	var valor := _texto("1", 34, COR_TEXTO)
@@ -318,7 +352,7 @@ func _linha(n: String) -> Control:
 	valor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	valor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	linha.add_child(valor)
-	var b_mais := _botao("+", 34, Vector2(58, 58))
+	var b_mais := _botao("+", 34, Vector2(60, 60))
 	b_mais.pressed.connect(func(): mais(n))
 	linha.add_child(b_mais)
 	linhas[n] = {"fundo": fundo, "pips": pips, "mais": b_mais, "menos": b_menos, "valor": valor, "nome": nome}
@@ -359,21 +393,20 @@ func _coluna_direita() -> Control:
 	dentro.add_child(sel_tag_fundo)
 	sel_tag = _texto("", 18, COR_TEXTO)
 	sel_tag_fundo.add_child(sel_tag)
-	var baixo := HBoxContainer.new()
+	# um embaixo do outro, cada um na largura toda: nada encosta nem sai cortado
+	var baixo := VBoxContainer.new()
 	baixo.add_theme_constant_override("separation", 12)
 	col.add_child(baixo)
-	botao_recomecar = _botao("Recomeçar", 20, Vector2(0, 64))
-	_pintar_botao(botao_recomecar, Color("2A2030"), COR_TEXTO)
-	botao_recomecar.pressed.connect(recomecar)
-	baixo.add_child(botao_recomecar)
 	botao_faltam = _botao("", 22, Vector2(0, 64))
-	botao_faltam.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	botao_faltam.disabled = true
 	_pintar_botao(botao_faltam, COR_DESLIGADO, Color("B3AABD"))
 	baixo.add_child(botao_faltam)
 	botao_seguir = _botao("Seguir", 24, Vector2(0, 64))
-	botao_seguir.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_pintar_botao(botao_seguir, COR_MAIS, COR_TEXTO)
 	botao_seguir.pressed.connect(seguir)
 	baixo.add_child(botao_seguir)
+	botao_recomecar = _botao("Recomeçar", 20, Vector2(0, 56))
+	_pintar_botao(botao_recomecar, Color("2A2030"), COR_TEXTO)
+	botao_recomecar.pressed.connect(recomecar)
+	baixo.add_child(botao_recomecar)
 	return col

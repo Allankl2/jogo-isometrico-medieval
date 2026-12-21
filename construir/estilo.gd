@@ -10,6 +10,8 @@ const COR_OURO := Color(0.949, 0.757, 0.306, 1)
 const COR_OURO_APERTADO := Color(0.82, 0.62, 0.22, 1)
 const COR_CONTORNO := Color(0.118, 0.078, 0.059, 1)
 const COR_TEXTO_ESCURO := Color(0.231, 0.165, 0.125, 1)
+const COR_DESLIGADO := Color("2E2836")          ## fundo do botao desligado
+const COR_TEXTO_DESLIGADO := Color("B3AABD")    ## texto do botao desligado (legivel)
 
 
 static func _caixa(fundo: Color, borda: Color, largura: int, margem: float) -> StyleBoxFlat:
@@ -36,14 +38,27 @@ static func aplicar_cartao(b: Button) -> void:
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
-## Botao dourado com texto escuro (como Subir e Descer do HUD).
+## Margem interna dos botoes: o texto nunca encosta na borda.
+const MARGEM_BOTAO_LADO := 16.0
+const MARGEM_BOTAO_ALTO := 6.0
+
+
+static func _caixa_botao(fundo: Color, borda: Color) -> StyleBoxFlat:
+	var s := _caixa(fundo, borda, 3, MARGEM_BOTAO_ALTO)
+	s.content_margin_left = MARGEM_BOTAO_LADO
+	s.content_margin_right = MARGEM_BOTAO_LADO
+	return s
+
+
+## Botao dourado com texto escuro (como Subir e Descer do HUD). Desligado: fundo escuro e
+## texto claro apagado, bem diferente do ligado e ainda legivel.
 static func aplicar_ouro(b: Button) -> void:
-	b.add_theme_stylebox_override("normal", _caixa(COR_OURO, COR_CONTORNO, 3, 6.0))
-	b.add_theme_stylebox_override("hover", _caixa(COR_OURO, COR_CONTORNO, 3, 6.0))
-	b.add_theme_stylebox_override("pressed", _caixa(COR_OURO_APERTADO, COR_CONTORNO, 3, 6.0))
-	b.add_theme_stylebox_override("disabled", _caixa(COR_OURO.darkened(0.45), COR_CONTORNO, 3, 6.0))
+	b.add_theme_stylebox_override("normal", _caixa_botao(COR_OURO, COR_CONTORNO))
+	b.add_theme_stylebox_override("hover", _caixa_botao(COR_OURO, COR_CONTORNO))
+	b.add_theme_stylebox_override("pressed", _caixa_botao(COR_OURO_APERTADO, COR_CONTORNO))
+	b.add_theme_stylebox_override("disabled", _caixa_botao(COR_DESLIGADO, COR_CONTORNO))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(c, COR_TEXTO_ESCURO)
-	b.add_theme_color_override("font_disabled_color", COR_TEXTO_ESCURO.darkened(0.3))
+	b.add_theme_color_override("font_disabled_color", COR_TEXTO_DESLIGADO)
 	b.add_theme_font_size_override("font_size", 18)

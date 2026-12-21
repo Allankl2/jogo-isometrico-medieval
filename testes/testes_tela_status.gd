@@ -5,6 +5,7 @@ extends RefCounted
 
 const CENA := preload("res://personagem/tela_status.tscn")
 const Status := preload("res://personagem/status.gd")
+const UiCabe := preload("res://testes/ui_cabe.gd")
 
 var r
 var jogo: Node
@@ -20,15 +21,18 @@ func rodar(executor, j: Node) -> void:
 	camada.layer = 90
 	r.root.add_child(camada)
 	tela = CENA.instantiate()
+	tela.navegar = false
 	camada.add_child(tela)
 	await r.process_frame
 
+	await _ajudante_acusa()
+	await _cabe_na_tela()  # antes do Seguir (depois dele o Seguir fica travado)
+	_voltar()
 	_comeco()
 	_mais_e_menos()
 	_limites_e_toques_rapidos()
 	_painel()
 	await _seguir_e_recomecar()
-	await _cabe_na_tela()
 
 	camada.queue_free()
 	await r.process_frame
@@ -130,8 +134,9 @@ func _seguir_e_recomecar() -> void:
 	var escolhidos: Dictionary = tela.valores.duplicate()
 	tela.botao_seguir.pressed.emit()
 	tela.botao_seguir.pressed.emit()  # toque duplo
-	r.checar("Seguir grava os status no Jogo e avisa (os mesmos valores da tela)", avisos.size() >= 1
-		and avisos[0] == escolhidos and jogo.personagem.status == escolhidos)
+	r.checar("Seguir grava os status no Jogo e avisa EXATAMENTE 1 vez (trava depois do primeiro toque)",
+		avisos.size() == 1 and avisos[0] == escolhidos and jogo.personagem.status == escolhidos
+		and tela.botao_seguir.disabled, str(avisos.size()))
 	tela.terminou.disconnect(ouvir)
 	tela.botao_recomecar.pressed.emit()
 	r.checar("Recomeçar volta tudo para 1 e as 12 brasas", tela.valores == Status.iniciais() and tela.sobra() == 12
@@ -139,21 +144,75 @@ func _seguir_e_recomecar() -> void:
 	await r.process_frame
 
 
-## As tres colunas cabem na tela do PC (1280x720) e do Redmi 13C (1600x720), sem passar das
-## bordas (o modo sem janela dos testes tem outro tamanho, entao a tela recebe o tamanho).
+## Voltar: no canto de baixo a esquerda; leva de volta sem mexer no save nem no Jogo.
+func _voltar() -> void:
+	var b: Button = tela.botao_voltar
+	var g: Rect2 = b.get_global_rect()
+	var tela_g: Rect2 = tela.get_global_rect()
+	r.checar("tela de status: botao Voltar no canto de baixo a esquerda, grande (180x64)", b != null
+		and b.is_visible_in_tree() and b.size.x >= 180 and b.size.y >= 64
+		and is_equal_approx(g.position.x - tela_g.position.x, 24.0)
+		and is_equal_approx(tela_g.end.y - g.end.y, 24.0), str(g))
+	var save: Node = r.root.get_node("Save")
+	var antes_arquivo := FileAccess.get_file_as_string(save.caminho) if FileAccess.file_exists(save.caminho) else ""
+	var antes_jogo := JSON.stringify(jogo.exportar_estado())
+	var voltas := [0]
+	var ouvir := func(): voltas[0] += 1
+	tela.voltou.connect(ouvir)
+	tela.mais("forca")
+	b.pressed.emit()
+	r.checar("Voltar avisa (na criacao leva a tela inicial) e nao mexe no save nem no Jogo", voltas[0] == 1
+		and JSON.stringify(jogo.exportar_estado()) == antes_jogo
+		and (FileAccess.get_file_as_string(save.caminho) if FileAccess.file_exists(save.caminho) else "") == antes_arquivo)
+	tela.voltou.disconnect(ouvir)
+	tela.recomecar()
+
+
+## Em 1280x720 (PC) e 1600x720 (Redmi 13C): cada botao e texto cabe inteiro na tela, o texto
+## cabe dentro do proprio botao (com margem interna) e os botoes tem tamanho de polegar.
 func _cabe_na_tela() -> void:
 	tela.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	for lado in [Vector2(1280, 720), Vector2(1600, 720)]:
-		tela.position = Vector2.ZERO
-		tela.size = lado
-		await r.process_frame
-		await r.process_frame
-		var area := Rect2(tela.global_position, lado)
-		var fora := []
-		for c in [tela.retrato, tela.botao_seguir, tela.botao_recomecar, tela.botao_faltam, tela.sel_texto,
-				tela.sel_tag, tela.linhas["labia"].mais, tela.linhas["forca"].pips[5], tela.brasas[11]]:
-			var g: Rect2 = c.get_global_rect()
-			if c.visible and not area.encloses(g):
-				fora.append([c.name, g])
-		r.checar("tela de status cabe em %dx%d: nada passa das bordas" % [lado.x, lado.y], fora.is_empty(), str(fora))
+		for sobra in [12, 1, 0]:  # "Faltam 12 brasas", "Falta 1 brasa" e o Seguir
+			_com_sobra(sobra)
+			tela.position = Vector2.ZERO
+			tela.size = lado
+			await r.process_frame
+			await r.process_frame
+			var area := Rect2(tela.global_position, lado)
+			var p: Array = UiCabe.problemas(tela, area)
+			r.checar("tela de status %dx%d (%d brasas sobrando): tudo cabe e nenhum texto encosta na borda do botao"
+				% [lado.x, lado.y, sobra], p.is_empty(), str(p))
+		r.checar("tela de status %dx%d: botoes do tamanho do polegar (44 px ou mais)" % [lado.x, lado.y],
+			UiCabe.botoes_pequenos(tela).is_empty(), str(UiCabe.botoes_pequenos(tela)))
+	tela.recomecar()
 	tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await r.process_frame
+
+
+
+## O proprio ajudante acusa os dois defeitos que o QA viu: texto encostando na borda (sem
+## margem interna) e texto saindo do botao (cortado).
+func _ajudante_acusa() -> void:
+	var caixa := Control.new()
+	caixa.size = Vector2(400, 200)
+	camada.add_child(caixa)
+	var sem_margem := Button.new()
+	sem_margem.text = "Recomeçar"
+	var s := StyleBoxFlat.new()
+	sem_margem.add_theme_stylebox_override("normal", s)
+	caixa.add_child(sem_margem)
+	sem_margem.size = Vector2(300, 60)
+	var cortado := Button.new()
+	cortado.text = "Faltam 12 brasas para seguir"
+	cortado.position = Vector2(0, 100)
+	caixa.add_child(cortado)
+	cortado.clip_text = true
+	cortado.size = Vector2(60, 60)
+	await r.process_frame
+	var p: Array = UiCabe.problemas(caixa, Rect2(Vector2.ZERO, Vector2(400, 200)))
+	var acusou_margem := p.any(func(x): return "sem margem" in x and "Recome" in x)
+	var acusou_corte := p.any(func(x): return "nao cabe" in x and "Faltam" in x)
+	r.checar("o teste de tela acusa texto encostando na borda e texto cortado no botao", acusou_margem and acusou_corte,
+		str(p))
+	caixa.queue_free()
