@@ -28,6 +28,8 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 
 	_area_por_nivel()
 	_construcao_fora_da_area_fica()
+	await _castelo_melhorado_fechado()
+	await _arrasto_volta_para_fora()
 	await _natureza_nao_nasce_em_construcao()
 	_patio()
 	await _quartel_antigo_sem_patio()
@@ -288,3 +290,88 @@ func _quartel_antigo_sem_patio() -> void:
 	r.checar("mover o quartel para um lugar com patio livre tira o aviso", mapa.mover_construcao(n, bom)
 		and not mapa.aviso_patio.visible)
 	_nivel(1)
+
+
+
+# ---------------------------------------------------------------- pedidos do QA
+
+func _tela_de(pos_mundo: Vector2) -> Vector2:
+	return mapa.get_viewport().get_canvas_transform() * pos_mundo
+
+
+## Espera pelo relogio real (um timer do jogo pode acabar cedo depois de um quadro lento).
+func _segurar(ms: int) -> void:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < ms:
+		await r.process_frame
+
+
+## Castelo melhorado com o jogo fechado: ao reabrir, a area ja cresceu, sem outra acao.
+func _castelo_melhorado_fechado() -> void:
+	_nivel(1)
+	_dar(200, 0, 0)
+	var t: int = jogo.agora()
+	r.checar("QA area: comeca a melhoria (nivel 1, area 14x14)", mapa.melhorar_castelo()
+		and mapa.lado_area() == 14 and jogo.castelo().nivel == 2)
+	save.salvar()
+	jogo.relogio_teste = t + 31   # fechado ate depois dos 30 s da melhoria
+	var ok: bool = save.carregar()
+	_religar_nos()
+	var anel := Vector2i(mapa.CENTRO_BASE - 9, mapa.CENTRO_BASE - 9)
+	r.checar("QA area: ao reabrir depois da melhoria, a area ja e 18x18 (sem outra acao)", ok
+		and jogo.nivel_castelo() == 2 and mapa.lado_area() == 18 and mapa.dentro_da_area(anel))
+	jogo.segundo_passou.emit()  # o tique de 1 s que ja roda sozinho no jogo
+	r.checar("QA area: o desenho da area na torre acompanha (18x18) no tique seguinte",
+		mapa.area_base._lado_desenhado == 18)
+	jogo.relogio_teste = T0
+	_nivel(1)
+	mapa.area_base._atualizar()
+
+
+## Construcao antiga fora da area: arrasto cancelado ou solto no vermelho volta para o
+## lugar dela fora da area, sem sumir.
+func _arrasto_volta_para_fora() -> void:
+	_nivel(1)
+	var mov: Node2D = mapa.movedor
+	var cam: Camera2D = mapa.camera
+	var fora := Vector2i(-1, -1)
+	for y in range(mapa.INICIO_BASE, mapa.INICIO_BASE + 5):
+		for x in range(mapa.INICIO_BASE, mapa.INICIO_BASE + 5):
+			var k := Vector2i(x, y)
+			var vazio: bool = mapa.esta_livre(k) and not mapa.no_caminho(k)
+			for v in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				if mapa.ocupacao.has(k + v):
+					vazio = false  # nada na frente cobrindo o toque de teste
+			if vazio:
+				fora = k
+	var n := _por("torre_arqueiros", fora)
+	var pe: Vector2 = n.position
+	for caso in ["solto no vermelho", "toque cortado"]:
+		cam.position = n.position
+		await r.process_frame
+		var dedo := _tela_de(mapa.centro_da_casa(fora) + Vector2(0, -6))
+		r.checar("QA area (%s): o toque cai na construcao antiga (teste valido)" % caso,
+			mov._construcao_em(dedo) == n)
+		r._dedo(0, dedo, true)
+		await _segurar(500)
+		var vermelho := fora + Vector2i(0, 1)  # continua fora da area: vermelho
+		var dedo_vermelho := _tela_de(mapa.centro_da_casa(vermelho) - mov._pega + (n.position - mapa.centro_da_casa(fora)))
+		r._arrastar_dedo(0, dedo, dedo_vermelho)
+		await r.process_frame
+		var levantou_vermelho: bool = mov.movendo and not mov.pode()
+		var gravacoes: int = save.gravacoes
+		if caso == "solto no vermelho":
+			r._dedo(0, dedo_vermelho, false)
+		else:
+			var e := InputEventScreenTouch.new()
+			e.index = 0
+			e.position = dedo_vermelho
+			e.pressed = false
+			e.canceled = true
+			r.root.push_input(e, true)
+		await r.process_frame
+		r.checar("QA area (%s): a construcao antiga volta para o lugar dela fora da area, sem sumir" % caso,
+			levantou_vermelho and not mov.movendo and is_instance_valid(n) and n.is_inside_tree()
+			and n.position.is_equal_approx(pe) and n.dados.casa == [fora.x, fora.y]
+			and mapa.ocupacao.get(fora) == n and n.dados in jogo.construcoes and save.gravacoes == gravacoes,
+			"levantou no vermelho %s casa %s" % [levantou_vermelho, n.dados.casa])
