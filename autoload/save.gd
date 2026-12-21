@@ -17,6 +17,13 @@ const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
 var gravacoes := 0                 ## quantas vezes gravou desde que abriu (usado nos testes)
 
+## Como foi a ultima leitura: "sem_save" (nao ha arquivo), "ok" (carregou) ou "recusado"
+## (arquivo estragado ou invalido). A tela inicial usa para mostrar ou nao o Continuar.
+var estado_carga := "sem_save"
+## true depois de recusar um arquivo: nada e gravado por cima do save.json ate o jogador
+## escolher Novo jogo (apagar_e_recomecar). Assim a base que estava no arquivo nao some.
+var bloqueado := false
+
 var _sujo := false
 var _ultima_gravacao_ms := -1000000
 
@@ -51,6 +58,8 @@ func salvar_agora() -> bool:
 ## Grava o estado do Jogo. Escreve primeiro em .tmp e depois renomeia: se o app for
 ## cortado no meio da escrita, o save.json anterior continua inteiro.
 func salvar() -> bool:
+	if bloqueado:
+		return false  # arquivo recusado: nao grava por cima ate o Novo jogo
 	var dados: Dictionary = Jogo.exportar_estado()
 	dados["versao"] = VERSAO
 	var tmp := caminho.get_basename() + ".tmp"
@@ -72,27 +81,67 @@ func salvar() -> bool:
 
 
 ## Le o arquivo e passa para o Jogo. Arquivo faltando: fica o jogo novo (devolve false).
-## Arquivo corrompido ou invalido: guarda uma copia (.corrompido.json), comeca um jogo
-## novo e registra um aviso, sem travar.
+## Arquivo corrompido ou invalido: guarda uma copia com data e hora no nome
+## (caminho_copia_corrompida), comeca um jogo novo na memoria, registra um aviso e BLOQUEIA
+## a gravacao (o save.json fica como estava) ate o jogador escolher Novo jogo.
 func carregar() -> bool:
 	if not FileAccess.file_exists(caminho):
+		estado_carga = "sem_save"
+		bloqueado = false
 		return false
 	var texto := FileAccess.get_file_as_string(caminho)
 	var json := JSON.new()
 	var dados = json.data if json.parse(texto) == OK else null
 	var limpo = _validar(dados)
 	if limpo == null:
-		push_warning("Save: %s corrompido ou invalido; comecando um jogo novo" % caminho)
+		push_warning("Save: %s corrompido ou invalido; comecando um jogo novo (sem gravar por cima)" % caminho)
 		var pasta := DirAccess.open(caminho.get_base_dir())
 		if pasta:
-			pasta.copy(caminho, caminho.get_basename() + ".corrompido.json")
+			pasta.copy(caminho, caminho_copia_corrompida())
 		Jogo.novo_jogo()
+		estado_carga = "recusado"
+		bloqueado = true
 		_sujo = false
 		return false
 	Jogo.aplicar_estado(limpo)
 	Jogo.verificar_relogio()
+	estado_carga = "ok"
+	bloqueado = false
 	_sujo = false
 	return true
+
+
+## Nome da copia de um arquivo recusado, com data e hora (um segundo arquivo recusado nao
+## apaga a copia do primeiro). Ex.: save.corrompido-2026-12-21_10-30-05.json
+func caminho_copia_corrompida() -> String:
+	var hora := Time.get_datetime_string_from_system(false, true).replace(":", "-").replace(" ", "_")
+	var base := "%s.corrompido-%s" % [caminho.get_basename(), hora]
+	var nome := base + ".json"
+	var n := 2
+	while FileAccess.file_exists(nome):
+		nome = "%s-%d.json" % [base, n]
+		n += 1
+	return nome
+
+
+## Novo jogo: guarda uma copia do save atual em save.anterior.json (por garantia), apaga o
+## save.json, libera a gravacao e comeca um jogo novo. Devolve true se havia save.
+func apagar_e_recomecar() -> bool:
+	var havia := FileAccess.file_exists(caminho)
+	var pasta := DirAccess.open(caminho.get_base_dir())
+	if havia and pasta:
+		pasta.copy(caminho, caminho_anterior())
+		pasta.remove(caminho.get_file())
+	bloqueado = false
+	estado_carga = "sem_save"
+	Jogo.novo_jogo()
+	_sujo = false
+	return havia
+
+
+## Copia escondida do save apagado pelo Novo jogo.
+func caminho_anterior() -> String:
+	return caminho.get_basename() + ".anterior.json"
 
 
 func _marcar() -> void:

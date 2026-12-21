@@ -148,7 +148,7 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 
 O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do herói nunca dispara gravação imediata:** ele muda a cada passo e entra só pelo agrupamento de 10 s (ou ao pausar/fechar).
 
-**Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro): guarda uma cópia em `save.corrompido.json`, começa um jogo novo e registra um aviso, sem travar.
+**Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro, status fora de 1 a 6): guarda uma cópia com data e hora no nome (`save.corrompido-AAAA-MM-DD_HH-MM-SS.json`; um segundo arquivo recusado não apaga a cópia do primeiro), começa um jogo novo só na memória, registra um aviso e **bloqueia a gravação** (`Save.bloqueado`): nada é escrito por cima do `save.json` até o jogador escolher Novo jogo na tela inicial. `Save.estado_carga` diz como foi: "sem_save", "ok" ou "recusado".
 
 **Versão:** `Save.VERSAO` (hoje 6). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
 
@@ -276,6 +276,19 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 **Desmaio:** vida 0 → `heroi.desmaiar()` (animação `morrer`, não anda, não ataca, não leva dano) e o sinal `desmaiou`. A rua escurece, mostra "Você desmaiou… o saque se perdeu" e, depois de 2,5 s, chama `Telas.ir_para("base", "desmaio")`: o `Jogo.voltar_desmaiado()` zera o saque, enche a vida e põe o herói ao lado da torre; o Telas grava.
 
 **Desempenho (18/12/2026, PC com GTX 1050 Ti, janela, sem vsync):** os números no PC variaram demais entre rodadas (335 FPS com 5 goblins numa rodada; 12 a 49 FPS em outras, até sem goblins), por causa da janela do Windows (foco, segundo plano, editor aberto), e não servem de referência. Com vsync ficou em 60 FPS. **O número que vale é o do celular:** contador de desempenho (3 dedos) na rua com 5 goblins; está no roteiro.
+
+## Tela inicial
+
+Primeira cena do jogo (`inicio/tela_inicial.tscn`, desenho "B: fogueira na clareira" do canvas): a arte `assets/ui/inicial/inicial_fogueira.png` (1600x720, cortada no meio em telas mais estreitas), a faixa escura da esquerda, o título **Hollowstone**, o menu só em texto com a tocha (`chama_menu.png`, desenho 24x60 guardado em dobro) no item marcado, a frase "A noite é longa. Mantenha o fogo aceso." e a versão no canto.
+
+- **Continuar** (só com `Save.estado_carga` = "ok"): vai para a cena salva (base ou rua). Save antigo com os status por escolher passa antes pela tela de status, uma vez.
+- **Novo jogo**: sem arquivo, vai direto; com arquivo (mesmo estragado) pergunta "Começar de novo apaga o seu reino atual. Tem certeza?" (Cancelar / Apagar). Apagar: `Save.apagar_e_recomecar()` guarda `save.anterior.json`, apaga o `save.json`, libera a gravação e começa do zero; depois a criação (status → base; a abertura e o nome entram no P4).
+- **Opções** (`inicio/opcoes.gd`, arquivo `user://opcoes.cfg`, fora do save): volume da música e dos efeitos (canais de áudio "Musica" e "Efeitos", criados no começo) e tela cheia (só no PC). Aplicadas pelo `Telas` ao abrir o jogo.
+- **Sair**: só no PC. **Voltar do Android**: fecha o painel aberto (opções ou a pergunta); sem painel, fecha o jogo.
+- **Música**: o `Telas` tem o tocador (`Telas.musica`, canal "Musica"), que não some ao trocar de cena; ainda sem arquivo de música, então fica em silêncio (a música vem depois, com aprovação).
+- **Caminho da criação** (`Telas.comecar_criacao(destino)`): abre a tela de status; ao Seguir, `Telas.fim_status()` enche a vida (com o Vigor novo) e grava, e o jogo vai para o destino.
+- O nome exibido é Hollowstone (título da janela e nome do app no Android); o nome do projeto (`config/name`) não muda, porque é a pasta onde fica o save.
+- Como a tela inicial abre o jogo, o mapa não redireciona mais sozinho para a cena salva (`Telas.marcar_abertura()`); quem abre a partida é o Continuar.
 
 ## Personagem e status (lote P2)
 

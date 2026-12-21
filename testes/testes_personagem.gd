@@ -167,10 +167,17 @@ func _save_v5_para_v6() -> void:
 
 ## QA: um save com status fora de 1 a 6 (ou criacao sem os 12 pontos) e recusado, e
 ## recusar nao apaga nem regrava o arquivo: o arquivo e a base dentro dele continuam la
-## (e a copia .corrompido.json tambem tem a base).
+## (e a copia .corrompido-<data e hora>.json tambem tem a base). Depois de recusar, nada e
+## gravado por cima (nem mudando algo, nem perdendo o foco), e um segundo arquivo recusado
+## nao apaga a copia do primeiro.
 func _recusar_nao_apaga_o_arquivo() -> void:
 	var guardado: Dictionary = jogo.exportar_estado()
-	var copia: String = save.caminho.get_basename() + ".corrompido.json"
+	var pasta: String = save.caminho.get_base_dir()
+	var prefixo: String = save.caminho.get_file().get_basename() + ".corrompido-"
+	for a in DirAccess.get_files_at(pasta):
+		if a.begins_with(prefixo):
+			DirAccess.remove_absolute(pasta.path_join(a))
+	var textos := []
 	for caso in ["status 7", "criacao sem os 12 pontos"]:
 		var ruim: Dictionary = jogo.exportar_estado()
 		ruim["versao"] = save.VERSAO
@@ -180,26 +187,37 @@ func _recusar_nao_apaga_o_arquivo() -> void:
 			ruim.personagem.status = Status.iniciais()
 			ruim.personagem.criado = true
 		var texto := JSON.stringify(ruim)
+		textos.append(texto)
 		var f := FileAccess.open(save.caminho, FileAccess.WRITE)
 		f.store_string(texto)
 		f.close()
-		DirAccess.remove_absolute(copia)
 		var gravacoes: int = save.gravacoes
 		var ok: bool = save.carregar()
 		var depois := FileAccess.get_file_as_string(save.caminho)
 		var lido = JSON.parse_string(depois)
 		var base_no_arquivo: bool = lido is Dictionary and lido.construcoes.size() == guardado.construcoes.size() \
 			and lido.construcoes.any(func(c): return c.tipo == "castelo")
-		var copia_ok := FileAccess.file_exists(copia) and FileAccess.get_file_as_string(copia) == texto
 		r.checar("QA: save com %s e recusado, e o arquivo continua la igual (nao apaga nem regrava), com a base dentro" % caso,
-			not ok and depois == texto and base_no_arquivo and save.gravacoes == gravacoes and not save.tem_mudanca())
-		r.checar("QA: (%s) a copia .corrompido.json guarda o mesmo arquivo, com a base" % caso, copia_ok)
-	DirAccess.remove_absolute(copia)
+			not ok and depois == texto and base_no_arquivo and save.gravacoes == gravacoes and not save.tem_mudanca()
+			and save.estado_carga == "recusado")
+		# depois de recusar: mudar algo, gravar, perder o foco ou fechar nao escrevem por cima
+		jogo.marcar_mudanca()
+		var gravou: bool = save.salvar_agora()
+		save.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		save.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		r.checar("QA: (%s) depois de recusar, nada grava por cima do save.json ate o Novo jogo" % caso,
+			not gravou and FileAccess.get_file_as_string(save.caminho) == texto and save.gravacoes == gravacoes)
+	var copias := Array(DirAccess.get_files_at(pasta)).filter(func(a): return a.begins_with(prefixo))
+	var conteudos := copias.map(func(a): return FileAccess.get_file_as_string(pasta.path_join(a)))
+	r.checar("QA: as copias levam data e hora no nome; o segundo recusado nao apaga a copia do primeiro",
+		copias.size() == 2 and textos[0] in conteudos and textos[1] in conteudos, str(copias))
+	for a in copias:
+		DirAccess.remove_absolute(pasta.path_join(a))
 	# o carregar recusado comecou um jogo novo na memoria: volta a partida dos testes
+	save.bloqueado = false
 	jogo.aplicar_estado(guardado)
 	_religar_nos()
 	mapa._aplicar_modo(jogo.modo_camera)
-
 
 
 ## QA P3: com Agilidade 6 o heroi anda 3 casas em 1 s pelo passo de verdade (joystick todo).

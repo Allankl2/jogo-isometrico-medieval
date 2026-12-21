@@ -91,6 +91,13 @@ Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torr
 
 ## Interface
 
+### Tela inicial (recebida pronta)
+
+| Nome | Arquivo | Tamanho | Data | Situação |
+|---|---|---|---|---|
+| fundo da tela inicial | ui/inicial/inicial_fogueira.png | 1600x720 | 2026-12-21 | aprovado (recebido pronto do canvas "Criação de personagem", desenho "B: fogueira"; o herói novo ao lado da fogueira; não gerar de novo nem editar) |
+| tocha do menu | ui/inicial/chama_menu.png | 48x120 (desenho 24x60 em dobro; mostrado em 24x60) | 2026-12-21 | aprovado (recebido pronto do mesmo canvas) |
+
 ### Retratos
 
 | Nome | Arquivo | Tamanho | Data | Situação |
@@ -113,6 +120,7 @@ Peças que ainda não têm arte e são desenhadas com `_draw()` no código. Quan
 | loja de construções | `construir/loja.gd`, `construir/estilo.gd` | janela marrom escura com cartões (arte da construção reduzida, nome, custo com ícones) e botão dourado |
 | prévia de construir | `construir/posicionador.gd` | a arte meio transparente e losangos verdes (pode) ou vermelhos (não pode) por casa; botões dourados Cancelar e Construir |
 | área da base e pátios | `construir/area_base.gd` | casas travadas escurecidas, contorno dourado da área e losangos claros (vermelhos se não cabem) dos pátios, só na torre |
+| tela inicial | `inicio/tela_inicial.gd` | faixa escura, título, menu em texto, painéis da pergunta de apagar e das opções (cores do canvas "Inicial B") |
 | tela de status | `personagem/tela_status.gd` | ficha escura com molduras marrons, brasas laranja, botões − vermelho e + azul, painel do status escolhido (cores e textos do canvas "Status A") |
 | balão de ação | `construir/balao_acao.gd` | janela marrom escura com título e botão dourado (Limpar, Melhorar) em cima do objeto |
 | barra da obra | `construcoes/barra_obra.gd` | barra dourada em fundo escuro em cima da construção, com os segundos que faltam |

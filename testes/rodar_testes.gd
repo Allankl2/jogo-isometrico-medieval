@@ -85,8 +85,11 @@ func _rodar() -> void:
 	# os testes nunca mexem no save de verdade: arquivo proprio e jogo novo
 	var save: Node = root.get_node("Save")
 	save.caminho = CAMINHO_SAVE_TESTE
-	for arq in [CAMINHO_SAVE_TESTE, "user://save_teste.tmp", "user://save_teste.corrompido.json"]:
+	for arq in [CAMINHO_SAVE_TESTE, "user://save_teste.tmp", "user://save_teste.anterior.json"]:
 		DirAccess.remove_absolute(arq)
+	for arq in DirAccess.get_files_at("user://"):
+		if arq.begins_with("save_teste.corrompido"):
+			DirAccess.remove_absolute("user://" + arq)
 	root.get_node("Jogo").novo_jogo()
 	mapa = load("res://base/base.tscn").instantiate()
 	root.add_child(mapa)
@@ -131,6 +134,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_area").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("QUARTEL E TREINO (lote T1)")
 	await _script_de_teste("testes_quartel").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	_titulo("TELA INICIAL")
+	await _script_de_teste("testes_tela_inicial").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("PONTE E RUA (troca de cena de verdade; por ultimo)")
 	await _testes_ponte()
 

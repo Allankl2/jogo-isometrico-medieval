@@ -70,8 +70,10 @@ func _arquivo_ruim(r, jogo: Node, save: Node) -> void:
 			falhas.append(nome)
 	r.checar("arquivo corrompido ou invalido nao trava e comeca jogo novo (%d casos)" % casos.size(),
 		falhas.is_empty(), str(falhas))
-	r.checar("copia do arquivo ruim guardada para analise",
-		FileAccess.file_exists(save.caminho.get_basename() + ".corrompido.json"))
+	var copias := Array(DirAccess.get_files_at(save.caminho.get_base_dir())).filter(
+		func(a): return a.begins_with(save.caminho.get_file().get_basename() + ".corrompido-"))
+	r.checar("copia do arquivo ruim guardada para analise (com data e hora no nome, uma por arquivo recusado)",
+		copias.size() >= 1, str(copias))
 	DirAccess.remove_absolute(save.caminho)
 	r.checar("sem arquivo: carregar() devolve false e mantem o jogo", not save.carregar())
 
@@ -201,4 +203,5 @@ func _conversao_v3(r, jogo: Node, save: Node) -> void:
 	f.store_string(JSON.stringify(ruim))
 	f.close()
 	r.checar("removidos estragado: nao carrega (vira corrompido)", not save.carregar() or jogo.removidos == [])
+	save.bloqueado = false  # o teste recusou de proposito: libera a gravacao para os proximos
 	jogo.novo_jogo()

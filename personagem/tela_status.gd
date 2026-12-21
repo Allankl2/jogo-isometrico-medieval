@@ -117,6 +117,8 @@ func seguir() -> void:
 	if sobra() != 0 or not Jogo.definir_status(valores):
 		return
 	terminou.emit(valores.duplicate())
+	if get_tree().current_scene == self:  # aberta pela criacao: segue o caminho
+		Telas.terminou_status()
 
 
 ## Redesenha tudo a partir dos valores.

@@ -4,6 +4,14 @@ Marque com [x] o que funcionou. Se algo falhar, anote o modelo do celular e o qu
 
 Celular: ____________________   Android: ______   Data: ___/___/______   Versão: ______
 
+## Tela inicial
+- [ ] **Abre na tela inicial**: fogueira, título Hollowstone, versão no canto; o nome do app no celular é Hollowstone.
+- [ ] **Continuar** (com partida salva) leva para onde a partida estava; um save antigo passa uma vez pela tela de status.
+- [ ] **Novo jogo** com partida salva pergunta antes de apagar; Cancelar não mexe em nada; Apagar começa do zero pela tela de status.
+- [ ] **Tela de status**: as 12 brasas, + e −, Seguir só com tudo usado; depois vai para a base com a vida cheia.
+- [ ] **Opções**: os volumes ficam guardados (ainda sem som); no celular não aparece Tela cheia.
+- [ ] **Voltar** do Android: com um painel aberto, fecha o painel; sem painel, fecha o jogo. Não há Sair no celular.
+
 ## Herói e joystick (modo chão)
 - [ ] **Jogo abre com o herói** ao lado da torre de comando, no meio da tela.
 - [ ] **Joystick aparece onde o dedo encosta** na metade esquerda e some ao soltar.

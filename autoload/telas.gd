@@ -1,11 +1,15 @@
 extends CanvasLayer
 ## Autoload "Telas": toda troca de cena passa por aqui. Avisa o Jogo, grava, mostra
 ## "Carregando...", carrega a cena nova em segundo plano e troca.
-## Tambem abre a cena salva quando o jogo comeca numa partida que estava na rua.
+## Tambem guarda o caminho da criacao do personagem (tela de status e, no P4, abertura e nome)
+## e o tocador da musica, que nao some ao trocar de cena.
 
 signal cena_trocada(nome: String)
 
-const CENAS := {"base": "res://base/base.tscn", "rua": "res://rua/rua.tscn"}
+const CENAS := {"base": "res://base/base.tscn", "rua": "res://rua/rua.tscn",
+	"inicio": "res://inicio/tela_inicial.tscn", "status": "res://personagem/tela_status.tscn"}
+const Opcoes := preload("res://inicio/opcoes.gd")
+const NOME_EXIBIDO := "Hollowstone"   ## titulo da janela (o nome do projeto nao muda: e a pasta do save)
 
 var trocando := false  ## true do pedido ate a cena nova entrar
 
@@ -13,6 +17,9 @@ var _nome := ""
 var _caminho := ""
 var _abertura_feita := false  ## a primeira cena do jogo ja foi conferida
 var _tela: Control
+var _destino_criacao := "base"  ## para onde vai quando a criacao do personagem termina
+## Musica da tela inicial e da criacao (para na abertura). Sem arquivo ainda: fica em silencio.
+var musica: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -32,6 +39,13 @@ func _ready() -> void:
 	add_child(_tela)
 	_tela.hide()
 	set_process(false)
+	Opcoes.aplicar(Opcoes.carregar())
+	musica = AudioStreamPlayer.new()
+	musica.name = "Musica"
+	musica.bus = Opcoes.CANAL_MUSICA
+	add_child(musica)
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_title(NOME_EXIBIDO)
 
 
 ## Vai para a cena "nome" ("base" ou "rua"). entrada = "ponte": atravessou a ponte (o
@@ -56,6 +70,40 @@ func ir_para(nome: String, entrada := "ponte") -> bool:
 		push_warning("Telas: nao consegui pedir %s" % _caminho)
 	set_process(true)
 	return true
+
+
+## A tela inicial abre o jogo: a partida salva so e aberta pelo Continuar (o mapa nao
+## redireciona mais sozinho).
+func marcar_abertura() -> void:
+	_abertura_feita = true
+
+
+## Comeca (ou retoma) a criacao do personagem: tela de status; ao terminar, vai para "destino".
+func comecar_criacao(destino: String) -> bool:
+	_destino_criacao = destino if CENAS.has(destino) else "base"
+	return ir_para("status", "salvo")
+
+
+## A tela de status terminou: enche a vida (com o Vigor novo), grava e devolve para onde ir.
+func fim_status() -> String:
+	Jogo.curar_heroi()
+	Save.salvar_agora()
+	return _destino_criacao
+
+
+## Chamado pela tela de status quando ela e a cena aberta: segue a criacao.
+func terminou_status() -> void:
+	ir_para(fim_status(), "salvo")
+
+
+## Musica da tela inicial (sem arquivo ainda: nada toca).
+func tocar_musica_inicio() -> void:
+	if musica.stream != null and not musica.playing:
+		musica.play()
+
+
+func parar_musica() -> void:
+	musica.stop()
 
 
 ## Chamado pelo mapa ao abrir: se for a primeira cena do jogo e a partida salva estiver

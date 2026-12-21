@@ -139,7 +139,7 @@ Quatro mudanças no projeto deixam a exportação pronta. Todas já estão no co
 
 | Opção | Valor |
 | --- | --- |
-| Nome do app (`package/name`) | Jogo Medieval (teste) |
+| Nome do app (`package/name`) | Hollowstone |
 | Pacote (`package/unique_name`) | com.allan.jogomedieval |
 | Arquiteturas | só `arm64-v8a` |
 | Ícone (`launcher_icons/main_192x192`) | `res://assets/ui/icone_app.png` |
@@ -201,7 +201,7 @@ Resultado da build de 17/12/2026:
 | Tamanho | 27,5 MB (28.827.341 bytes) |
 | Assinatura | CN=Android Debug, O=Android, C=US |
 | Pacote | com.allan.jogomedieval, versão 0.1 (código 1) |
-| Nome do app | Jogo Medieval (teste) |
+| Nome do app | Hollowstone |
 | Arquitetura | arm64-v8a |
 | Android mínimo / alvo | SDK 24 (Android 7.0) / SDK 36 |
 | Orientação no manifesto | userLandscape, que é como a Godot traduz `sensor_landscape` |
@@ -214,7 +214,7 @@ O APK é instalado direto no celular, sem passar pela Play Store.
 2. No celular, abra o app Arquivos (ou Meus Arquivos), vá em Download e toque em `jogo-teste.apk`.
 3. Quando o Android pedir, toque em Configurações, ative "Permitir desta fonte" e volte.
 4. Toque em Instalar. Se o Play Protect avisar, toque em "Instalar mesmo assim".
-5. Toque em Abrir, ou procure o ícone do castelo com o nome "Jogo Medieval (teste)" na lista de apps.
+5. Toque em Abrir, ou procure o ícone do castelo com o nome "Hollowstone" na lista de apps.
 
 O jogo abre em paisagem. Se a rotação automática estiver desligada, ligue no painel rápido.
 

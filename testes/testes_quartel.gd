@@ -408,6 +408,7 @@ func _save_v4_para_v5() -> void:
 	f.store_string(JSON.stringify(ruim))
 	f.close()
 	r.checar("fila com tropa que nao existe: nao carrega (vira corrompido)", not save.carregar())
+	save.bloqueado = false  # o teste recusou de proposito: libera a gravacao para os proximos
 	_religar_nos()
 
 
