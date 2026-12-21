@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- P1 (herói novo): o herói passa a usar a arte do garoto da abertura (as mesmas 32 animações, mesmo pé e mesma área de acerto: a luta não muda) e o HUD mostra o retrato novo 48x48; os avisos de ataque e de "mova o quartel" desceram, porque a barra de cima ficou mais alta (634 testes).
 - P0 (criação de personagem): juntados na main o GDD com o começo do jogo e a criação de personagem (6 status, 12 pontos) e a arte do herói novo (garoto da abertura: 32 tiras e retrato 48x48), registrada no assets/LISTA.md; o herói novo ainda não aparece no jogo (P1).
 - Testes: erro de script dentro de um teste agora conta como FALHOU e o total mostra quantos testes rodaram (nenhuma falha escondida apareceu). Quartel: a trava do X liga sempre que um item sai da fila (também quando um treino termina com o painel aberto); treino já terminado não pode mais ser cancelado (626 testes).
 - Pátio 3x3 do quartel: a casa que sobra passa para a direita (decisão do Allan); quartel de save antigo cujo pátio deixa de caber mostra o aviso "mova o quartel", sem sumir nada (622 testes).

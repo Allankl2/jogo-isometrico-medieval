@@ -37,7 +37,7 @@ Cada pasta também tem `folha.png`, que junta todas as animações do personagem
 | heroi | tropas_mini/heroi/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado (corpo a corpo; capa vermelha, tiara dourada) |
 | heroi: golpes | tropas_mini/heroi/golpe_horizontal_<direção>.png e golpe_vertical_<direção>.png (4 quadros, sem loop) | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | heroi: golpes no outro sentido | tropas_mini/heroi/golpe_horizontal_invertido_<direção>.png e golpe_vertical_subindo_<direção>.png (4 quadros, sem loop) | 24x24 | x 11, y 21 | 2026-12-18 | aprovado (recebidos prontos no zip golpes_novos; não estão no `tropas_mini.py`, não gerar de novo) |
-| heroi novo (garoto da abertura) | tropas_mini/heroi_novo/<animação>_<direção>.png: as mesmas 32 tiras do heroi (parado, andar, atacar, morrer e os 4 golpes), mesmos nomes e tamanhos | 24x24 | x 11, y 21 (a conferir no lote P1) | 2026-12-21 | aprovado (recebido pronto, branch claude/project-thread-ru6buq, commit d9621e6; não sai do `tropas_mini.py`, não gerar de novo). Ainda não é usado no jogo: entra no lote P1. O heroi antigo só sai depois do ok do Allan no celular |
+| heroi novo (garoto da abertura) | tropas_mini/heroi_novo/<animação>_<direção>.png: as mesmas 32 tiras do heroi (parado, andar, atacar, morrer e os 4 golpes), mesmos nomes e tamanhos | 24x24 | x 11, y 21 (conferido no P1: os 116 quadros pisam na mesma linha do heroi antigo) | 2026-12-21 | aprovado (recebido pronto, branch claude/project-thread-ru6buq, commit d9621e6; não sai do `tropas_mini.py`, não gerar de novo). **Em uso desde o P1** (`tropas/animacoes/heroi_novo.tres`, gerado por `gera_spriteframes.py`). O heroi antigo continua guardado e só sai depois do ok do Allan no celular |
 | soldado | tropas_mini/soldado/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | arqueiro | tropas_mini/arqueiro/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
 | mago | tropas_mini/mago/<animação>_<direção>.png | 24x24 | x 11, y 21 | 2026-12-17 | aprovado |
@@ -95,7 +95,7 @@ Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torr
 
 | Nome | Arquivo | Tamanho | Data | Situação |
 |---|---|---|---|---|
-| retrato do heroi novo | ui/retratos/heroi_novo.png | 48x48 | 2026-12-21 | aprovado (recebido pronto, mesmo branch do heroi novo). Uso previsto: HUD (P1) e tela de status aumentado 5x, 240x240 (P3) |
+| retrato do heroi novo | ui/retratos/heroi_novo.png | 48x48 | 2026-12-21 | aprovado (recebido pronto, mesmo branch do heroi novo). HUD em 1x, 48x48 (desde o P1); tela de status aumentado 5x, 240x240 (P3) |
 
 - Botões de ação do HUD: só ícone em pixel art, sem fundo, com área de toque mínima de 48x48 px. Ícones novos saem de tools/ui_icones_botoes.py.
 

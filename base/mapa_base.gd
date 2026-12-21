@@ -137,7 +137,7 @@ func _ready() -> void:
 	aviso_patio.add_theme_color_override("font_color", Color(1.0, 0.6, 0.5))
 	aviso_patio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	aviso_patio.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	aviso_patio.position.y = 64
+	aviso_patio.position.y = 104  # embaixo da barra de cima e do aviso de ataque
 	hud.get_node("Raiz").add_child(aviso_patio)
 	Jogo.estado_mudou.connect(atualizar_aviso_patio)
 	atualizar_aviso_patio()
