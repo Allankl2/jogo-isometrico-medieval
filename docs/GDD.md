@@ -188,7 +188,7 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 - Sugestão em debate: 4 estágios (palha e estaca, madeira, pedra, fortificado), com o castelo limitando o estágio das outras construções.
 
 #### Começo do jogo (modo rei)
-- O rei começa sozinho no mapa, anda livre e escolhe onde fundar a vila.
+- O personagem começa sozinho no mapa como sobrevivente (ainda não é rei), anda livre e escolhe onde fundar a vila. Ver "Começo do jogo: história, floresta e dia e noite" abaixo.
 - Pode fundar em qualquer lugar, menos em cima da água. Vai ter pontos bons marcados e dicas de onde é melhor.
 - Fundar perto de uma cabana de goblins é permitido, mas os goblins atacam o tempo todo.
 - Fundar colado na borda do mapa é permitido: a vila perde espaço e cresce a partir do canto.
@@ -222,6 +222,64 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 - O traidor pode agir na hora, de um dia para o outro, ou ficar escondido e agir politicamente.
 - Vai ter uma parte política dentro da vila: o rei pode ser derrubado, perder o trono, ser traído ou executado.
 - Finais possíveis por dentro da vila, além de morrer em batalha fora.
+
+### Começo do jogo: história, floresta e dia e noite (debate de 20/12/2026)
+
+#### História de introdução
+- Existem outros reinos além do nosso. O personagem vem de outro reino, de família pobre.
+- O pai e a mãe dele foram condenados. A punição era deles, mas ele foi levado junto: largado numa floresta perigosa, sem arma e sem nada.
+- Todo mundo sabe que quem é largado lá quase sempre morre, porque a floresta é cheia de bichos.
+- A introdução são 4 ou 5 telas paradas em pixel art, uma frase em cada, uns 30 segundos, com botão de pular. Termina em tela preta, ele abre os olhos e o jogo começa.
+
+#### Acordar na floresta
+- Ele acorda num lugar aleatório do mapa.
+- O mundo vai ter vários biomas, cada um com algo próprio para coletar. Por enquanto fica só o bioma padrão.
+- Agora ele só consegue: andar, bater com a mão e fundar a vila.
+- Para depois: itens espalhados pelo mapa, coletar comida e outros recursos.
+- O jogador pode ficar só explorando e não fundar a vila. O jogo vai mostrar que a força vem de estar em grupo, não sozinho. Evoluir sozinho fica para depois.
+
+#### Virar rei
+- Ninguém coroa ele: ele vira rei ao fundar a vila. Antes disso a tela mostra "sobrevivente"; quando ele funda, passa a mostrar "rei".
+- Para depois: o jogador poder escolher virar rei ou não (mexe no porteiro, no castelo e no exército, e fica junto com a parte política).
+
+#### Bichos e goblins no começo
+- Nos primeiros dias nenhum bicho ataca primeiro: só revida se o jogador bater nele. Se ele sair no soco com um bicho gigante (ex.: um dinossauro) e morrer, a culpa é dele.
+- A princípio os goblins também não atacam. Vai ter outros monstros.
+
+#### Dia e noite
+- Ciclo de dia e noite entra agora. Estações (frio, calor, inverno) ficam para depois.
+- Pegada de Don't Starve: a noite escurece e dá medo.
+- Sugestão em debate: um dia completo (dia + noite) com uns 10 minutos.
+- Noites: nas duas primeiras não acontece nada. Da terceira em diante, uma rolagem por noite com chance de aparecer um bicho perto dele, e ele tem que lutar. A sorte do personagem diminui essa chance.
+- Para depois: ficha do personagem com status (sorte e outros) que ele upa, dados mais completos e o sono (não conseguir dormir direito quando aparece bicho).
+
+### Criação de personagem: status (debate de 20/12/2026)
+
+#### Ordem no começo do jogo
+- Primeiro a tela de status, depois o vídeo da história, e o nome é escolhido quando ele abre os olhos.
+
+#### Status
+- 6 status: Força, Vigor, Agilidade, Inteligência, Percepção e Lábia.
+- Todo status começa em 1. O jogador distribui 12 pontos, com no máximo 5 em cada status.
+- Pontos por escolha, sem dado (o dado fica para os começos diferentes).
+
+| Status | O que faz |
+|---|---|
+| Força | Dano da espada |
+| Vigor | Vida máxima |
+| Agilidade | Velocidade de andar e recarga do golpe |
+| Inteligência | Força da magia e quantidade de mana (para quem quer ser mago) |
+| Percepção | No porteiro, notar detalhes e mentiras (ex.: brasão escondido); na floresta, ver bicho de longe à noite |
+| Lábia | No porteiro, arrancar a verdade de quem chega e convencer gente a entrar na vila |
+
+#### Dá para fazer agora
+- A tela de status antes da história, com os 6 status e os 12 pontos.
+- Força, Vigor e Agilidade já fazem efeito, porque o herói já tem dano, vida e velocidade.
+- Inteligência, Percepção e Lábia aparecem na tela, mas só fazem efeito quando existirem a magia do herói e o porteiro.
+
+#### Para depois
+- Magia do herói (botão de magia, mana, recarga).
+- Subir status com o tempo.
 
 ## Decisões em aberto e próximos passos
 
