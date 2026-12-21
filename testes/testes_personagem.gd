@@ -23,6 +23,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_novo_igual_a_antes()
 	_limites()
 	_efeitos_maximos()
+	_andar_de_verdade()
 	_vida_com_vigor_salvar_abrir()
 	_save_v5_para_v6()
 	_recusar_nao_apaga_o_arquivo()
@@ -198,3 +199,44 @@ func _recusar_nao_apaga_o_arquivo() -> void:
 	jogo.aplicar_estado(guardado)
 	_religar_nos()
 	mapa._aplicar_modo(jogo.modo_camera)
+
+
+
+## QA P3: com Agilidade 6 o heroi anda 3 casas em 1 s pelo passo de verdade (joystick todo).
+func _andar_de_verdade() -> void:
+	var heroi: Node2D = mapa.heroi
+	var guardado_pos: Vector2 = heroi.pos_mapa
+	# linha com 5 casas livres seguidas no eixo x do mapa
+	var inicio := Vector2i(-1, -1)
+	for y in range(mapa.INICIO_BASE + 2, mapa.INICIO_BASE + mapa.TAMANHO_BASE - 2):
+		for x in range(mapa.INICIO_BASE + 2, mapa.INICIO_BASE + mapa.TAMANHO_BASE - 6):
+			if inicio.x >= 0:
+				continue
+			var ok := true
+			for dx in range(-1, 6):
+				for dy in range(-1, 2):
+					if not mapa.pode_andar(Vector2i(x + dx, y + dy)):
+						ok = false
+			if ok:
+				inicio = Vector2i(x, y)
+	var entrada: Vector2 = (mapa.centro_da_casa(Vector2i(1, 0)) - mapa.centro_da_casa(Vector2i.ZERO)).normalized()
+	var resultados := {}
+	for ag in [1, 6]:
+		var st := Status.iniciais()
+		st.agilidade = ag
+		st.forca = 6 if ag == 1 else 5   # os 12 pontos: 5+5+2 ou 5+4+3
+		st.vigor = 6 if ag == 1 else 4
+		if ag == 1:
+			st.labia = 3
+		var aceitou: bool = jogo.definir_status(st)
+		r.checar("(teste valido) status com Agilidade %d aceitos" % ag, aceitou)
+		heroi.pos_mapa = Vector2(inicio)
+		heroi.position = heroi.mundo_de(heroi.pos_mapa)
+		for i in 20:
+			heroi.passo(entrada, 0.05)
+		resultados[ag] = (heroi.pos_mapa - Vector2(inicio)).length()
+	r.checar("QA: andando 1 s de verdade: Agilidade 1 = 2,5 casas, Agilidade 6 = 3 casas", inicio.x >= 0
+		and absf(resultados[1] - 2.5) < 0.01 and absf(resultados[6] - 3.0) < 0.01, str(resultados))
+	heroi.pos_mapa = guardado_pos
+	heroi.position = heroi.mundo_de(guardado_pos)
+	heroi.andando = false

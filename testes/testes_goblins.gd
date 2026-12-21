@@ -60,6 +60,7 @@ func rodar(executor, j: Node, mapa_rua: Node) -> void:
 	await _golpe_e_morte()
 	await _moedas()
 	await _renascer()
+	_status_na_luta()  # depois das moedas: ele limpa o bando
 	bando.limpar()
 	jogo.curar_heroi()
 	heroi._invencivel = 0.0
@@ -289,3 +290,49 @@ func desmaio(executor, j: Node, mapa_rua: Node) -> void:
 	var dados = JSON.parse_string(FileAccess.get_file_as_string(r.root.get_node("Save").caminho))
 	r.checar("gravou: o save ja esta na base, sem saque", dados is Dictionary and dados.cena_atual == "base"
 		and int(dados.saque_saida) == 0)
+
+
+
+## QA P3: os status valem na luta de verdade (nao so nas contas). Forca 6: a estocada tira
+## 8 do goblin. Agilidade 6: o proximo golpe libera em 0,28 s.
+func _status_na_luta() -> void:
+	var Status = load("res://personagem/status.gd")
+	var guardado: Dictionary = jogo.personagem.duplicate(true)
+	var espada: Node = heroi.espada
+	bando.limpar()
+	heroi.pos_mapa = Vector2(casa_livre)
+	heroi.position = heroi.mundo_de(heroi.pos_mapa)
+	heroi.direcao = "sudeste"   # frente = x maior no mapa
+	var st: Dictionary = Status.iniciais()
+	st.forca = 6
+	st.vigor = 6
+	st.agilidade = 3
+	jogo.definir_status(st)
+	var g := _goblin(Vector2(1, 0))
+	espada.cancelar()
+	espada.relogio = espada.pronto_em
+	var atacou: bool = heroi.atacar("estocada")
+	espada.processar_quadro(1)  # a estocada machuca no quadro 2
+	r.checar("QA: Forca 6, a estocada de verdade tira 8 do goblin (30 -> 22)", atacou and g.vida == 22,
+		"vida %d" % g.vida)
+	espada.cancelar()
+	bando.limpar()
+
+	st = Status.iniciais()
+	st.agilidade = 6
+	st.forca = 6
+	st.vigor = 3
+	jogo.definir_status(st)
+	espada.relogio = espada.pronto_em
+	atacou = heroi.atacar("estocada")
+	var recarga: float = espada.pronto_em - espada.relogio
+	espada.cancelar()
+	espada.relogio += 0.27
+	var cedo: bool = heroi.atacar("estocada")
+	espada.relogio += 0.02
+	var na_hora: bool = heroi.atacar("estocada")
+	espada.cancelar()
+	r.checar("QA: Agilidade 6, o proximo golpe libera em 0,28 s (nao em 0,27; sim em 0,29)", atacou
+		and is_equal_approx(recarga, 0.28) and not cedo and na_hora, "recarga %s cedo %s" % [recarga, cedo])
+	jogo.personagem = guardado
+	jogo.marcar_mudanca()
