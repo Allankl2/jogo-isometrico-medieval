@@ -25,6 +25,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_efeitos_maximos()
 	_vida_com_vigor_salvar_abrir()
 	_save_v5_para_v6()
+	_recusar_nao_apaga_o_arquivo()
 
 	jogo.personagem = guardado.personagem
 	jogo.heroi = guardado.heroi
@@ -160,3 +161,40 @@ func _save_v5_para_v6() -> void:
 	criado_errado.personagem.status = Status.iniciais()
 	criado_errado.personagem.criado = true
 	r.checar("criacao feita sem usar os 12 pontos: o save e recusado", save._validar(criado_errado) == null)
+
+
+
+## QA: um save com status fora de 1 a 6 (ou criacao sem os 12 pontos) e recusado, e
+## recusar nao apaga nem regrava o arquivo: o arquivo e a base dentro dele continuam la
+## (e a copia .corrompido.json tambem tem a base).
+func _recusar_nao_apaga_o_arquivo() -> void:
+	var guardado: Dictionary = jogo.exportar_estado()
+	var copia: String = save.caminho.get_basename() + ".corrompido.json"
+	for caso in ["status 7", "criacao sem os 12 pontos"]:
+		var ruim: Dictionary = jogo.exportar_estado()
+		ruim["versao"] = save.VERSAO
+		if caso == "status 7":
+			ruim.personagem.status.forca = 7
+		else:
+			ruim.personagem.status = Status.iniciais()
+			ruim.personagem.criado = true
+		var texto := JSON.stringify(ruim)
+		var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+		f.store_string(texto)
+		f.close()
+		DirAccess.remove_absolute(copia)
+		var gravacoes: int = save.gravacoes
+		var ok: bool = save.carregar()
+		var depois := FileAccess.get_file_as_string(save.caminho)
+		var lido = JSON.parse_string(depois)
+		var base_no_arquivo: bool = lido is Dictionary and lido.construcoes.size() == guardado.construcoes.size() \
+			and lido.construcoes.any(func(c): return c.tipo == "castelo")
+		var copia_ok := FileAccess.file_exists(copia) and FileAccess.get_file_as_string(copia) == texto
+		r.checar("QA: save com %s e recusado, e o arquivo continua la igual (nao apaga nem regrava), com a base dentro" % caso,
+			not ok and depois == texto and base_no_arquivo and save.gravacoes == gravacoes and not save.tem_mudanca())
+		r.checar("QA: (%s) a copia .corrompido.json guarda o mesmo arquivo, com a base" % caso, copia_ok)
+	DirAccess.remove_absolute(copia)
+	# o carregar recusado comecou um jogo novo na memoria: volta a partida dos testes
+	jogo.aplicar_estado(guardado)
+	_religar_nos()
+	mapa._aplicar_modo(jogo.modo_camera)
