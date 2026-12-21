@@ -11,7 +11,7 @@ extends Node
 
 ## Formato do arquivo; suba ao mudar campos e converta o antigo em _converter().
 ## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
-const VERSAO := 4
+const VERSAO := 5
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -134,7 +134,8 @@ func _validar(d):
 		if c.has("nivel"):
 			if not _numero(c.nivel):
 				return null
-			limpa["nivel"] = clampi(int(c.nivel), 1, Jogo.NIVEL_MAXIMO_CASTELO)
+			var maximo: int = Jogo.NIVEL_MAXIMO_QUARTEL if c.tipo == "quartel" else Jogo.NIVEL_MAXIMO_CASTELO
+			limpa["nivel"] = clampi(int(c.nivel), 1, maximo)
 		construcoes.append(limpa)
 	var h = d.get("heroi")
 	if not (h is Dictionary) or not _numero(h.get("vida")) or not (h.get("posicoes") is Dictionary):
@@ -159,13 +160,28 @@ func _validar(d):
 		if not _casa(k):
 			return null
 		removidos.append([int(k[0]), int(k[1])])
+	var lista_fila = d.get("fila")
+	var dic_exercito = d.get("exercito")
+	if not (lista_fila is Array) or not (dic_exercito is Dictionary):
+		return null
+	var fila := []
+	for t in lista_fila:
+		if not (t is Dictionary) or not (t.get("tipo") in Jogo.TROPAS_TREINO) or not _numero(t.get("id")) \
+				or not _numero(t.get("inicio")) or not _numero(t.get("fim")):
+			return null
+		fila.append({"id": int(t.id), "tipo": t.tipo, "inicio": int(t.inicio), "fim": int(t.fim)})
+	var exercito := {}
+	for tipo in dic_exercito:
+		if not (tipo in Jogo.TROPAS_TREINO) or not _numero(dic_exercito[tipo]):
+			return null
+		exercito[tipo] = maxi(0, int(dic_exercito[tipo]))
 	return {
 		"recursos": recursos, "construcoes": construcoes,
 		"heroi": {"vida": clampi(int(h.vida), 1, Jogo.VIDA_MAXIMA_HEROI), "posicoes": posicoes},
 		"cena_atual": d.cena_atual, "saque_saida": maxi(0, int(d.saque_saida)),
 		"modo_camera": d.modo_camera, "batalhas_desde_ataque": int(d.batalhas_desde_ataque),
 		"proximo_id": int(d.proximo_id), "hora_maxima": int(d.hora_maxima),
-		"removidos": removidos,
+		"removidos": removidos, "fila": fila, "exercito": exercito,
 	}
 
 
@@ -210,6 +226,11 @@ func _converter(d: Dictionary) -> Dictionary:
 		# e opcional na entrada dele (sem o campo = nivel 1).
 		d["removidos"] = []
 		d["versao"] = 4
+	if int(d.versao) == 4:
+		# v4 -> v5: fila de treino e exercito (vazios); o quartel pode ter "nivel" (1 a 3).
+		d["fila"] = []
+		d["exercito"] = {}
+		d["versao"] = 5
 	return d
 
 

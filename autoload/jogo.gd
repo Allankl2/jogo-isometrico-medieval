@@ -31,6 +31,11 @@ var proximo_id := 1
 ## Casas [x, y] das arvores e pedras da base que o jogador limpou (a base gera sempre os
 ## mesmos objetos pela semente; estes nao voltam).
 var removidos: Array = []
+## Fila de treino do quartel: [{id, tipo, inicio, fim}] em ordem; um treina por vez, pela
+## hora do sistema (o proximo comeca quando o anterior termina). Pronto vai para o exercito.
+var fila: Array = []
+## Tropas prontas: tipo -> quantidade (ex.: {"soldado": 2}).
+var exercito: Dictionary = {}
 ## Maior hora ja vista (segundos Unix). Serve para perceber o relogio voltando.
 var hora_maxima := 0
 
@@ -66,6 +71,8 @@ func novo_jogo() -> void:
 	batalhas_desde_ataque = 0
 	proximo_id = 1
 	removidos = []
+	fila = []
+	exercito = {}
 	hora_maxima = agora()
 	adicionar_construcao("castelo", Vector2i(Mapa.CENTRO_BASE - 1, Mapa.CENTRO_BASE - 1), true)
 	adicionar_construcao("torre_comando", Mapa.CASA_TORRE_COMANDO, true)
@@ -185,6 +192,177 @@ func construir(tipo: String, casa: Vector2i) -> Dictionary:
 	return adicionar_construcao(tipo, casa)
 
 
+# ---------------------------------------------------------------- quartel e treino
+
+const TROPAS_TREINO := ["soldado", "arqueiro", "mago"]   ## ordem dos cartoes do quartel
+const PASTA_FICHAS_TROPAS := "res://tropas/fichas/"
+const NIVEL_MAXIMO_QUARTEL := 3
+## Por nivel do quartel (decisao do Allan, 20/12/2026): tropas liberadas, tamanho da fila
+## e do exercito. Tropa na fila ja conta no exercito.
+const QUARTEL_POR_NIVEL := {
+	1: {"tropas": ["soldado"], "fila": 3, "exercito": 4},
+	2: {"tropas": ["soldado", "arqueiro"], "fila": 4, "exercito": 7},
+	3: {"tropas": ["soldado", "arqueiro", "mago"], "fila": 5, "exercito": 10},
+}
+const MOTIVO_SEM_QUARTEL := "Construa um quartel"
+const MOTIVO_QUARTEL_OBRA := "Quartel em obra"
+const MOTIVO_NIVEL_QUARTEL := "Quartel nível %d"
+const MOTIVO_FILA_CHEIA := "Fila cheia"
+const MOTIVO_EXERCITO_CHEIO := "Exército cheio"
+const MOTIVO_FILA_OCUPADA := "Espere a fila acabar"
+const MOTIVO_NIVEL_CASTELO_QUARTEL := "Melhore o castelo antes"
+
+var _fichas_tropa := {}
+
+
+## Ficha (so leitura) de uma tropa.
+func ficha_tropa(tipo: String) -> DadosTropa:
+	if not _fichas_tropa.has(tipo):
+		_fichas_tropa[tipo] = load(PASTA_FICHAS_TROPAS + tipo + ".tres")
+	return _fichas_tropa[tipo]
+
+
+## A entrada do quartel ({} se nao houver; o limite e 1 por base).
+func quartel() -> Dictionary:
+	for c in construcoes:
+		if c.tipo == "quartel":
+			return c
+	return {}
+
+
+## Nivel do quartel em uso (durante a melhoria vale o de antes, como no castelo); 0 sem quartel.
+func nivel_quartel() -> int:
+	var q := quartel()
+	if q.is_empty():
+		return 0
+	var n := int(q.get("nivel", 1))
+	return n if obra_pronta(q) else maxi(1, n - 1)
+
+
+## Regras do nivel do quartel em uso (tropas, fila, exercito); vazio sem quartel.
+func regras_quartel() -> Dictionary:
+	return QUARTEL_POR_NIVEL.get(nivel_quartel(), {})
+
+
+## Tropas prontas mais as da fila (a fila ja conta no limite do exercito).
+func total_exercito() -> int:
+	var n := fila.size()
+	for t in exercito:
+		n += int(exercito[t])
+	return n
+
+
+## Por que nao da para treinar essa tropa agora ("" = pode).
+func motivo_nao_treinar(tipo: String) -> String:
+	var q := quartel()
+	if q.is_empty():
+		return MOTIVO_SEM_QUARTEL
+	if not obra_pronta(q):
+		return MOTIVO_QUARTEL_OBRA
+	var regras := regras_quartel()
+	if not tipo in regras.tropas:
+		for n in QUARTEL_POR_NIVEL:
+			if tipo in QUARTEL_POR_NIVEL[n].tropas:
+				return MOTIVO_NIVEL_QUARTEL % n
+		return "?"
+	if fila.size() >= regras.fila:
+		return MOTIVO_FILA_CHEIA
+	if total_exercito() >= regras.exercito:
+		return MOTIVO_EXERCITO_CHEIO
+	if not tem(ficha_tropa(tipo).custo):
+		return MOTIVO_RECURSO
+	return ""
+
+
+## Poe uma tropa na fila: cobra e marca inicio e fim (comeca quando a ultima da fila
+## termina, ou agora). Devolve o item da fila, ou {} se nao pode.
+func treinar(tipo: String) -> Dictionary:
+	if motivo_nao_treinar(tipo) != "":
+		return {}
+	var f := ficha_tropa(tipo)
+	if not gastar(f.custo):
+		return {}
+	var inicio := agora()
+	if not fila.is_empty():
+		inicio = maxi(inicio, int(fila.back().fim))
+	var t := {"id": proximo_id, "tipo": tipo, "inicio": inicio, "fim": inicio + f.tempo_treino}
+	proximo_id += 1
+	fila.append(t)
+	estado_mudou.emit()
+	return t
+
+
+## Tira da fila o treino com esse id e devolve o custo inteiro. Os que vinham depois
+## andam para a frente. Id que nao esta na fila (ja cancelado) nao faz nada.
+func cancelar_treino(id: int) -> bool:
+	var k := -1
+	for i in fila.size():
+		if int(fila[i].id) == id:
+			k = i
+	if k < 0:
+		return false
+	var t: Dictionary = fila[k]
+	var a := agora()
+	var adianta: int = int(t.fim) - maxi(int(t.inicio), a)  # o que faltava dele
+	fila.remove_at(k)
+	for i in range(k, fila.size()):
+		fila[i].inicio -= adianta
+		fila[i].fim -= adianta
+	var custo: Dictionary = ficha_tropa(t.tipo).custo
+	for r in custo:
+		adicionar(r, custo[r])
+	estado_mudou.emit()
+	return true
+
+
+## Passa para o exercito os treinos que ja terminaram (chamado no tique de 1 s e ao carregar).
+func atualizar_treino() -> void:
+	var a := agora()
+	var mudou := false
+	while not fila.is_empty() and a >= int(fila[0].fim):
+		var t: Dictionary = fila.pop_front()
+		exercito[t.tipo] = int(exercito.get(t.tipo, 0)) + 1
+		mudou = true
+	if mudou:
+		estado_mudou.emit()
+
+
+## Por que o quartel nao pode ser melhorado agora ("" = pode). O patio do nivel novo e
+## conferido pelo mapa (mapa_base.melhorar_quartel).
+func motivo_nao_melhorar_quartel() -> String:
+	var q := quartel()
+	if q.is_empty():
+		return MOTIVO_SEM_QUARTEL
+	if not obra_pronta(q):
+		return MOTIVO_MELHORANDO
+	var n := nivel_quartel()
+	if n >= NIVEL_MAXIMO_QUARTEL:
+		return MOTIVO_NIVEL_MAXIMO
+	if n + 1 > nivel_castelo():
+		return MOTIVO_NIVEL_CASTELO_QUARTEL
+	if not fila.is_empty():
+		return MOTIVO_FILA_OCUPADA
+	if not tem(ficha("quartel").custo):
+		return MOTIVO_RECURSO
+	return ""
+
+
+## Melhorar o quartel: custo e tempo da ficha do quartel (provisorio, o Allan nao definiu);
+## o quartel entra em obra e o nivel novo vale quando ela termina.
+func melhorar_quartel() -> bool:
+	if motivo_nao_melhorar_quartel() != "":
+		return false
+	var f := ficha("quartel")
+	if not gastar(f.custo):
+		return false
+	var q := quartel()
+	q["nivel"] = nivel_quartel() + 1
+	q.fim_obra = agora() + f.tempo_obra
+	q.ultima_coleta = q.fim_obra
+	estado_mudou.emit()
+	return true
+
+
 ## Muda a construcao de lugar (canto novo). Nao confere o mapa: quem chama
 ## (mapa_base.mover_construcao) ja conferiu a area. A obra e a producao continuam iguais.
 func mover_construcao(c: Dictionary, casa: Vector2i) -> void:
@@ -226,6 +404,7 @@ func exportar_estado() -> Dictionary:
 		"cena_atual": cena_atual, "saque_saida": saque_saida,
 		"batalhas_desde_ataque": batalhas_desde_ataque, "proximo_id": proximo_id,
 		"hora_maxima": hora_maxima, "removidos": removidos.duplicate(true),
+		"fila": fila.duplicate(true), "exercito": exercito.duplicate(),
 	}
 
 
@@ -242,6 +421,9 @@ func aplicar_estado(d: Dictionary) -> void:
 	proximo_id = d.proximo_id
 	hora_maxima = d.hora_maxima
 	removidos = d.get("removidos", [])
+	fila = d.get("fila", [])
+	exercito = d.get("exercito", {})
+	atualizar_treino()
 	recursos_mudaram.emit()
 
 
@@ -351,12 +533,16 @@ func verificar_relogio() -> void:
 	for c in construcoes:
 		c.fim_obra -= atraso
 		c.ultima_coleta -= atraso
+	for t in fila:  # o treino continua faltando o mesmo
+		t.inicio -= atraso
+		t.fim -= atraso
 	hora_maxima = a
 	estado_mudou.emit()
 
 
 func _a_cada_segundo() -> void:
 	verificar_relogio()
+	atualizar_treino()
 	segundo_passou.emit()
 
 

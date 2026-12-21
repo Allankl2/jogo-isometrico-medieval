@@ -32,6 +32,7 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Nível do castelo** aparece no topo, na base (não na rua), e muda quando a melhoria termina.
 - [ ] **Limpar terreno** (torre): tocar numa árvore ou pedra mostra "Limpar (+15 madeira/pedra)"; limpar some com ela, soma o recurso e a casa fica livre. Fechar e abrir: ela não volta.
 - [ ] **Melhorar castelo** (torre): tocar no castelo mostra o nível e "Melhorar (200 ouro, 30 s)"; o castelo fica em obra com a barra; ao terminar, a loja libera pedreira, mina e torre de arqueiros.
+- [ ] **Quartel**: tocar no quartel (ou no botão Tropas) abre o painel; treinar um soldado cobra a comida e a barra aparece em cima do quartel; fechar o jogo e voltar depois: o soldado está pronto. Tocar duas vezes rápido no X cancela um só e devolve a comida.
 - [ ] **Coletar**: depois de pronta, a construção enche com o tempo (ícone do recurso em cima quando cheia); tocar nela coleta, mostra "+N recurso" e soma no topo, no chão e na torre.
 - [ ] **Descer**: volta o herói no mesmo lugar, com a câmera dele e o joystick.
 - [ ] **Subir de novo**: a câmera da torre volta ao centro, afastada, mesmo que antes estivesse em outro lugar.

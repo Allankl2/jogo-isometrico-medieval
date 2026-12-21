@@ -15,6 +15,7 @@ signal construcao_escolhida(tipo: String)  ## escolheu na loja: o mapa comeca a 
 
 const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 const Loja := preload("res://construir/loja.gd")
+const PainelQuartel := preload("res://quartel/painel_quartel.gd")
 const TEXTO_NIVEL_CASTELO := "Castelo nível %d"
 
 @onready var _valores := {
@@ -40,6 +41,7 @@ const TEXTO_NIVEL_CASTELO := "Castelo nível %d"
 
 var loja: PanelContainer  ## construir/loja.gd (criada aqui, dentro da Raiz)
 var nivel_castelo: Label  ## selo "Castelo nível N" no topo (criado aqui)
+var painel_quartel: PanelContainer  ## quartel/painel_quartel.gd (botao Tropas e toque no quartel)
 var _perto_torre := false
 var _cena := "base"
 var _tween_em_breve: Tween
@@ -67,6 +69,10 @@ func _ready() -> void:
 	loja.name = "Loja"
 	_raiz.add_child(loja)
 	construir.pressed.connect(loja.abrir)
+	painel_quartel = PainelQuartel.new()
+	painel_quartel.name = "PainelQuartel"
+	_raiz.add_child(painel_quartel)
+	tropas.pressed.connect(painel_quartel.abrir)
 	loja.escolheu.connect(func(tipo: String): construcao_escolhida.emit(tipo))
 	_atualizar()
 	_atualizar_aviso()
@@ -117,6 +123,8 @@ func _aplicar_modo(modo: String) -> void:
 	em_breve.hide()
 	if loja:
 		loja.fechar()
+	if painel_quartel:
+		painel_quartel.fechar()
 
 
 func _ao_subir() -> void:

@@ -145,6 +145,8 @@ func _ready() -> void:
 	balao_acao.name = "BalaoAcao"
 	hud.get_node("Raiz").add_child(balao_acao)
 	hud.construcao_escolhida.connect(func(_t): balao_acao.esconder())
+	hud.painel_quartel.checar_patio = motivo_patio_melhoria_quartel
+	hud.painel_quartel.pediu_melhorar.connect(melhorar_quartel)
 	hud.configurar_cena(NOME_CENA)
 	joystick.toque_rapido.connect(func(pos_tela: Vector2): _ao_tocar(camera.tela_para_mundo(pos_tela)))
 	Jogo.modo_camera_mudou.connect(_aplicar_modo)
@@ -411,6 +413,41 @@ func melhorar_castelo() -> bool:
 	return true
 
 
+## O patio do proximo nivel do quartel cabe onde ele esta? "" = cabe; senao o motivo.
+func motivo_patio_melhoria_quartel() -> String:
+	var q: Dictionary = Jogo.quartel()
+	if q.is_empty():
+		return ""
+	var n := _no_do_quartel()
+	var proximo := Jogo.nivel_quartel() + 1
+	if proximo > Jogo.NIVEL_MAXIMO_QUARTEL:
+		return ""
+	for casa in casas_patio("quartel", Vector2i(q.casa[0], q.casa[1]), proximo):
+		if motivo_casa_patio(casa, n) != "":
+			return MOTIVO_SEM_PATIO
+	return ""
+
+
+## Melhorar o quartel (painel do quartel): confere o patio do nivel novo, cobra, o quartel
+## entra em obra e grava na hora. Devolve true se comecou.
+func melhorar_quartel() -> bool:
+	if motivo_patio_melhoria_quartel() != "" or not Jogo.melhorar_quartel():
+		return false
+	var n := _no_do_quartel()
+	if n:
+		n._atualizar()
+	atualizar_aviso_patio()
+	Save.salvar_agora()
+	return true
+
+
+func _no_do_quartel() -> Node2D:
+	for n in objetos.get_children():
+		if "ficha" in n and n.ficha != null and n.ficha.id == "quartel":
+			return n
+	return null
+
+
 ## Tira um objeto (arvore, pedra) do mapa e da ocupacao.
 func _tirar_objeto(obj: Node2D) -> void:
 	for k in ocupacao.keys():
@@ -576,6 +613,8 @@ func _ao_tocar(pos_mundo: Vector2) -> void:
 			_mostrar_balao(nome, obj.position + Vector2(0, -44))
 	elif obj and obj == castelo and na_torre:
 		_mostrar_balao_castelo()
+	elif obj and "ficha" in obj and obj.ficha != null and obj.ficha.id == "quartel":
+		hud.painel_quartel.abrir()  # treinar vale nas duas visoes, como coletar
 	elif obj and obj.has_method("coletar"):
 		obj.coletar()  # coletar vale nas duas visoes (chao e torre)
 

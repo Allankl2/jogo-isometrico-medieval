@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Lote T1 (treinar no quartel): painel do quartel (tocar no quartel ou botão Tropas) com cartões das tropas, fila de treino pela hora do sistema (anda com o jogo fechado; hora voltando não quebra), cancelar devolve tudo uma vez só, exército (a fila conta no limite); quartel nível 1/2/3 libera soldado/arqueiro/mago com fila 3/4/5 e exército 4/7/10; melhorar o quartel (não passa o castelo; precisa de pátio 4x4 no nível 3); save versão 5 (602 testes).
 - Área e pátio (antes das tropas): a área de construir cresce com o castelo (nível 1 = 14x14, 2 = 18x18, 3 e 4 = 24x24), com a parte travada escura na torre; castelo ganha o nível 4; construção fora da área (save antigo) continua; árvore ou pedra da semente não fica em cima de construção; o quartel tem um pátio 3x3 na frente da porta (4x4 no nível 3), conferido ao posicionar e mover, e o jogo avisa para mover um quartel antigo sem espaço (554 testes).
 - Limpar terreno rende 15 (madeira por árvore, pedra por pedra), decidido pelo Allan; deixa de ser provisório.
 - Ajustes do QA no C4: toque cortado pelo sistema (ex.: barra de notificações) ou o app perder o foco no meio do arrasto de mover agora cancela (a construção volta, nada grava); nível do castelo no topo do HUD, só na base (526 testes).

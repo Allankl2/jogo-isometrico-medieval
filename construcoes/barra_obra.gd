@@ -33,11 +33,17 @@ func configurar(c: Dictionary, f: DadosConstrucao, topo: float) -> void:
 	atualizar()
 
 
-## Le a hora do Jogo e redesenha; esconde quando a obra terminou.
+## Le a hora do Jogo e redesenha: a obra; no quartel pronto, o treino da vez (o
+## primeiro da fila). Esconde quando nao ha nada contando.
 func atualizar() -> void:
 	faltam = Jogo.segundos_para_terminar(dados)
-	visible = faltam > 0
 	var total := maxf(ficha.tempo_obra, 1.0)
+	if faltam <= 0 and ficha.id == "quartel" and not Jogo.fila.is_empty():
+		var t: Dictionary = Jogo.fila[0]
+		var a := Jogo.agora()
+		faltam = maxi(0, int(t.fim) - maxi(a, int(t.inicio)))
+		total = maxf(int(t.fim) - int(t.inicio), 1.0)
+	visible = faltam > 0
 	fracao = clampf(1.0 - faltam / total, 0.0, 1.0)
 	queue_redraw()
 

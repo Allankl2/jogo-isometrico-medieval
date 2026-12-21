@@ -116,7 +116,7 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 
 ```json
 {
-	"versao": 4,
+	"versao": 5,
 	"recursos": {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50},
 	"construcoes": [
 		{"id_unico": 1, "tipo": "castelo", "casa": [31, 31], "fim_obra": 1765990000, "ultima_coleta": 1765990000},
@@ -129,7 +129,9 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 	"batalhas_desde_ataque": 0,
 	"proximo_id": 3,
 	"hora_maxima": 1765990000,
-	"removidos": []
+	"removidos": [],
+	"fila": [],
+	"exercito": {}
 }
 ```
 
@@ -147,11 +149,12 @@ O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do heró
 
 **Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro): guarda uma cópia em `save.corrompido.json`, começa um jogo novo e registra um aviso, sem travar.
 
-**Versão:** `Save.VERSAO` (hoje 4). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
+**Versão:** `Save.VERSAO` (hoje 5). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
 
 - **1 → 2** (lote R1): o herói `{casa, direcao}` vira `posicoes.base` (se a casa ainda existe no mapa novo; senão ele nasce ao lado da torre), vida cheia, `cena_atual` = base, saque 0.
 - **2 → 3** (19/12/2026): a torre de comando muda de (34, 32) para (35, 32); se o herói estava parado na casa nova, vai para a casa ao lado dela.
 - **3 → 4** (20/12/2026): campo `removidos` (casas das árvores e pedras limpas, vazio ao converter); a entrada do castelo pode ter `nivel` (opcional, 1 a 3).
+- **4 → 5** (21/12/2026): campos `fila` (treinos do quartel) e `exercito` (tropas prontas), vazios ao converter; a entrada do quartel pode ter `nivel` (1 a 3).
 
 **Testes:** usam `user://save_teste.json` e começam de um jogo novo; nunca mexem no save de verdade.
 
@@ -271,6 +274,23 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 **Desmaio:** vida 0 → `heroi.desmaiar()` (animação `morrer`, não anda, não ataca, não leva dano) e o sinal `desmaiou`. A rua escurece, mostra "Você desmaiou… o saque se perdeu" e, depois de 2,5 s, chama `Telas.ir_para("base", "desmaio")`: o `Jogo.voltar_desmaiado()` zera o saque, enche a vida e põe o herói ao lado da torre; o Telas grava.
 
 **Desempenho (18/12/2026, PC com GTX 1050 Ti, janela, sem vsync):** os números no PC variaram demais entre rodadas (335 FPS com 5 goblins numa rodada; 12 a 49 FPS em outras, até sem goblins), por causa da janela do Windows (foco, segundo plano, editor aberto), e não servem de referência. Com vsync ficou em 60 FPS. **O número que vale é o do celular:** contador de desempenho (3 dedos) na rua com 5 goblins; está no roteiro.
+
+## Quartel e treino (Etapa 3, lote T1)
+
+Tocar no quartel (no chão ou na torre) ou o botão **Tropas** (chão) abre o **painel do quartel** (`quartel/painel_quartel.gd`): cartões das tropas, a fila de treino, o exército e o botão Melhorar quartel.
+
+| Nível do quartel | Tropas | Fila | Exército (a fila conta) |
+| --- | --- | --- | --- |
+| 1 | soldado | 3 | 4 |
+| 2 | + arqueiro | 4 | 7 |
+| 3 | + mago | 5 | 10 |
+
+(`Jogo.QUARTEL_POR_NIVEL`, decisão do Allan.) O nível do quartel fica em `nivel` na entrada dele e **não passa o nível do castelo**.
+
+- **Fila** (`Jogo.fila`: `{id, tipo, inicio, fim}`): um treino por vez, pela hora do sistema; cada um começa quando o anterior termina. Termina com o jogo fechado (`atualizar_treino()` no tique de 1 s e ao carregar passa os prontos para `Jogo.exercito`); a hora do aparelho voltando recua `inicio`/`fim` (`verificar_relogio()`), então não quebra nem acelera. O quartel mostra a barra do treino da vez.
+- **Treinar** cobra o custo da ficha da tropa e grava na hora. **Cancelar** (X de cada item) devolve o custo inteiro e adianta os que vinham depois; um id que já saiu não devolve de novo, e o painel ignora um segundo toque no X por 0,35 s (`TRAVA_CANCELAR_MS`), porque a fila remontada põe o X seguinte embaixo do dedo.
+- **Motivos** (cartão apagado): "Construa um quartel", "Quartel em obra", "Quartel nível N", "Fila cheia", "Exército cheio", "Falta recurso".
+- **Melhorar quartel**: custo e tempo da ficha do quartel (60 madeira + 40 pedra, 20 s; provisório, o Allan não definiu); entra em obra e o nível novo vale quando ela termina. Precisa da fila vazia, do castelo num nível acima e de espaço para o pátio do nível novo (4x4 no nível 3; `mapa_base.motivo_patio_melhoria_quartel()`).
 
 ## Grade de ocupação
 
