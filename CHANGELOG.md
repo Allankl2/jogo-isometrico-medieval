@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Arte dos 4 estágios das construções (castelo, quartel, serraria, fazenda, pedreira, mina e muralha) juntada e registrada no assets/LISTA.md, ainda sem usar no jogo.
 - Área de toque mínima de 80 px de altura em todo botão da tela inicial e da tela de status (inclusive + e −, 64x80); a tela de status continua cabendo em 720 de altura; o teste confere 80 px, nada cortado e nenhum botão por cima de outro, em 1280x720 e 1600x720 (754 testes).
 - Ajustes da tela inicial e da tela de status (pedido do Allan): botão Voltar no mesmo canto em toda tela e painel; o Apagar do Novo jogo só apaga o save no Seguir da tela de status (Voltar deixa o save antigo intacto); Seguir trava depois do primeiro toque; Voltar do Android que fecha o jogo grava antes; margem interna nos botões e nada cortado em 1280x720 e 1600x720 (testado); "Tela cheia" virou um botão liga/desliga; com painel aberto o menu não responde (744 testes).
 - Tela inicial (fogueira, Hollowstone): Continuar (só com save; save antigo passa uma vez pela tela de status), Novo jogo (pergunta antes de apagar e guarda save.anterior.json), Opções (volumes e tela cheia no PC, em opcoes.cfg), Sair (só no PC), Voltar do Android fecha o painel ou o jogo, versão no canto; música pronta em silêncio; nome exibido Hollowstone (a pasta do save não muda). Save recusado não é mais gravado por cima até o Novo jogo, e a cópia leva data e hora no nome. A vida enche ao terminar a criação (713 testes).

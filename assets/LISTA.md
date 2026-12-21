@@ -89,6 +89,20 @@ Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torr
 | muro reto B | construcoes/muro/muro_reto_b.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
 | muro poste | construcoes/muro/muro_poste.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
 
+## Evolução das construções (4 estágios, recebida pronta, ainda não usada no jogo)
+
+Arte dos 4 estágios do GDD (palha e estaca, madeira, pedra, fortificado), recebida pronta nos branches `claude/project-thread-0zs14u` (castelo e quartel), `claude/project-thread-2p4zxt` (muralha, madeira estilo viking) e `claude/project-thread-lonn5q` (serraria, fazenda, pedreira e mina), juntados em 21/12/2026. **Ainda não é usada no jogo**: o jogo continua com as imagens de cima. Não gerar de novo nem editar. Os pontos de apoio são os mesmos das imagens de hoje do mesmo tamanho, a conferir no chão quando os estágios entrarem no jogo.
+
+| Construção | Arquivos | Tamanho | Ponto de apoio (a conferir) | Situação |
+|---|---|---|---|---|
+| castelo | construcoes/castelo/estagios/castelo_estagio1.png a 4 | 128x150 | x 64, y 118 | aprovado, não usado |
+| quartel | construcoes/quartel/estagios/quartel_estagio1.png a 4 | 128x128 | x 60, y 104 | aprovado, não usado |
+| serraria | construcoes/serraria/estagios/serraria_estagio1.png a 4 | 128x128 | x 64, y 104 | aprovado, não usado |
+| fazenda | construcoes/fazenda/estagios/fazenda_estagio1.png a 4 | 128x128 | x 64, y 104 | aprovado, não usado |
+| pedreira | construcoes/pedreira/estagios/pedreira_estagio1.png a 4 | 128x128 | x 64, y 104 | aprovado, não usado |
+| mina de ouro | construcoes/mina_de_ouro/estagios/mina_de_ouro_estagio1.png a 4 | 128x128 | x 64, y 104 | aprovado, não usado |
+| muralha (poste, reto A, reto B) | construcoes/muro/estagios/muro_poste_estagio1.png a 4, muro_reto_a_estagio1.png a 4, muro_reto_b_estagio1.png a 4 | 64x64 | x 32, y 48 | aprovado, não usado |
+
 ## Interface
 
 ### Tela inicial (recebida pronta)
