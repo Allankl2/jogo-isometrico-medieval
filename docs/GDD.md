@@ -253,6 +253,34 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 - Noites: nas duas primeiras não acontece nada. Da terceira em diante, uma rolagem por noite com chance de aparecer um bicho perto dele, e ele tem que lutar. A sorte do personagem diminui essa chance.
 - Para depois: ficha do personagem com status (sorte e outros) que ele upa, dados mais completos e o sono (não conseguir dormir direito quando aparece bicho).
 
+### Criação de personagem: status (debate de 20/12/2026)
+
+#### Ordem no começo do jogo
+- Primeiro a tela de status, depois o vídeo da história, e o nome é escolhido quando ele abre os olhos.
+
+#### Status
+- 6 status: Força, Vigor, Agilidade, Inteligência, Percepção e Lábia.
+- Todo status começa em 1. O jogador distribui 12 pontos, com no máximo 5 em cada status.
+- Pontos por escolha, sem dado (o dado fica para os começos diferentes).
+
+| Status | O que faz |
+|---|---|
+| Força | Dano da espada |
+| Vigor | Vida máxima |
+| Agilidade | Velocidade de andar e recarga do golpe |
+| Inteligência | Força da magia e quantidade de mana (para quem quer ser mago) |
+| Percepção | No porteiro, notar detalhes e mentiras (ex.: brasão escondido); na floresta, ver bicho de longe à noite |
+| Lábia | No porteiro, arrancar a verdade de quem chega e convencer gente a entrar na vila |
+
+#### Dá para fazer agora
+- A tela de status antes da história, com os 6 status e os 12 pontos.
+- Força, Vigor e Agilidade já fazem efeito, porque o herói já tem dano, vida e velocidade.
+- Inteligência, Percepção e Lábia aparecem na tela, mas só fazem efeito quando existirem a magia do herói e o porteiro.
+
+#### Para depois
+- Magia do herói (botão de magia, mana, recarga).
+- Subir status com o tempo.
+
 ## Decisões em aberto e próximos passos
 
 **Decisões tomadas (16/12/2026):**
