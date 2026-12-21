@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Pátio 3x3 do quartel: a casa que sobra passa para a direita (decisão do Allan); quartel de save antigo cujo pátio deixa de caber mostra o aviso "mova o quartel", sem sumir nada (622 testes).
 - Correção: quando a melhoria do castelo termina sozinha pelo relógio, o aviso "mova o quartel" agora se atualiza junto com a área; testes do QA: hora voltada não encolhe a área, quartel sem espaço para o pátio não cobra (619 testes).
 - Quartel continua treinando durante a melhoria (decisão do Allan), com as tropas e os limites do nível atual; melhorar não precisa mais da fila vazia; custo de melhorar o quartel fica 60 madeira + 40 pedra, 20 s; testes do QA: dois toques em Melhorar, quartel sem passar o castelo, fechar no meio da melhoria com fila, mover o quartel com fila (613 testes).
 - Lote T1 (treinar no quartel): painel do quartel (tocar no quartel ou botão Tropas) com cartões das tropas, fila de treino pela hora do sistema (anda com o jogo fechado; hora voltando não quebra), cancelar devolve tudo uma vez só, exército (a fila conta no limite); quartel nível 1/2/3 libera soldado/arqueiro/mago com fila 3/4/5 e exército 4/7/10; melhorar o quartel (não passa o castelo; precisa de pátio 4x4 no nível 3); save versão 5 (602 testes).

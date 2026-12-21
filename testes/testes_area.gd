@@ -33,6 +33,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_aviso_patio_com_area_crescendo()
 	_hora_voltada_nao_encolhe_area()
 	_quartel_sem_patio_nao_cobra()
+	_patio_para_direita_save_antigo()
 	await _natureza_nao_nasce_em_construcao()
 	_patio()
 	await _quartel_antigo_sem_patio()
@@ -206,11 +207,12 @@ func _patio() -> void:
 	_nivel(3)  # area grande para achar lugares
 	_dar(1000, 1000, 1000)
 	var c := Vector2i(30, 25)
-	var esperado: Array = mapa.casas_da_area(Vector2i(29, 27), Vector2i(3, 3))
-	r.checar("patio do quartel nivel 1: 3x3 na frente da porta (y maior), centrado nela",
+	var esperado: Array = mapa.casas_da_area(Vector2i(30, 27), Vector2i(3, 3))
+	r.checar("patio do quartel nivel 1: 3x3 na frente da porta (y maior), com a casa que sobra a direita (x 30 a 32)",
 		mapa.casas_patio("quartel", c) == esperado, str(mapa.casas_patio("quartel", c)))
-	r.checar("patio do quartel nivel 3: 4x4", mapa.casas_patio("quartel", c, 3).size() == 16
-		and mapa.casas_patio("quartel", c, 3)[0] == Vector2i(29, 27))
+	r.checar("patio do quartel nivel 3: 4x4, uma casa de cada lado (x 29 a 32)",
+		mapa.casas_patio("quartel", c, 3).size() == 16 and mapa.casas_patio("quartel", c, 3)[0] == Vector2i(29, 27)
+		and mapa.casas_patio("quartel", c, 3).back() == Vector2i(32, 30))
 	r.checar("outras construcoes nao tem patio", mapa.casas_patio("serraria", c).is_empty())
 
 	# posicionar: o patio tambem precisa caber (arvore no patio = nao pode)
@@ -473,4 +475,60 @@ func _quartel_sem_patio_nao_cobra() -> void:
 		desligado and not ok_direto and jogo.recursos == antes and jogo.contar("quartel") == qtd,
 		str(jogo.recursos))
 	pos.cancelar()
+	_nivel(1)
+
+
+
+## O patio 3x3 passou para a direita: um quartel de save antigo cujo patio (que antes ficava
+## uma casa a esquerda) deixa de caber mostra o aviso "mova o quartel", sem sumir nada.
+func _patio_para_direita_save_antigo() -> void:
+	_nivel(3)
+	var canto := Vector2i(-1, -1)
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			var c := Vector2i(x, y)
+			if canto.x >= 0:
+				continue
+			var area_ok := true
+			for k in mapa.casas_da_area(c, Vector2i(2, 2)):
+				if mapa.motivo_casa_nao_serve(k) != "":
+					area_ok = false
+			if not area_ok:
+				continue
+			var antigo: Array = mapa.casas_da_area(c + Vector2i(-1, 2), Vector2i(3, 3))  # como era antes
+			var antigo_ok := true
+			for k in antigo:
+				if mapa.motivo_casa_patio(k) != "":
+					antigo_ok = false
+			var novo_ok := true
+			for k in mapa.casas_patio("quartel", c):
+				if mapa.motivo_casa_patio(k) != "":
+					novo_ok = false
+			if antigo_ok and not novo_ok:
+				canto = c
+	r.checar("QA patio: achei quartel cujo patio cabia a esquerda e nao cabe a direita (teste valido)",
+		canto.x >= 0)
+	var c: Dictionary = jogo.adicionar_construcao("quartel", canto, true)
+	var n: Node2D = mapa.colocar_construcao(c)
+	mapa.atualizar_aviso_patio()
+	r.checar("QA patio: quartel de save antigo com o patio agora sem espaco: aviso aparece e nada some",
+		mapa.aviso_patio.visible and n in mapa.quarteis_sem_patio() and c in jogo.construcoes
+		and mapa.ocupacao.get(canto) == n and is_instance_valid(n) and n.is_inside_tree())
+	var pos: Node2D = mapa.posicionador
+	pos.comecar("quartel")
+	pos.mover_para(canto + Vector2i(0, 0))
+	var direita := true
+	for k in mapa.casas_patio("quartel", canto):
+		if k.x < canto.x:
+			direita = false
+	r.checar("QA patio: a previa do quartel usa o patio com a sobra a direita", direita
+		and pos.cores().size() == 13)
+	pos.cancelar()
+	for k in mapa.ocupacao.keys():
+		if mapa.ocupacao[k] == n:
+			mapa.ocupacao.erase(k)
+	mapa.objetos.remove_child(n)
+	n.free()
+	jogo.construcoes.erase(c)
+	mapa.atualizar_aviso_patio()
 	_nivel(1)

@@ -282,12 +282,15 @@ func motivo_nao_cabe(tipo: String, canto: Vector2i, ignorar: Node = null, nivel 
 
 
 ## Casas do patio de uma construcao (so o quartel tem): na frente da face da porta (y
-## maior), centrado nela. Vazio para os outros tipos.
+## maior), centrado nela; quando nao da para centrar (3x3 num quartel de 2 casas), a casa
+## que sobra fica a DIREITA, x maior (decisao do Allan, 21/12/2026). Vazio para os outros.
 func casas_patio(tipo: String, canto: Vector2i, nivel := 1) -> Array[Vector2i]:
 	if not tipo in TIPOS_COM_PATIO:
 		return []
 	var lado: int = LADO_PATIO_POR_NIVEL.get(nivel, LADO_PATIO_POR_NIVEL[1])
-	return casas_da_area(canto + Vector2i(-1, Jogo.ficha(tipo).tamanho.y), Vector2i(lado, lado))
+	var tam: Vector2i = Jogo.ficha(tipo).tamanho
+	var sobra_esquerda: int = (lado - tam.x) / 2  # divisao inteira: a sobra impar vai para a direita
+	return casas_da_area(canto + Vector2i(-sobra_esquerda, tam.y), Vector2i(lado, lado))
 
 
 ## Por que a casa nao serve para patio ("" = serve): dentro da area, sem construcao, arvore,
