@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- M2 (pedido do QA): teste de que fechar o jogo no meio do "Carregando…", com o mundo sendo gerado, não estraga o save. Nada é gravado, a geração termina antes de fechar e o save de antes abre igual (1193 testes).
 - M1 (pedido do QA): teste de que o conserto de área fechada roda nos mundos gerados (12x12 com mar, sementes 5 e 42, que têm 1 casa fechada cada). Tirar o conserto do gerador agora reprova (1191 testes).
 - M2b (mapa novo): a rua passa a sair do gerador do mundo, em 3x3 pedaços de 16x16, com a semente da partida. O mundo é gerado numa thread durante o "Carregando…", sem travar a tela. Árvores e pedras de um pedaço desmontado ficam numa reserva e são reaproveitadas. A rua dos saves antigos mudou de desenho: se o herói estava numa casa que virou árvore ou água, ele nasce na casa livre mais perto. O conserto de área fechada nunca mexe na área da base (1189 testes).
 - M2a (mapa novo): o save passa para a versão 7 e guarda a semente da rua como texto, para não perder algarismos em números grandes. No Novo jogo a semente é sorteada; o save antigo fica com 2027 e a base continua igual. A rua ainda não usa a semente (1174 testes).

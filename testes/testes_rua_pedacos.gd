@@ -5,6 +5,7 @@ extends RefCounted
 ## - a rua e igualzinha aos dados do mundo da semente da partida;
 ## - desmontar e montar pedacos reaproveita os nos da reserva (nenhum no novo);
 ## - gerar o mundo nao trava a tela (thread; a tela continua desenhando);
+## - fechar o jogo no meio da geracao nao estraga o save (o de antes abre igual);
 ## - o heroi sempre nasce numa casa livre, mesmo se a casa salva virou arvore ou agua.
 
 const Gerador := preload("res://mundo/gerador_mundo.gd")
@@ -24,6 +25,7 @@ func rodar(executor, jogo: Node, mapa_rua: Node) -> void:
 	_igual_aos_dados(jogo)
 	await _reserva()
 	await _sem_travar()
+	_fechar_no_meio(jogo)
 	_heroi_em_casa_livre()
 
 
@@ -234,3 +236,60 @@ func _heroi_em_casa_livre() -> void:
 		quebrou = not _presas(h).is_empty()
 		h.free()
 	r.checar("copia quebrada (nao confere se a casa e livre): o teste da casa livre REPROVA", quebrou)
+
+
+# ---------------------------------------------------------------- fechar no meio
+
+## Grava, comeca a gerar o mundo grande com o Telas "t" e fecha o jogo no meio (pedido de
+## fechar para o Save e o Telas, depois a saida da arvore). Devolve os problemas.
+func _fechar_durante(t: Node, jogo: Node) -> Array:
+	var save: Node = r.root.get_node("Save")
+	var p := []
+	var relogio: int = jogo.relogio_teste
+	jogo.relogio_teste = jogo.hora_maxima  # hora parada na ja vista: abrir o save nao mexe na hora_maxima
+	save.salvar()
+	var texto := FileAccess.get_file_as_string(save.caminho)
+	var antes: Dictionary = jogo.exportar_estado()
+	var gravacoes: int = save.gravacoes
+	t.preparar_mundo(4242, 12)
+	if t.mundo_pronto():
+		p.append("o mundo ficou pronto antes de fechar (o teste nao pegou o meio)")
+	save.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	t.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	t._exit_tree()  # o que a Godot chama ao fechar: espera a thread terminar
+	if not t.mundo_pronto() or t._tarefa_mundo != -1:
+		p.append("a thread ficou rodando depois de fechar")
+	if save.gravacoes != gravacoes or FileAccess.get_file_as_string(save.caminho) != texto:
+		p.append("o save foi gravado durante a geracao")
+	if FileAccess.file_exists(save.caminho.get_basename() + ".tmp"):
+		p.append("sobrou um .tmp")
+	var abriu: bool = save.carregar()
+	var depois: Dictionary = jogo.exportar_estado()
+	if not abriu or depois != antes:
+		var dif := []
+		for k in antes:
+			if depois.get(k) != antes[k]:
+				dif.append("%s: %s -> %s" % [k, antes[k], depois.get(k)])
+		p.append("o save de antes nao abre igual %s" % str(dif))
+	# volta o arquivo e o estado de antes (a copia quebrada pode ter gravado outro)
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(texto)
+	f.close()
+	save.carregar()
+	jogo.relogio_teste = relogio
+	return p
+
+
+func _fechar_no_meio(jogo: Node) -> void:
+	var telas: Node = r.root.get_node("Telas")
+	var p := _fechar_durante(telas, jogo)
+	r.checar("fechar o jogo no meio do Carregando (mundo 12x12 gerando): nada e gravado, a thread termina e o save de antes abre igual",
+		p.is_empty(), str(p))
+	var s := _copia("res://autoload/telas.gd", "	var chave := [semente, lado_pedacos]\n	if _mundo_chave == chave or",
+		"	Jogo.semente_rua = semente\n	Save.salvar_agora()\n	var chave := [semente, lado_pedacos]\n	if _mundo_chave == chave or")
+	var quebrou := false
+	if s:
+		var c: Node = s.new()
+		quebrou = not _fechar_durante(c, jogo).is_empty()
+		c.free()
+	r.checar("copia quebrada (grava o save durante a geracao): o teste do fechar no meio REPROVA", quebrou)
