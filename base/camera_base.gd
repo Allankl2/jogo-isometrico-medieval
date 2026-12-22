@@ -4,6 +4,9 @@ extends Camera2D
 ## entre apertar e soltar; senao foi arrasto.
 ## E a camera do modo "torre". No modo "chao" (camera do heroi) fica presa:
 ## livre = false ignora arrasto, zoom e teclado, mas os toques continuam valendo.
+## Touchpad do PC: pinca (no Windows chega como rodinha com Ctrl) da zoom suave e encaixa
+## no zoom inteiro no fim; arrastar com dois dedos (rodinha em passos pequenos, ou
+## InputEventPanGesture) arrasta o mapa. A rodinha de um mouse comum continua igual.
 
 signal toque_no_mundo(pos_mundo: Vector2)
 
@@ -15,6 +18,8 @@ const PAUSA_GESTO := 0.15       ## s sem rodinha/pinca do sistema = gesto acabou
 const LIMIAR_TOQUE := 10.0      ## px de tela
 const VEL_TECLADO := 320.0      ## px de tela por segundo (WASD / setas)
 const GRUPO_HUD := "hud_bloqueia"  ## controles do HUD que bloqueiam o toque no mapa
+const PINCA_TOUCHPAD := 0.1     ## zoom por passo inteiro da pinca do touchpad (x1,1)
+const ARRASTO_TOUCHPAD := 60.0  ## px de tela por passo inteiro de dois dedos no touchpad
 
 var _area := Rect2()            ## area do mundo que pode aparecer (ja com margem)
 var livre := true               ## false no modo "chao": so toques, sem mexer a camera
@@ -214,6 +219,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_modo_pinca = "sistema"
 		_zoom_em(event.factor, event.position)
 		_fim_gesto.start()
+	elif event is InputEventPanGesture:
+		if livre:  # dois dedos no touchpad (macOS e Linux mandam assim)
+			_arrastar_tela(event.delta * ARRASTO_TOUCHPAD)
 	elif event is InputEventMouseButton:
 		# mouse "emulado" a partir do toque vem com device -1: o toque ja foi tratado acima
 		if event.device != InputEvent.DEVICE_ID_EMULATION:
@@ -235,6 +243,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _botao_mouse(e: InputEventMouseButton) -> void:
 	match e.button_index:
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN when e.pressed and livre and _do_touchpad(e):
+			var passo := e.factor if e.factor > 0.0 else 1.0
+			var para_cima := e.button_index == MOUSE_BUTTON_WHEEL_UP
+			if e.ctrl_pressed:  # pinca do touchpad: zoom suave, encaixa no fim do gesto
+				_zoom_em(1.0 + PINCA_TOUCHPAD * passo if para_cima else 1.0 / (1.0 + PINCA_TOUCHPAD * passo), e.position)
+				_fim_gesto.start()
+			else:  # dois dedos subindo/descendo: arrasta o mapa
+				_arrastar_tela(Vector2(0.0, -passo if para_cima else passo) * ARRASTO_TOUCHPAD)
+		MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT:
+			if e.pressed and livre:
+				var passo := e.factor if e.factor > 0.0 else 1.0
+				_arrastar_tela(Vector2(-passo if e.button_index == MOUSE_BUTTON_WHEEL_LEFT else passo, 0.0)
+					* ARRASTO_TOUCHPAD)
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 			# cada clique da rodinha vai para o proximo zoom inteiro, em volta do ponteiro.
 			# (Antes cada clique multiplicava o zoom por 1,1 e o encaixe arredondava de volta:
@@ -255,6 +276,18 @@ func _botao_mouse(e: InputEventMouseButton) -> void:
 				_mouse_andou = maxf(_mouse_andou, e.position.distance_to(_mouse_inicio))
 				if _mouse_andou < LIMIAR_TOQUE:
 					toque_no_mundo.emit(tela_para_mundo(e.position))
+
+
+## true se a rodinha veio do touchpad: pinca (Ctrl, como o Windows manda) ou passo
+## quebrado (menor que um "clique" de rodinha de mouse).
+func _do_touchpad(e: InputEventMouseButton) -> bool:
+	return e.ctrl_pressed or (e.factor > 0.0 and e.factor < 1.0)
+
+
+## Anda com o mapa "d" px de tela (para onde os dedos do touchpad apontam).
+func _arrastar_tela(d: Vector2) -> void:
+	position += d / zoom.x
+	_prender()
 
 
 func _toque(e: InputEventScreenTouch) -> void:

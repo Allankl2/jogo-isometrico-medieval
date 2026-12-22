@@ -487,6 +487,102 @@ func _arrastar_dedo(indice: int, de: Vector2, ate: Vector2) -> void:
 	vp.push_input(e, true)
 
 
+## Rodinha como o touchpad do Windows manda: passo quebrado (fator) e, na pinca, com Ctrl.
+func _rodinha_touchpad(botao: MouseButton, fator: float, ctrl: bool, pos: Vector2) -> void:
+	for apertado in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = botao
+		e.pressed = apertado
+		e.factor = fator
+		e.ctrl_pressed = ctrl
+		e.position = pos
+		e.global_position = pos
+		vp.push_input(e, true)
+
+
+func _pan(delta: Vector2, pos: Vector2) -> void:
+	var e := InputEventPanGesture.new()
+	e.delta = delta
+	e.position = pos
+	vp.push_input(e, true)
+
+
+## Lote C (5): zoom e arrasto pelo touchpad do PC.
+func _testes_touchpad(centro: Vector2, meio_mapa: Vector2) -> void:
+	# pinca do touchpad (rodinha com Ctrl, passos pequenos): zoom suave, inteiro no fim
+	cam.zoom = Vector2(1, 1)
+	cam.position = meio_mapa
+	cam._prender()
+	var zs := []
+	for i in 3:
+		_rodinha_touchpad(MOUSE_BUTTON_WHEEL_UP, 0.5, true, centro)
+		zs.append(cam.zoom.x)
+	checar("touchpad: pinca para abrir aproxima aos poucos (zoom quebrado no meio do gesto)",
+		zs[0] > 1.0 and zs[1] > zs[0] and zs[2] > zs[1] and zs[2] < 2.0, str(zs))
+	await _esperar(0.5)
+	checar("touchpad: depois da pinca o zoom fica inteiro", _zoom_inteiro(), "zoom=%s" % cam.zoom.x)
+	cam.zoom = Vector2(2, 2)
+	for i in 12:
+		_rodinha_touchpad(MOUSE_BUTTON_WHEEL_DOWN, 0.5, true, centro)
+	await _esperar(0.5)
+	checar("touchpad: pinca para fechar afasta ate o zoom 1", is_equal_approx(cam.zoom.x, 1.0), "zoom=%s" % cam.zoom.x)
+
+	# a pinca mantem parado o ponto embaixo do ponteiro
+	cam.zoom = Vector2(1, 1)
+	cam.position = meio_mapa
+	cam._prender()
+	var ponteiro := centro + Vector2(80, 40)
+	var w0: Vector2 = cam.tela_para_mundo(ponteiro)
+	_rodinha_touchpad(MOUSE_BUTTON_WHEEL_UP, 1.0, true, ponteiro)
+	cam.force_update_scroll()
+	var w1: Vector2 = cam.tela_para_mundo(ponteiro)
+	checar("touchpad: a pinca aproxima em volta do ponteiro", w0.distance_to(w1) < 0.6, "%s -> %s" % [w0, w1])
+	await _esperar(0.5)
+
+	# dois dedos no touchpad (rodinha sem Ctrl, passo quebrado): arrasta o mapa, sem zoom
+	cam.zoom = Vector2(2, 2)
+	cam.position = meio_mapa
+	cam._prender()
+	var p0: Vector2 = cam.position
+	_rodinha_touchpad(MOUSE_BUTTON_WHEEL_DOWN, 0.5, false, centro)
+	var p1: Vector2 = cam.position
+	_rodinha_touchpad(MOUSE_BUTTON_WHEEL_RIGHT, 0.5, false, centro)
+	var p2: Vector2 = cam.position
+	checar("touchpad: dois dedos para baixo e para o lado arrastam o mapa e nao mudam o zoom",
+		p1.y > p0.y and is_equal_approx(p1.x, p0.x) and p2.x > p1.x and cam.zoom == Vector2(2, 2),
+		"%s -> %s -> %s zoom %s" % [p0, p1, p2, cam.zoom])
+	_pan(Vector2(-1, 0), centro)
+	checar("touchpad: PanGesture (macOS/Linux) tambem arrasta", cam.position.x < p2.x, "%s -> %s" % [p2, cam.position])
+	await _esperar(0.3)
+
+	# a rodinha de um mouse comum (passo inteiro, sem Ctrl) continua indo de zoom inteiro em zoom inteiro
+	cam.zoom = Vector2(1, 1)
+	cam.position = meio_mapa
+	cam._prender()
+	_rodinha_touchpad(MOUSE_BUTTON_WHEEL_UP, 1.0, false, centro)
+	await _esperar(0.4)
+	checar("mouse comum: um clique da rodinha vai para o zoom 2 (como antes)", is_equal_approx(cam.zoom.x, 2.0),
+		"zoom=%s" % cam.zoom.x)
+
+	# camera presa (modo chao) ou com a construcao levantada: touchpad nao mexe
+	cam.zoom = Vector2(1, 1)
+	cam.position = meio_mapa
+	cam._prender()
+	var antes: Vector2 = cam.position
+	cam.definir_livre(false)
+	_rodinha_touchpad(MOUSE_BUTTON_WHEEL_UP, 0.5, true, centro)
+	_rodinha_touchpad(MOUSE_BUTTON_WHEEL_DOWN, 0.5, false, centro)
+	_pan(Vector2(1, 1), centro)
+	cam.definir_livre(true)
+	cam.tomar_gestos(true)
+	_rodinha_touchpad(MOUSE_BUTTON_WHEEL_UP, 0.5, true, centro)
+	_pan(Vector2(1, 1), centro)
+	cam.tomar_gestos(false)
+	checar("touchpad: camera presa ou gesto tomado (mover construcao) nao mexe no mapa nem no zoom",
+		cam.position == antes and cam.zoom == Vector2(1, 1), "%s -> %s zoom %s" % [antes, cam.position, cam.zoom])
+	await _esperar(0.3)
+
+
 func _magnify(fator: float, pos: Vector2) -> void:
 	var e := InputEventMagnifyGesture.new()
 	e.factor = fator
@@ -601,6 +697,8 @@ func _testes_camera() -> void:
 		and cam.zoom == Vector2(2, 2), "passo %s, depois %s, zoom %s" % [passo, cam.position - p1, cam.zoom])
 	_dedo(0, centro + Vector2(-4, 0), false)
 	await _esperar(0.3)
+
+	await _testes_touchpad(centro, meio_mapa)
 
 	# tela -> mundo e mundo -> tela
 	var erros := []
