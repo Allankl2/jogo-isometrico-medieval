@@ -5,18 +5,21 @@ extends Control
 ## Se o arquivo do video faltar ou estiver estragado, mostra no lugar as 6 telas de texto
 ## (5 frases de uns 6 s e a tela preta do fim), sem travar.
 ## O video fica inteiro na tela, sem esticar nem cortar: em 1280x720 enche a tela; numa
-## tela mais larga (1600x720) ficam faixas pretas nos lados. O som sai no canal "Musica"
-## (volume das Opcoes).
+## tela mais larga (1600x720) ficam faixas pretas nos lados. O som sai no canal "Master":
+## so o volume do aparelho vale (decisao do Allan, 22/12/2026; as Opcoes nao mexem nele).
+## Durante o video o Pular fica no canto de cima a direita, longe da legenda (gravada
+## embaixo, no meio); nas telas de texto, no canto de baixo.
 ## Alt+Tab ou o celular em segundo plano pausam o video e o som (e o tempo das telas de
-## texto); ao voltar, continua de onde parou. O Voltar do Android nao faz nada aqui.
+## texto); ao voltar, continua de onde parou. O Voltar do Android durante o video faz o mesmo
+## que o Pular (abre o nome uma vez so); nas telas de texto nao faz nada.
 
 signal terminou   ## a abertura acabou (fim do video, fim das telas ou Pular), uma vez so
 
 const Estilo := preload("res://construir/estilo.gd")
-const Opcoes := preload("res://inicio/opcoes.gd")
 const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
 const VIDEO := "res://assets/video/abertura.ogv"
 const PROPORCAO_VIDEO := 16.0 / 9.0
+const CANAL_VIDEO := "Master"  ## volume do aparelho, sem as Opcoes
 ## Telas de texto (reserva, sem o video): 5 frases e a tela preta do fim (ele abre os olhos).
 ## Aprovadas pelo Allan (22/12/2026).
 const FRASES: Array[String] = [
@@ -76,7 +79,15 @@ func _notification(what: int) -> void:
 			_pausar(true)
 		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED:
 			_pausar(false)
-		# NOTIFICATION_WM_GO_BACK_REQUEST: de proposito, nada
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			voltar()
+
+
+## Voltar do Android: no video, o mesmo que o Pular (uma vez so, junto com ele tambem); nas
+## telas de texto, nada (nao fecha o jogo nem pula telas).
+func voltar() -> void:
+	if modo == "video":
+		pular()
 
 
 func _process(delta: float) -> void:
@@ -94,12 +105,14 @@ func _iniciar() -> void:
 			modo = "video"
 			quadro.show()
 			frase.hide()
+			_posicionar_pular(true)
 			return
 		video.stop()
 		video.stream = null
 	modo = "texto"
 	quadro.hide()
 	frase.show()
+	_posicionar_pular(false)
 	_mostrar()
 
 
@@ -177,7 +190,7 @@ func _montar() -> void:
 	video = VideoStreamPlayer.new()
 	video.name = "Video"
 	video.expand = true
-	video.bus = Opcoes.CANAL_MUSICA
+	video.bus = CANAL_VIDEO
 	video.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	video.finished.connect(_terminar)
 	quadro.add_child(video)
@@ -207,11 +220,16 @@ func _montar() -> void:
 	botao_pular.add_theme_font_size_override("font_size", 24)
 	botao_pular.anchor_left = 1.0
 	botao_pular.anchor_right = 1.0
-	botao_pular.anchor_top = 1.0
-	botao_pular.anchor_bottom = 1.0
 	botao_pular.offset_left = -MARGEM - TAMANHO_PULAR.x
 	botao_pular.offset_right = -MARGEM
-	botao_pular.offset_top = -MARGEM - TAMANHO_PULAR.y
-	botao_pular.offset_bottom = -MARGEM
+	_posicionar_pular(false)
 	botao_pular.pressed.connect(pular)
 	add_child(botao_pular)
+
+
+## Pular no canto da direita: em cima (video, longe da legenda) ou embaixo (telas de texto).
+func _posicionar_pular(em_cima: bool) -> void:
+	botao_pular.anchor_top = 0.0 if em_cima else 1.0
+	botao_pular.anchor_bottom = botao_pular.anchor_top
+	botao_pular.offset_top = MARGEM if em_cima else -MARGEM - TAMANHO_PULAR.y
+	botao_pular.offset_bottom = botao_pular.offset_top + TAMANHO_PULAR.y

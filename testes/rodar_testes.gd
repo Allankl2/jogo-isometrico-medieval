@@ -1087,11 +1087,10 @@ func _testes_p4_de_verdade() -> void:
 	checar("na abertura o save antigo esta intacto e o Voltar do Android nao fecha o jogo", igual.call()
 		and not quit_on_go_back and telas.novo_pendente)
 	checar("abertura de verdade: toca o video", abertura.modo == "video" and abertura.video.is_playing(), abertura.modo)
-	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)  # Alt+Tab
 	var parado: float = abertura.video.stream_position
 	await _esperar(0.4)
-	checar("abertura de verdade: Voltar do Android e Alt+Tab nao trocam de cena; o video fica parado",
+	checar("abertura de verdade: Alt+Tab nao troca de cena; o video fica parado",
 		current_scene == abertura and abertura.video.paused and is_equal_approx(abertura.video.stream_position, parado)
 		and abertura.pausada and not abertura.acabou and not telas.trocando)
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
@@ -1102,13 +1101,15 @@ func _testes_p4_de_verdade() -> void:
 	save.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)  # "fechou o jogo" no meio da abertura
 	checar("fechar o jogo no meio da abertura mantem o save antigo", igual.call())
 	trocas.clear()
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)  # Voltar do Android = Pular
+	abertura.botao_pular.pressed.emit()  # junto com um Pular
 	abertura.botao_pular.pressed.emit()
-	abertura.botao_pular.pressed.emit()  # dois toques rapidos
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	var ok: bool = await _esperar_troca(abertura)
 	for i in 10:
 		await process_frame
 	var nome: Node = current_scene
-	checar("Pular com dois toques rapidos abre a tela de nome UMA vez so", ok and nome.has_method("comecar")
+	checar("Voltar do Android e Pular juntos (com toques repetidos) abrem a tela de nome UMA vez so", ok and nome.has_method("comecar")
 		and trocas == ["nome"], str(trocas))
 	if not nome.has_method("comecar"):
 		telas.cena_trocada.disconnect(contar)

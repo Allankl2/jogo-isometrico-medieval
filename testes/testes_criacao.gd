@@ -117,6 +117,25 @@ func _abre_uma_vez(t: Control) -> bool:
 	return fins[0] == 1 and t.acabou and t.botao_pular.disabled
 
 
+## Voltar do Android no video (com ou sem um Pular junto): termina UMA vez so e para o video?
+func _voltar_abre_uma_vez(t: Control, jeito: String) -> bool:
+	var fins := [0]
+	t.terminou.connect(func(): fins[0] += 1)
+	var tocando: bool = t.modo == "video" and t.video.is_playing()
+	match jeito:
+		"Voltar duas vezes":
+			t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+			t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		"Voltar e Pular":
+			t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+			t.botao_pular.pressed.emit()
+		_:
+			t.botao_pular.pressed.emit()
+			t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	t.video.finished.emit()  # e o fim do video chegando junto
+	return tocando and fins[0] == 1 and t.acabou and not t.video.is_playing()
+
+
 ## Sem foco o video para (a posicao nao anda) e, com foco, continua de onde parou, sem pular.
 ## foi, volta: as notificacoes (Alt+Tab ou celular em segundo plano).
 func _pausa_e_volta(t: Control, foi: int, volta: int) -> bool:
@@ -141,32 +160,30 @@ func _abertura_video() -> void:
 	if t.modo != "video":
 		t.queue_free()
 		return
-	r.checar("abertura: o som do video sai no canal Musica (o volume da musica nas Opcoes)",
-		t.video.bus == Opcoes.CANAL_MUSICA)
-	# volume segue as Opcoes
-	var i_musica := AudioServer.get_bus_index(Opcoes.CANAL_MUSICA)
+	r.checar("abertura: o som do video sai no canal Master (so o volume do aparelho)", t.video.bus == "Master")
+	# as Opcoes (musica e efeitos no zero) nao mexem no volume do video
+	var i_master := AudioServer.get_bus_index("Master")
+	var db_antes := AudioServer.get_bus_volume_db(i_master)
 	var opcoes_antes := Opcoes.carregar()
-	Opcoes.aplicar({"musica": 0.25, "efeitos": 1.0, "tela_cheia": false}, true)
-	var em_25 := is_equal_approx(AudioServer.get_bus_volume_db(i_musica), linear_to_db(0.25)) \
-		and not AudioServer.is_bus_mute(i_musica)
-	Opcoes.aplicar({"musica": 0.0, "efeitos": 1.0, "tela_cheia": false}, true)
-	var mudo := AudioServer.is_bus_mute(i_musica)
+	Opcoes.aplicar({"musica": 0.0, "efeitos": 0.0, "tela_cheia": false}, true)
+	var igual := is_equal_approx(AudioServer.get_bus_volume_db(i_master), db_antes) and not AudioServer.is_bus_mute(i_master)
 	Opcoes.aplicar(opcoes_antes, true)
-	r.checar("volume da musica nas Opcoes vale no video (25% abaixa, 0 deixa mudo)", em_25 and mudo
-		and t.video.bus == AudioServer.get_bus_name(i_musica))
-	# Voltar do Android
-	await _esperar(0.2)
-	t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	await _esperar(0.2)
-	r.checar("video: Voltar do Android nao pula, nao termina e nao para o video", t.video.is_playing()
-		and not t.video.paused and not t.acabou and fins[0] == 0)
+	r.checar("volume da musica e dos efeitos nas Opcoes nao mexe no som do video (vale o volume do aparelho)", igual
+		and t.video.bus == AudioServer.get_bus_name(i_master))
 	r.checar("video: Alt+Tab pausa o video e o som e, ao voltar, continua de onde parou (sem pular)",
 		await _pausa_e_volta(t, Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_IN))
 	r.checar("video: celular em segundo plano tambem pausa e depois continua de onde parou",
 		await _pausa_e_volta(t, Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_APPLICATION_RESUMED))
 	r.checar("video: depois das pausas nada terminou sozinho", fins[0] == 0 and not t.acabou)
 	t.queue_free()
+
+	# Voltar do Android = Pular (sozinho, duas vezes, e junto com o Pular nas duas ordens)
+	for jeito in ["Voltar duas vezes", "Voltar e Pular", "Pular e Voltar"]:
+		t = await _nova_abertura()
+		await _esperar(0.2)
+		r.checar("video: Voltar do Android faz o mesmo que o Pular (%s): abre o nome UMA vez so e o video para" % jeito,
+			_voltar_abre_uma_vez(t, jeito), "modo %s" % t.modo)
+		t.queue_free()
 
 	# pelo Pular (dois toques e o fim chegando junto)
 	t = await _nova_abertura()
@@ -219,10 +236,13 @@ func _abertura_video() -> void:
 		var faixa: float = (lado.x - 1280.0) / 2.0
 		var esperado := Rect2(t.global_position + Vector2(faixa, 0), Vector2(1280, 720))
 		var p: Array = UiCabe.problemas(t, area) + UiCabe.botoes_pequenos(t)
+		var pr: Rect2 = t.botao_pular.get_global_rect()
 		r.checar("video %dx%d: %s, sem esticar nem cortar (16:9 inteiro); Pular de 80 px dentro da tela" % [lado.x,
 			lado.y, "cheio" if faixa == 0.0 else "faixas pretas de %d px nos lados" % faixa],
 			vr.position.is_equal_approx(esperado.position) and vr.size.is_equal_approx(esperado.size) and p.is_empty()
-			and area.encloses(t.botao_pular.get_global_rect()), "%s %s" % [vr, p])
+			and area.encloses(pr), "%s %s" % [vr, p])
+		r.checar("video %dx%d: o Pular fica no canto de cima a direita, longe da legenda (embaixo do video)" % [lado.x, lado.y],
+			pr.end.y <= area.position.y + area.size.y * 0.25 and pr.end.x >= area.end.x - t.MARGEM - 1.0, str(pr))
 	t.queue_free()
 	await r.process_frame
 
@@ -244,7 +264,7 @@ func _abertura_sem_video() -> void:
 		var fins := [0]
 		t.terminou.connect(func(): fins[0] += 1)
 		var ok: bool = t.modo == "texto" and t.frase.visible and not t.quadro.visible and not t.video.is_playing() \
-			and t.frase.text == t.FRASES[0]
+			and t.frase.text == t.FRASES[0] and t.botao_pular.anchor_top == 1.0  # Pular no canto de baixo
 		_correr(t, 6.0)
 		ok = ok and t.tela == 1
 		t.pular()
@@ -663,6 +683,21 @@ func _copia_quebrada_reprova() -> void:
 	t.queue_free()
 	t = await _nova_abertura()
 	r.checar("e a abertura de verdade passa no mesmo teste", _abre_uma_vez(t))
+	t.queue_free()
+	# f) o Voltar do Android terminando sem passar pela trava do Pular
+	s = _copia("res://personagem/tela_abertura.gd", "	if modo == \"video\":\n		pular()\n", "	if modo == \"video\":\n		terminou.emit()\n")
+	if s == null:
+		r.checar("copia quebrada da abertura (Voltar sem trava) montada", false)
+		return
+	for jeito in ["Voltar duas vezes", "Voltar e Pular"]:
+		t = await _nova_abertura("", s)
+		await _esperar(0.2)
+		r.checar("copia quebrada da abertura (Voltar sem trava): o teste do Voltar (%s) REPROVA" % jeito,
+			t.modo == "video" and not _voltar_abre_uma_vez(t, jeito))
+		t.queue_free()
+	t = await _nova_abertura()
+	await _esperar(0.2)
+	r.checar("e a abertura de verdade passa no mesmo teste", _voltar_abre_uma_vez(t, "Voltar e Pular"))
 	t.queue_free()
 	# e) a abertura sem pausar o video
 	s = _copia("res://personagem/tela_abertura.gd", "		video.paused = p\n", "		pass\n")
