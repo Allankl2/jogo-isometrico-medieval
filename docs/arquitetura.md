@@ -483,7 +483,7 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 
 Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).
 
-- `medidor.gd` (CanvasLayer na raiz, passa por todas as cenas): painel, registro CSV em `user://medidor/` (blocos de 120 linhas; grava também ao pausar, perder o foco ou sair) e o botão Passeio. O tempo do quadro é medido pelo relógio do sistema em microssegundos. Não muda o jogo nem o save.
+- `medidor.gd` (CanvasLayer na raiz, passa por todas as cenas): painel, registro CSV em `user://medidor/` (blocos de 120 linhas; grava também ao pausar, perder o foco ou sair; cada registro para em `LIMITE_BYTES` = 20 MB com `# limite` e ficam só os `REGISTROS_GUARDADOS` = 5 mais novos) e o botão Passeio. O tempo do quadro é medido pelo relógio do sistema em microssegundos. Não muda o jogo nem o save.
 - `estatistica.gd`: percentis e engasgos (funções puras; as mesmas contas estão em `tools/relatorio_medidor.py`).
 - `passeio.gd`: percurso fixo na rua (função pura `rota_da_rua`). Anda mexendo só no `vetor` do joystick, como um dedo, e pede estocadas ao herói. Termina com "ok", "desmaiou", "tempo" ou "parado".
 - `resumo_mapa.gd`: impressão digital do mapa gerado (chão de cada casa, árvores e pedras). Sem goblins e moedas. Mesma semente tem que dar o mesmo resumo no PC e no celular: o PC guarda `RESUMO_RUA_2027` e o relatório compara.

@@ -5,7 +5,7 @@ O medidor existe só no **APK de teste** ("Hollowstone medidor"). O APK normal n
 ## O que ele mostra e grava
 
 - **Painel no alto da tela:** FPS, tempo do quadro (médio e pior dos últimos 2 s), engasgos (quadros acima de 33 ms e acima de 50 ms), nós, objetos e desenhos do quadro, memória e o pedaço de 16x16 casas onde o herói está.
-- **Registro:** cada quadro vira uma linha de um arquivo `lag_<data>_<hora>.csv` no celular, com cena, casa e pedaço do herói. Os eventos também entram: troca de cena e de pedaço, saída e volta do app, passeio e o resumo da rua. O arquivo é gravado em blocos de 120 linhas, nunca a cada quadro, para a própria medição não dar lag.
+- **Registro:** cada quadro vira uma linha de um arquivo `lag_<data>_<hora>.csv` no celular, com cena, casa e pedaço do herói. Os eventos também entram: troca de cena e de pedaço, saída e volta do app, passeio e o resumo da rua. O arquivo é gravado em blocos de 120 linhas, nunca a cada quadro, para a própria medição não dar lag. Para não encher o celular, cada registro para em **20 MB** (uns 70 min a 60 FPS) e anota `# limite` no fim. Ao abrir o app, só os **5 registros mais novos** ficam; os mais velhos são apagados. Puxe o registro para o PC antes de abrir o app mais vezes.
 - **Botão "Passeio" (só na rua):** o herói anda sozinho um percurso fixo de cerca de 1 min 30 s. Ele segue o caminho até a outra borda, atravessa 10 vezes cada emenda de pedaço (x = 16 e x = 32) e volta para perto da ponte. Goblin perto: para e dá estocada. Tocar de novo ("Parar") interrompe.
 
 ## 1. Gerar o APK de teste

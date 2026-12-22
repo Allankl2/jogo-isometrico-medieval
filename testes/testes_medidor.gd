@@ -29,6 +29,8 @@ func rodar(executor, j: Node, m: Node2D) -> void:
 	_contas()
 	_resumo()
 	await _registro()
+	await _limite_do_registro()
+	await _guarda_os_mais_novos()
 	_rota()
 	await _passeio_de_verdade()
 	await _so_no_apk_de_teste()
@@ -129,6 +131,84 @@ func _registro() -> void:
 	for arq in DirAccess.get_files_at(PASTA_TESTE):
 		DirAccess.remove_absolute(PASTA_TESTE.path_join(arq))
 	DirAccess.remove_absolute(PASTA_TESTE)
+
+
+# ---------------------------------------------------------------- limite do registro
+
+func _limpar_pasta() -> void:
+	DirAccess.make_dir_recursive_absolute(PASTA_TESTE)
+	for arq in DirAccess.get_files_at(PASTA_TESTE):
+		DirAccess.remove_absolute(PASTA_TESTE.path_join(arq))
+
+
+## Medidor de teste rodando "quadros" quadros com o limite dado (0 = o normal).
+func _rodar_medidor(script: GDScript, quadros: int, limite := 0) -> Dictionary:
+	var m: CanvasLayer = script.new()
+	m.name = "MedidorTeste"
+	m.pasta = PASTA_TESTE
+	if limite > 0:
+		m.limite_bytes = limite
+	r.root.add_child(m)
+	for i in quadros:
+		await r.process_frame
+	var c := {"no_limite": m.no_limite, "caminho": m.caminho_registro, "bytes": m.bytes_gravados}
+	r.root.remove_child(m)
+	m.free()
+	c["tamanho"] = FileAccess.get_file_as_string(c.caminho).to_utf8_buffer().size()
+	c["texto"] = FileAccess.get_file_as_string(c.caminho)
+	return c
+
+
+func _limite_do_registro() -> void:
+	_limpar_pasta()
+	var c: Dictionary = await _rodar_medidor(Medidor, 400, 6000)
+	r.checar("registro com limite (6000 bytes no teste; 20 MB de verdade): para de gravar, anota \"# limite\" e o arquivo nao passa do limite",
+		c.no_limite and "# limite" in c.texto and c.tamanho <= 6000 + 100 and c.tamanho > 3000,
+		"%d bytes" % c.tamanho)
+	r.checar("o limite de verdade e 20 MB por registro e ficam 5 registros",
+		Medidor.LIMITE_BYTES == 20 * 1024 * 1024 and Medidor.REGISTROS_GUARDADOS == 5)
+	var s := _copia("res://medidor/medidor.gd", "	if bytes_gravados + bloco.size() > limite_bytes:", "	if false:")
+	_limpar_pasta()
+	var q: Dictionary = await _rodar_medidor(s, 400, 6000) if s else {}
+	r.checar("copia quebrada (sem o limite): o teste do limite REPROVA",
+		s != null and not q.no_limite and q.tamanho > 6000 + 100, str(q.get("tamanho")))
+	_limpar_pasta()
+
+
+## 7 registros velhos (e um arquivo que nao e registro) na pasta: ao abrir, ficam so os 4
+## mais novos + o novo; o outro arquivo fica.
+func _cenario_guardar(script: GDScript) -> Dictionary:
+	_limpar_pasta()
+	var velhos := []
+	for i in 7:
+		var nome := "lag_2026010%d_120000_000.csv" % (i + 1)
+		velhos.append(nome)
+		var f := FileAccess.open(PASTA_TESTE.path_join(nome), FileAccess.WRITE)
+		f.store_string("velho\n")
+		f.close()
+	var outro := FileAccess.open(PASTA_TESTE.path_join("anotacao.txt"), FileAccess.WRITE)
+	outro.store_string("nao e registro\n")
+	outro.close()
+	var c: Dictionary = await _rodar_medidor(script, 3)
+	var ficaram := Array(DirAccess.get_files_at(PASTA_TESTE))
+	_limpar_pasta()
+	return {"ficaram": ficaram, "novo": c.caminho.get_file(), "velhos": velhos}
+
+
+func _guarda_os_mais_novos() -> void:
+	var c: Dictionary = await _cenario_guardar(Medidor)
+	var registros: Array = c.ficaram.filter(func(a): return a.begins_with("lag_"))
+	var esperado: Array = c.velhos.slice(3)
+	esperado.append(c.novo)
+	esperado.sort()
+	registros.sort()
+	r.checar("ao abrir, o medidor guarda so os 5 registros mais novos (4 velhos + o novo) e nao mexe no que nao e registro",
+		registros == esperado and "anotacao.txt" in c.ficaram, str(c.ficaram))
+	var s := _copia("res://medidor/medidor.gd", "	DirAccess.make_dir_recursive_absolute(pasta)\n	apagar_antigos()\n",
+		"	DirAccess.make_dir_recursive_absolute(pasta)\n")
+	var q: Dictionary = await _cenario_guardar(s) if s else {}
+	r.checar("copia quebrada (nao apaga os antigos): o teste dos 5 registros REPROVA",
+		s != null and q.ficaram.filter(func(a): return a.begins_with("lag_")).size() > 5, str(q.get("ficaram")))
 
 
 # ---------------------------------------------------------------- passeio

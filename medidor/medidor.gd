@@ -8,6 +8,8 @@ extends CanvasLayer
 ## - Registro: cada quadro vira uma linha de um CSV em user://medidor/, gravado em blocos
 ##   (nunca uma escrita por quadro). O cabecalho tem versao, aparelho, semente e o resumo
 ##   da rua; mudancas de cena, de pedaco, de foco e o passeio viram "evento".
+##   Para nao encher o celular: cada registro para em LIMITE_BYTES (anota "# limite" no
+##   fim) e, ao abrir, so os REGISTROS_GUARDADOS mais novos ficam (os outros sao apagados).
 ## - Botao "Passeio" (so na rua): o heroi anda sozinho o percurso fixo (passeio.gd).
 ## Tempo medido com o relogio do sistema em microssegundos (Time.get_ticks_usec).
 
@@ -21,12 +23,17 @@ const LINHAS_POR_BLOCO := 120      ## linhas juntadas antes de gravar no arquivo
 const QUADROS_POR_PAINEL := 15     ## o texto do painel muda a cada 15 quadros
 const LADO_PEDACO := 16
 const ALTURA_BOTAO := 80.0         ## px (regra dos botoes)
+const LIMITE_BYTES := 20 * 1024 * 1024  ## 20 MB por registro (uns 70 min a 60 FPS)
+const REGISTROS_GUARDADOS := 5     ## registros lag_*.csv que ficam no celular (com o novo)
 const CABECALHO := "t_ms,quadro_ms,cpu_ms,fps,cena,casa_x,casa_y,pedaco_x,pedaco_y,nos,objetos,desenhos,mem_mb,evento"
 
 var pasta := PASTA                 ## os testes trocam por uma pasta propria
 var caminho_registro := ""
 var blocos_gravados := 0           ## quantas vezes escreveu no arquivo (os testes olham)
 var linhas_gravadas := 0
+var limite_bytes := LIMITE_BYTES   ## os testes usam um limite pequeno
+var bytes_gravados := 0
+var no_limite := false             ## true: o registro chegou ao limite e parou de gravar
 var painel: Label
 var botao: Button
 var passeio: Node
@@ -100,11 +107,23 @@ func evento(texto: String) -> void:
 
 
 ## Grava ja as linhas juntadas (tambem ao sair, pausar ou perder o foco).
+## No limite de tamanho anota "# limite" uma vez e para de gravar (o painel continua).
 func gravar() -> void:
 	if _linhas.is_empty() or _arquivo == null:
 		return
-	_arquivo.store_string("\n".join(_linhas) + "\n")
+	if no_limite:
+		_linhas.clear()
+		return
+	var bloco := ("\n".join(_linhas) + "\n").to_utf8_buffer()
+	if bytes_gravados + bloco.size() > limite_bytes:
+		no_limite = true
+		_linhas.clear()
+		_arquivo.store_string("# limite: o registro parou em %d bytes (LIMITE_BYTES)\n" % bytes_gravados)
+		_arquivo.flush()
+		return
+	_arquivo.store_buffer(bloco)
 	_arquivo.flush()
+	bytes_gravados += bloco.size()
 	linhas_gravadas += _linhas.size()
 	_linhas.clear()
 	blocos_gravados += 1
@@ -123,8 +142,9 @@ func _notification(what: int) -> void:
 
 func _abrir_registro() -> void:
 	DirAccess.make_dir_recursive_absolute(pasta)
+	apagar_antigos()
 	var hora := Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_")
-	caminho_registro = pasta.path_join("lag_%s.csv" % hora)
+	caminho_registro = pasta.path_join("lag_%s_%03d.csv" % [hora, Time.get_ticks_msec() % 1000])
 	_arquivo = FileAccess.open(caminho_registro, FileAccess.WRITE)
 	if _arquivo == null:
 		push_warning("Medidor: nao consegui abrir %s" % caminho_registro)
@@ -134,6 +154,20 @@ func _abrir_registro() -> void:
 		OS.get_name(), Time.get_datetime_string_from_system()])
 	_arquivo.store_string(CABECALHO + "\n")
 	_arquivo.flush()
+	bytes_gravados = _arquivo.get_position()
+
+
+## Apaga os registros mais velhos (lag_*.csv; o nome tem data e hora, entao a ordem do
+## nome e a ordem do tempo), deixando lugar para o novo: ficam REGISTROS_GUARDADOS no total.
+func apagar_antigos() -> void:
+	var lista := Array(DirAccess.get_files_at(pasta)).filter(_e_registro)
+	lista.sort()
+	while lista.size() > REGISTROS_GUARDADOS - 1:
+		DirAccess.remove_absolute(pasta.path_join(lista.pop_front()))
+
+
+func _e_registro(arq: String) -> bool:
+	return arq.begins_with("lag_") and arq.ends_with(".csv")
 
 
 func _anotar(t_ms: float, quadro_ms: float) -> void:
