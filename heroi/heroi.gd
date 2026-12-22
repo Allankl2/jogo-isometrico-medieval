@@ -13,6 +13,7 @@ signal desmaiou
 @export var velocidade := 2.5
 ## Meia largura do pe do heroi, em casas: os 4 cantos precisam estar em casas livres.
 const RAIO_PE := 0.25
+const RAIO_CASA_LIVRE := 5  ## casas: ate onde procura uma casa livre ao nascer (como antes)
 const ZOOM_CAMERA := 3.0  ## so inteiro (pixel art nitida); provisorio
 const INVENCIBILIDADE := 0.5  ## s sem levar dano depois de apanhar (provisorio)
 const COR_APANHOU := Color(1.0, 0.35, 0.35)
@@ -120,17 +121,20 @@ func pode_ficar(p: Vector2) -> bool:
 	return mapa.cabe(p, RAIO_PE)
 
 
-## Casa livre mais perto (procura em aneis); se nada servir, devolve a propria.
+## Casa livre mais perto (a de menor distancia, ate RAIO_CASA_LIVRE casas; a propria, se
+## livre). Usada ao nascer, ao chegar e ao voltar do desmaio: uma construcao em cima da casa
+## salva ou da casa de nascer manda o heroi para o lado. Se nada servir, devolve a propria.
 func casa_livre_perto(casa: Vector2i) -> Vector2i:
-	for r in 6:
-		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				if maxi(absi(dx), absi(dy)) != r:
-					continue
-				var c := casa + Vector2i(dx, dy)
-				if pode_ficar(Vector2(c)):
-					return c
-	return casa
+	var melhor := casa
+	var melhor_d := INF
+	for dy in range(-RAIO_CASA_LIVRE, RAIO_CASA_LIVRE + 1):
+		for dx in range(-RAIO_CASA_LIVRE, RAIO_CASA_LIVRE + 1):
+			var d := Vector2(dx, dy).length()
+			var c := casa + Vector2i(dx, dy)
+			if d < melhor_d and pode_ficar(Vector2(c)):
+				melhor = c
+				melhor_d = d
+	return melhor
 
 
 ## Velocidade de andar agora (casas/s): a base com a Agilidade do personagem (ate +20%).

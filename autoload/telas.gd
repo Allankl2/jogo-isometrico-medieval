@@ -26,6 +26,8 @@ var novo_pendente := false
 var criando := false
 ## Status do Seguir da tela de status, guardados ate o Comecar (nada grava antes).
 var status_escolhido := {}
+## Save com os status ja escolhidos e sem nome (P3): so a tela de nome, sem status e sem abertura.
+var so_nome := false
 ## Musica da tela inicial e da criacao (para na abertura). Sem arquivo ainda: fica em silencio.
 var musica: AudioStreamPlayer
 
@@ -94,7 +96,19 @@ func comecar_criacao(destino: String, novo := false) -> bool:
 	novo_pendente = novo
 	status_escolhido = {}
 	criando = true
+	so_nome = false
 	return ir_para("status", "salvo")
+
+
+## Save com os status ja escolhidos e sem nome (o do P3): so a tela de nome, uma vez. Os
+## status ficam os que ele tinha; no Comecar so o nome e gravado (a base fica inteira).
+func comecar_nome(destino: String) -> bool:
+	_destino_criacao = destino if CENAS.has(destino) else "base"
+	novo_pendente = false
+	status_escolhido = Jogo.personagem.get("status", {}).duplicate()
+	criando = true
+	so_nome = true
+	return ir_para("nome", "salvo")
 
 
 ## Seguir da tela de status: so guarda os status escolhidos (nada muda no Jogo nem no save
@@ -126,10 +140,12 @@ func concluir_nome(nome: String) -> String:
 		Save.apagar_e_recomecar()
 		novo_pendente = false
 	Jogo.concluir_personagem(nome, status_escolhido)
-	Jogo.curar_heroi()
+	if not so_nome:
+		Jogo.curar_heroi()  # status novos: vida cheia com o Vigor novo
 	Save.salvar_agora()
 	status_escolhido = {}
 	criando = false
+	so_nome = false
 	return _destino_criacao
 
 
@@ -154,6 +170,7 @@ func desistir_criacao() -> void:
 	novo_pendente = false
 	status_escolhido = {}
 	criando = false
+	so_nome = false
 
 
 ## Voltar da tela de status: desiste e volta ao inicio, sem mexer no save.
@@ -162,9 +179,12 @@ func voltar_da_criacao() -> void:
 	ir_para("inicio", "salvo")
 
 
-## Voltar da tela de nome: volta um passo (tela de status, com os status ja escolhidos).
-## Nada e apagado nem gravado.
+## Voltar da tela de nome: volta um passo (tela de status, com os status ja escolhidos); so
+## com a tela de nome (save do P3), volta a tela inicial. Nada e apagado nem gravado.
 func voltar_do_nome() -> bool:
+	if so_nome:
+		desistir_criacao()
+		return ir_para("inicio", "salvo")
 	return ir_para("status", "salvo")
 
 ## Musica da tela inicial (sem arquivo ainda: nada toca).

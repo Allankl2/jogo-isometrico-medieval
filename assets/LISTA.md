@@ -118,7 +118,13 @@ Arte dos 4 estágios do GDD (palha e estaca, madeira, pedra, fortificado), receb
 |---|---|---|---|---|
 | clareira à noite (fundo da tela de nome) | ui/nome/clareira_noite.png | 1600x720 | 2026-12-22 | aprovado (recebido pronto do canvas "Criação de personagem", desenho "Nome B", decisão 8 do Allan; cortada no meio em telas mais estreitas; não gerar de novo nem editar). O herói em cima dela é o quadro `parado_sudeste` do heroi novo aumentado 8x (192x192) |
 
-A **abertura provisória** (P4) ainda não tem arte: são telas pretas só com a frase (sem imagem provisória).
+### Vídeo da abertura (recebido pronto)
+
+| Nome | Arquivo | Tamanho | Data | Situação |
+|---|---|---|---|---|
+| vídeo da abertura (história até ele abrir os olhos na floresta) | video/abertura.ogv | Ogg Theora + Vorbis, 1280x720, 24 fps, 78 s, 29,2 MB (30.623.841 bytes) | 2026-12-22 | aprovado (recebido pronto do Allan como `abertura_hollowstone_jogo_v2`, salvo na pasta do jogo com a extensão `.bin`; só trocado o nome e a extensão, o conteúdo é o mesmo: SHA-256 `3bc8780f…72ee136`). Legenda gravada na imagem, embaixo e no meio. Toca no Novo jogo, depois da tela de status; o som sai no canal "Musica". **Não gerar de novo nem editar.** Versão nova: trocar o arquivo pelo mesmo nome (só a versão final vai para o git: cada versão soma uns 30 MB no histórico) |
+
+Sem o vídeo (arquivo faltando ou estragado), a abertura mostra no lugar as 6 telas de texto do P4 (telas pretas só com a frase, sem imagem provisória).
 
 ### Retratos
 

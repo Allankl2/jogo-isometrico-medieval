@@ -226,6 +226,16 @@ func nome_heroi() -> String:
 	return str(personagem.get("nome", ""))
 
 
+## O que falta da criacao do personagem: "" (pronto: criado e com nome), "nome" (os status
+## ja foram escolhidos, como no save do P3, so falta o nome) ou "status" (status e nome).
+func falta_na_criacao() -> String:
+	if personagem.get("criado", false) and Nome.valido(nome_heroi()):
+		return ""
+	if Status.validos(personagem.get("status", {})):
+		return "nome"
+	return "status"
+
+
 ## Fim da criacao (Comecar da tela de nome): grava os status e o nome e marca o personagem
 ## como criado. false se o nome ou os status nao servem (e nada muda).
 func concluir_personagem(nome: String, s: Dictionary) -> bool:

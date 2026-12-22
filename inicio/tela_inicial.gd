@@ -3,7 +3,8 @@ extends Control
 ## heroi novo ao lado da fogueira, o titulo Hollowstone e o menu so em texto, com a tocha
 ## marcando o item. Itens:
 ## - Continuar: so com save que carregou certo. Leva a cena salva; um save antigo sem a
-##   criacao feita passa antes pelas telas de status e de nome, uma vez (sem a abertura).
+##   criacao feita passa antes pelas telas de status e de nome, uma vez (sem a abertura);
+##   o save do P3 (status ja escolhidos, sem nome) passa so pela tela de nome, uma vez.
 ## - Novo jogo: sem save comeca direto; com save (mesmo estragado) pergunta antes de apagar.
 ##   Apagar vai para a criacao (status -> abertura -> nome -> base); o save antigo so e
 ##   apagado (guardando save.anterior.json) no Comecar da tela de nome. Voltar e fechar o
@@ -107,10 +108,13 @@ func continuar() -> void:
 	if Save.estado_carga != "ok":
 		return
 	var destino: String = Jogo.cena_atual if Telas.CENAS.has(Jogo.cena_atual) else "base"
-	if not Jogo.personagem.get("criado", false):
-		_ir("status", destino)  # save antigo: status e nome uma vez (sem abertura)
-	else:
-		_ir(destino, "")
+	match Jogo.falta_na_criacao():
+		"status":
+			_ir("status", destino)  # save antigo: status e nome uma vez (sem abertura)
+		"nome":
+			_ir("nome", destino)  # save do P3 (status escolhidos, sem nome): so o nome, uma vez
+		_:
+			_ir(destino, "")
 
 
 func novo_jogo() -> void:
@@ -202,7 +206,8 @@ func _mudou_opcao(_v = null) -> void:
 	Opcoes.aplicar(d, eh_celular)
 
 
-## Vai para uma cena. "status" comeca a criacao e depois segue para "destino".
+## Vai para uma cena. "status" comeca a criacao e "nome" so a tela de nome; as duas
+## depois seguem para "destino".
 func _ir(cena: String, destino: String, novo := false) -> void:
 	if not navegar:
 		pediu_novo = novo
@@ -210,6 +215,8 @@ func _ir(cena: String, destino: String, novo := false) -> void:
 		return
 	if cena == "status":
 		Telas.comecar_criacao(destino, novo)
+	elif cena == "nome":
+		Telas.comecar_nome(destino)
 	else:
 		Telas.ir_para(cena, "salvo")
 

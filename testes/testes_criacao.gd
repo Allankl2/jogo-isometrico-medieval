@@ -1,5 +1,6 @@
 extends RefCounted
-## Testes do lote P4: abertura provisoria (6 telas, Pular, Voltar do Android e Alt+Tab),
+## Testes do lote P4: abertura (video, ou as 6 telas de texto sem ele; Pular, Voltar do
+## Android, Alt+Tab, volume, faixas nos lados),
 ## regras do nome, tela de nome "Nome B" (placa ao vivo, Confirmar -> Comecar, trava do
 ## Comecar, Voltar), nome no HUD e no save, save apagado so no Comecar, telas cabendo em
 ## 1280x720 e 1600x720, e a prova de que os testes reprovam uma copia quebrada do jogo.
@@ -12,6 +13,8 @@ const Nome := preload("res://personagem/nome.gd")
 const Status := preload("res://personagem/status.gd")
 const UiCabe := preload("res://testes/ui_cabe.gd")
 const NOMES_PROIBIDOS := ["Hollowstone", "Morvane", "Bram"]  ## a abertura nao conta isso ainda
+const Opcoes := preload("res://inicio/opcoes.gd")
+const SEM_VIDEO := "res://assets/video/nao_existe.ogv"  ## arquivo faltando: telas de texto
 
 var r
 var jogo: Node
@@ -30,6 +33,8 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	camada.layer = 90
 	r.root.add_child(camada)
 
+	await _abertura_video()
+	await _abertura_sem_video()
 	await _abertura_tempo_e_pular()
 	await _abertura_voltar_e_alt_tab()
 	_regras_do_nome()
@@ -77,16 +82,185 @@ func _status_validos() -> Dictionary:
 	return st
 
 
-## Toca o tempo da abertura em passos de 0,05 s (como quadros a 20 fps).
+## Abertura nova; caminho = arquivo do video (o de verdade se vazio; SEM_VIDEO: telas de texto).
+func _nova_abertura(caminho := "", script: GDScript = null) -> Control:
+	var t: Control = ABERTURA.instantiate()
+	if script:
+		t.set_script(script)
+	t.navegar = false
+	if caminho != "":
+		t.caminho_video = caminho
+	camada.add_child(t)
+	await r.process_frame
+	return t
+
+
+func _esperar(s: float) -> void:
+	await r.create_timer(s).timeout
+
+
+## Toca o tempo das telas de texto em passos de 0,05 s (como quadros a 20 fps).
 func _correr(t: Control, segundos: float) -> void:
 	for i in roundi(segundos / 0.05):
 		t.passar(0.05)
 
 
-# ---------------------------------------------------------------- 1) abertura: 6 telas e Pular
+# ---------------------------------------------------------------- abertura com o video
+
+## Pular (dois toques) e o fim do video chegando junto: termina UMA vez so?
+func _abre_uma_vez(t: Control) -> bool:
+	var fins := [0]
+	t.terminou.connect(func(): fins[0] += 1)
+	t.botao_pular.pressed.emit()
+	t.botao_pular.pressed.emit()
+	t.video.finished.emit()
+	return fins[0] == 1 and t.acabou and t.botao_pular.disabled
+
+
+## Sem foco o video para (a posicao nao anda) e, com foco, continua de onde parou, sem pular.
+## foi, volta: as notificacoes (Alt+Tab ou celular em segundo plano).
+func _pausa_e_volta(t: Control, foi: int, volta: int) -> bool:
+	await _esperar(0.2)
+	t.notification(foi)
+	var parado: float = t.video.stream_position
+	await _esperar(0.5)
+	var ok: bool = t.video.paused and t.pausada and is_equal_approx(t.video.stream_position, parado)
+	t.notification(volta)
+	await _esperar(0.3)
+	var andou: float = t.video.stream_position - parado
+	return ok and not t.video.paused and t.video.is_playing() and andou > 0.0 and andou < 1.0
+
+
+func _abertura_video() -> void:
+	var t: Control = await _nova_abertura()
+	var fins := [0]
+	t.terminou.connect(func(): fins[0] += 1)
+	r.checar("abertura: toca o video da historia (uns 78 s) com o Pular; as telas de texto ficam escondidas",
+		t.modo == "video" and t.video.is_playing() and t.video.get_stream_length() > 70.0 and t.quadro.visible
+		and not t.frase.visible and t.botao_pular.is_visible_in_tree(), "modo %s" % t.modo)
+	if t.modo != "video":
+		t.queue_free()
+		return
+	r.checar("abertura: o som do video sai no canal Musica (o volume da musica nas Opcoes)",
+		t.video.bus == Opcoes.CANAL_MUSICA)
+	# volume segue as Opcoes
+	var i_musica := AudioServer.get_bus_index(Opcoes.CANAL_MUSICA)
+	var opcoes_antes := Opcoes.carregar()
+	Opcoes.aplicar({"musica": 0.25, "efeitos": 1.0, "tela_cheia": false}, true)
+	var em_25 := is_equal_approx(AudioServer.get_bus_volume_db(i_musica), linear_to_db(0.25)) \
+		and not AudioServer.is_bus_mute(i_musica)
+	Opcoes.aplicar({"musica": 0.0, "efeitos": 1.0, "tela_cheia": false}, true)
+	var mudo := AudioServer.is_bus_mute(i_musica)
+	Opcoes.aplicar(opcoes_antes, true)
+	r.checar("volume da musica nas Opcoes vale no video (25% abaixa, 0 deixa mudo)", em_25 and mudo
+		and t.video.bus == AudioServer.get_bus_name(i_musica))
+	# Voltar do Android
+	await _esperar(0.2)
+	t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _esperar(0.2)
+	r.checar("video: Voltar do Android nao pula, nao termina e nao para o video", t.video.is_playing()
+		and not t.video.paused and not t.acabou and fins[0] == 0)
+	r.checar("video: Alt+Tab pausa o video e o som e, ao voltar, continua de onde parou (sem pular)",
+		await _pausa_e_volta(t, Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_IN))
+	r.checar("video: celular em segundo plano tambem pausa e depois continua de onde parou",
+		await _pausa_e_volta(t, Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_APPLICATION_RESUMED))
+	r.checar("video: depois das pausas nada terminou sozinho", fins[0] == 0 and not t.acabou)
+	t.queue_free()
+
+	# pelo Pular (dois toques e o fim chegando junto)
+	t = await _nova_abertura()
+	await _esperar(0.3)
+	r.checar("video: Pular com dois toques rapidos (e o fim do video junto) vai para o nome UMA vez so, e o video para",
+		_abre_uma_vez(t) and not t.video.is_playing())
+	t.queue_free()
+
+	# pelo fim do video
+	t = await _nova_abertura()
+	fins[0] = 0
+	t.terminou.connect(func(): fins[0] += 1)
+	t.video.stream_position = t.video.get_stream_length() - 0.4
+	for i in 40:
+		await _esperar(0.1)
+		if t.acabou:
+			break
+	r.checar("video: no fim do video vai para o nome sozinho, uma vez so", fins[0] == 1 and t.acabou
+		and t.botao_pular.disabled)
+	t.pular()
+	t.video.finished.emit()
+	await _esperar(0.2)
+	r.checar("depois do fim, nem o Pular nem outro fim abrem o nome de novo", fins[0] == 1)
+	t.queue_free()
+
+	# Pular no ultimo segundo
+	t = await _nova_abertura()
+	fins[0] = 0
+	t.terminou.connect(func(): fins[0] += 1)
+	t.video.stream_position = t.video.get_stream_length() - 0.9
+	await _esperar(0.4)
+	var tocando: bool = t.video.is_playing() and not t.acabou
+	t.botao_pular.pressed.emit()
+	await _esperar(1.2)  # o fim do video (que ja nao vem: o Pular parou o video)
+	t.video.finished.emit()  # e se viesse mesmo assim
+	r.checar("Pular no ultimo segundo do video: abre o nome uma vez so", tocando and fins[0] == 1
+		and not t.video.is_playing())
+	t.queue_free()
+
+	# faixas nos lados em 1600x720; cheio em 1280x720
+	t = await _nova_abertura()
+	t.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	t.position = Vector2.ZERO
+	for lado: Vector2 in [Vector2(1280, 720), Vector2(1600, 720)]:
+		t.size = lado
+		await r.process_frame
+		await r.process_frame
+		var area := Rect2(t.global_position, lado)
+		var vr: Rect2 = t.video.get_global_rect()
+		var faixa: float = (lado.x - 1280.0) / 2.0
+		var esperado := Rect2(t.global_position + Vector2(faixa, 0), Vector2(1280, 720))
+		var p: Array = UiCabe.problemas(t, area) + UiCabe.botoes_pequenos(t)
+		r.checar("video %dx%d: %s, sem esticar nem cortar (16:9 inteiro); Pular de 80 px dentro da tela" % [lado.x,
+			lado.y, "cheio" if faixa == 0.0 else "faixas pretas de %d px nos lados" % faixa],
+			vr.position.is_equal_approx(esperado.position) and vr.size.is_equal_approx(esperado.size) and p.is_empty()
+			and area.encloses(t.botao_pular.get_global_rect()), "%s %s" % [vr, p])
+	t.queue_free()
+	await r.process_frame
+
+
+## Arquivo do video faltando ou estragado: as telas de texto, sem travar.
+func _abertura_sem_video() -> void:
+	var vazio := "user://video_teste_vazio.ogv"
+	var lixo := "user://video_teste_lixo.ogv"
+	var f := FileAccess.open(vazio, FileAccess.WRITE)
+	f.close()
+	f = FileAccess.open(lixo, FileAccess.WRITE)
+	var bytes := PackedByteArray()
+	for i in 8192:
+		bytes.append((i * 37 + 11) % 256)
+	f.store_buffer(bytes)
+	f.close()
+	for caso in [["faltando", SEM_VIDEO], ["vazio", vazio], ["estragado (nao e video)", lixo]]:
+		var t: Control = await _nova_abertura(caso[1])
+		var fins := [0]
+		t.terminou.connect(func(): fins[0] += 1)
+		var ok: bool = t.modo == "texto" and t.frase.visible and not t.quadro.visible and not t.video.is_playing() \
+			and t.frase.text == t.FRASES[0]
+		_correr(t, 6.0)
+		ok = ok and t.tela == 1
+		t.pular()
+		t.pular()
+		r.checar("video %s: mostra as telas de texto no lugar (andam e o Pular abre o nome uma vez), sem travar" % caso[0],
+			ok and fins[0] == 1, "modo %s" % t.modo)
+		t.queue_free()
+	DirAccess.remove_absolute(vazio)
+	DirAccess.remove_absolute(lixo)
+	await r.process_frame
+
+
+# ---------------------------------------------------------------- 1) telas de texto: 6 telas e Pular
 
 func _abertura_tempo_e_pular() -> void:
-	var t: Control = await _nova(ABERTURA)
+	var t: Control = await _nova_abertura(SEM_VIDEO)
 	var fins := [0]
 	t.terminou.connect(func(): fins[0] += 1)
 	r.checar("abertura: 6 telas de uns 6 s (5 frases e a tela preta do fim)", t.FRASES.size() == 6
@@ -115,7 +289,7 @@ func _abertura_tempo_e_pular() -> void:
 	r.checar("depois de terminar, nem o tempo nem o Pular terminam de novo", fins[0] == 1)
 	t.queue_free()
 
-	t = await _nova(ABERTURA)
+	t = await _nova_abertura(SEM_VIDEO)
 	fins[0] = 0
 	t.terminou.connect(func(): fins[0] += 1)
 	_correr(t, 7.0)
@@ -132,7 +306,7 @@ func _abertura_tempo_e_pular() -> void:
 # ---------------------------------------------------------------- 2) Voltar do Android e Alt+Tab
 
 func _abertura_voltar_e_alt_tab() -> void:
-	var t: Control = await _nova(ABERTURA)
+	var t: Control = await _nova_abertura(SEM_VIDEO)
 	var fins := [0]
 	t.terminou.connect(func(): fins[0] += 1)
 	_correr(t, 3.0)
@@ -298,12 +472,21 @@ func _nome_no_hud_e_no_save() -> void:
 	var texto := FileAccess.get_file_as_string(save.caminho)
 	var d = JSON.parse_string(texto)
 	d.personagem.nome = "X"
+	d.recursos.ouro = 5151
 	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
 	f.store_string(JSON.stringify(d))
 	f.close()
 	save.carregar()
-	r.checar("save com personagem criado e nome que nao serve e recusado (nao abre partida estragada)",
-		save.estado_carga == "recusado")
+	r.checar("save com personagem criado e nome que nao serve: abre (base inteira) e pede o nome uma vez",
+		save.estado_carga == "ok" and jogo.recursos.ouro == 5151 and jogo.nome_heroi() == "" and not jogo.personagem.criado
+		and Status.validos(jogo.personagem.status) and jogo.falta_na_criacao() == "nome")
+	d.personagem.nome = ""
+	f = FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	save.carregar()
+	r.checar("... e com nome vazio tambem (abre e pede so o nome)", save.estado_carga == "ok"
+		and jogo.recursos.ouro == 5151 and jogo.falta_na_criacao() == "nome")
 	f = FileAccess.open(save.caminho, FileAccess.WRITE)
 	f.store_string(texto)
 	f.close()
@@ -376,7 +559,11 @@ func _apaga_so_no_comecar_e_save_antigo() -> void:
 
 func _cabe_na_tela() -> void:
 	for cena in [ABERTURA, NOME]:
-		var t: Control = await _nova(cena)
+		var t: Control
+		if cena == ABERTURA:
+			t = await _nova_abertura(SEM_VIDEO)  # telas de texto (a frase precisa caber)
+		else:
+			t = await _nova(cena)
 		var nome_tela := "abertura" if cena == ABERTURA else "tela de nome"
 		t.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		for lado in [Vector2(1280, 720), Vector2(1600, 720)]:
@@ -463,5 +650,32 @@ func _copia_quebrada_reprova() -> void:
 	t.queue_free()
 	t = await _nova(NOME)
 	r.checar("e a tela de nome de verdade passa no mesmo teste", _comeca_uma_vez(t))
+	t.queue_free()
+	await r.process_frame
+	# d) a abertura sem a trava do "abre uma vez so"
+	s = _copia("res://personagem/tela_abertura.gd", "	if acabou:\n		return\n	acabou = true\n", "	acabou = true\n")
+	if s == null:
+		r.checar("copia quebrada da abertura (sem trava) montada", false)
+		return
+	t = await _nova_abertura("", s)
+	r.checar("copia quebrada da abertura (sem trava): o teste do \"abre o nome uma vez so\" REPROVA",
+		t.modo == "video" and not _abre_uma_vez(t))
+	t.queue_free()
+	t = await _nova_abertura()
+	r.checar("e a abertura de verdade passa no mesmo teste", _abre_uma_vez(t))
+	t.queue_free()
+	# e) a abertura sem pausar o video
+	s = _copia("res://personagem/tela_abertura.gd", "		video.paused = p\n", "		pass\n")
+	if s == null:
+		r.checar("copia quebrada da abertura (sem pausa) montada", false)
+		return
+	t = await _nova_abertura("", s)
+	r.checar("copia quebrada da abertura (nao pausa o video): o teste do Alt+Tab REPROVA",
+		t.modo == "video" and not await _pausa_e_volta(t, Node.NOTIFICATION_APPLICATION_FOCUS_OUT,
+		Node.NOTIFICATION_APPLICATION_FOCUS_IN))
+	t.queue_free()
+	t = await _nova_abertura()
+	r.checar("e a abertura de verdade passa no mesmo teste", await _pausa_e_volta(t,
+		Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_IN))
 	t.queue_free()
 	await r.process_frame

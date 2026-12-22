@@ -147,6 +147,8 @@ func _rodar() -> void:
 	await _testes_criacao_de_verdade()
 	_titulo("CRIACAO INTEIRA: STATUS > ABERTURA > NOME > BASE (troca de cena de verdade, lote P4)")
 	await _testes_p4_de_verdade()
+	_titulo("CASA DE NASCER OCUPADA POR UMA CONSTRUCAO (troca de cena de verdade)")
+	await _testes_casa_ocupada()
 
 	_fim()
 
@@ -1084,15 +1086,19 @@ func _testes_p4_de_verdade() -> void:
 		return
 	checar("na abertura o save antigo esta intacto e o Voltar do Android nao fecha o jogo", igual.call()
 		and not quit_on_go_back and telas.novo_pendente)
-	var tela_antes: int = abertura.tela
+	checar("abertura de verdade: toca o video", abertura.modo == "video" and abertura.video.is_playing(), abertura.modo)
 	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)  # Alt+Tab
-	for i in 5:
-		await process_frame
-	checar("abertura de verdade: Voltar do Android e Alt+Tab nao trocam de cena nem pulam tela",
-		current_scene == abertura and abertura.tela == tela_antes and abertura.pausada and not abertura.acabou
-		and not telas.trocando)
+	var parado: float = abertura.video.stream_position
+	await _esperar(0.4)
+	checar("abertura de verdade: Voltar do Android e Alt+Tab nao trocam de cena; o video fica parado",
+		current_scene == abertura and abertura.video.paused and is_equal_approx(abertura.video.stream_position, parado)
+		and abertura.pausada and not abertura.acabou and not telas.trocando)
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _esperar(0.3)
+	var andou: float = abertura.video.stream_position - parado
+	checar("abertura de verdade: voltando ao jogo o video continua de onde parou", not abertura.video.paused
+		and andou > 0.0 and andou < 1.0, "andou %.2f s" % andou)
 	save.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)  # "fechou o jogo" no meio da abertura
 	checar("fechar o jogo no meio da abertura mantem o save antigo", igual.call())
 	trocas.clear()
@@ -1128,9 +1134,12 @@ func _testes_p4_de_verdade() -> void:
 	if abertura == null:
 		telas.cena_trocada.disconnect(contar)
 		return
-	abertura.pular()
+	trocas.clear()
+	abertura.video.stream_position = abertura.video.get_stream_length() - 0.4  # vai ate o fim
 	ok = await _esperar_troca(abertura)
 	nome = current_scene
+	checar("no fim do video (sem Pular) abre a tela de nome uma vez so", ok and nome.has_method("comecar")
+		and trocas == ["nome"], str(trocas))
 	if not ok or not nome.has_method("comecar"):
 		checar("abriu a tela de nome", false, str(current_scene))
 		telas.cena_trocada.disconnect(contar)
@@ -1163,6 +1172,7 @@ func _testes_p4_de_verdade() -> void:
 	# 3) save antigo (sem criacao): Continuar > status > nome (sem abertura) > base inteira
 	jogo.personagem.criado = false
 	jogo.personagem.nome = ""
+	jogo.personagem.status = jogo.Status.iniciais()  # save de antes do P3: status por escolher
 	jogo.recursos.ouro = 2468
 	save.salvar()
 	save.carregar()
@@ -1203,4 +1213,100 @@ func _testes_p4_de_verdade() -> void:
 	ok = ok and await _esperar_troca(inicio)
 	checar("save antigo: Continuar de novo vai direto para a base (status e nome so uma vez)", ok
 		and current_scene.has_method("nome_cena") and trocas == ["base"], str(trocas))
+	await _save_do_p3(trocas)
 	telas.cena_trocada.disconnect(contar)
+
+
+## Save do P3 (a versao do GitHub hoje: status escolhidos, criado false e sem nome) e save
+## com criado true sem nome: o Continuar pede so o nome (sem status e sem abertura), uma vez,
+## e a base fica inteira. O Voltar da tela de nome volta ao inicio sem mexer no save.
+func _save_do_p3(trocas: Array) -> void:
+	var telas: Node = root.get_node("Telas")
+	var save: Node = root.get_node("Save")
+	for caso in ["save do P3 (criado false, sem nome)", "save criado sem nome"]:
+		var st: Dictionary = jogo.Status.iniciais()
+		st.forca = 6
+		st.vigor = 5
+		st.labia = 4  # 12 pontos usados
+		jogo.personagem = {"nome": "", "status": st, "criado": caso == "save criado sem nome"}
+		jogo.heroi.vida = 70
+		jogo.recursos.ouro = 3579
+		save.bloqueado = false
+		save.salvar()
+		save.carregar()
+		DirAccess.remove_absolute(save.caminho_anterior())
+		var texto := FileAccess.get_file_as_string(save.caminho)
+		var construcoes_antes := JSON.stringify(jogo.construcoes)
+		var antes: Node = current_scene
+		var ok: bool = save.estado_carga == "ok" and telas.ir_para("inicio", "salvo") and await _esperar_troca(antes)
+		var inicio: Node = current_scene
+		trocas.clear()
+		inicio.continuar()
+		ok = ok and await _esperar_troca(inicio)
+		var nome: Node = current_scene
+		checar("%s: Continuar vai direto para a tela de nome (sem status e sem abertura)" % caso,
+			ok and nome.has_method("comecar") and trocas == ["nome"] and not telas.novo_pendente, str(trocas))
+		if not nome.has_method("comecar"):
+			return
+		root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		ok = await _esperar_troca(nome)
+		checar("%s: Voltar da tela de nome volta ao inicio; o save fica igual" % caso, ok
+			and current_scene.has_method("novo_jogo") and FileAccess.get_file_as_string(save.caminho) == texto
+			and not telas.criando and not telas.so_nome)
+		inicio = current_scene
+		inicio.continuar()
+		ok = await _esperar_troca(inicio)
+		nome = current_scene
+		if not ok or not nome.has_method("comecar"):
+			checar("%s: abriu a tela de nome de novo" % caso, false, str(current_scene))
+			return
+		nome.escrever("Davi")
+		nome.apertar()
+		nome.apertar()
+		ok = await _esperar_troca(nome)
+		checar("%s: no Comecar volta para a base inteira, com o nome e os mesmos status" % caso,
+			ok and current_scene.has_method("nome_cena") and JSON.stringify(jogo.construcoes) == construcoes_antes
+			and jogo.recursos.ouro == 3579 and jogo.nome_heroi() == "Davi" and jogo.personagem.criado
+			and jogo.personagem.status == st and jogo.heroi.vida == 70 and not FileAccess.file_exists(save.caminho_anterior()))
+		antes = current_scene
+		ok = telas.ir_para("inicio", "salvo") and await _esperar_troca(antes)
+		inicio = current_scene
+		trocas.clear()
+		inicio.continuar()
+		ok = ok and await _esperar_troca(inicio)
+		checar("%s: Continuar de novo vai direto para a base (o nome so uma vez)" % caso, ok
+			and current_scene.has_method("nome_cena") and trocas == ["base"], str(trocas))
+
+
+## Uma construcao bem na casa onde o heroi nasce (save de antes do P4, quando ali era livre):
+## ao abrir a base e ao voltar do desmaio ele vai para a casa livre mais perto.
+func _testes_casa_ocupada() -> void:
+	var telas: Node = root.get_node("Telas")
+	var base: Node = current_scene
+	if not base.has_method("nome_cena") or base.nome_cena() != "base":
+		checar("comeca na base (teste valido)", false, str(current_scene))
+		return
+	var casa: Vector2i = base.CASA_INICIAL_HEROI
+	var c: Dictionary = jogo.adicionar_construcao("torre_arqueiros", casa, true)
+	jogo.heroi.posicoes["base"] = {"casa": [casa.x, casa.y], "direcao": "sudeste"}
+	jogo.cena_atual = "base"
+	for entrada in ["salvo", "desmaio"]:
+		var antes: Node = current_scene
+		var ok: bool = telas.ir_para("base", entrada) and await _esperar_troca(antes)
+		var b: Node = current_scene
+		if not ok or not b.has_method("nome_cena"):
+			checar("%s: abriu a base" % entrada, false, str(current_scene))
+			break
+		var onde: Vector2i = b.heroi.casa_de(b.heroi.pos_mapa)
+		var d := Vector2(onde - casa).length()
+		var mais_perto := []
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				var k := casa + Vector2i(dx, dy)
+				if Vector2(dx, dy).length() < d - 0.001 and b.heroi.pode_ficar(Vector2(k)):
+					mais_perto.append(k)
+		checar("%s: construcao na casa de nascer: o heroi fica na casa livre mais perto (e perto da torre)" % (
+			"ao abrir a base" if entrada == "salvo" else "voltando do desmaio"),
+			b.ocupacao.has(casa) and onde != casa and b.heroi.pode_ficar(Vector2(onde)) and d < 2.0
+			and mais_perto.is_empty() and b.perto_da_torre(), "%s d %.2f, mais perto %s" % [onde, d, mais_perto])
+	jogo.construcoes.erase(c)

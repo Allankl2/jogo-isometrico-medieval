@@ -1,17 +1,24 @@
 extends Control
-## Abertura provisoria (so no Novo jogo, depois da tela de status): 6 telas pretas de uns
-## 6 s, cada uma com uma frase da historia (a ultima so escura: "ele abre os olhos"), com
-## botao Pular. No fim (ou no Pular) vai para a tela de nome, uma vez so.
-## Ainda sem arte (regra do projeto: sem imagem provisoria). Frases aprovadas pelo Allan.
-## O tempo so corre com o jogo em primeiro plano: Alt+Tab ou o celular em segundo plano
-## pausam a tela, e um quadro muito longo (janela presa) nao pula telas.
-## O Voltar do Android nao faz nada aqui (nao fecha o jogo nem pula telas).
+## Abertura (so no Novo jogo, depois da tela de status): o video da historia (recebido
+## pronto, assets/video/abertura.ogv, 78 s), com botao Pular. No fim do video (ou no
+## Pular) vai para a tela de nome, uma vez so.
+## Se o arquivo do video faltar ou estiver estragado, mostra no lugar as 6 telas de texto
+## (5 frases de uns 6 s e a tela preta do fim), sem travar.
+## O video fica inteiro na tela, sem esticar nem cortar: em 1280x720 enche a tela; numa
+## tela mais larga (1600x720) ficam faixas pretas nos lados. O som sai no canal "Musica"
+## (volume das Opcoes).
+## Alt+Tab ou o celular em segundo plano pausam o video e o som (e o tempo das telas de
+## texto); ao voltar, continua de onde parou. O Voltar do Android nao faz nada aqui.
 
-signal terminou   ## a abertura acabou (pelo tempo ou pelo Pular), uma vez so
+signal terminou   ## a abertura acabou (fim do video, fim das telas ou Pular), uma vez so
 
 const Estilo := preload("res://construir/estilo.gd")
+const Opcoes := preload("res://inicio/opcoes.gd")
 const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
-## 5 frases e a tela preta do fim (ele abre os olhos). Aprovadas pelo Allan (22/12/2026).
+const VIDEO := "res://assets/video/abertura.ogv"
+const PROPORCAO_VIDEO := 16.0 / 9.0
+## Telas de texto (reserva, sem o video): 5 frases e a tela preta do fim (ele abre os olhos).
+## Aprovadas pelo Allan (22/12/2026).
 const FRASES: Array[String] = [
 	"Existem muitos reinos além do nosso. Você nasceu num reino distante, numa família pobre.",
 	"Seu pai e sua mãe foram condenados. A punição era deles, mas levaram você junto.",
@@ -20,7 +27,7 @@ const FRASES: Array[String] = [
 	"Tudo ficou escuro…",
 	"",
 ]
-const TEMPO_TELA := 6.0        ## s de cada tela (provisorio)
+const TEMPO_TELA := 6.0        ## s de cada tela de texto (provisorio)
 const TEMPO_FADE := 0.8        ## s para a frase aparecer e sumir
 const PASSO_MAXIMO := 0.1      ## s: quadro mais longo que isto conta so isto (nao pula telas)
 const FOLGA := 0.001           ## s: erro de arredondamento da soma dos quadros
@@ -32,14 +39,19 @@ const COR_FUNDO := Color("050407")
 const COR_TEXTO := Color("FFF7E0")
 const COR_SOMBRA := Color("1F1611")
 
-## false nos testes: no fim, so emite terminou (sem trocar de cena) e o tempo so anda por passar().
+## false nos testes: no fim, so emite terminou (sem trocar de cena) e o tempo das telas de
+## texto so anda por passar(). O video toca sozinho do mesmo jeito.
 var navegar := true
-var tela := 0                 ## 0 a 5
-var tempo_na_tela := 0.0      ## s desde que a tela atual apareceu
-var pausada := false          ## sem foco (Alt+Tab, segundo plano): o tempo para
+var caminho_video := VIDEO    ## os testes trocam (arquivo faltando ou estragado)
+var modo := ""                ## "video" ou "texto" (reserva, sem o video)
+var tela := 0                 ## telas de texto: 0 a 5
+var tempo_na_tela := 0.0      ## telas de texto: s desde que a tela atual apareceu
+var pausada := false          ## sem foco (Alt+Tab, segundo plano): video e tempo parados
 var acabou := false
 var frase: Label
 var botao_pular: Button
+var quadro: AspectRatioContainer  ## guarda a proporcao do video (faixas nos lados)
+var video: VideoStreamPlayer
 
 
 func _ready() -> void:
@@ -50,7 +62,7 @@ func _ready() -> void:
 		Telas.parar_musica()
 	else:
 		set_process(false)
-	_mostrar()
+	_iniciar()
 
 
 func _exit_tree() -> void:
@@ -61,9 +73,9 @@ func _exit_tree() -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
-			pausada = true
+			_pausar(true)
 		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED:
-			pausada = false
+			_pausar(false)
 		# NOTIFICATION_WM_GO_BACK_REQUEST: de proposito, nada
 
 
@@ -71,10 +83,49 @@ func _process(delta: float) -> void:
 	passar(delta)
 
 
-## Anda o tempo da abertura (parado sem foco; cada passo conta no maximo PASSO_MAXIMO).
-## No fim da tela vai para a proxima; no fim da ultima, termina.
+## Toca o video; se o arquivo faltar ou nao for um video Theora que abre, usa as telas de texto.
+func _iniciar() -> void:
+	if arquivo_de_video_serve(caminho_video):
+		var s := VideoStreamTheora.new()
+		s.file = caminho_video
+		video.stream = s
+		video.play()
+		if video.is_playing() and video.get_stream_length() > 0.0:
+			modo = "video"
+			quadro.show()
+			frase.hide()
+			return
+		video.stop()
+		video.stream = null
+	modo = "texto"
+	quadro.hide()
+	frase.show()
+	_mostrar()
+
+
+## true se o arquivo existe e comeca como um video Ogg Theora (o resto a Godot confere ao abrir).
+static func arquivo_de_video_serve(caminho: String) -> bool:
+	if not FileAccess.file_exists(caminho):
+		return false
+	var f := FileAccess.open(caminho, FileAccess.READ)
+	if f == null or f.get_length() < 64:
+		return false
+	var cabeca := f.get_buffer(64)
+	return cabeca.slice(0, 4).get_string_from_ascii() == "OggS" and cabeca[28] == 0x80 \
+		and cabeca.slice(29, 35).get_string_from_ascii() == "theora"
+
+
+## Sem foco: para o video e o som (ou o tempo das telas de texto); com foco, continua.
+func _pausar(p: bool) -> void:
+	pausada = p
+	if modo == "video" and not acabou:
+		video.paused = p
+
+
+## Telas de texto: anda o tempo (parado sem foco; cada passo conta no maximo PASSO_MAXIMO).
+## No fim da tela vai para a proxima; no fim da ultima, termina. No modo video nao faz nada.
 func passar(dt: float) -> void:
-	if acabou or pausada:
+	if acabou or pausada or modo != "texto":
 		return
 	tempo_na_tela += minf(dt, PASSO_MAXIMO)
 	if tempo_na_tela >= TEMPO_TELA - FOLGA:
@@ -96,12 +147,14 @@ func _terminar() -> void:
 		return
 	acabou = true
 	botao_pular.disabled = true
+	if video.is_playing():
+		video.stop()  # o som para junto
 	terminou.emit()
 	if navegar:
 		Telas.terminou_abertura()
 
 
-## Frase da tela atual, aparecendo e sumindo devagar.
+## Frase da tela de texto atual, aparecendo e sumindo devagar.
 func _mostrar() -> void:
 	frase.text = FRASES[tela]
 	var a := clampf(tempo_na_tela / TEMPO_FADE, 0.0, 1.0)
@@ -114,6 +167,20 @@ func _montar() -> void:
 	fundo.color = COR_FUNDO
 	fundo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(fundo)
+	quadro = AspectRatioContainer.new()
+	quadro.name = "Quadro"
+	quadro.ratio = PROPORCAO_VIDEO
+	quadro.stretch_mode = AspectRatioContainer.STRETCH_FIT
+	quadro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	quadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(quadro)
+	video = VideoStreamPlayer.new()
+	video.name = "Video"
+	video.expand = true
+	video.bus = Opcoes.CANAL_MUSICA
+	video.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	video.finished.connect(_terminar)
+	quadro.add_child(video)
 	frase = Label.new()
 	frase.name = "Frase"
 	frase.add_theme_font_override("font", FONTE)
