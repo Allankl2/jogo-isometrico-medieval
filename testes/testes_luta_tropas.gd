@@ -47,9 +47,10 @@ func rodar(executor, j: Node, _m: Node, s: Node) -> void:
 
 # ---------------------------------------------------------------- ajudantes
 
-func _nova_arena() -> Node2D:
+## Arena nova (script de verdade, ou uma copia quando "s" vem).
+func _nova_arena(s: GDScript = null) -> Node2D:
 	_tirar_arena()
-	arena = Arena.new()
+	arena = Arena.new() if s == null else s.new()
 	arena.name = "ArenaTropas"
 	arena.process_mode = Node.PROCESS_MODE_DISABLED
 	r.root.add_child(arena)
@@ -369,16 +370,17 @@ func _mago_so_inimigos() -> void:
 		s != null and (q.vida_aliado < q.vida_cheia or q.heroi > 0), str(q))
 
 
-## A arena nao grava o save: uma luta inteira, com goblin e tropa morrendo, nao emite
-## estado_mudou, nao grava e deixa o estado do Jogo e o arquivo do save iguais.
-func _cenario_save(s_script: GDScript) -> Dictionary:
-	_nova_arena()
+## A arena nao grava o save: abrir a arena e uma luta inteira, com goblin e tropa
+## morrendo, nao emitem estado_mudou, nao gravam e deixam o estado do Jogo e o arquivo do
+## save iguais. A contagem comeca ANTES de criar a arena (pega gravacao no _ready dela).
+func _cenario_save(s_script: GDScript, arena_script: GDScript = null) -> Dictionary:
 	var mudancas := [0]
 	var contar := func(): mudancas[0] += 1
 	jogo.estado_mudou.connect(contar)
 	var gravacoes_antes: int = save.gravacoes
 	var arquivo_antes := FileAccess.get_file_as_string(save.caminho)
 	var estado_antes := JSON.stringify(jogo.exportar_estado())
+	_nova_arena(arena_script)
 	var s := _tropa("soldado", Vector2(5, 8), s_script)
 	var m := _tropa("mago", Vector2(4, 9), s_script)
 	var g: Node2D = arena.criar_goblin(Vector2i(6, 8))
@@ -401,6 +403,13 @@ func _arena_nao_grava() -> void:
 	var q: Dictionary = _cenario_save(s) if s else {}
 	r.checar("copia quebrada (tropa que morre avisa e grava o save): o teste do save REPROVA",
 		s != null and q.tropa_morreu and (q.estado_mudou > 0 or q.gravacoes > 0), str(q))
+	var fonte := FileAccess.get_file_as_string("res://testes/cenas/arena_tropas.gd")
+	var a := GDScript.new()
+	a.source_code = fonte.replace("	queue_redraw()\n", "	queue_redraw()\n	Jogo.marcar_mudanca()\n	Save.salvar_agora()\n")
+	var a_ok: bool = a.source_code != fonte and a.reload() == OK
+	var qa: Dictionary = _cenario_save(null, a) if a_ok else {}
+	r.checar("copia quebrada (a arena grava o save no _ready, ao abrir): o teste do save REPROVA",
+		a_ok and qa.gravacoes > 0 and qa.estado_mudou > 0, str(qa))
 
 
 ## Quem, fora dos testes, chega na arena (nome do arquivo numa linha que nao e comentario)
