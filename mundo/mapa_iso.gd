@@ -8,6 +8,11 @@ extends Node2D
 ## (ui/hud.tscn, com o Joystick).
 
 const CENA_HEROI := preload("res://heroi/heroi.tscn")
+## Arvore, pedra ou construcao desenhada na frente do heroi e cobrindo ele fica meio
+## transparente (so na tela: nada muda no mapa, no Jogo nem no save). Valor provisorio.
+const ALFA_NA_FRENTE := 0.5
+## Pontos do corpo do heroi conferidos (grade N x N dentro do desenho dele).
+const PONTOS_CORPO := 3
 
 @onready var chao: TileMapLayer = $Chao
 @onready var ponte: Node2D = $Ponte
@@ -26,6 +31,7 @@ var destino_saida := ""
 
 var _rng := RandomNumberGenerator.new()
 var _saindo := false
+var _na_frente: Array = []  ## objetos deixados transparentes por cobrirem o heroi
 
 
 # ---------------------------------------------------------------- cada mapa define
@@ -199,6 +205,61 @@ func _area_do_mundo() -> Rect2:
 
 func _process(_delta: float) -> void:
 	_verificar_saida()
+	atualizar_na_frente()
+
+
+# ---------------------------------------------------------------- objeto na frente do heroi
+
+## Deixa meio transparente (modulate.a = ALFA_NA_FRENTE) cada objeto do mapa (arvore, pedra,
+## construcao) desenhado na frente do heroi (y maior no y_sort) cujo desenho cobre o corpo
+## dele; os outros voltam ao normal. Com o heroi escondido (modo torre) nada fica
+## transparente. Chamado a cada quadro; so mexe na cor, nunca no estado.
+func atualizar_na_frente() -> void:
+	var novos := objetos_na_frente_do_heroi()
+	for n in _na_frente:
+		if is_instance_valid(n) and not n in novos:
+			n.modulate.a = 1.0
+	for n in novos:
+		n.modulate.a = ALFA_NA_FRENTE
+	_na_frente = novos
+
+
+## Objetos (Sprite2D com meta "casa") na frente do heroi que cobrem algum ponto do corpo dele.
+func objetos_na_frente_do_heroi() -> Array:
+	var lista := []
+	if heroi == null or not heroi.is_visible_in_tree():
+		return lista
+	var pontos := _pontos_do_corpo()
+	for n in objetos.get_children():
+		if not (n is Sprite2D and n.visible and n.has_meta("casa")):
+			continue
+		if n.global_position.y <= heroi.global_position.y:
+			continue  # atras do heroi (ou na mesma linha): o y_sort ja desenha o heroi por cima
+		var s: Sprite2D = n
+		for p in pontos:
+			var local := s.to_local(p)
+			if s.get_rect().has_point(local) and s.is_pixel_opaque(local):
+				lista.append(s)
+				break
+	return lista
+
+
+## Pontos (mundo) espalhados no desenho do quadro atual do heroi.
+func _pontos_do_corpo() -> Array:
+	var spr: AnimatedSprite2D = heroi.sprite
+	var tex: Texture2D = null
+	if spr.sprite_frames:
+		tex = spr.sprite_frames.get_frame_texture(spr.animation, spr.frame)
+	if tex == null:
+		return [heroi.global_position]
+	var tam := tex.get_size()
+	var canto := spr.offset - (tam / 2.0 if spr.centered else Vector2.ZERO)
+	var pontos := []
+	for iy in PONTOS_CORPO:
+		for ix in PONTOS_CORPO:
+			var f := Vector2(ix + 1.0, iy + 1.0) / (PONTOS_CORPO + 1.0)
+			pontos.append(spr.to_global(canto + tam * f))
+	return pontos
 
 
 ## O heroi pisou no fim da ponte: pede ao Telas a outra cena (uma vez so).

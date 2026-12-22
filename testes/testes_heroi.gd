@@ -41,6 +41,7 @@ func rodar(runner, j, m, s) -> void:
 	await _cameras()
 	await _modos()
 	await _joystick(livre)
+	await _na_frente()
 
 	jogo.mudar_modo_camera("chao")
 	jogo.heroi = heroi_salvo
@@ -419,3 +420,81 @@ func _joystick(livre: Vector2i) -> void:
 
 	joy.toque_rapido.disconnect(g1)
 	cam.toque_no_mundo.disconnect(g2)
+
+
+## Lote C (3): arvore, pedra ou construcao desenhada na frente do heroi e cobrindo ele fica
+## meio transparente; atras dele, longe dele ou no modo torre fica normal. So a cor muda:
+## nada no Jogo, no mapa (ocupacao) nem no save.
+func _na_frente() -> void:
+	jogo.mudar_modo_camera("chao")
+	await r.process_frame
+	heroi.ativo = false
+	var alfa: float = mapa.ALFA_NA_FRENTE
+	var arvore: Sprite2D = null
+	var atras := Vector2i.ZERO
+	for n in mapa.objetos.get_children():
+		if n is Sprite2D and n.get_meta("nome", "") == "Árvore":
+			var c: Vector2i = n.get_meta("casa")
+			if mapa.pode_andar(c - Vector2i.ONE) and mapa.pode_andar(c + Vector2i.ONE):
+				arvore = n
+				atras = c - Vector2i.ONE
+				break
+	r.checar("achei uma arvore com casa livre atras e na frente (teste valido)", arvore != null)
+	if arvore == null:
+		return
+	var construcoes_antes: Array = jogo.construcoes.duplicate(true)
+	var ocupacao_antes: Dictionary = mapa.ocupacao.duplicate()
+	var gravacoes: int = save.gravacoes
+	var mudancas := [0]
+	var contar := func(): mudancas[0] += 1
+	jogo.estado_mudou.connect(contar)
+
+	_colocar(Vector2(atras))
+	mapa.atualizar_na_frente()
+	r.checar("heroi atras da arvore: a arvore fica meio transparente",
+		is_equal_approx(arvore.modulate.a, alfa) and arvore in mapa.objetos_na_frente_do_heroi(), str(arvore.modulate))
+	await r.process_frame
+	r.checar("a cada quadro continua transparente enquanto o heroi esta atras", is_equal_approx(arvore.modulate.a, alfa))
+	_colocar(Vector2(arvore.get_meta("casa") + Vector2i.ONE))
+	mapa.atualizar_na_frente()
+	r.checar("heroi na frente da arvore: a arvore volta ao normal", is_equal_approx(arvore.modulate.a, 1.0))
+	_colocar(Vector2(atras))
+	mapa.atualizar_na_frente()
+	var cobrem: Array = mapa.objetos_na_frente_do_heroi()
+	var normais := true
+	for o in mapa.objetos.get_children():
+		if o is Sprite2D and o.has_meta("casa") and not o in cobrem and not is_equal_approx(o.modulate.a, 1.0):
+			normais = false
+	r.checar("so o que cobre o heroi fica transparente (os outros objetos ficam normais)", normais)
+
+	# construcao: castelo, com o heroi na casa logo atras do canto dele
+	var castelo: Sprite2D = mapa.castelo
+	var canto := Vector2i(castelo.dados.casa[0], castelo.dados.casa[1])
+	var atras_castelo := canto - Vector2i.ONE
+	if mapa.pode_andar(atras_castelo):
+		_colocar(Vector2(atras_castelo))
+		mapa.atualizar_na_frente()
+		r.checar("heroi atras do castelo: o castelo fica meio transparente (a obra continua no self_modulate)",
+			is_equal_approx(castelo.modulate.a, alfa) and is_equal_approx(castelo.self_modulate.a, 1.0))
+	else:
+		r.checar("casa atras do castelo livre (teste valido)", false, str(atras_castelo))
+
+	jogo.estado_mudou.disconnect(contar)
+	r.checar("transparencia nao muda o Jogo, a ocupacao nem o save (nao grava, nao marca mudanca)",
+		jogo.construcoes == construcoes_antes and mapa.ocupacao == ocupacao_antes and save.gravacoes == gravacoes
+		and mudancas[0] == 0, "gravacoes %d -> %d, mudancas %d" % [gravacoes, save.gravacoes, mudancas[0]])
+
+	# modo torre: heroi escondido, nada transparente
+	_colocar(Vector2(atras))
+	mapa.atualizar_na_frente()
+	jogo.mudar_modo_camera("torre")
+	await r.process_frame
+	r.checar("modo torre: a arvore e o castelo voltam ao normal", is_equal_approx(arvore.modulate.a, 1.0)
+		and is_equal_approx(castelo.modulate.a, 1.0) and mapa.objetos_na_frente_do_heroi().is_empty())
+	jogo.mudar_modo_camera("chao")
+	await r.process_frame
+	r.checar("de volta ao chao (heroi ainda atras): a arvore fica transparente de novo",
+		is_equal_approx(arvore.modulate.a, alfa))
+
+	_colocar(Vector2(arvore.get_meta("casa") + Vector2i.ONE))
+	mapa.atualizar_na_frente()
