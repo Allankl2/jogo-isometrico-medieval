@@ -39,9 +39,11 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_fechado_e_reaberto()
 	_mover_e_melhorar()
 	_sem_patio()
+	_reserva_na_melhoria()
 	_heroi_passa()
 	await _toque_no_quartel()
 	await _copias_quebradas()
+	_save_quartel_3_sem_espaco()
 
 	_restaurar(guardado, relogio)
 	await r.process_frame
@@ -268,6 +270,122 @@ func _sem_patio() -> void:
 	mapa.atualizar_aviso_patio()
 	var m := []
 	r.checar("patio livre de novo: as tropas voltam", _confere(m) and _tropas().size() == 8 and not mapa.aviso_patio.visible, str(m))
+
+
+## QA (correcao 1): durante a melhoria para o nivel 3, o patio 4x4 inteiro fica reservado
+## nos 20 s da obra: nada se constroi nem se move para as casas que so o 4x4 usa.
+func _reserva_na_melhoria() -> void:
+	_quartel_nivel(2, {"soldado": 4, "arqueiro": 3})
+	jogo.recursos = {"ouro": 5000, "madeira": 5000, "pedra": 5000, "comida": 5000}
+	r.checar("QA reserva: a melhoria para o nivel 3 comecou (teste valido)", mapa.melhorar_quartel()
+		and jogo.quartel_melhorando())
+	q = nq.dados
+	var canto := Vector2i(q.casa[0], q.casa[1])
+	var patio3: Array = mapa.casas_patio("quartel", canto, 2)
+	var extras: Array = mapa.casas_patio("quartel", canto, 3).filter(func(k): return not k in patio3)
+	r.checar("QA reserva: durante a obra as 7 casas que so o 4x4 usa ja sao do patio do quartel",
+		extras.size() == 7 and extras.all(func(k): return mapa.patios().get(k) == nq), str(extras))
+	r.checar("QA reserva: durante a obra a reserva vale o nivel novo (3)", _reserva_ok(mapa, q, extras))
+	var livre: Array = extras.filter(func(k): return mapa.motivo_casa_nao_serve(k) == mapa.MOTIVO_PATIO)
+	r.checar("QA reserva: alguma casa so do 4x4 serviria se nao fosse o patio (teste valido)", not livre.is_empty())
+	var madeira: int = jogo.recursos.madeira
+	r.checar("QA reserva: construir uma torre numa casa so do 4x4 durante a obra nao deixa (nada cobrado)",
+		extras.all(func(k): return not mapa.construir("torre_arqueiros", k)) and jogo.recursos.madeira == madeira)
+	# uma torre construida longe tenta ser movida para dentro do 4x4
+	var longe := Vector2i(-1, -1)
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			if longe.x < 0 and mapa.motivo_nao_cabe("torre_arqueiros", Vector2i(x, y)) == "":
+				longe = Vector2i(x, y)
+	r.checar("QA reserva: torre construida fora do patio (teste valido)", longe.x >= 0
+		and mapa.construir("torre_arqueiros", longe))
+	var torre: Node2D = mapa.ocupacao.get(longe)
+	if torre and not livre.is_empty():
+		r.checar("QA reserva: mover uma construcao para dentro do 4x4 durante a obra nao deixa",
+			not mapa.mover_construcao(torre, livre[0]) and Vector2i(torre.dados.casa[0], torre.dados.casa[1]) == longe)
+		for k in mapa.ocupacao.keys():
+			if mapa.ocupacao[k] == torre:
+				mapa.ocupacao.erase(k)
+		jogo.construcoes.erase(torre.dados)
+		mapa.objetos.remove_child(torre)
+		torre.free()
+	r.checar("QA reserva: e as tropas continuam no 3x3 durante a obra",
+		_casas_tropas().all(func(k): return k in patio3) and _tropas().size() == 7)
+	# a copia que reserva so o patio do nivel em uso (3x3) durante a obra reprova
+	var fonte := FileAccess.get_file_as_string("res://base/mapa_base.gd")
+	var de := "static func nivel_do_patio(dados: Dictionary) -> int:\n	return int(dados.get(\"nivel\", 1))\n"
+	var copia: GDScript = null
+	if de in fonte:
+		copia = GDScript.new()
+		copia.source_code = fonte.replace(de, "static func nivel_do_patio(dados: Dictionary) -> int:\n"
+			+ "	return int(dados.get(\"nivel\", 1)) if Jogo.obra_pronta(dados) else maxi(1, int(dados.get(\"nivel\", 1)) - 1)\n")
+		if copia.reload() != OK:
+			copia = null
+	r.checar("copia quebrada (reserva so o 3x3 durante a obra): o teste da reserva REPROVA",
+		copia != null and not _reserva_ok(copia, q, extras))
+	_hora(int(q.fim_obra))
+	jogo.estado_mudou.emit()
+	_hora(T0)
+
+
+## true se o patio que o mapa (ou a copia) reserva para esse quartel cobre todas as casas extras.
+func _reserva_ok(script_mapa, dados: Dictionary, extras: Array) -> bool:
+	var nivel: int = script_mapa.nivel_do_patio(dados)
+	var reservado: Array = mapa.casas_patio("quartel", Vector2i(dados.casa[0], dados.casa[1]), nivel)
+	return nivel == 3 and extras.all(func(k): return k in reservado)
+
+
+## QA (correcao 2): save com quartel nivel 3 num lugar onde o 4x4 nao cabe: ao abrir, as
+## tropas nao aparecem, o aviso "mova o quartel" fica e ninguem sai do exercito.
+func _save_quartel_3_sem_espaco() -> void:
+	var ruim := Vector2i(-1, -1)
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			var k := Vector2i(x, y)
+			if ruim.x >= 0 or mapa.motivo_nao_cabe("quartel", k, nq, 2) != "":
+				continue
+			for casa in mapa.casas_patio("quartel", k, 3):
+				if mapa.motivo_casa_patio(casa, nq) != "":
+					ruim = k
+					break
+	r.checar("QA save: achei lugar onde o 3x3 cabe e o 4x4 nao (teste valido)", ruim.x >= 0)
+	if ruim.x < 0:
+		return
+	var d: Dictionary = jogo.exportar_estado()
+	for c in d.construcoes:
+		if c.tipo == "quartel":
+			c.casa = [ruim.x, ruim.y]
+			c["nivel"] = 3
+			c.fim_obra = jogo.agora() - 1
+	d.exercito = {"soldado": 4, "arqueiro": 3, "mago": 3}
+	d.fila = []
+	d["versao"] = save.VERSAO
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	var ok: bool = save.carregar()
+	# como o mapa monta as construcoes ao abrir: tira o no antigo e poe o quartel do save
+	for k in mapa.ocupacao.keys():
+		if mapa.ocupacao[k] == nq:
+			mapa.ocupacao.erase(k)
+	mapa.objetos.remove_child(nq)
+	nq.free()
+	q = jogo.quartel()
+	nq = mapa.colocar_construcao(q)
+	mapa.atualizar_aviso_patio()
+	var cheio := {"soldado": 4, "arqueiro": 3, "mago": 3}
+	var certo := func() -> bool:
+		return _tropas().is_empty() and mapa.aviso_patio.visible and nq in mapa.quarteis_sem_patio() \
+			and jogo.exercito == cheio
+	r.checar("QA save: quartel 3 sem espaco para o 4x4: nenhuma tropa aparece, o aviso \"mova o quartel\" fica e o exercito continua com 10",
+		ok and jogo.nivel_quartel() == 3 and certo.call(), "tropas %d aviso %s exercito %s" % [_tropas().size(),
+		mapa.aviso_patio.visible, jogo.exercito])
+	mapa.atualizar_aviso_patio()
+	r.checar("QA save: e continua assim depois de outro estado_mudou (ninguem sai do exercito)", certo.call())
+	var s := _copia("	if q == null or q in mapa.quarteis_sem_patio():\n", "	if q == null:\n")
+	r.checar("copia quebrada (mostra tropas com o quartel sem patio): o teste do save REPROVA",
+		s != null and not _com_copia(s, certo))
+	r.checar("e o de verdade passa de novo", certo.call())
 
 
 func _heroi_passa() -> void:

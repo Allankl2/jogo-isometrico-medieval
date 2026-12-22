@@ -320,13 +320,20 @@ func motivo_casa_patio(casa: Vector2i, ignorar: Node = null) -> String:
 	return ""
 
 
+## Nivel do patio que o quartel reserva no mapa: o da entrada ("nivel"), que durante a
+## melhoria ja e o nivel novo. Assim o 4x4 do nivel 3 fica reservado nos 20 s da obra (ninguem
+## constroi nem move nada para la), mesmo com as tropas ainda no 3x3 do nivel em uso.
+static func nivel_do_patio(dados: Dictionary) -> int:
+	return int(dados.get("nivel", 1))
+
+
 ## Casa -> no do quartel dono, para os patios dos quarteis no mapa (menos "ignorar").
 func patios(ignorar: Node = null) -> Dictionary:
 	var d := {}
 	for n in objetos.get_children():
 		if n == ignorar or not ("dados" in n) or n.ficha == null or not n.ficha.id in TIPOS_COM_PATIO:
 			continue
-		for casa in casas_patio(n.ficha.id, Vector2i(n.dados.casa[0], n.dados.casa[1]), int(n.dados.get("nivel", 1))):
+		for casa in casas_patio(n.ficha.id, Vector2i(n.dados.casa[0], n.dados.casa[1]), nivel_do_patio(n.dados)):
 			d[casa] = n
 	return d
 
@@ -339,7 +346,7 @@ func quarteis_sem_patio() -> Array:
 		if not ("dados" in n) or n.ficha == null or not n.ficha.id in TIPOS_COM_PATIO:
 			continue
 		var canto := Vector2i(n.dados.casa[0], n.dados.casa[1])
-		for casa in casas_patio(n.ficha.id, canto, int(n.dados.get("nivel", 1))):
+		for casa in casas_patio(n.ficha.id, canto, nivel_do_patio(n.dados)):
 			if motivo_casa_patio(casa, n) != "":
 				lista.append(n)
 				break
