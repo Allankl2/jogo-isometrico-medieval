@@ -23,6 +23,12 @@ const Tropa := preload("res://tropas/tropa.gd")
 const CaminhoBase := preload("res://caminho/caminho_base.gd")
 const PE := Vector2(11, 21)   ## ponto de apoio das tropas mini (assets/LISTA.md)
 const META_TROPA := "tropa"   ## metadado com o tipo da tropa
+## Maior tempo (s) que a tropa anda num quadro. Depois de Alt+Tab, celular em segundo plano
+## ou um quadro lento, o tempo do quadro vem grande e ela pularia varias casas de uma vez:
+## limitado, ela so continua andando de onde estava (valor provisorio, nao vem do GDD).
+const PASSO_MAXIMO := 0.1
+## Ate quantas casas em volta a tropa procura uma casa livre quando construiram em cima dela.
+const RAIO_SAIR := 2
 
 var mapa: Node2D
 var caminho: CaminhoBase
@@ -132,6 +138,7 @@ func passar(dt: float) -> void:
 	if mapa == null or andando() == 0:
 		return  # tropas paradas: nada a fazer (nem conferir a grade)
 	caminho.atualizar()
+	var passo := minf(dt, PASSO_MAXIMO)
 	for t in tropas():
 		if not t.has_meta("rota"):
 			continue
@@ -139,7 +146,7 @@ func passar(dt: float) -> void:
 			_mandar(t, t.get_meta("casa_patio"))
 			if not t.has_meta("rota"):
 				continue
-		_andar(t, dt)
+		_andar(t, passo)
 
 
 func _process(delta: float) -> void:
@@ -172,12 +179,16 @@ func _sair_da_porta(t: Node2D) -> void:
 
 
 ## Manda a tropa andar ate a casa (rota pela busca de caminho); sem caminho, ela aparece la.
+## Se construiram em cima de onde ela esta, ela sai para a casa livre mais perto e segue.
 func _mandar(t: AnimatedSprite2D, casa: Vector2i) -> void:
 	var pos := pos_de(t)
 	if pos.is_equal_approx(Vector2(casa)):
 		_parar(t)
 		return
-	var r := caminho.rota(Vector2i(pos.round()), casa)
+	var de := Vector2i(pos.round())
+	var r := caminho.rota(de, casa)
+	if r.is_empty() and not caminho.livre(de):
+		r = _rota_saindo(de, casa, pos)
 	if r.is_empty():
 		t.set_meta("pos", Vector2(casa))
 		teleportes += 1
@@ -188,6 +199,24 @@ func _mandar(t: AnimatedSprite2D, casa: Vector2i) -> void:
 	t.set_meta("versao", caminho.refeitas)
 	t.estado = "andar"
 	t.tocar()
+
+
+## A tropa esta numa casa que virou construcao: rota a partir da casa livre mais perto (ate
+## RAIO_SAIR casas) que ainda chega ao destino. Vazio se nenhuma serve.
+func _rota_saindo(de: Vector2i, casa: Vector2i, pos: Vector2) -> Array[Vector2i]:
+	for raio in range(1, RAIO_SAIR + 1):
+		var volta: Array[Vector2i] = []
+		for dy in range(-raio, raio + 1):
+			for dx in range(-raio, raio + 1):
+				var c := de + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) == raio and caminho.livre(c):
+					volta.append(c)
+		volta.sort_custom(func(a: Vector2i, b: Vector2i): return pos.distance_to(Vector2(a)) < pos.distance_to(Vector2(b)))
+		for c in volta:
+			var r := caminho.rota(c, casa)
+			if not r.is_empty():
+				return r
+	return []
 
 
 func _andar(t: AnimatedSprite2D, dt: float) -> void:

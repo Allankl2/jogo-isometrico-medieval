@@ -50,6 +50,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 		_tropa_nova_anda()
 		_construir_no_caminho()
 		_sem_saida()
+		_alt_tab_e_construir_em_cima()
 		_dez_tropas()
 
 	_restaurar(guardado, relogio)
@@ -147,7 +148,7 @@ func _restaurar(guardado: Dictionary, relogio: int) -> void:
 					n.barra.dados = k
 	mapa._aplicar_modo(jogo.modo_camera)
 	mapa.atualizar_aviso_patio()
-	mapa.tropas_patio.passar(60.0)
+	_chegar_todas()
 
 
 # ---------------------------------------------------------------- grade e rotas
@@ -388,6 +389,14 @@ func _andar_ate_parar(antes_de_cada: Callable = Callable()) -> bool:
 	return ok
 
 
+## Anda quadro a quadro ate todas pararem (100 s de jogo no maximo).
+func _chegar_todas() -> void:
+	for i in QUADROS_MAXIMOS:
+		if mapa.tropas_patio.andando() == 0:
+			return
+		mapa.tropas_patio.passar(DT)
+
+
 func _chegaram() -> bool:
 	return mapa.tropas_patio.tropas().all(_chegou)
 
@@ -417,7 +426,7 @@ func _construir_no_caminho() -> void:
 	var tp: Node = mapa.tropas_patio
 	jogo.exercito = {"soldado": 1}
 	jogo.estado_mudou.emit()
-	tp.passar(60.0)
+	_chegar_todas()
 	var longe := Vector2i(-1, -1)
 	for y in range(mapa.fim_area(), mapa.inicio_area() - 1, -1):
 		for x in range(mapa.fim_area(), mapa.inicio_area() - 1, -1):
@@ -504,7 +513,7 @@ func _dez_tropas() -> void:
 	q.fim_obra = jogo.agora() - 1
 	jogo.exercito = {"soldado": 4, "arqueiro": 3, "mago": 3}
 	jogo.estado_mudou.emit()
-	tp.passar(60.0)
+	_chegar_todas()
 	var longe := Vector2i(-1, -1)
 	for y in range(mapa.fim_area(), mapa.inicio_area() - 1, -1):
 		for x in range(mapa.fim_area(), mapa.inicio_area() - 1, -1):
@@ -534,3 +543,172 @@ func _dez_tropas() -> void:
 	r.checar("10 tropas: passar() leva menos de %.1f ms por quadro (media < %.1f ms)" % [TETO_MS_QUADRO, TETO_MS_MEDIA],
 		maior < TETO_MS_QUADRO and media < TETO_MS_MEDIA, "maior %.3f ms, media %.3f ms, %d quadros" % [maior, media, quadros])
 	print("    (10 tropas: maior %.3f ms, media %.3f ms, %d quadros)" % [maior, media, quadros])
+
+
+# ---------------------------------------------------------------- pedidos do QA (T3)
+
+const TropasPatio := preload("res://tropas/tropas_patio.gd")
+
+
+## Lugares do quartel no canto de cima e do outro lado da base (castelo 1).
+func _lugares_do_quartel() -> Array:
+	var perto := Vector2i(-1, -1)
+	var longe := Vector2i(-1, -1)
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			if perto.x < 0 and mapa.motivo_nao_cabe("quartel", Vector2i(x, y), nq) == "":
+				perto = Vector2i(x, y)
+	for y in range(mapa.fim_area(), mapa.inicio_area() - 1, -1):
+		for x in range(mapa.fim_area(), mapa.inicio_area() - 1, -1):
+			if longe.x < 0 and mapa.motivo_nao_cabe("quartel", Vector2i(x, y), nq) == "":
+				longe = Vector2i(x, y)
+	return [perto, longe]
+
+
+## Roda o cenario com o tropas_patio de verdade (s = null) ou com uma copia dele, e volta tudo.
+func _com_tropas(s: GDScript, cenario: Callable) -> bool:
+	var real: Node = mapa.tropas_patio
+	var tp: Node = real
+	if s:
+		for n in real.tropas():
+			mapa.objetos.remove_child(n)
+			n.free()
+		real._assinatura = []
+		real._lista = []
+		tp = s.new()
+		mapa.add_child(tp)
+		mapa.tropas_patio = tp
+		tp.configurar(mapa)
+	var lugares := _lugares_do_quartel()
+	var passou: bool = cenario.call(tp, lugares[0], lugares[1])
+	if s:
+		for n in tp.tropas():
+			mapa.objetos.remove_child(n)
+			n.free()
+		mapa.remove_child(tp)
+		tp.free()
+		mapa.tropas_patio = real
+		real.atualizar()
+		_chegar_todas()
+	return passou
+
+
+## Manda o quartel para o outro lado e deixa a tropa andar n quadros (ela fica no meio da base).
+func _comecar_travessia(tp: Node, longe: Vector2i, n: int) -> Node2D:
+	if not mapa.mover_construcao(nq, longe):
+		return null
+	q = nq.dados
+	for i in n:
+		tp.passar(DT)
+	var t: Node2D = tp.tropas()[0] if not tp.tropas().is_empty() else null
+	return t if t and t.has_meta("rota") else null
+
+
+## Volta o quartel para o canto e tira as construcoes do teste.
+func _voltar_quartel(tp: Node, perto: Vector2i, tirar: Array) -> void:
+	for n in tirar:
+		if is_instance_valid(n):
+			_tirar_construcao(n)
+	mapa.mover_construcao(nq, perto)
+	q = nq.dados
+	for i in QUADROS_MAXIMOS:
+		if tp.andando() == 0:
+			break
+		tp.passar(DT)
+
+
+## QA 1: Alt+Tab (ou o celular em segundo plano) no meio da andada: o primeiro quadro ao
+## voltar chega com um tempo grande (5 s). A tropa nao pula de lugar (anda no maximo o que
+## andaria num quadro de PASSO_MAXIMO) e nao atravessa a fazenda construida na rota enquanto
+## o jogo estava fora; depois chega andando.
+func _cenario_alt_tab(tp: Node, perto: Vector2i, longe: Vector2i) -> bool:
+	var t := _comecar_travessia(tp, longe, 15)
+	if t == null:
+		return false
+	var rota: Array = t.get_meta("rota")
+	var k := _canto_para_fazenda(rota.slice(int(t.get_meta("passo")) + 2))
+	var fazenda: Node2D = null
+	if k.x >= 0 and mapa.construir("fazenda", k):
+		fazenda = mapa.ocupacao.get(k)
+	jogo.mudar_modo_camera("chao")
+	t.get_tree().root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	t.get_tree().root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	jogo.mudar_modo_camera("torre")
+	var antes := TropasPatio.pos_de(t)
+	var teleportes: int = tp.teleportes
+	tp.passar(5.0)  # o quadro de quem voltou do Alt+Tab
+	var depois := TropasPatio.pos_de(t)
+	var vel: float = jogo.ficha_tropa("soldado").velocidade / (mapa.centro_da_casa(Vector2i(1, 0)) - mapa.centro_da_casa(Vector2i.ZERO)).length()
+	var nao_pulou := antes.distance_to(depois) <= vel * TropasPatio.PASSO_MAXIMO + 0.01
+	var ok: bool = fazenda != null and nao_pulou and mapa.pode_andar(Vector2i(depois.round())) \
+		and _andar_ate_parar() and _chegaram() and tp.teleportes == teleportes
+	print("    (alt+tab: andou %.2f casas no quadro de 5 s; fazenda %s)" % [antes.distance_to(depois), fazenda != null])
+	_voltar_quartel(tp, perto, [fazenda])
+	return ok
+
+
+## QA 2: construir uma fazenda em cima da casa onde a tropa esta passando: ela sai dali
+## para uma casa livre e refaz o caminho andando (nao fica presa, nao aparece direto) e,
+## depois de sair, nao volta a pisar na fazenda.
+func _cenario_construir_em_cima(tp: Node, perto: Vector2i, longe: Vector2i) -> bool:
+	var t := _comecar_travessia(tp, longe, 5)
+	if t == null:
+		return false
+	var fazenda: Node2D = null
+	for i in QUADROS_MAXIMOS:
+		if not t.has_meta("rota"):
+			break
+		var aqui := Vector2i(TropasPatio.pos_de(t).round())
+		for canto in [aqui, aqui - Vector2i(1, 0), aqui - Vector2i(0, 1), aqui - Vector2i.ONE]:
+			if fazenda == null and not mapa.no_caminho(aqui) and mapa.motivo_nao_cabe("fazenda", canto) == "" \
+					and mapa.construir("fazenda", canto):
+				fazenda = mapa.ocupacao.get(canto)
+		if fazenda:
+			break
+		tp.passar(DT)
+	var teleportes: int = tp.teleportes
+	var em_cima: bool = fazenda != null and mapa.ocupacao.get(Vector2i(TropasPatio.pos_de(t).round())) == fazenda
+	var saiu_em := -1
+	var voltou := false
+	for i in QUADROS_MAXIMOS:
+		if not t.has_meta("rota"):
+			break
+		tp.passar(DT)
+		var dentro: bool = mapa.ocupacao.get(Vector2i(TropasPatio.pos_de(t).round())) == fazenda
+		if saiu_em < 0 and not dentro:
+			saiu_em = i
+		elif saiu_em >= 0 and dentro:
+			voltou = true
+	var ok: bool = em_cima and saiu_em >= 0 and saiu_em < 60 and not voltou and _chegaram() and tp.teleportes == teleportes
+	print("    (construir em cima: saiu da fazenda em %d quadros, voltou %s, teleportes %d)" % [saiu_em, voltou, tp.teleportes - teleportes])
+	_voltar_quartel(tp, perto, [fazenda])
+	return ok
+
+
+func _alt_tab_e_construir_em_cima() -> void:
+	var tp: Node = mapa.tropas_patio
+	jogo.exercito = {"soldado": 1}
+	jogo.estado_mudou.emit()
+	_chegar_todas()
+	var lugares := _lugares_do_quartel()
+	r.checar("QA T3: achei os dois lugares do quartel, longe um do outro (teste valido)", lugares[0].x >= 0
+		and lugares[1].x >= 0 and Vector2(lugares[0]).distance_to(Vector2(lugares[1])) >= 6, str(lugares))
+	r.checar("QA T3: Alt+Tab (quadro de 5 s) no meio da andada: a tropa nao pula de lugar nem atravessa a fazenda, e chega andando",
+		_com_tropas(null, _cenario_alt_tab))
+	r.checar("QA T3: construir em cima de onde a tropa passa: ela sai dali, refaz o caminho andando e nao fica presa",
+		_com_tropas(null, _cenario_construir_em_cima))
+	var fonte := FileAccess.get_file_as_string("res://tropas/tropas_patio.gd")
+	var quebras := {
+		"anda o tempo todo do quadro": ["	var passo := minf(dt, PASSO_MAXIMO)\n", "	var passo := dt\n", _cenario_alt_tab, "Alt+Tab"],
+		"nao sai da construcao": ["	if r.is_empty() and not caminho.livre(de):\n		r = _rota_saindo(de, casa, pos)\n", "",
+			_cenario_construir_em_cima, "construir em cima"],
+	}
+	for nome in quebras:
+		var q_: Array = quebras[nome]
+		var s: GDScript = null
+		if q_[0] in fonte:
+			s = GDScript.new()
+			s.source_code = fonte.replace(q_[0], q_[1])
+			if s.reload() != OK:
+				s = null
+		r.checar("copia quebrada (%s): o teste \"%s\" REPROVA" % [nome, q_[3]], s != null and not _com_tropas(s, q_[2]))

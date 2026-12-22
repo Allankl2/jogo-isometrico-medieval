@@ -71,9 +71,12 @@ func _quartel_nivel(n: int, exercito: Dictionary) -> void:
 	jogo.estado_mudou.emit()
 
 
-## Deixa as tropas andarem ate chegar (T3: elas andam ate a casa; 60 s sobram para qualquer rota).
+## Deixa as tropas andarem ate chegar (T3: elas andam ate a casa), quadro a quadro (100 s no maximo).
 func _chegar() -> void:
-	mapa.tropas_patio.passar(60.0)
+	for i in 3000:
+		if mapa.tropas_patio.andando() == 0:
+			return
+		mapa.tropas_patio.passar(1.0 / 30.0)
 
 
 func _tropas() -> Array:
