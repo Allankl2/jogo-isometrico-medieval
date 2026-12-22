@@ -34,10 +34,11 @@ const ETAPA_CAMINHO := 3
 
 
 ## Gera o mundo de lado_pedacos x lado_pedacos pedacos (16 casas cada). borda_mar: mar em
-## volta (menos no lado do fosso).
-static func gerar(semente: int, lado_pedacos: int, borda_mar := false) -> RefCounted:
+## volta (menos no lado do fosso). protegida: area da base (a conferencia nao mexe nela).
+static func gerar(semente: int, lado_pedacos: int, borda_mar := false, protegida := Rect2i()) -> RefCounted:
 	var lado := lado_pedacos * Dados.LADO_PEDACO
 	var d: RefCounted = Dados.new(semente, lado)
+	d.protegida = protegida
 	var linha := lado / 2
 	var ponte: Array[Vector2i] = [Vector2i(0, linha), Vector2i(1, linha), Vector2i(0, linha + 1), Vector2i(1, linha + 1)]
 	d.casas_ponte = ponte
@@ -183,7 +184,7 @@ static func alcancaveis(d: RefCounted) -> Dictionary:
 
 ## Conferencia do "redondo": terra que nao se liga a ponte (area fechada por agua) vira
 ## agua, com o objeto que tiver. Objeto encostado numa casa alcancavel fica (e so obstaculo).
-## Devolve quantas casas mudaram (tambem em d.consertos).
+## A area protegida (a base) nunca muda. Devolve quantas casas mudaram (tambem em d.consertos).
 static func fechar_areas(d: RefCounted) -> int:
 	var vistas := alcancaveis(d)
 	var lado: int = d.tamanho
@@ -192,7 +193,7 @@ static func fechar_areas(d: RefCounted) -> int:
 	for y in lado:
 		for x in lado:
 			var c := Vector2i(x, y)
-			if not d.em_terra(c) or vistas.has(c):
+			if not d.em_terra(c) or vistas.has(c) or d.protegida.has_point(c):
 				continue
 			var encosta := false
 			if d.objeto_em(c) != Dados.NADA:

@@ -219,8 +219,8 @@ func _ver_cena_e_pedaco() -> void:
 		if is_instance_valid(cena):
 			var nome: String = cena.nome_cena() if cena.has_method("nome_cena") else String(cena.name)
 			evento("cena:" + nome)
-			if nome == "rua" and "SEMENTE" in cena:
-				evento("semente:%d" % cena.SEMENTE)
+			if nome == "rua" and "semente" in cena:
+				evento("semente:%d" % cena.semente)
 				evento("resumo:" + ResumoMapa.resumo(cena))
 		if passeio.rodando:
 			passeio.parar("parado")

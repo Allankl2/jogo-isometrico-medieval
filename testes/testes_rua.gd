@@ -37,9 +37,9 @@ func _regra() -> void:
 
 
 func _semente() -> void:
-	var a := Bioma.new(rua.SEMENTE)
-	var b := Bioma.new(rua.SEMENTE)
-	var c := Bioma.new(rua.SEMENTE + 1)
+	var a := Bioma.new(rua.semente)
+	var b := Bioma.new(rua.semente)
+	var c := Bioma.new(rua.semente + 1)
 	var iguais := true
 	var diferente := false
 	var bate_com_mapa := true
@@ -155,8 +155,12 @@ func _objetos() -> void:
 			erros.append([casa, "perto da ponte"])
 		if rua.ocupacao.get(casa) != o or rua.esta_livre(casa):
 			erros.append([casa, "ocupacao"])
-	r.checar("70 arvores e 25 pedras na rua", arvores == rua.QTD_ARVORES and pedras == rua.QTD_PEDRAS,
-		"%d arvores, %d pedras" % [arvores, pedras])
+	var no_mundo := {}
+	for o in rua.mundo.objeto:
+		no_mundo[o] = no_mundo.get(o, 0) + 1
+	r.checar("arvores e pedras da rua: as dos dados do mundo (mais de 50 arvores e de 15 pedras)",
+		arvores == no_mundo.get(rua.Dados.ARVORE, 0) and pedras == no_mundo.get(rua.Dados.PEDRA, 0)
+		and arvores > 50 and pedras > 15, "%d arvores, %d pedras" % [arvores, pedras])
 	r.checar("arvores e pedras com a arte do nivel, fora do caminho, da agua e da chegada",
 		erros.is_empty(), str(erros.slice(0, 5)))
 	var niveis := {}

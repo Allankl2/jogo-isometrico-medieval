@@ -923,6 +923,7 @@ func _testes_ponte() -> void:
 	jogo.saque_saida = 0
 	var ouro_antes: int = jogo.recursos.ouro
 	var base: Node = current_scene
+	jogo.semente_rua = jogo.SEMENTE_ANTIGA_RUA  # a rua dos testes e sempre a mesma (2027)
 
 	# base -> rua
 	_pisar(base, base.CASA_SAIDA_PONTE)
@@ -953,6 +954,8 @@ func _testes_ponte() -> void:
 	tg.nascimento(self, jogo, rua)
 	_titulo("RUA: BIOMA E HUD")
 	await _script_de_teste("testes_rua").new().rodar(self, jogo, rua)
+	_titulo("RUA EM PEDACOS DO GERADOR (lote M2)")
+	await _script_de_teste("testes_rua_pedacos").new().rodar(self, jogo, rua)
 	_titulo("COMBATE DO HEROI")
 	await _script_de_teste("testes_combate").new().rodar(self, jogo, rua)
 	_titulo("GOBLINS, MOEDAS E RENASCER")
@@ -975,14 +978,28 @@ func _testes_ponte() -> void:
 		"%s %s" % [base.heroi.pos_mapa, base.heroi.direcao])
 	checar("a posicao da rua ficou guardada para a proxima vez", not jogo.posicao_heroi("rua").is_empty())
 
-	# partida salva na rua abre na rua
+	# partida salva na rua abre na rua; o heroi estava numa casa que hoje e arvore (save
+	# antigo, rua de antes do M2): nasce na casa livre mais perto
 	telas._abertura_feita = false
 	jogo.cena_atual = "rua"
+	jogo.semente_rua = jogo.SEMENTE_ANTIGA_RUA
+	var arvore := Vector2i(-1, -1)
+	var dados_rua: RefCounted = load("res://mundo/gerador_mundo.gd").gerar(jogo.semente_rua, 3)
+	for i in dados_rua.objeto.size():
+		if dados_rua.objeto[i] == 1 and arvore.x < 0 and i % 48 > 10:
+			arvore = Vector2i(i % 48, i / 48)
+	jogo.guardar_posicao_heroi("rua", arvore, "norte")
 	ok = telas.abrir_cena_salva("base")
 	checar("partida salva na rua: ao abrir a base, pede a rua", ok)
 	if ok:
 		ok = await _esperar_troca(base)
 		checar("abriu na rua, onde o jogo foi salvo", ok and current_scene.nome_cena() == "rua")
+		if ok:
+			var h: Node2D = current_scene.heroi
+			var casa: Vector2i = h.casa_de(h.pos_mapa)
+			checar("o heroi salvo em cima de uma arvore (%s) nasce numa casa livre ao lado" % arvore,
+				arvore.x > 0 and current_scene.ocupacao.get(arvore) != null and h.pode_ficar(h.pos_mapa)
+				and casa != arvore and Vector2(casa).distance_to(Vector2(arvore)) < 2.0, "%s" % casa)
 	checar("abrir_cena_salva so vale uma vez (depois nao troca mais)", not telas.abrir_cena_salva("base"))
 
 	if current_scene.nome_cena() == "rua":

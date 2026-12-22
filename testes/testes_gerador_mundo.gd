@@ -219,6 +219,41 @@ func _redondo() -> void:
 	if c:
 		c.fechar_areas(q)
 	r.checar("copia quebrada (nao fecha a area): o teste do redondo REPROVA", c != null and _fechadas(q) > 0)
+	_base_protegida()
+
+
+## Mundo com a area fechada e com a "base" (protegida) em volta dela: o conserto nao mexe
+## em nenhuma casa da base, nem na terra, nem na arvore; fora dela conserta normal.
+func _base_intacta(g) -> Array:
+	var d := _mundo_com_bolsao()
+	d.protegida = Rect2i(9, 9, 7, 7)  # cobre o anel de agua e a terra fechada
+	var fora := Vector2i(5, 13)       # outra area fechada, fora da base
+	for v in [Vector2i(4, 12), Vector2i(5, 12), Vector2i(6, 12), Vector2i(4, 14), Vector2i(5, 14),
+			Vector2i(6, 14), Vector2i(4, 13), Vector2i(6, 13)]:
+		d.chao[d.indice(v)] = Dados.AGUA
+	var antes: PackedByteArray = d.chao.duplicate()
+	var objs: PackedByteArray = d.objeto.duplicate()
+	g.fechar_areas(d)
+	var p := []
+	for y in 16:
+		for x in 16:
+			var c := Vector2i(x, y)
+			if d.protegida.has_point(c) and (d.chao_em(c) != antes[d.indice(c)] or d.objeto_em(c) != objs[d.indice(c)]):
+				p.append("base mudou em %s" % c)
+	if d.chao_em(fora) != Dados.AGUA:
+		p.append("fora da base nao consertou")
+	return p
+
+
+func _base_protegida() -> void:
+	var p := _base_intacta(Gerador)
+	r.checar("redondo: o conserto nunca mexe na area da base (terra fechada e arvore dentro dela ficam); fora dela conserta",
+		p.is_empty(), str(p.slice(0, 3)))
+	r.checar("mundo 3x3 com area protegida vazia sai igual ao de sempre (o resumo nao muda)",
+		Gerador.gerar(2027, 3, false, Rect2i()).resumo() == ResumoMapa.RESUMO_MUNDO_2027_3X3)
+	var c := _copia(" or d.protegida.has_point(c):", ":")
+	r.checar("copia quebrada (conserto sem olhar a base): o teste da base protegida REPROVA",
+		c != null and not _base_intacta(c).is_empty())
 
 
 # ---------------------------------------------------------------- faixa segura

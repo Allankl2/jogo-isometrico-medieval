@@ -82,7 +82,7 @@ func _contas() -> void:
 func _resumo() -> void:
 	var a := ResumoMapa.resumo(rua)
 	var b := ResumoMapa.resumo(rua)
-	r.checar("resumo da rua (semente %d): igual nas duas contas e igual ao gravado em RESUMO_RUA_2027 (o celular tem que dar o mesmo)" % rua.SEMENTE,
+	r.checar("resumo da rua (semente %d): igual nas duas contas e igual ao gravado em RESUMO_RUA_2027 (o celular tem que dar o mesmo)" % rua.semente,
 		a == b and a == ResumoMapa.RESUMO_RUA_2027 and a.length() == 16, "%s / %s" % [a, ResumoMapa.RESUMO_RUA_2027])
 	var s := _copia("res://medidor/resumo_mapa.gd", "			objetos.append(\"%s@%d,%d\" % [n.get_meta(\"nome\"), c.x, c.y])",
 		"			objetos.append(\"%s@%d,%d#%d\" % [n.get_meta(\"nome\"), c.x, c.y, n.get_instance_id()])")
@@ -163,19 +163,23 @@ func _rodar_medidor(script: GDScript, quadros: int, limite := 0) -> Dictionary:
 	return c
 
 
+const LIMITE_TESTE := 15000  ## bytes
+
+
 func _limite_do_registro() -> void:
 	_limpar_pasta()
-	var c: Dictionary = await _rodar_medidor(Medidor, 400, 6000)
-	r.checar("registro com limite (6000 bytes no teste; 20 MB de verdade): para de gravar, anota \"# limite\" e o arquivo nao passa do limite",
-		c.no_limite and "# limite" in c.texto and c.tamanho <= 6000 + 100 and c.tamanho > 3000,
+	# limite de uns 2 blocos e meio (um bloco de 120 linhas tem uns 6 KB)
+	var c: Dictionary = await _rodar_medidor(Medidor, 600, LIMITE_TESTE)
+	r.checar("registro com limite (%d bytes no teste; 20 MB de verdade): para de gravar, anota \"# limite\" e o arquivo nao passa do limite" % LIMITE_TESTE,
+		c.no_limite and "# limite" in c.texto and c.tamanho <= LIMITE_TESTE + 100 and c.tamanho > LIMITE_TESTE / 3,
 		"%d bytes" % c.tamanho)
 	r.checar("o limite de verdade e 20 MB por registro e ficam 5 registros",
 		Medidor.LIMITE_BYTES == 20 * 1024 * 1024 and Medidor.REGISTROS_GUARDADOS == 5)
 	var s := _copia("res://medidor/medidor.gd", "	if bytes_gravados + bloco.size() > limite_bytes:", "	if false:")
 	_limpar_pasta()
-	var q: Dictionary = await _rodar_medidor(s, 400, 6000) if s else {}
+	var q: Dictionary = await _rodar_medidor(s, 600, LIMITE_TESTE) if s else {}
 	r.checar("copia quebrada (sem o limite): o teste do limite REPROVA",
-		s != null and not q.no_limite and q.tamanho > 6000 + 100, str(q.get("tamanho")))
+		s != null and not q.no_limite and q.tamanho > LIMITE_TESTE + 100, str(q.get("tamanho")))
 	_limpar_pasta()
 
 

@@ -207,6 +207,7 @@ A base e a rua são **cenas separadas**; só uma fica carregada. A ponte é o ú
 1. O mapa (`mapa_iso.gd`) confere a cada quadro se o herói está numa das **casas de saída** (as 2 casas da ponta da ponte, `CASAS_SAIDA_PONTE`). Se está, chama `Telas.ir_para(destino)` uma vez só.
 2. `Telas.ir_para()` chama `Jogo.entrar_pela_ponte(cena)`: guarda a posição de chegada do herói na outra cena (logo depois da ponte, virado para longe dela), muda `cena_atual`, volta ao modo chão e, **se for a base, deposita o saque** em ouro. Depois `Save.salvar_agora()`.
 3. Mostra a tela "Carregando…" (bloqueia toques), pede a cena com `ResourceLoader.load_threaded_request` e, quando ela fica pronta, `change_scene_to_packed`. Ao terminar, esconde a tela e emite `cena_trocada(nome)`.
+   - **Indo para a rua** (lote M2): ao mesmo tempo, `preparar_mundo(Jogo.semente_rua, 3)` gera os dados do mundo numa thread (`WorkerThreadPool`). A tela continua desenhando o "Carregando…"; a troca só acontece com a cena carregada **e** o mundo pronto. A rua pega os dados com `Telas.mundo_da_rua(semente)` e só monta os pedaços. O último mundo fica na memória: voltar para a rua não gera de novo. Se a rua abrir sem passar pelo Telas (prévias), gera na hora. Fechar o jogo no meio da geração espera a thread terminar.
 4. **Abrir o jogo:** a cena principal é sempre a base. No `_ready`, o mapa pergunta `Telas.abrir_cena_salva()`; se a partida foi salva na rua, o Telas troca (só na primeira cena do jogo) e a base nem se monta.
 
 | Constante | Base | Rua |
@@ -218,7 +219,12 @@ A base e a rua são **cenas separadas**; só uma fica carregada. A ponte é o ú
 
 ## Rua e bioma
 
-Cada casa da rua tem um **nível de corrupção** (`rua/bioma.gd`), pela distância `d` até a ponta da ponte (`ORIGEM_CORRUPCAO`) e um ruído suave (`FastNoiseLite`, de 0 a 1, semente fixa 2027):
+**Desde o lote M2 a rua sai do gerador do mundo** (seção "Gerador do mundo por semente"): 3x3 pedaços de 16x16 casas (48x48), com a semente da partida (`Jogo.semente_rua`: sorteada no Novo jogo; 2027 nos saves antigos). A rua dos saves antigos mudou de desenho (Allan, 22/12); se o herói estava numa casa que virou árvore ou água, ele nasce na casa livre mais perto.
+
+- **Pedaços e reserva de nós:** `montar_pedaco(p)` pinta o chão do pedaço e põe as árvores e pedras dele; `desmontar_pedaco(p)` apaga o chão e guarda os objetos numa **reserva** (fora da árvore de nós e da ocupação). Montar de novo reaproveita os nós da reserva, sem criar nó novo. No M2 os 9 pedaços ficam montados; o M4 vai montar e desmontar conforme o herói anda. Montar um pedaço leva uns 1,5 ms no PC.
+- **O chão continua numa camada só** (`Chao`, um `TileMapLayer`). Se vale a pena separar por pedaço, mede-se no Redmi com o M4.
+
+Cada casa da rua tem um **nível de corrupção** (`rua/bioma.gd`), pela distância `d` até a ponta da ponte (`ORIGEM_CORRUPCAO`) e um ruído suave (`FastNoiseLite`, de 0 a 1, com a semente da rua):
 
 ```
 t = clamp((d - 4) / 12, 0, 1)
@@ -228,8 +234,8 @@ nível 0 se v < 0.25; nível 1 se v < 0.5; senão nível 2
 
 Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (roxo); no meio o ruído deixa a borda irregular. O nível escolhe os tiles (`rua/chao_rua.tres`: ids `CHAO` 0-2, `CAMINHO` 3-5, `AGUA` 6-8) e a arte da árvore e da pedra, pela tabela do `assets/LISTA.md`. `nivel_em(casa)` dá o nível de qualquer casa (os goblins do R4 nascem no nível 2).
 
-- **Caminho:** sai reto da ponte por 6 casas e depois serpenteia (±6 casas) até a outra borda.
-- **Objetos (provisório):** 3 lagoas, 70 árvores e 25 pedras, fora do caminho, sem encostar e nada a até 4 casas da chegada da ponte.
+- **Caminho:** sai reto da ponte por 6 casas e depois segue um ruído suave (±6 casas) até a outra borda.
+- **Objetos (provisório):** lagoas, árvores e pedras na densidade da rua de antes (perto de 3 lagoas, 70 árvores e 25 pedras), fora do caminho, sem encostar e nada a até 4 casas da chegada da ponte.
 - **HUD da rua:** retrato e vida (`Jogo.heroi.vida`), recursos, selo "Saque: N" (`Jogo.saque_saida`, atualizado pelo `estado_mudou`) e a seta "Ponte para a base" quando a ponte sai da tela. Sem torre e sem construir.
 
 ## Combate do herói
@@ -482,7 +488,7 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 
 ## Gerador do mundo por semente (lote M1 do mapa novo)
 
-`mundo/gerador_mundo.gd` gera os **dados do mundo inteiro** de uma vez (`mundo/dados_mundo.gd`), sem nenhum nó. O mundo tem fim (até 192x192 casas), então cabe na memória e andar nunca precisa gerar nada. A cena só vai mostrar os pedaços de 16x16 (M2 e M4). **Ainda não é usado pelo jogo:** a rua passa a ler daqui no M2.
+`mundo/gerador_mundo.gd` gera os **dados do mundo inteiro** de uma vez (`mundo/dados_mundo.gd`), sem nenhum nó. O mundo tem fim (até 192x192 casas), então cabe na memória e andar nunca precisa gerar nada. A cena só mostra os pedaços de 16x16. Desde o M2 a rua lê daqui (seção "Rua e bioma").
 
 - **Dados:** listas simples (`PackedByteArray`, índice `y * tamanho + x`): chão (terra, caminho, água, fosso), nível de corrupção (0, 1, 2) e objeto (nada, árvore, pedra), mais as casas da ponte, a chegada e a origem da corrupção. `pedaco(p)` devolve um pedaço de 16x16; `resumo()` é a impressão digital (SHA-256) para comparar PC e celular.
 - **Mesma semente e mesmo tamanho = mesmo mundo.** Cada etapa tem o próprio sorteio (`hash([semente, etapa])`), então mudar uma etapa não muda as outras. Aceita semente negativa e acima de 2^53.
@@ -490,7 +496,7 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
   - **Caminho:** da chegada da ponte até a última coluna de terra. É reto e largo nas primeiras 6 casas; depois segue um ruído suave e sobe ou desce no máximo 1 casa por coluna, com o degrau marcado nas duas linhas.
   - **Lagoas, árvores e pedras:** mesmas regras e densidades da rua de hoje (proporcionais ao tamanho).
   - **Corrupção:** a regra da rua (`rua/bioma.gd`): terra seca e segura perto da ponte, roxo mais longe. É o único bioma por enquanto (Allan, 22/12).
-- **Conferência do "redondo"** (`fechar_areas`): toda casa andável tem que se ligar à chegada da ponte (andando de lado). Terra fechada por água vira água. Árvores e pedras nunca encostam uma na outra, nem na diagonal, então sozinhas não fecham passagem.
+- **Conferência do "redondo"** (`fechar_areas`): toda casa andável tem que se ligar à chegada da ponte (andando de lado). Terra fechada por água vira água. Árvores e pedras nunca encostam uma na outra, nem na diagonal, então sozinhas não fecham passagem. A **área da base** (`protegida`, um `Rect2i`; vazia na rua) nunca é mexida pela conferência: quando a base entrar no mundo, ela tem o próprio fosso e a própria ponte.
 - **Borda de mar** (opcional, para o mundo grande): 3 casas de mar em volta, menos no lado do fosso.
 - **Custo no PC:** rua 3x3 (48x48) uns 16 a 28 ms; mundo 12x12 (192x192) com mar uns 365 a 390 ms. No Redmi o medidor do APK de teste gera os dois mundos no começo e grava resumo e tempo.
 
@@ -501,7 +507,7 @@ Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`
 - `medidor.gd` (CanvasLayer na raiz, passa por todas as cenas): painel, registro CSV em `user://medidor/` (blocos de 120 linhas; grava também ao pausar, perder o foco ou sair; cada registro para em `LIMITE_BYTES` = 20 MB com `# limite` e ficam só os `REGISTROS_GUARDADOS` = 5 mais novos) e o botão Passeio. O tempo do quadro é medido pelo relógio do sistema em microssegundos. Não muda o jogo nem o save.
 - `estatistica.gd`: percentis e engasgos (funções puras; as mesmas contas estão em `tools/relatorio_medidor.py`).
 - `passeio.gd`: percurso fixo na rua (função pura `rota_da_rua`). Anda mexendo só no `vetor` do joystick, como um dedo, e pede estocadas ao herói. Termina com "ok", "desmaiou", "tempo" ou "parado".
-- `resumo_mapa.gd`: impressão digital do mapa gerado (chão de cada casa, árvores e pedras). Sem goblins e moedas. Mesma semente tem que dar o mesmo resumo no PC e no celular: o PC guarda `RESUMO_RUA_2027` e o relatório compara.
+- `resumo_mapa.gd`: impressão digital do mapa gerado (chão de cada casa, árvores e pedras). Sem goblins e moedas. Mesma semente tem que dar o mesmo resumo no PC e no celular: o PC guarda `RESUMO_RUA_2027` (a rua do M2 com a semente dos saves antigos) e o relatório compara. Partida nova tem semente sorteada: o relatório só mostra o resumo, sem comparar.
 
 Como medir no Redmi: `docs/medir-lag.md`. O contador antigo `ui/desempenho.gd` (F3 ou 3 dedos, em qualquer APK de depuração) continua como estava.
 

@@ -1,16 +1,22 @@
 extends "res://mundo/mapa_iso.gd"
 ## A rua: area de luta fora da base. Comeca na outra ponta da ponte, com o fosso atras
 ## (na borda de x menor). Voltar pela ponte leva para a base (autoload Telas).
-## Cada casa tem um nivel de corrupcao (rua/bioma.gd): perto da ponte terra seca,
+## Lote M2 do mapa novo: a rua sai do gerador do mundo por semente (mundo/gerador_mundo.gd),
+## com 3x3 pedacos de 16x16 casas. A semente e da partida (Jogo.semente_rua; save antigo:
+## 2027). O Telas gera os dados em segundo plano durante o "Carregando..."; a rua so monta
+## os pedacos (chao e objetos, com reserva de nos para o M4 montar e desmontar sem criar
+## no novo). Cada casa tem um nivel de corrupcao (rua/bioma.gd): perto da ponte terra seca,
 ## longe roxo. O nivel escolhe o chao, o caminho, a agua, a arvore e a pedra
 ## (tabela em assets/LISTA.md).
 
 const Bioma := preload("res://rua/bioma.gd")
+const Gerador := preload("res://mundo/gerador_mundo.gd")
+const Dados := preload("res://mundo/dados_mundo.gd")
 
 const NOME_CENA := "rua"
-const TAMANHO := 48          ## casas de lado (provisorio)
-const SEMENTE := 2027        ## mesma rua toda vez
-const LARGURA_FOSSO := 2     ## o fosso fica nas colunas x = 0 e 1
+const LADO_PEDACOS := 3      ## pedacos de lado (provisorio; o mundo grande vem depois)
+const TAMANHO := LADO_PEDACOS * Dados.LADO_PEDACO  ## casas de lado (48)
+const LARGURA_FOSSO := Gerador.LARGURA_FOSSO  ## o fosso fica nas colunas x = 0 e 1
 const LINHA_PONTE := TAMANHO / 2
 ## Ponte 2x2: 2 casas de largura (linhas 24 e 25) por 2 de fosso.
 const LARGURA_PONTE := 2
@@ -24,20 +30,14 @@ const CASA_CHEGADA_PONTE := Vector2i(LARGURA_FOSSO, LINHA_PONTE)
 const DIRECAO_CHEGADA_PONTE := "sudeste"
 ## A corrupcao e medida a partir da ponta da ponte do lado da rua.
 const ORIGEM_CORRUPCAO := Vector2i(LARGURA_FOSSO - 1, LINHA_PONTE)
+const LIVRE_PERTO_DA_PONTE := Gerador.LIVRE_PERTO_DA_PONTE  ## casas sem objeto em volta da chegada
 
 # ids das fontes em rua/chao_rua.tres: [nivel 0, nivel 1, nivel 2]
 const CHAO: Array[int] = [0, 1, 2]
 const CAMINHO: Array[int] = [3, 4, 5]
 const AGUA: Array[int] = [6, 7, 8]
 
-# objetos (provisorio)
-const QTD_ARVORES := 70
-const QTD_PEDRAS := 25
-const QTD_LAGOAS := 3
-const LIVRE_PERTO_DA_PONTE := 4   ## casas sem objeto em volta da chegada da ponte
-const CAMINHO_RETO := 6           ## casas retas logo depois da ponte antes de curvar
-const CAMINHO_MIN_Y := LINHA_PONTE - 6
-const CAMINHO_MAX_Y := LINHA_PONTE + 6
+# objetos
 const TEX_ARVORE: Array[Texture2D] = [
 	preload("res://assets/natureza/arvore_seca/arvore_seca.png"),
 	preload("res://assets/natureza/arvore_seca/arvore_seca.png"),
@@ -55,24 +55,27 @@ const TEMPO_ESCURECER := 0.8   ## s
 const TEMPO_DESMAIO := 2.5     ## s ate voltar para a base
 const ESCURO := 0.75           ## opacidade da tela escura
 
+var semente := 0             ## a da partida (Jogo.semente_rua)
+var mundo: RefCounted        ## mundo/dados_mundo.gd: chao, nivel e objeto de cada casa
 var bioma: RefCounted
 var goblins: Node            ## inimigos/gerador_goblins.gd
 var tela_desmaio: ColorRect
 var seta_ponte: Control      ## ui/seta_borda.gd: aponta a ponte quando ela sai da tela
-var _niveis := PackedByteArray()
-var _caminho := {}           ## Vector2i -> true
+var montados := {}           ## Vector2i (pedaco) -> Array dos objetos dele
+var nos_criados := 0         ## quantos Sprite2D de objeto ja foram criados (a reserva reaproveita)
+var _reserva: Array[Sprite2D] = []  ## objetos de pedacos desmontados, prontos para reusar
 
 
 func _ready() -> void:
 	if Telas.abrir_cena_salva(NOME_CENA):
 		return
-	_rng.seed = SEMENTE
-	bioma = Bioma.new(SEMENTE)
-	_calcular_niveis()
-	_gerar_chao()
+	semente = Jogo.semente_rua
+	mundo = Telas.mundo_da_rua(semente)
+	bioma = Bioma.new(semente)
+	for py in LADO_PEDACOS:
+		for px in LADO_PEDACOS:
+			montar_pedaco(Vector2i(px, py))
 	_montar_ponte(CASAS_PONTE, CASAS_SAIDA_PONTE, "base")
-	_espalhar(TEX_ARVORE, OFFSET_ARVORE, "Árvore", QTD_ARVORES)
-	_espalhar(TEX_PEDRA, OFFSET_PEDRA, "Pedra", QTD_PEDRAS)
 	_criar_heroi()
 	hud.configurar_cena(NOME_CENA)
 	if Jogo.modo_camera != "chao":
@@ -133,14 +136,14 @@ func no_fosso(casa: Vector2i) -> bool:
 
 ## true se a casa e do caminho de terra que sai da ponte.
 func no_caminho(casa: Vector2i) -> bool:
-	return _caminho.has(casa)
+	return mundo != null and mundo.dentro(casa) and mundo.chao_em(casa) == Dados.CAMINHO
 
 
 ## Nivel de corrupcao da casa (0, 1 ou 2); -1 fora do mapa.
 func nivel_em(casa: Vector2i) -> int:
-	if not dentro_do_mapa(casa):
+	if not dentro_do_mapa(casa) or mundo == null:
 		return -1
-	return _niveis[casa.y * TAMANHO + casa.x]
+	return mundo.nivel_em(casa)
 
 
 func casa_inicial_heroi() -> Vector2i:
@@ -155,80 +158,75 @@ func _chao_bloqueia_objeto(fonte: int) -> bool:
 	return fonte in AGUA
 
 
-# ---------------------------------------------------------------- geracao
+# ---------------------------------------------------------------- pedacos
 
-func _calcular_niveis() -> void:
-	_niveis.resize(TAMANHO * TAMANHO)
-	for y in TAMANHO:
-		for x in TAMANHO:
-			_niveis[y * TAMANHO + x] = bioma.nivel(Vector2i(x, y), ORIGEM_CORRUPCAO)
-
-
-func _gerar_chao() -> void:
-	# caminho: sai reto da ponte e depois serpenteia ate a outra borda
-	var y := LINHA_PONTE
-	for x in range(LARGURA_FOSSO, TAMANHO):
-		_caminho[Vector2i(x, y)] = true
-		if x - LARGURA_FOSSO < CAMINHO_RETO:
-			_caminho[Vector2i(x, LINHA_PONTE + 1)] = true  # largo como a ponte no comeco
-		if x - LARGURA_FOSSO >= CAMINHO_RETO and _rng.randf() < 0.3:
-			var novo := clampi(y + (1 if _rng.randf() < 0.5 else -1), CAMINHO_MIN_Y, CAMINHO_MAX_Y)
-			if novo != y:
-				y = novo
-				_caminho[Vector2i(x, y)] = true  # degrau ligado na mesma coluna
-	# lagoas: elipses pequenas longe da ponte e do caminho
-	var agua := {}
-	var feitas := 0
-	var tentativas := 0
-	while feitas < QTD_LAGOAS and tentativas < 200:
-		tentativas += 1
-		var c := Vector2i(_rng.randi_range(8, TAMANHO - 4), _rng.randi_range(3, TAMANHO - 4))
-		var rx := _rng.randf_range(1.5, 3.0)
-		var ry := _rng.randf_range(1.2, 2.5)
-		var casas := []
-		var ok := true
-		for dy in range(-3, 4):
-			for dx in range(-3, 4):
-				if pow(dx / rx, 2) + pow(dy / ry, 2) > 1.0:
-					continue
-				var casa := c + Vector2i(dx, dy)
-				if not dentro_do_mapa(casa) or _perto_do_caminho(casa, 2):
-					ok = false
-				casas.append(casa)
-		if ok:
-			for casa in casas:
-				agua[casa] = true
-			feitas += 1
-	for yy in TAMANHO:
-		for x in TAMANHO:
-			var casa := Vector2i(x, yy)
-			var n := nivel_em(casa)
+## Pinta o chao e poe as arvores e pedras de um pedaco (16x16 casas), lidos dos dados do
+## mundo. Os objetos vem da reserva quando ha (sem criar no novo). Ja montado: nada.
+func montar_pedaco(p: Vector2i) -> void:
+	if montados.has(p) or mundo == null:
+		return
+	var canto := p * Dados.LADO_PEDACO
+	var lista: Array[Sprite2D] = []
+	for y in Dados.LADO_PEDACO:
+		for x in Dados.LADO_PEDACO:
+			var casa := canto + Vector2i(x, y)
+			var n: int = mundo.nivel_em(casa)
+			var tipo: int = mundo.chao_em(casa)
 			var fonte: int = CHAO[n]
-			if no_fosso(casa) or agua.has(casa):
+			if tipo == Dados.AGUA or tipo == Dados.FOSSO:
 				fonte = AGUA[n]
-			elif _caminho.has(casa):
+			elif tipo == Dados.CAMINHO:
 				fonte = CAMINHO[n]
 			chao.set_cell(casa, fonte, Vector2i.ZERO)
+			var o: int = mundo.objeto_em(casa)
+			if o != Dados.NADA:
+				lista.append(_por_objeto(o, casa, n))
+	montados[p] = lista
 
 
-func _perto_do_caminho(casa: Vector2i, raio: int) -> bool:
-	for dy in range(-raio, raio + 1):
-		for dx in range(-raio, raio + 1):
-			if _caminho.has(casa + Vector2i(dx, dy)):
-				return true
-	return false
+## Tira o pedaco da tela: apaga o chao e guarda os objetos na reserva (fora da arvore de
+## nos e da ocupacao). Os dados do mundo nao mudam.
+func desmontar_pedaco(p: Vector2i) -> void:
+	if not montados.has(p):
+		return
+	var canto := p * Dados.LADO_PEDACO
+	for y in Dados.LADO_PEDACO:
+		for x in Dados.LADO_PEDACO:
+			chao.erase_cell(canto + Vector2i(x, y))
+	for s: Sprite2D in montados[p]:
+		ocupacao.erase(s.get_meta("casa"))
+		_na_frente.erase(s)
+		objetos.remove_child(s)
+		_reserva.append(s)
+	montados.erase(p)
 
 
-## Espalha qtd objetos (textura pelo nivel da casa) no chao livre, fora do caminho,
-## longe da chegada da ponte e sem encostar em outro objeto.
-func _espalhar(texturas: Array[Texture2D], offset: Vector2, nome: String, qtd: int) -> void:
-	var feitos := 0
-	var tentativas := 0
-	while feitos < qtd and tentativas < qtd * 60:
-		tentativas += 1
-		var casa := Vector2i(_rng.randi_range(LARGURA_FOSSO, TAMANHO - 1), _rng.randi_range(0, TAMANHO - 1))
-		if not esta_livre(casa) or _caminho.has(casa) or _tem_vizinho(casa) \
-				or Vector2(casa).distance_to(Vector2(CASA_CHEGADA_PONTE)) <= LIVRE_PERTO_DA_PONTE:
-			continue
-		feitos += 1
-		_criar_objeto(texturas[nivel_em(casa)], offset, nome, casa, "%s%d" % [nome, feitos])
+## Quantos objetos esperam na reserva.
+func tamanho_reserva() -> int:
+	return _reserva.size()
+
+
+func _por_objeto(tipo: int, casa: Vector2i, nivel: int) -> Sprite2D:
+	var s: Sprite2D
+	if _reserva.is_empty():
+		s = Sprite2D.new()
+		nos_criados += 1
+	else:
+		s = _reserva.pop_back()
+	var arvore := tipo == Dados.ARVORE
+	s.texture = TEX_ARVORE[nivel] if arvore else TEX_PEDRA[nivel]
+	s.offset = OFFSET_ARVORE if arvore else OFFSET_PEDRA
+	s.position = centro_da_casa(casa)
+	s.modulate.a = 1.0
+	s.name = "%s_%d_%d" % ["Arvore" if arvore else "Pedra", casa.x, casa.y]
+	s.set_meta("nome", Dados.NOMES_OBJETO[tipo])
+	s.set_meta("casa", casa)
+	objetos.add_child(s)
+	ocupacao[casa] = s
+	return s
+
+
+func _exit_tree() -> void:
+	for s in _reserva:
+		s.free()  # fora da arvore de nos: ninguem mais solta
+	_reserva.clear()

@@ -1,7 +1,7 @@
 """Relatorio do medidor de lag (lote M0): le o registro CSV gravado pelo APK de teste
 (user://medidor/lag_*.csv) e mostra o tempo do quadro (comum, 95%, 99%, pior), os
 engasgos por minuto, os engasgos na hora de trocar de pedaco e se o resumo da rua bate
-com o do PC (medidor/resumo_mapa.gd, RESUMO_RUA_2027).
+com o do PC (medidor/resumo_mapa.gd, RESUMO_RUA_2027; so na semente 2027, a dos saves antigos).
 
 Uso: python tools/relatorio_medidor.py <registro.csv> [mais registros...]
 Mesmas contas de medidor/estatistica.gd. O quadro logo depois de voltar ao jogo
@@ -85,14 +85,21 @@ def relatorio(caminho):
     trocas = [l["i"] for l in linhas if "pedaco:" in l["evento"]]
     voltas = {l["i"] for l in linhas if "foco:dentro" in l["evento"] or "mundo:" in l["evento"]}
     validas = [l for l in linhas if l["i"] not in voltas]
+    semente = None
     for l in linhas:
         for e in l["evento"].split():
+            if e.startswith("semente:"):
+                semente = e.split(":", 1)[1]
             if e.startswith("mundo:"):
                 _, qual, r, ms = e.split(":")
                 pc = resumo_pc(MUNDOS_PC.get(qual, "?"))
                 print(f"  mundo {qual} (semente 2027): {r} | PC: {pc} | {'IGUAL' if r == pc else 'DIFERENTE (o gerador saiu diferente no celular!)'} | gerou em {ms}")
             if e.startswith("resumo:"):
                 r = e.split(":", 1)[1]
+                if semente not in (None, "2027"):
+                    # partida nova: semente sorteada, sem resumo do PC para comparar
+                    print(f"  resumo da rua: {r} (semente {semente}; o PC so tem o da semente 2027)")
+                    continue
                 pc = resumo_pc()
                 print(f"  resumo da rua: {r} | PC: {pc} | {'IGUAL' if r == pc else 'DIFERENTE (o mapa saiu diferente no celular!)'}")
     mostrar("jogo todo", validas)

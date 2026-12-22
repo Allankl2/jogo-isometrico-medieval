@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## Autoload "Telas": toda troca de cena passa por aqui. Avisa o Jogo, grava, mostra
-## "Carregando...", carrega a cena nova em segundo plano e troca.
+## "Carregando...", carrega a cena nova em segundo plano e troca. Indo para a rua, tambem
+## gera os dados do mundo (mundo/gerador_mundo.gd) numa thread, ao mesmo tempo: a tela
+## continua desenhando o "Carregando..." e a rua abre so montando os pedacos (lote M2).
 ## Tambem guarda o caminho da criacao do personagem (tela de status, abertura e nome)
 ## e o tocador da musica, que nao some ao trocar de cena.
 
@@ -15,6 +17,7 @@ const NOME_EXIBIDO := "Hollowstone"   ## titulo da janela (o nome do projeto nao
 ## esta marca e leva a pasta medidor/. O export normal nao tem a marca nem a pasta.
 const MARCA_MEDIDOR := "medidor"
 const CAMINHO_MEDIDOR := "res://medidor/medidor.gd"
+const GeradorMundo := preload("res://mundo/gerador_mundo.gd")
 
 var trocando := false  ## true do pedido ate a cena nova entrar
 
@@ -34,6 +37,15 @@ var status_escolhido := {}
 var so_nome := false
 ## Musica da tela inicial e da criacao (para na abertura). Sem arquivo ainda: fica em silencio.
 var musica: AudioStreamPlayer
+## Ultimo mundo gerado (fica na memoria: voltar para a rua nao gera de novo) e a tarefa da
+## thread que gera, -1 quando nenhuma. So a thread escreve _gerado; so este no le, depois
+## de esperar a tarefa.
+var _mundo: RefCounted
+var _mundo_chave := []        ## [semente, lado em pedacos] do _mundo
+var _tarefa_mundo := -1
+var _gerado: RefCounted
+var _chave_gerando := []
+var thread_do_ultimo_mundo := 0  ## em que thread o ultimo mundo foi gerado (os testes conferem)
 
 
 func _ready() -> void:
@@ -93,6 +105,8 @@ func ir_para(nome: String, entrada := "ponte") -> bool:
 	_nome = nome
 	_caminho = CENAS[nome]
 	_tela.show()
+	if nome == "rua":
+		preparar_mundo(Jogo.semente_rua, Jogo.MapaRua.LADO_PEDACOS)
 	if ResourceLoader.load_threaded_request(_caminho) != OK:
 		push_warning("Telas: nao consegui pedir %s" % _caminho)
 	set_process(true)
@@ -225,9 +239,59 @@ func abrir_cena_salva(nome_do_mapa: String) -> bool:
 	return ir_para(Jogo.cena_atual, "salvo")
 
 
+# ---------------------------------------------------------------- mundo da rua
+
+## Comeca a gerar o mundo numa thread (sem travar a tela). Ja pronto ou ja gerando o
+## mesmo: nada. Devolve logo.
+func preparar_mundo(semente: int, lado_pedacos: int) -> void:
+	var chave := [semente, lado_pedacos]
+	if _mundo_chave == chave or (_tarefa_mundo != -1 and _chave_gerando == chave):
+		return
+	_esperar_tarefa()  # outro mundo gerando: termina antes (nao acontece no jogo)
+	_chave_gerando = chave
+	_tarefa_mundo = WorkerThreadPool.add_task(_gerar_na_thread.bind(semente, lado_pedacos), false, "mundo")
+
+
+## true se nao ha mundo sendo gerado.
+func mundo_pronto() -> bool:
+	return _tarefa_mundo == -1 or WorkerThreadPool.is_task_completed(_tarefa_mundo)
+
+
+## Dados do mundo da rua dessa semente. Se o Telas ja gerou (ou esta gerando), usa; senao
+## gera agora (so quando a rua abre sem passar pelo Telas, como nas previas).
+func mundo_da_rua(semente: int, lado_pedacos: int = Jogo.MapaRua.LADO_PEDACOS) -> RefCounted:
+	_esperar_tarefa()
+	var chave := [semente, lado_pedacos]
+	if _mundo_chave != chave:
+		_mundo = GeradorMundo.gerar(semente, lado_pedacos)
+		_mundo_chave = chave
+		thread_do_ultimo_mundo = OS.get_thread_caller_id()
+	return _mundo
+
+
+func _gerar_na_thread(semente: int, lado_pedacos: int) -> void:
+	_gerado = GeradorMundo.gerar(semente, lado_pedacos)
+	thread_do_ultimo_mundo = OS.get_thread_caller_id()
+
+
+## Espera a tarefa (se houver) e guarda o mundo que ela gerou.
+func _esperar_tarefa() -> void:
+	if _tarefa_mundo == -1:
+		return
+	WorkerThreadPool.wait_for_task_completion(_tarefa_mundo)
+	_tarefa_mundo = -1
+	_mundo = _gerado
+	_mundo_chave = _chave_gerando
+	_gerado = null
+
+
+func _exit_tree() -> void:
+	_esperar_tarefa()  # fechar o jogo no meio da geracao: a thread termina antes
+
+
 func _process(_delta: float) -> void:
 	var estado := ResourceLoader.load_threaded_get_status(_caminho)
-	if estado == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	if estado == ResourceLoader.THREAD_LOAD_IN_PROGRESS or not mundo_pronto():
 		return
 	set_process(false)
 	var cena: PackedScene
