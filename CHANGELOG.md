@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- M4c (pedido do QA): teste de que fechar o jogo no meio da montagem de um pedaço não estraga o save. Nada é gravado e o save de antes abre igual (1214 testes).
 - M4b (mapa novo): só no APK de teste a rua tem 8x8 pedaços (128x128 casas), para medir no Redmi o montar e desmontar andando. O registro do medidor ganhou a coluna `montar_us` e o relatório mostra quanto a montagem gasta por quadro. Teste da rua maior aberta de verdade, com o herói atravessando ela. Os goblins só nascem na parte montada (1212 testes).
 - M4a (mapa novo): os pedaços da rua montam e desmontam conforme o herói anda. Ficam montados os 3x3 em volta dele, a janela só troca 2 casas depois da borda e a montagem vai uma linha de casas por vez, até 2 ms por quadro. Na rua normal (3x3) os 9 pedaços continuam sempre montados. Testado numa rua de prova de 8x8 pedaços (1206 testes).
 - M2 (pedido do QA): teste de que fechar o jogo no meio do "Carregando…", com o mundo sendo gerado, não estraga o save. Nada é gravado, a geração termina antes de fechar e o save de antes abre igual (1193 testes).

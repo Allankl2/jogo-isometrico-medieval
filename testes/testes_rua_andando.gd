@@ -22,6 +22,7 @@ func rodar(executor, jogo: Node, mapa_rua: Node) -> void:
 	_orcamento()
 	_folga()
 	_andando()
+	_fechar_montando(jogo)
 	_rua_normal(mapa_rua)
 	await r.process_frame
 
@@ -222,6 +223,51 @@ func _andando() -> void:
 	var w := _rodar_andando(q) if q else [[], 0, 1, 0, 0]
 	r.checar("copia quebrada (desmontar joga os nos fora): o teste da reserva andando REPROVA",
 		q != null and not (w[1] <= w[3] + 40 and w[2] > 2 * w[1]), "%d nos" % w[1])
+
+
+# ---------------------------------------------------------------- fechar no meio
+
+## Grava, troca a janela da rua de prova e fecha o jogo com a montagem no meio (pedido de
+## fechar para o Save e para a rua, depois a rua sai da arvore). Devolve os problemas.
+func _fechar_durante(s: GDScript, jogo: Node) -> Array:
+	var save: Node = r.root.get_node("Save")
+	var p := []
+	var relogio: int = jogo.relogio_teste
+	jogo.relogio_teste = jogo.hora_maxima  # hora parada: abrir o save nao mexe na hora_maxima
+	save.salvar()
+	var texto := FileAccess.get_file_as_string(save.caminho)
+	var antes: Dictionary = jogo.exportar_estado()
+	var gravacoes: int = save.gravacoes
+	var m := prova(s)
+	m.atualizar_pedacos(Vector2i(2, 24), -1)
+	m.atualizar_pedacos(Vector2i(100, 90), 1)  # uma linha so: a janela nova fica pela metade
+	if not m.ha_trabalho():
+		p.append("a montagem terminou antes de fechar (o teste nao pegou o meio)")
+	save.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	m.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	m.free()
+	if save.gravacoes != gravacoes or FileAccess.get_file_as_string(save.caminho) != texto:
+		p.append("o save foi gravado durante a montagem")
+	if FileAccess.file_exists(save.caminho.get_basename() + ".tmp"):
+		p.append("sobrou um .tmp")
+	if not save.carregar() or jogo.exportar_estado() != antes:
+		p.append("o save de antes nao abre igual")
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(texto)
+	f.close()
+	save.carregar()
+	jogo.relogio_teste = relogio
+	return p
+
+
+func _fechar_montando(jogo: Node) -> void:
+	var p := _fechar_durante(_fonte(""), jogo)
+	r.checar("fechar o jogo no meio da montagem de um pedaco: nada e gravado e o save de antes abre igual",
+		p.is_empty(), str(p))
+	var q := _fonte("", "	_linhas[p] = y + 1\n",
+		"	_linhas[p] = y + 1\n	Jogo.guardar_posicao_heroi(\"rua\", p * 16 + Vector2i(0, y), \"sul\")\n")
+	r.checar("copia quebrada (a montagem grava no estado da partida): o teste do fechar no meio REPROVA",
+		q != null and not _fechar_durante(q, jogo).is_empty())
 
 
 # ---------------------------------------------------------------- rua normal
