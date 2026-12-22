@@ -81,7 +81,8 @@ var _seguiu := false       ## Seguir trava depois do primeiro toque
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	valores = Status.iniciais()
+	# na criacao, mostra os status ja escolhidos (voltou da tela de nome) ou os do save antigo
+	valores = Telas.status_para_mostrar() if navegar else Status.iniciais()
 	if navegar:
 		get_tree().quit_on_go_back = false  # o Voltar do Android volta ao inicio (nao fecha o jogo)
 	_montar()
@@ -134,8 +135,8 @@ func recomecar() -> void:
 
 
 ## Seguir: so com as 12 brasas usadas, e uma vez so (trava depois do primeiro toque).
-## Na criacao, o Telas grava (e, num Novo jogo, so agora apaga o save antigo); fora dela
-## (testes), grava direto no Jogo.
+## Na criacao, o Telas so guarda os status e segue (abertura ou nome): nada grava nem apaga
+## ate o Comecar da tela de nome. Fora dela (testes), grava direto no Jogo.
 func seguir() -> void:
 	if _seguiu or sobra() != 0:
 		return

@@ -112,6 +112,14 @@ Arte dos 4 estágios do GDD (palha e estaca, madeira, pedra, fortificado), receb
 | fundo da tela inicial | ui/inicial/inicial_fogueira.png | 1600x720 | 2026-12-21 | aprovado (recebido pronto do canvas "Criação de personagem", desenho "B: fogueira"; o herói novo ao lado da fogueira; não gerar de novo nem editar) |
 | tocha do menu | ui/inicial/chama_menu.png | 48x120 (desenho 24x60 em dobro; mostrado em 24x60) | 2026-12-21 | aprovado (recebido pronto do mesmo canvas) |
 
+### Tela de nome (recebida pronta)
+
+| Nome | Arquivo | Tamanho | Data | Situação |
+|---|---|---|---|---|
+| clareira à noite (fundo da tela de nome) | ui/nome/clareira_noite.png | 1600x720 | 2026-12-22 | aprovado (recebido pronto do canvas "Criação de personagem", desenho "Nome B", decisão 8 do Allan; cortada no meio em telas mais estreitas; não gerar de novo nem editar). O herói em cima dela é o quadro `parado_sudeste` do heroi novo aumentado 8x (192x192) |
+
+A **abertura provisória** (P4) ainda não tem arte: são telas pretas só com a frase (sem imagem provisória).
+
 ### Retratos
 
 | Nome | Arquivo | Tamanho | Data | Situação |

@@ -41,6 +41,7 @@ const TEXTO_NIVEL_CASTELO := "Castelo nível %d"
 
 var loja: PanelContainer  ## construir/loja.gd (criada aqui, dentro da Raiz)
 var nivel_castelo: Label  ## selo "Castelo nível N" no topo (criado aqui)
+var nome_heroi: Label  ## nome do heroi ao lado do retrato (criado aqui; some sem nome)
 var painel_quartel: PanelContainer  ## quartel/painel_quartel.gd (botao Tropas e toque no quartel)
 var _perto_torre := false
 var _cena := "base"
@@ -62,6 +63,12 @@ func _ready() -> void:
 	nivel_castelo.add_theme_font_size_override("font_size", selo.get_theme_font_size("font_size"))
 	nivel_castelo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	saque.add_sibling(nivel_castelo)
+	nome_heroi = Label.new()
+	nome_heroi.name = "NomeHeroi"
+	nome_heroi.add_theme_font_size_override("font_size", 18)
+	nome_heroi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heroi_info.add_child(nome_heroi)
+	heroi_info.move_child(nome_heroi, 1)  # entre o retrato e a vida
 	Jogo.estado_mudou.connect(_atualizar_nivel)
 	Jogo.segundo_passou.connect(_atualizar_nivel)
 	_atualizar_nivel()
@@ -168,8 +175,10 @@ func _ajustar_area_segura() -> void:
 	_raiz.offset_bottom = -maxf(m.size.y, 0.0)
 
 
-## Vida do heroi na barra do retrato e o saque no selo (rua).
+## Nome e vida do heroi ao lado do retrato e o saque no selo (rua).
 func _atualizar_heroi() -> void:
+	nome_heroi.text = Jogo.nome_heroi()
+	nome_heroi.visible = nome_heroi.text != ""
 	vida.max_value = Jogo.vida_maxima_heroi()
 	vida.value = Jogo.heroi.get("vida", Jogo.vida_maxima_heroi())
 	saque.text = "Saque: %d" % Jogo.saque_saida

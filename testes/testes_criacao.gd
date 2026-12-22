@@ -1,0 +1,467 @@
+extends RefCounted
+## Testes do lote P4: abertura provisoria (6 telas, Pular, Voltar do Android e Alt+Tab),
+## regras do nome, tela de nome "Nome B" (placa ao vivo, Confirmar -> Comecar, trava do
+## Comecar, Voltar), nome no HUD e no save, save apagado so no Comecar, telas cabendo em
+## 1280x720 e 1600x720, e a prova de que os testes reprovam uma copia quebrada do jogo.
+## Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save). O caminho de verdade (troca de
+## cena) fica no rodar_testes.gd, no fim. Deixa a partida como achou.
+
+const ABERTURA := preload("res://personagem/tela_abertura.tscn")
+const NOME := preload("res://personagem/tela_nome.tscn")
+const Nome := preload("res://personagem/nome.gd")
+const Status := preload("res://personagem/status.gd")
+const UiCabe := preload("res://testes/ui_cabe.gd")
+const NOMES_PROIBIDOS := ["Hollowstone", "Morvane", "Bram"]  ## a abertura nao conta isso ainda
+
+var r
+var jogo: Node
+var mapa: Node
+var save: Node
+var camada: CanvasLayer
+
+
+func rodar(executor, j: Node, m: Node, s: Node) -> void:
+	r = executor
+	jogo = j
+	mapa = m
+	save = s
+	var guardado: Dictionary = jogo.exportar_estado()
+	camada = CanvasLayer.new()
+	camada.layer = 90
+	r.root.add_child(camada)
+
+	await _abertura_tempo_e_pular()
+	await _abertura_voltar_e_alt_tab()
+	_regras_do_nome()
+	await _tela_de_nome()
+	await _trava_do_comecar()
+	await _nome_no_hud_e_no_save()
+	_apaga_so_no_comecar_e_save_antigo()
+	await _cabe_na_tela()
+	await _copia_quebrada_reprova()
+
+	camada.queue_free()
+	await r.process_frame
+	DirAccess.remove_absolute(save.caminho_anterior())
+	save.bloqueado = false
+	r.root.get_node("Telas").desistir_criacao()
+	jogo.aplicar_estado(guardado)
+	save.salvar()
+	save.estado_carga = "ok"
+	for n in mapa.objetos.get_children():
+		if n.has_meta("id_unico"):
+			for k in jogo.construcoes:
+				if k.id_unico == n.get_meta("id_unico"):
+					n.dados = k
+					n.barra.dados = k
+	mapa.hud._atualizar_heroi()
+
+
+# ---------------------------------------------------------------- ajudantes
+
+func _nova(cena: PackedScene, script: GDScript = null) -> Control:
+	var t: Control = cena.instantiate()
+	if script:
+		t.set_script(script)
+	t.navegar = false
+	camada.add_child(t)
+	await r.process_frame
+	return t
+
+
+func _status_validos() -> Dictionary:
+	var st := Status.iniciais()
+	st.vigor = 6
+	st.forca = 6
+	st.agilidade = 3
+	return st
+
+
+## Toca o tempo da abertura em passos de 0,05 s (como quadros a 20 fps).
+func _correr(t: Control, segundos: float) -> void:
+	for i in roundi(segundos / 0.05):
+		t.passar(0.05)
+
+
+# ---------------------------------------------------------------- 1) abertura: 6 telas e Pular
+
+func _abertura_tempo_e_pular() -> void:
+	var t: Control = await _nova(ABERTURA)
+	var fins := [0]
+	t.terminou.connect(func(): fins[0] += 1)
+	r.checar("abertura: 6 telas de uns 6 s (5 frases e a tela preta do fim)", t.FRASES.size() == 6
+		and is_equal_approx(t.TEMPO_TELA, 6.0) and t.FRASES[5] == "" and t.FRASES[4] == "Tudo ficou escuro…")
+	var cita := []
+	for f in t.FRASES:
+		for proibido in NOMES_PROIBIDOS:
+			if proibido.to_lower() in f.to_lower():
+				cita.append(proibido)
+	r.checar("as frases nao citam Hollowstone, Morvane nem Bram", cita.is_empty(), str(cita))
+	var telas_vistas := [t.tela]
+	var textos := [t.frase.text]
+	for i in 5:
+		_correr(t, 6.0)
+		telas_vistas.append(t.tela)
+		textos.append(t.frase.text)
+	r.checar("cada tela fica 6 s e passa para a seguinte (0 a 5), cada uma com a sua frase",
+		telas_vistas == [0, 1, 2, 3, 4, 5] and textos == Array(t.FRASES) and fins[0] == 0, str(telas_vistas))
+	_correr(t, 2.0)
+	r.checar("a frase aparece e some devagar (no meio da tela fica inteira)", is_equal_approx(t.frase.modulate.a, 1.0)
+		or t.FRASES[t.tela] == "")
+	_correr(t, 4.5)
+	r.checar("no fim da tela preta termina sozinha, uma vez so (vai para o nome)", fins[0] == 1 and t.acabou)
+	_correr(t, 20.0)
+	t.pular()
+	r.checar("depois de terminar, nem o tempo nem o Pular terminam de novo", fins[0] == 1)
+	t.queue_free()
+
+	t = await _nova(ABERTURA)
+	fins[0] = 0
+	t.terminou.connect(func(): fins[0] += 1)
+	_correr(t, 7.0)
+	t.botao_pular.pressed.emit()
+	t.botao_pular.pressed.emit()  # dois toques rapidos
+	r.checar("Pular (na 2a tela) vai direto para o nome; dois toques rapidos terminam UMA vez so",
+		fins[0] == 1 and t.acabou and t.tela == 1 and t.botao_pular.disabled)
+	_correr(t, 40.0)
+	r.checar("depois do Pular o tempo nao anda mais (nao pula telas nem termina de novo)", t.tela == 1 and fins[0] == 1)
+	t.queue_free()
+	await r.process_frame
+
+
+# ---------------------------------------------------------------- 2) Voltar do Android e Alt+Tab
+
+func _abertura_voltar_e_alt_tab() -> void:
+	var t: Control = await _nova(ABERTURA)
+	var fins := [0]
+	t.terminou.connect(func(): fins[0] += 1)
+	_correr(t, 3.0)
+	t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	r.checar("abertura: Voltar do Android nao pula tela, nao termina e nao trava (o tempo continua)",
+		t.tela == 0 and fins[0] == 0 and not t.acabou)
+	_correr(t, 3.5)
+	r.checar("depois do Voltar a abertura segue normal (passou para a 2a tela)", t.tela == 1)
+	var antes: float = t.tempo_na_tela
+	t.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)  # Alt+Tab
+	_correr(t, 30.0)
+	r.checar("Alt+Tab: sem foco o tempo para (nao pula telas enquanto o jogador nao ve)", t.tela == 1
+		and is_equal_approx(t.tempo_na_tela, antes) and fins[0] == 0 and t.pausada)
+	t.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	_correr(t, 1.0)
+	r.checar("voltando ao jogo a abertura continua de onde parou (nao travou)", t.tela == 1
+		and t.tempo_na_tela > antes and not t.pausada)
+	t.notification(Node.NOTIFICATION_APPLICATION_PAUSED)  # celular em segundo plano
+	_correr(t, 30.0)
+	t.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	r.checar("celular em segundo plano: tambem para e depois continua", t.tela == 1 and not t.pausada)
+	t.passar(60.0)  # um quadro enorme (janela presa por um minuto)
+	r.checar("um quadro muito longo conta no maximo %.1f s (nao pula varias telas de uma vez)" % t.PASSO_MAXIMO,
+		t.tela == 1 or (t.tela == 2 and t.tempo_na_tela < 0.2))
+	t.botao_pular.pressed.emit()
+	r.checar("e o Pular continua funcionando", fins[0] == 1)
+	t.queue_free()
+	await r.process_frame
+
+
+# ---------------------------------------------------------------- 3) regras do nome
+
+func _regras_do_nome() -> void:
+	var bons := ["Jo", "José", "Ana Maria", "Jean-Luc", "ÇÃÕ", "Ícaro", "Doze letras", "abcdefghijkl", "  Lia  "]
+	var ruins := ["", "A", "  ", "            ", "--", "- -", " a", "Ana1", "R2D2", "Ana!", "abcdefghijklm", "a😀"]
+	var errados := []
+	for n in bons:
+		if not Nome.valido(n):
+			errados.append("recusou " + n)
+	for n in ruins:
+		if Nome.valido(n):
+			errados.append("aceitou " + n)
+	r.checar("nome: 2 a 12, com acento, espaco e hifen; so espacos, numero, simbolo, emoji e 13+ recusados",
+		errados.is_empty(), str(errados))
+	r.checar("nome: o que nao vale nem entra no campo (numero, simbolo, emoji) e corta em 12",
+		Nome.filtrar("Ana1!") == "Ana" and Nome.filtrar("a😀b") == "ab" and Nome.filtrar("abcdefghijklmnop") == "abcdefghijkl"
+		and Nome.filtrar("Jean-Luc é") == "Jean-Luc é")
+	r.checar("nome guardado sem os espacos das pontas", Nome.limpo("  Lia  ") == "Lia")
+
+
+# ---------------------------------------------------------------- tela de nome
+
+func _tela_de_nome() -> void:
+	var t: Control = await _nova(NOME)
+	r.checar("tela de nome: comeca vazia, placa \"???\", Confirmar desligado e dica de 2 letras",
+		t.campo.text == "" and t.placa_nome.text == "???" and t.botao.text == "Confirmar" and t.botao.disabled
+		and t.dica.text == t.TEXTO_FALTA and t.contagem.text == "0/12")
+	r.checar("herói da tela de nome: heroi novo aumentado 8x (192x192), sem filtro (pixel art)",
+		t.heroi.custom_minimum_size == Vector2(192, 192) and t.heroi.texture != null
+		and t.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR)
+	t.escrever("   ")
+	r.checar("nome so de espacos: Confirmar continua desligado", t.botao.disabled)
+	t.apertar()
+	r.checar("... e apertar mesmo assim nao confirma", not t.confirmado)
+	t.escrever("Zé")
+	r.checar("placa do nome ao vivo: mostra o que esta escrito", t.placa_nome.text == "Zé" and not t.botao.disabled
+		and t.contagem.text == "2/12")
+	t.escrever("Zé1!😀")
+	r.checar("numero, simbolo e emoji nem entram no campo", t.campo.text == "Zé")
+	t.escrever("abcdefghijklmnop")
+	r.checar("passou de 12: corta em 12", t.campo.text == "abcdefghijkl" and t.contagem.text == "12/12")
+	t.escrever("Jean-Luc")
+	t.botao.pressed.emit()
+	r.checar("Confirmar com nome bom vira Comecar (\"Nome guardado...\"), ainda sem comecar",
+		t.confirmado and t.botao.text == "Começar" and t.dica.text == t.TEXTO_CONFIRMADO and not t._comecou)
+	t.escrever("Jean-Lu")
+	r.checar("editar o nome depois de confirmar volta para o Confirmar", not t.confirmado and t.botao.text == "Confirmar")
+	var voltas := [0]
+	t.voltou.connect(func(): voltas[0] += 1)
+	var arquivo := FileAccess.get_file_as_string(save.caminho) if FileAccess.file_exists(save.caminho) else ""
+	var estado := JSON.stringify(jogo.exportar_estado())
+	t.botao_voltar.pressed.emit()
+	r.checar("Voltar da tela de nome avisa (volta um passo) e nao mexe no Jogo nem no save", voltas[0] == 1
+		and JSON.stringify(jogo.exportar_estado()) == estado
+		and (FileAccess.get_file_as_string(save.caminho) if FileAccess.file_exists(save.caminho) else "") == arquivo)
+	t.queue_free()
+	await r.process_frame
+
+
+# ---------------------------------------------------------------- 5) trava do Comecar
+
+## true se dois toques rapidos no Comecar comecam UMA vez so (um heroi so).
+func _comeca_uma_vez(t: Control) -> bool:
+	var vezes := [0]
+	t.comecou.connect(func(_n): vezes[0] += 1)
+	t.escrever("Lia")
+	t.botao.pressed.emit()   # Confirmar
+	t.botao.pressed.emit()   # Comecar
+	t.botao.pressed.emit()   # toque a mais
+	t.apertar()
+	t.comecar()
+	return vezes[0] == 1
+
+
+func _trava_do_comecar() -> void:
+	var t: Control = await _nova(NOME)
+	r.checar("Comecar travado: tres toques rapidos comecam UMA vez so (um heroi so)", _comeca_uma_vez(t)
+		and t.botao.disabled and not t.campo.editable)
+	var voltas := [0]
+	t.voltou.connect(func(): voltas[0] += 1)
+	t.voltar()
+	r.checar("depois do Comecar o Voltar nao faz nada", voltas[0] == 0)
+	t.queue_free()
+	await r.process_frame
+
+
+# ---------------------------------------------------------------- 3) nome no HUD e no save
+
+func _nome_no_hud_e_no_save() -> void:
+	jogo.novo_jogo()
+	mapa.hud._atualizar_heroi()
+	r.checar("sem nome (antes da criacao) o HUD nao mostra nome", not mapa.hud.nome_heroi.visible)
+	r.checar("concluir com nome ruim nao muda nada", not jogo.concluir_personagem(" ", _status_validos())
+		and jogo.nome_heroi() == "" and not jogo.personagem.criado)
+	jogo.concluir_personagem("  Ána-Luísa ", _status_validos())
+	r.checar("o nome aparece no HUD, ao lado do retrato", mapa.hud.nome_heroi.visible
+		and mapa.hud.nome_heroi.text == "Ána-Luísa" and mapa.hud.nome_heroi.get_parent() == mapa.hud.heroi_info)
+	# o nome mais largo (12 letras W) cabe no topo do HUD, sem cobrir nada, nas duas telas
+	var tamanho_antes: Vector2i = r.root.size
+	var largo := "WWWWWWWWWWWW"
+	jogo.personagem.nome = largo
+	jogo.mudar_modo_camera("torre")
+	jogo.mudar_modo_camera("chao")  # o HUD do chao (retrato, nome e vida)
+	mapa.hud._atualizar_heroi()
+	for lado in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		r.root.size = lado
+		for i in 3:
+			await r.process_frame
+		var area := Rect2(Vector2.ZERO, Vector2(lado))
+		var nome_r: Rect2 = UiCabe.retangulo_texto(mapa.hud.nome_heroi, mapa.hud.nome_heroi.size.x)
+		nome_r.position += mapa.hud.nome_heroi.global_position
+		var cobre := []
+		for outro in [mapa.hud.vida, mapa.hud.nivel_castelo, mapa.hud.selo, mapa.hud.saque]:
+			if outro.is_visible_in_tree() and nome_r.intersects(outro.get_global_rect()):
+				cobre.append(outro.name)
+		var p: Array = UiCabe.problemas(mapa.hud, area)
+		r.checar("HUD %dx%d: o nome mais largo (12 letras) cabe inteiro, sem cobrir a vida nem os selos" % [lado.x, lado.y],
+			mapa.hud.nome_heroi.is_visible_in_tree() and area.encloses(nome_r) and cobre.is_empty() and p.is_empty()
+			and mapa.hud.nome_heroi.text == largo,
+			"%s cobre %s %s" % [nome_r, cobre, p])
+	r.root.size = tamanho_antes
+	jogo.personagem.nome = "Ána-Luísa"
+	mapa.hud._atualizar_heroi()
+	save.bloqueado = false
+	save.salvar()
+	jogo.novo_jogo()
+	save.carregar()
+	r.checar("o nome (com acento e hifen) fica depois de fechar e abrir o jogo",
+		save.estado_carga == "ok" and jogo.nome_heroi() == "Ána-Luísa" and jogo.personagem.criado)
+	mapa.hud._atualizar_heroi()
+	r.checar("... e o HUD mostra o nome carregado", mapa.hud.nome_heroi.text == "Ána-Luísa")
+	var texto := FileAccess.get_file_as_string(save.caminho)
+	var d = JSON.parse_string(texto)
+	d.personagem.nome = "X"
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	save.carregar()
+	r.checar("save com personagem criado e nome que nao serve e recusado (nao abre partida estragada)",
+		save.estado_carga == "recusado")
+	f = FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(texto)
+	f.close()
+	save.carregar()
+
+
+# ---------------------------------------------------------------- 4) e 6) save so no Comecar
+
+## Testa o Telas "t" (o de verdade ou uma copia): num Novo jogo, o Seguir e o Voltar do nome
+## nao mexem no save; o Comecar guarda save.anterior.json e comeca do zero com o nome.
+func _apaga_so_no_comecar(t: Node) -> bool:
+	jogo.novo_jogo()
+	jogo.recursos.ouro = 4321
+	save.bloqueado = false
+	save.salvar()
+	DirAccess.remove_absolute(save.caminho_anterior())
+	var texto := FileAccess.get_file_as_string(save.caminho)
+	t.novo_pendente = true
+	t.criando = true
+	t._destino_criacao = "base"
+	var ok := true
+	ok = ok and t.concluir_status(_status_validos()) == "abertura"
+	ok = ok and FileAccess.get_file_as_string(save.caminho) == texto and not FileAccess.file_exists(save.caminho_anterior())
+	ok = ok and jogo.recursos.ouro == 4321 and not save.tem_mudanca()
+	ok = ok and t.status_para_mostrar() == _status_validos()  # Voltar do nome: status como estavam
+	save.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)  # "fechou o jogo" no meio do nome
+	ok = ok and FileAccess.get_file_as_string(save.caminho) == texto
+	ok = ok and t.concluir_nome("Bia") == "base"
+	ok = ok and FileAccess.get_file_as_string(save.caminho_anterior()) == texto
+	var arquivo := FileAccess.get_file_as_string(save.caminho)
+	var novo = JSON.parse_string(arquivo) if arquivo.begins_with("{") else null
+	ok = ok and novo is Dictionary and novo.personagem.nome == "Bia" and novo.personagem.criado == true
+	ok = ok and int(novo.recursos.ouro) == jogo.RECURSOS_INICIAIS.ouro and not t.novo_pendente
+	return ok
+
+
+func _apaga_so_no_comecar_e_save_antigo() -> void:
+	var telas: Node = r.root.get_node("Telas")
+	r.checar("Novo jogo: Seguir, Voltar do nome e fechar o jogo nao mexem no save; so o Comecar apaga (com backup)",
+		_apaga_so_no_comecar(telas))
+	# 6) save antigo (sem criacao): status -> nome (sem abertura), base inteira
+	jogo.novo_jogo()
+	jogo.recursos.ouro = 999
+	jogo.adicionar_construcao("fazenda", Vector2i(26, 26), true)
+	var do_p3 := _status_validos()
+	do_p3.forca = 3
+	do_p3.labia = 4
+	jogo.personagem.status = do_p3  # save do P3: status escolhidos, mas sem nome (criado false)
+	save.salvar()
+	DirAccess.remove_absolute(save.caminho_anterior())
+	var antes: Dictionary = jogo.exportar_estado()
+	telas.novo_pendente = false
+	telas.criando = true
+	telas.status_escolhido = {}
+	r.checar("save antigo: a tela de status abre com os status que ele ja tinha", telas.status_para_mostrar() == do_p3)
+	var proxima: String = telas.concluir_status(_status_validos())
+	r.checar("save antigo: o Seguir vai direto para o nome (sem abertura)", proxima == "nome")
+	var destino: String = telas.concluir_nome("Caio")
+	var depois: Dictionary = jogo.exportar_estado()
+	var iguais := true
+	for k in ["recursos", "construcoes", "removidos", "fila", "exercito", "proximo_id"]:
+		if JSON.stringify(depois[k]) != JSON.stringify(antes[k]):
+			iguais = false
+	r.checar("save antigo: no Comecar a base fica inteira (recursos, construcoes...), sem apagar nada, com nome e criado",
+		destino == "base" and iguais and jogo.recursos.ouro == 999 and jogo.nome_heroi() == "Caio" and jogo.personagem.criado
+		and not FileAccess.file_exists(save.caminho_anterior()) and jogo.personagem.status == _status_validos())
+
+
+# ---------------------------------------------------------------- 7) cabe na tela
+
+func _cabe_na_tela() -> void:
+	for cena in [ABERTURA, NOME]:
+		var t: Control = await _nova(cena)
+		var nome_tela := "abertura" if cena == ABERTURA else "tela de nome"
+		t.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		for lado in [Vector2(1280, 720), Vector2(1600, 720)]:
+			var casos: Array = [0, 4] if cena == ABERTURA else ["", "abcdefghijkl", "WWWWWWWWWWWW"]
+			for caso in casos:
+				if cena == ABERTURA:
+					t.tela = caso
+					t.tempo_na_tela = 3.0
+					t._mostrar()
+				else:
+					t.escrever(caso)
+				t.position = Vector2.ZERO
+				t.size = lado
+				await r.process_frame
+				await r.process_frame
+				if cena == NOME:
+					t._posicionar()
+					await r.process_frame
+				var area := Rect2(t.global_position, lado)
+				var p: Array = UiCabe.problemas(t, area)
+				var sob: Array = UiCabe.sobrepostos(t)
+				var pequenos: Array = UiCabe.botoes_pequenos(t)
+				var extra := true
+				var motivo := ""
+				if cena == ABERTURA:
+					var fr: Rect2 = UiCabe.retangulo_texto(t.frase, t.frase.size.x)
+					fr.position += t.frase.global_position
+					extra = area.encloses(fr) and area.encloses(t.botao_pular.get_global_rect())
+					motivo = "frase %s" % fr
+				else:
+					var pl: Rect2 = t.placa.get_global_rect()
+					extra = (area.encloses(pl) and not pl.intersects(t.painel.get_global_rect())
+						and not pl.intersects(t.botao_voltar.get_global_rect()) and t.botao_voltar.is_visible_in_tree()
+						and area.encloses(t.botao_voltar.get_global_rect()) and area.encloses(t.painel.get_global_rect()))
+					motivo = "placa %s painel %s" % [pl, t.painel.get_global_rect()]
+				r.checar("%s %dx%d (%s): tudo cabe, nada cortado nem por cima, botoes de 80 px%s" % [nome_tela, lado.x,
+					lado.y, str(caso), ", Voltar visivel" if cena == NOME else ""],
+					p.is_empty() and sob.is_empty() and pequenos.is_empty() and extra, str(p + sob + pequenos) + " " + motivo)
+		t.queue_free()
+		await r.process_frame
+
+
+# ---------------------------------------------------------------- 8) copia quebrada reprova
+
+## Copia de um script com um trecho trocado (para provar que os testes pegam o defeito).
+func _copia(caminho: String, de: String, para: String) -> GDScript:
+	var fonte := FileAccess.get_file_as_string(caminho)
+	if not de in fonte:
+		return null
+	var s := GDScript.new()
+	s.source_code = fonte.replace(de, para)
+	if s.reload() != OK:
+		return null
+	return s
+
+
+func _copia_quebrada_reprova() -> void:
+	# a) o Telas apagando o save no Seguir da status (como era antes do P4)
+	var s := _copia("res://autoload/telas.gd", "	status_escolhido = status.duplicate()\n",
+		"	status_escolhido = status.duplicate()\n	if novo_pendente:\n		Save.apagar_e_recomecar()\n")
+	var copia: Node = s.new() if s else null
+	r.checar("copia quebrada do Telas (apaga o save no Seguir): o teste do save REPROVA",
+		copia != null and not _apaga_so_no_comecar(copia))
+	if copia:
+		copia.free()
+	# b) o Telas sem apagar no Comecar
+	s = _copia("res://autoload/telas.gd", "	if novo_pendente:\n		Save.apagar_e_recomecar()\n		novo_pendente = false\n", "")
+	copia = s.new() if s else null
+	r.checar("copia quebrada do Telas (nao apaga no Comecar): o teste do save REPROVA",
+		copia != null and not _apaga_so_no_comecar(copia))
+	if copia:
+		copia.free()
+	r.checar("e o Telas de verdade passa no mesmo teste", _apaga_so_no_comecar(r.root.get_node("Telas")))
+	# c) a tela de nome sem a trava do Comecar
+	s = _copia("res://personagem/tela_nome.gd",
+		"	if _comecou or not confirmado or not Nome.valido(campo.text):\n		return\n	_comecou = true\n",
+		"	if not confirmado or not Nome.valido(campo.text):\n		return\n")
+	if s == null:
+		r.checar("copia quebrada da tela de nome (sem trava) montada", false)
+		return
+	var t: Control = await _nova(NOME, s)
+	r.checar("copia quebrada da tela de nome (sem trava no Comecar): o teste dos dois toques REPROVA",
+		not _comeca_uma_vez(t))
+	t.queue_free()
+	t = await _nova(NOME)
+	r.checar("e a tela de nome de verdade passa no mesmo teste", _comeca_uma_vez(t))
+	t.queue_free()
+	await r.process_frame

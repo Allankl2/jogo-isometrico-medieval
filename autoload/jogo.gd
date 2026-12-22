@@ -17,6 +17,7 @@ const MapaRua := preload("res://rua/mapa_rua.gd")
 const CENAS := ["base", "rua"]
 const VIDA_BASE_HEROI := 100  ## vida maxima com Vigor 1 (provisorio; o Vigor soma, ver personagem/status.gd)
 const Status := preload("res://personagem/status.gd")
+const Nome := preload("res://personagem/nome.gd")
 
 var recursos := {}
 ## Lista de {id_unico, tipo, casa: [x, y], fim_obra, ultima_coleta}; tempos em segundos Unix.
@@ -62,14 +63,19 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- estado
 
+## Heroi de uma partida nova: vida cheia, na base, na casa onde o mapa da base faz ele
+## nascer (Mapa.CASA_INICIAL_HEROI, perto da torre e sem nada cobrindo ele).
+func novo_estado_heroi() -> Dictionary:
+	var c: Vector2i = Mapa.CASA_INICIAL_HEROI
+	return {"vida": VIDA_BASE_HEROI, "posicoes": {"base": {"casa": [c.x, c.y], "direcao": "sudeste"}}}
+
+
 ## Comeca uma partida do zero: recursos iniciais, castelo e torre de comando prontos.
 func novo_jogo() -> void:
 	recursos = RECURSOS_INICIAIS.duplicate()
 	construcoes = []
-	var casa_heroi: Vector2i = Mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)  # ao lado da torre
 	personagem = {"nome": "", "status": Status.iniciais(), "criado": false}
-	heroi = {"vida": VIDA_BASE_HEROI,
-		"posicoes": {"base": {"casa": [casa_heroi.x, casa_heroi.y], "direcao": "sudeste"}}}
+	heroi = novo_estado_heroi()
 	cena_atual = "base"
 	saque_saida = 0
 	modo_camera = "chao"
@@ -213,6 +219,21 @@ func definir_status(s: Dictionary) -> bool:
 	heroi["vida"] = mini(int(heroi.get("vida", VIDA_BASE_HEROI)), vida_maxima_heroi())
 	estado_mudou.emit()
 	return true
+
+
+## Nome do heroi ("" antes da tela de nome).
+func nome_heroi() -> String:
+	return str(personagem.get("nome", ""))
+
+
+## Fim da criacao (Comecar da tela de nome): grava os status e o nome e marca o personagem
+## como criado. false se o nome ou os status nao servem (e nada muda).
+func concluir_personagem(nome: String, s: Dictionary) -> bool:
+	if not Nome.valido(nome) or not Status.validos(s):
+		return false
+	personagem["nome"] = Nome.limpo(nome)
+	personagem["criado"] = true
+	return definir_status(s)
 
 
 ## Vida maxima do heroi com o Vigor (100 a 130).
@@ -517,12 +538,12 @@ func somar_saque(qtd: int) -> void:
 	estado_mudou.emit()
 
 
-## O heroi desmaiou na rua: perde o saque, volta para a base (ao lado da torre) com a
+## O heroi desmaiou na rua: perde o saque, volta para a base (perto da torre) com a
 ## vida cheia, no modo chao. Nao grava: quem chama (o Telas) grava logo depois.
 func voltar_desmaiado() -> void:
 	saque_saida = 0
 	heroi["vida"] = vida_maxima_heroi()
-	var casa: Vector2i = Mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)
+	var casa: Vector2i = Mapa.CASA_INICIAL_HEROI  # perto da torre, sem nada cobrindo
 	heroi.posicoes["base"] = {"casa": [casa.x, casa.y], "direcao": "sudeste"}
 	cena_atual = "base"
 	modo_camera = "chao"

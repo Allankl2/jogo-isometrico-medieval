@@ -95,8 +95,8 @@ func _perto(a: Vector2, b: Vector2, tol := 0.01) -> bool:
 
 func _cena() -> void:
 	r.checar("heroi existe dentro de Objetos (y_sort)", heroi != null and heroi.get_parent() == mapa.objetos)
-	var inicio: Vector2i = mapa.CASA_TORRE_COMANDO + Vector2i(0, 1)
-	r.checar("heroi comeca na casa ao lado da torre de comando", mapa.casa_da_posicao(heroi.position) == inicio,
+	var inicio: Vector2i = mapa.CASA_TORRE_COMANDO + Vector2i(-1, 1)
+	r.checar("heroi comeca na casa na diagonal da torre de comando", mapa.casa_da_posicao(heroi.position) == inicio,
 		"esta em %s" % mapa.casa_da_posicao(heroi.position))
 	var sp: AnimatedSprite2D = heroi.sprite
 	r.checar("sprite do heroi pisa no tile (centered = false, offset = -pe 11,21)",
@@ -495,6 +495,15 @@ func _na_frente() -> void:
 	await r.process_frame
 	r.checar("de volta ao chao (heroi ainda atras): a arvore fica transparente de novo",
 		is_equal_approx(arvore.modulate.a, alfa))
+
+	# P4: o heroi novo nasce ao lado da torre sem nada (arvore, pedra, torre) cobrindo ele
+	var casa_nova: Array = jogo.novo_estado_heroi().posicoes.base.casa
+	_colocar(Vector2(casa_nova[0], casa_nova[1]))
+	var na_frente: Array = mapa.objetos_na_frente_do_heroi()
+	r.checar("heroi novo nasce visivel ao lado da torre (nada desenhado na frente dele)",
+		na_frente.is_empty() and Vector2i(casa_nova[0], casa_nova[1]) == mapa.casa_inicial_heroi()
+		and mapa.pode_andar(mapa.casa_inicial_heroi()),
+		str(na_frente.map(func(o): return "%s %s" % [o.get_meta("nome", o.name), o.get_meta("casa")])))
 
 	_colocar(Vector2(arvore.get_meta("casa") + Vector2i.ONE))
 	mapa.atualizar_na_frente()

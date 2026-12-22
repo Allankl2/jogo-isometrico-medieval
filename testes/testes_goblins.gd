@@ -286,7 +286,7 @@ func desmaio(executor, j: Node, mapa_rua: Node) -> void:
 	r.checar("saque perdido, vida cheia, ouro igual", jogo.saque_saida == 0
 		and jogo.heroi.vida == jogo.vida_maxima_heroi() and jogo.recursos.ouro == ouro)
 	r.checar("heroi acorda ao lado da torre, de pe", base.heroi.casa_de(base.heroi.pos_mapa)
-		== base.CASA_TORRE_COMANDO + Vector2i(0, 1) and not base.heroi.desmaiado)
+		== base.CASA_INICIAL_HEROI and not base.heroi.desmaiado)
 	var dados = JSON.parse_string(FileAccess.get_file_as_string(r.root.get_node("Save").caminho))
 	r.checar("gravou: o save ja esta na base, sem saque", dados is Dictionary and dados.cena_atual == "base"
 		and int(dados.saque_saida) == 0)

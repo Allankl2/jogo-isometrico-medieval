@@ -137,12 +137,16 @@ func _rodar() -> void:
 	await _script_de_teste("testes_area").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("QUARTEL E TREINO (lote T1)")
 	await _script_de_teste("testes_quartel").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	_titulo("CRIACAO: ABERTURA E TELA DE NOME (lote P4)")
+	await _script_de_teste("testes_criacao").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("TELA INICIAL")
 	await _script_de_teste("testes_tela_inicial").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("PONTE E RUA (troca de cena de verdade; por ultimo)")
 	await _testes_ponte()
 	_titulo("NOVO JOGO > APAGAR > VOLTAR (troca de cena de verdade)")
 	await _testes_criacao_de_verdade()
+	_titulo("CRIACAO INTEIRA: STATUS > ABERTURA > NOME > BASE (troca de cena de verdade, lote P4)")
+	await _testes_p4_de_verdade()
 
 	_fim()
 
@@ -1019,3 +1023,184 @@ func _testes_criacao_de_verdade() -> void:
 	var ok_base: bool = telas.ir_para("base", "salvo") and await _esperar_troca(antes)
 	checar("de volta na base o Voltar do Android fecha o jogo de novo (como antes)",
 		ok_base and current_scene.has_method("nome_cena") and current_scene.nome_cena() == "base" and quit_on_go_back)
+
+
+# ============================================ CRIACAO INTEIRA (lote P4, troca de cena de verdade)
+
+## Gasta as 12 brasas da tela de status (sempre do mesmo jeito) e devolve os status.
+func _preencher_status(status: Node) -> Dictionary:
+	status.recomecar()
+	for n in status.valores:
+		while status.sobra() > 0 and status.valores[n] < 6:
+			status.mais(n)
+	return status.valores.duplicate()
+
+
+## Abre a tela inicial e faz Novo jogo > Apagar > status > Seguir > abertura. Devolve a
+## abertura (ou null se algo nao abriu).
+func _ate_a_abertura(rotulo: String) -> Node:
+	var telas: Node = root.get_node("Telas")
+	var antes: Node = current_scene
+	var ok: bool = telas.ir_para("inicio", "salvo") and await _esperar_troca(antes)
+	var inicio: Node = current_scene
+	if not ok or not inicio.has_method("novo_jogo"):
+		checar("%s: abriu a tela inicial" % rotulo, false, str(current_scene))
+		return null
+	inicio.novo_jogo()
+	inicio.painel_confirmar.find_child("Apagar", true, false).pressed.emit()
+	ok = await _esperar_troca(inicio)
+	var status: Node = current_scene
+	if not ok or not status.has_method("seguir"):
+		checar("%s: abriu a tela de status" % rotulo, false, str(current_scene))
+		return null
+	_preencher_status(status)
+	status.botao_seguir.pressed.emit()
+	status.botao_seguir.pressed.emit()  # toque duplo
+	ok = await _esperar_troca(status)
+	var abertura: Node = current_scene
+	checar("%s: Novo jogo > Apagar > status > Seguir abre a abertura" % rotulo, ok and abertura.has_method("pular"),
+		str(current_scene))
+	return abertura if ok and abertura.has_method("pular") else null
+
+
+func _testes_p4_de_verdade() -> void:
+	var telas: Node = root.get_node("Telas")
+	var save: Node = root.get_node("Save")
+	var trocas := []
+	var contar := func(n): trocas.append(n)
+	telas.cena_trocada.connect(contar)
+	jogo.recursos.ouro = 1357
+	save.salvar()
+	save.carregar()
+	DirAccess.remove_absolute(save.caminho_anterior())
+	var texto := FileAccess.get_file_as_string(save.caminho)
+	var igual := func() -> bool:
+		return FileAccess.get_file_as_string(save.caminho) == texto and not FileAccess.file_exists(save.caminho_anterior())
+
+	# 1) Novo jogo > Status > abertura > nome > Voltar > Voltar: o save fica igual
+	var abertura: Node = await _ate_a_abertura("caminho com Voltar")
+	if abertura == null:
+		telas.cena_trocada.disconnect(contar)
+		return
+	checar("na abertura o save antigo esta intacto e o Voltar do Android nao fecha o jogo", igual.call()
+		and not quit_on_go_back and telas.novo_pendente)
+	var tela_antes: int = abertura.tela
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)  # Alt+Tab
+	for i in 5:
+		await process_frame
+	checar("abertura de verdade: Voltar do Android e Alt+Tab nao trocam de cena nem pulam tela",
+		current_scene == abertura and abertura.tela == tela_antes and abertura.pausada and not abertura.acabou
+		and not telas.trocando)
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	save.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)  # "fechou o jogo" no meio da abertura
+	checar("fechar o jogo no meio da abertura mantem o save antigo", igual.call())
+	trocas.clear()
+	abertura.botao_pular.pressed.emit()
+	abertura.botao_pular.pressed.emit()  # dois toques rapidos
+	var ok: bool = await _esperar_troca(abertura)
+	for i in 10:
+		await process_frame
+	var nome: Node = current_scene
+	checar("Pular com dois toques rapidos abre a tela de nome UMA vez so", ok and nome.has_method("comecar")
+		and trocas == ["nome"], str(trocas))
+	if not nome.has_method("comecar"):
+		telas.cena_trocada.disconnect(contar)
+		return
+	nome.escrever("Lia")
+	nome.apertar()  # Confirmar
+	save.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	checar("na tela de nome (mesmo confirmado) e ao fechar o jogo ali o save antigo fica intacto", igual.call()
+		and not quit_on_go_back)
+	nome.botao_voltar.pressed.emit()
+	ok = await _esperar_troca(nome)
+	var status: Node = current_scene
+	checar("Voltar da tela de nome volta um passo: tela de status com os status escolhidos", ok
+		and status.has_method("seguir") and status.sobra() == 0 and telas.novo_pendente, str(current_scene))
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	ok = await _esperar_troca(status)
+	checar("Voltar de novo (Android) volta a tela inicial; save.json igual, sem save.anterior.json, Novo jogo cancelado",
+		ok and current_scene.has_method("novo_jogo") and igual.call() and jogo.recursos.ouro == 1357
+		and not telas.novo_pendente and not telas.criando)
+
+	# 2) o caminho inteiro ate o Comecar: so agora apaga (com backup) e comeca do zero
+	abertura = await _ate_a_abertura("caminho ate o Comecar")
+	if abertura == null:
+		telas.cena_trocada.disconnect(contar)
+		return
+	abertura.pular()
+	ok = await _esperar_troca(abertura)
+	nome = current_scene
+	if not ok or not nome.has_method("comecar"):
+		checar("abriu a tela de nome", false, str(current_scene))
+		telas.cena_trocada.disconnect(contar)
+		return
+	nome.escrever("Lia Mara")
+	trocas.clear()
+	var gravacoes: int = save.gravacoes
+	nome.botao.pressed.emit()  # Confirmar
+	nome.botao.pressed.emit()  # Comecar
+	nome.botao.pressed.emit()  # toque a mais
+	ok = await _esperar_troca(nome)
+	for i in 10:
+		await process_frame
+	var base: Node = current_scene
+	var dados = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	checar("Comecar: vai para a base uma vez so, guarda save.anterior.json e grava o jogo novo com o nome",
+		ok and base.has_method("nome_cena") and base.nome_cena() == "base" and trocas == ["base"]
+		and FileAccess.get_file_as_string(save.caminho_anterior()) == texto and dados is Dictionary
+		and dados.personagem.nome == "Lia Mara" and dados.personagem.criado == true
+		and int(dados.recursos.ouro) == jogo.RECURSOS_INICIAIS.ouro and save.gravacoes > gravacoes, str(trocas))
+	if not base.has_method("nome_cena"):
+		telas.cena_trocada.disconnect(contar)
+		return
+	checar("na base o nome aparece no HUD e o Voltar do Android fecha o jogo de novo",
+		base.hud.nome_heroi.visible and base.hud.nome_heroi.text == "Lia Mara" and quit_on_go_back)
+	checar("o heroi novo nasce na casa dele, perto da torre e sem nada na frente",
+		base.casa_da_posicao(base.heroi.position) == base.casa_inicial_heroi() and base.objetos_na_frente_do_heroi().is_empty()
+		and base.perto_da_torre())
+
+	# 3) save antigo (sem criacao): Continuar > status > nome (sem abertura) > base inteira
+	jogo.personagem.criado = false
+	jogo.personagem.nome = ""
+	jogo.recursos.ouro = 2468
+	save.salvar()
+	save.carregar()
+	DirAccess.remove_absolute(save.caminho_anterior())
+	var construcoes_antes := JSON.stringify(jogo.construcoes)
+	ok = telas.ir_para("inicio", "salvo") and await _esperar_troca(base)
+	var inicio: Node = current_scene
+	inicio.continuar()
+	ok = ok and await _esperar_troca(inicio)
+	status = current_scene
+	checar("save antigo: Continuar passa pela tela de status (sem Novo jogo pendente)", ok and status.has_method("seguir")
+		and not telas.novo_pendente)
+	if not status.has_method("seguir"):
+		telas.cena_trocada.disconnect(contar)
+		return
+	_preencher_status(status)
+	status.seguir()
+	ok = await _esperar_troca(status)
+	nome = current_scene
+	checar("save antigo: depois da status vai direto para o nome, SEM abertura", ok and nome.has_method("comecar"),
+		str(current_scene))
+	if not nome.has_method("comecar"):
+		telas.cena_trocada.disconnect(contar)
+		return
+	nome.escrever("Caio")
+	nome.apertar()
+	nome.apertar()
+	ok = await _esperar_troca(nome)
+	checar("save antigo: no Comecar volta para a base inteira (mesmas construcoes e ouro), sem apagar nada",
+		ok and current_scene.has_method("nome_cena") and JSON.stringify(jogo.construcoes) == construcoes_antes
+		and jogo.recursos.ouro == 2468 and jogo.nome_heroi() == "Caio" and jogo.personagem.criado
+		and not FileAccess.file_exists(save.caminho_anterior()))
+	base = current_scene
+	ok = telas.ir_para("inicio", "salvo") and await _esperar_troca(base)
+	inicio = current_scene
+	trocas.clear()
+	inicio.continuar()
+	ok = ok and await _esperar_troca(inicio)
+	checar("save antigo: Continuar de novo vai direto para a base (status e nome so uma vez)", ok
+		and current_scene.has_method("nome_cena") and trocas == ["base"], str(trocas))
+	telas.cena_trocada.disconnect(contar)

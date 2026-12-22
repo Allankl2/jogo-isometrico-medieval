@@ -1,13 +1,14 @@
 extends CanvasLayer
 ## Autoload "Telas": toda troca de cena passa por aqui. Avisa o Jogo, grava, mostra
 ## "Carregando...", carrega a cena nova em segundo plano e troca.
-## Tambem guarda o caminho da criacao do personagem (tela de status e, no P4, abertura e nome)
+## Tambem guarda o caminho da criacao do personagem (tela de status, abertura e nome)
 ## e o tocador da musica, que nao some ao trocar de cena.
 
 signal cena_trocada(nome: String)
 
 const CENAS := {"base": "res://base/base.tscn", "rua": "res://rua/rua.tscn",
-	"inicio": "res://inicio/tela_inicial.tscn", "status": "res://personagem/tela_status.tscn"}
+	"inicio": "res://inicio/tela_inicial.tscn", "status": "res://personagem/tela_status.tscn",
+	"abertura": "res://personagem/tela_abertura.tscn", "nome": "res://personagem/tela_nome.tscn"}
 const Opcoes := preload("res://inicio/opcoes.gd")
 const NOME_EXIBIDO := "Hollowstone"   ## titulo da janela (o nome do projeto nao muda: e a pasta do save)
 
@@ -18,9 +19,13 @@ var _caminho := ""
 var _abertura_feita := false  ## a primeira cena do jogo ja foi conferida
 var _tela: Control
 var _destino_criacao := "base"  ## para onde vai quando a criacao do personagem termina
-## Novo jogo esperando o Seguir da tela de status: so entao o save antigo e apagado
-## (guardando save.anterior.json). O Voltar desiste e o save antigo fica intacto.
+## Novo jogo esperando o Comecar da tela de nome: so entao o save antigo e apagado
+## (guardando save.anterior.json). Voltar e fechar o jogo antes disso deixam o save antigo intacto.
 var novo_pendente := false
+## true do comeco da criacao (tela de status) ate o Comecar ou a desistencia.
+var criando := false
+## Status do Seguir da tela de status, guardados ate o Comecar (nada grava antes).
+var status_escolhido := {}
 ## Musica da tela inicial e da criacao (para na abertura). Sem arquivo ainda: fica em silencio.
 var musica: AudioStreamPlayer
 
@@ -82,24 +87,21 @@ func marcar_abertura() -> void:
 
 
 ## Comeca (ou retoma) a criacao do personagem: tela de status; ao terminar, vai para
-## "destino". novo = true (Novo jogo): o save antigo so e apagado no Seguir.
+## "destino". novo = true (Novo jogo): status -> abertura -> nome, e o save antigo so e
+## apagado no Comecar da tela de nome. Save antigo (novo = false): status -> nome, sem abertura.
 func comecar_criacao(destino: String, novo := false) -> bool:
 	_destino_criacao = destino if CENAS.has(destino) else "base"
 	novo_pendente = novo
+	status_escolhido = {}
+	criando = true
 	return ir_para("status", "salvo")
 
 
-## A tela de status terminou (Seguir): num Novo jogo, agora sim apaga o save antigo (com
-## save.anterior.json) e comeca do zero; grava os status, enche a vida (com o Vigor novo)
-## e grava. Devolve para onde ir.
+## Seguir da tela de status: so guarda os status escolhidos (nada muda no Jogo nem no save
+## ate o Comecar). Devolve a proxima cena: "abertura" num Novo jogo, "nome" no save antigo.
 func concluir_status(status: Dictionary) -> String:
-	if novo_pendente:
-		Save.apagar_e_recomecar()
-		novo_pendente = false
-	Jogo.definir_status(status)
-	Jogo.curar_heroi()
-	Save.salvar_agora()
-	return _destino_criacao
+	status_escolhido = status.duplicate()
+	return "abertura" if novo_pendente else "nome"
 
 
 ## Chamado pela tela de status quando ela e a cena aberta: segue a criacao.
@@ -107,9 +109,51 @@ func terminou_status(status: Dictionary) -> void:
 	ir_para(concluir_status(status), "salvo")
 
 
+## A abertura terminou (ou o jogador tocou Pular): vai para a tela de nome. Uma vez so: um
+## segundo pedido durante a troca nao faz nada (devolve false).
+func terminou_abertura() -> bool:
+	return ir_para("nome", "salvo")
+
+
+## Comecar da tela de nome: agora sim, num Novo jogo, apaga o save antigo (guardando
+## save.anterior.json) e comeca do zero; grava os status e o nome, marca o personagem como
+## criado, enche a vida (com o Vigor novo) e grava. Devolve para onde ir ("" se o nome ou os
+## status nao servem, e nada muda).
+func concluir_nome(nome: String) -> String:
+	if not Jogo.Nome.valido(nome) or not Jogo.Status.validos(status_escolhido):
+		return ""
+	if novo_pendente:
+		Save.apagar_e_recomecar()
+		novo_pendente = false
+	Jogo.concluir_personagem(nome, status_escolhido)
+	Jogo.curar_heroi()
+	Save.salvar_agora()
+	status_escolhido = {}
+	criando = false
+	return _destino_criacao
+
+
+## Chamado pela tela de nome (Comecar): conclui e vai para o jogo.
+func comecou(nome: String) -> bool:
+	var destino := concluir_nome(nome)
+	return destino != "" and ir_para(destino, "salvo")
+
+
+## Status para a tela de status mostrar ao abrir: os ja escolhidos nesta criacao (voltou da
+## tela de nome); senao, num save antigo, os que ele ja tinha; senao, tudo em 1.
+func status_para_mostrar() -> Dictionary:
+	if criando and Jogo.Status.validos(status_escolhido):
+		return status_escolhido.duplicate()
+	if criando and not novo_pendente and Jogo.Status.validos(Jogo.personagem.get("status", {})):
+		return Jogo.personagem.status.duplicate()
+	return Jogo.Status.iniciais()
+
+
 ## Desiste da criacao: o Novo jogo pendente e cancelado (o save antigo fica como estava).
 func desistir_criacao() -> void:
 	novo_pendente = false
+	status_escolhido = {}
+	criando = false
 
 
 ## Voltar da tela de status: desiste e volta ao inicio, sem mexer no save.
@@ -117,6 +161,11 @@ func voltar_da_criacao() -> void:
 	desistir_criacao()
 	ir_para("inicio", "salvo")
 
+
+## Voltar da tela de nome: volta um passo (tela de status, com os status ja escolhidos).
+## Nada e apagado nem gravado.
+func voltar_do_nome() -> bool:
+	return ir_para("status", "salvo")
 
 ## Musica da tela inicial (sem arquivo ainda: nada toca).
 func tocar_musica_inicio() -> void:

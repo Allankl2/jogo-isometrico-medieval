@@ -2,12 +2,12 @@ extends Control
 ## Tela inicial (primeira cena do jogo), desenho "B: fogueira na clareira" do canvas: o
 ## heroi novo ao lado da fogueira, o titulo Hollowstone e o menu so em texto, com a tocha
 ## marcando o item. Itens:
-## - Continuar: so com save que carregou certo. Leva a cena salva; um save antigo sem os
-##   status escolhidos passa antes pela tela de status, uma vez.
+## - Continuar: so com save que carregou certo. Leva a cena salva; um save antigo sem a
+##   criacao feita passa antes pelas telas de status e de nome, uma vez (sem a abertura).
 ## - Novo jogo: sem save comeca direto; com save (mesmo estragado) pergunta antes de apagar.
-##   Apagar vai para a criacao (status -> base); o save antigo so e apagado (guardando
-##   save.anterior.json) quando o jogador toca Seguir na tela de status. Voltar da status
-##   deixa o save antigo intacto.
+##   Apagar vai para a criacao (status -> abertura -> nome -> base); o save antigo so e
+##   apagado (guardando save.anterior.json) no Comecar da tela de nome. Voltar e fechar o
+##   jogo antes disso deixam o save antigo intacto.
 ## - Opcoes: volume da musica, dos efeitos e tela cheia (so no PC), em user://opcoes.cfg.
 ## - Sair: so no PC. No celular, o Voltar do Android fecha o painel aberto ou o jogo.
 ## Sair e fechar pelo Voltar gravam antes (nada e gravado se o save foi recusado).
@@ -16,7 +16,6 @@ extends Control
 
 signal foi_para(cena: String, destino: String)   ## testes: para onde iria (com navegar = false)
 
-const Status := preload("res://personagem/status.gd")
 const Opcoes := preload("res://inicio/opcoes.gd")
 const Estilo := preload("res://construir/estilo.gd")
 const BotaoVoltar := preload("res://ui/botao_voltar.gd")
@@ -108,8 +107,8 @@ func continuar() -> void:
 	if Save.estado_carga != "ok":
 		return
 	var destino: String = Jogo.cena_atual if Telas.CENAS.has(Jogo.cena_atual) else "base"
-	if not Status.validos(Jogo.personagem.get("status", {})):
-		_ir("status", destino)  # save antigo: escolhe os status uma vez
+	if not Jogo.personagem.get("criado", false):
+		_ir("status", destino)  # save antigo: status e nome uma vez (sem abertura)
 	else:
 		_ir(destino, "")
 
@@ -191,7 +190,7 @@ func _notification(what: int) -> void:
 
 
 ## Novo jogo: vai para a criacao. Nada e apagado agora: o Telas apaga o save antigo so no
-## Seguir da tela de status.
+## Comecar da tela de nome.
 func _comecar_do_zero() -> void:
 	_ir("status", "base", true)
 

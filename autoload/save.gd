@@ -235,8 +235,8 @@ func _validar(d):
 		st[n] = int(p.status[n])
 	if not Jogo.Status.validos(st, true):  # 1 a 6 cada; ate 12 pontos (todos, depois da criacao)
 		return null
-	if p.criado and not Jogo.Status.validos(st):
-		return null
+	if p.criado and (not Jogo.Status.validos(st) or not Jogo.Nome.valido(p.nome)):
+		return null  # criado: 12 pontos usados e um nome que serve
 	var personagem := {"nome": p.nome, "status": st, "criado": p.criado}
 	return {
 		"recursos": recursos, "construcoes": construcoes,

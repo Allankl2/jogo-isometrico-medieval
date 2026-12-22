@@ -27,6 +27,9 @@ const CENA_CONSTRUCAO := preload("res://construcoes/construcao.tscn")
 const CASA_TORRE_COMANDO := Vector2i(CENTRO_BASE + 3, CENTRO_BASE)
 ## Casa antiga da torre (save versao 2 ou mais velho), para o Save mudar de lugar.
 const CASA_TORRE_COMANDO_ANTIGA := Vector2i(CENTRO_BASE + 2, CENTRO_BASE)
+## Onde o heroi nasce numa partida nova: na diagonal da torre de comando (perto dela, com
+## "Subir na torre"). A casa logo abaixo da torre ficava atras da arvore da casa (37, 34).
+const CASA_INICIAL_HEROI := CASA_TORRE_COMANDO + Vector2i(-1, 1)
 ## Praca de piso de pedra em volta do castelo: de CENTRO_BASE - 3 ate CENTRO_BASE + estes
 ## valores (vai ate a coluna da torre de comando).
 const PISO_FIM_X := 3
@@ -234,7 +237,7 @@ func perto_da_torre() -> bool:
 
 
 func casa_inicial_heroi() -> Vector2i:
-	return CASA_TORRE_COMANDO + Vector2i(0, 1)  # ao lado da torre
+	return CASA_INICIAL_HEROI
 
 
 ## Casas que uma construcao de "tamanho" ocupa com o canto (menor x e y) em "canto".
