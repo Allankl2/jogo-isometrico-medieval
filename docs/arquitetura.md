@@ -479,6 +479,17 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 
 **Animações das tropas:** `tropas/animacoes/<id>.tres`, gerados por `tools/gera_spriteframes.py`. Recursos iniciais: `autoload/jogo.gd`.
 
+## Medidor de lag (lote M0 do mapa novo)
+
+Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).
+
+- `medidor.gd` (CanvasLayer na raiz, passa por todas as cenas): painel, registro CSV em `user://medidor/` (blocos de 120 linhas; grava também ao pausar, perder o foco ou sair) e o botão Passeio. O tempo do quadro é medido pelo relógio do sistema em microssegundos. Não muda o jogo nem o save.
+- `estatistica.gd`: percentis e engasgos (funções puras; as mesmas contas estão em `tools/relatorio_medidor.py`).
+- `passeio.gd`: percurso fixo na rua (função pura `rota_da_rua`). Anda mexendo só no `vetor` do joystick, como um dedo, e pede estocadas ao herói. Termina com "ok", "desmaiou", "tempo" ou "parado".
+- `resumo_mapa.gd`: impressão digital do mapa gerado (chão de cada casa, árvores e pedras). Sem goblins e moedas. Mesma semente tem que dar o mesmo resumo no PC e no celular: o PC guarda `RESUMO_RUA_2027` e o relatório compara.
+
+Como medir no Redmi: `docs/medir-lag.md`. O contador antigo `ui/desempenho.gd` (F3 ou 3 dedos, em qualquer APK de depuração) continua como estava.
+
 ## Testes
 
 - `testes/rodar_testes.gd` roda sem plugin: carrega `base/base.tscn` de verdade, espera 2 frames e testa recursos, fichas (`testes/testes_fichas.gd`), estado e tempo real (`testes_estado.gd`), salvamento (`testes_save.gd`), mapa, câmera da torre, as correções já feitas o herói, o joystick e os modos da câmera (`testes_heroi.gd`) e o HUD de cada modo, Subir/Descer e o contador de desempenho (`testes_hud.gd`). **Por último**, a seção PONTE E RUA atravessa a ponte de verdade (base → rua → base) pelo `Telas` e, já na rua, roda os goblins (`testes_goblins.gd`), a rua e o bioma (`testes_rua.gd`), o combate do herói (`testes_combate.gd`) e o desmaio. Sai com código 1 se algo falhar.

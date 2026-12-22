@@ -471,13 +471,16 @@ func _arena_nao_abre_no_jogo() -> void:
 ## So e seguro porque nada do jogo carrega um arquivo de res://testes/.
 func _filtro_tira_do_apk(presets: String, arquivos: Dictionary) -> Array:
 	var problemas := []
-	var filtro := ""
+	var filtros := 0
 	for linha in presets.split("\n"):
-		if linha.begins_with("exclude_filter="):
-			filtro = linha
-	for pasta in ["builds/*", "testes/*", "assets/_preview/*"]:
-		if not pasta in filtro:
-			problemas.append("filtro sem " + pasta)
+		if not linha.begins_with("exclude_filter="):
+			continue
+		filtros += 1  # cada export (o normal e o de teste do medidor) tira as tres pastas
+		for pasta in ["builds/*", "testes/*", "assets/_preview/*"]:
+			if not pasta in linha:
+				problemas.append("filtro %d sem %s" % [filtros, pasta])
+	if filtros == 0:
+		problemas.append("nenhum filtro")
 	for caminho in arquivos:
 		if caminho == "res://export_presets.cfg":
 			continue
@@ -497,7 +500,7 @@ func _testes_fora_do_apk() -> void:
 		presets != "" and achados.is_empty(), str(achados))
 	var sem := presets.replace("builds/*, testes/*, assets/_preview/*", "builds/*")
 	r.checar("copia quebrada (filtro so com builds/): o teste do APK REPROVA",
-		sem != presets and _filtro_tira_do_apk(sem, arquivos).size() == 2)
+		sem != presets and _filtro_tira_do_apk(sem, arquivos).size() >= 2)
 	var quebrado := arquivos.duplicate()
 	quebrado["res://base/mapa_base.gd"] = String(arquivos["res://base/mapa_base.gd"]) \
 		+ "\nconst Alvo := preload(\"res://testes/cenas/alvo_treino.gd\")\n"

@@ -1,0 +1,222 @@
+extends CanvasLayer
+## Medidor de lag (lote M0 do mapa novo). So existe no APK de teste: o Telas liga este
+## no quando o export tem a marca "medidor" (preset "Android medidor"); o export normal
+## nem leva esta pasta. Nada aqui muda o jogo nem o save.
+## - Painel no alto da tela: FPS, tempo do quadro (medio e pior dos ultimos 2 s),
+##   engasgos (quadros acima de 33 e de 50 ms), nos, objetos e desenhos do quadro,
+##   memoria e o pedaco de 16x16 casas em que o heroi esta.
+## - Registro: cada quadro vira uma linha de um CSV em user://medidor/, gravado em blocos
+##   (nunca uma escrita por quadro). O cabecalho tem versao, aparelho, semente e o resumo
+##   da rua; mudancas de cena, de pedaco, de foco e o passeio viram "evento".
+## - Botao "Passeio" (so na rua): o heroi anda sozinho o percurso fixo (passeio.gd).
+## Tempo medido com o relogio do sistema em microssegundos (Time.get_ticks_usec).
+
+const Estatistica := preload("res://medidor/estatistica.gd")
+const Passeio := preload("res://medidor/passeio.gd")
+const ResumoMapa := preload("res://medidor/resumo_mapa.gd")
+
+const PASTA := "user://medidor"
+const JANELA_S := 2.0              ## s de quadros que o painel resume
+const LINHAS_POR_BLOCO := 120      ## linhas juntadas antes de gravar no arquivo
+const QUADROS_POR_PAINEL := 15     ## o texto do painel muda a cada 15 quadros
+const LADO_PEDACO := 16
+const ALTURA_BOTAO := 80.0         ## px (regra dos botoes)
+const CABECALHO := "t_ms,quadro_ms,cpu_ms,fps,cena,casa_x,casa_y,pedaco_x,pedaco_y,nos,objetos,desenhos,mem_mb,evento"
+
+var pasta := PASTA                 ## os testes trocam por uma pasta propria
+var caminho_registro := ""
+var blocos_gravados := 0           ## quantas vezes escreveu no arquivo (os testes olham)
+var linhas_gravadas := 0
+var painel: Label
+var botao: Button
+var passeio: Node
+
+var _arquivo: FileAccess
+var _linhas := PackedStringArray()
+var _janela: Array = []            ## [t_ms, quadro_ms] dos ultimos JANELA_S
+var _ultimo_us := 0
+var _inicio_us := 0
+var _quadros := 0
+var _engasgos := 0
+var _fortes := 0
+var _eventos := PackedStringArray()
+var _cena: Node
+var _pedaco := Vector2i(-999, -999)
+
+
+func _ready() -> void:
+	layer = 100
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	painel = Label.new()
+	painel.name = "Painel"
+	painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painel.add_theme_font_size_override("font_size", 18)
+	painel.add_theme_color_override("font_color", Color.WHITE)
+	painel.add_theme_color_override("font_outline_color", Color.BLACK)
+	painel.add_theme_constant_override("outline_size", 6)
+	painel.position = Vector2(300, 6)
+	add_child(painel)
+	botao = Button.new()
+	botao.name = "Passeio"
+	botao.text = "Passeio"
+	botao.custom_minimum_size = Vector2(200, ALTURA_BOTAO)
+	botao.position = Vector2(540, 70)
+	botao.visible = false
+	botao.pressed.connect(_ao_tocar_passeio)
+	add_child(botao)
+	passeio = Passeio.new()
+	passeio.name = "PasseioAutomatico"
+	passeio.terminou.connect(_ao_terminar_passeio)
+	add_child(passeio)
+	_inicio_us = Time.get_ticks_usec()
+
+
+func _process(_delta: float) -> void:
+	var agora := Time.get_ticks_usec()
+	if _ultimo_us == 0:
+		_ultimo_us = agora
+		_abrir_registro()
+		return
+	var quadro_ms := (agora - _ultimo_us) / 1000.0
+	_ultimo_us = agora
+	_quadros += 1
+	if quadro_ms > Estatistica.ENGASGO_MS:
+		_engasgos += 1
+	if quadro_ms > Estatistica.ENGASGO_FORTE_MS:
+		_fortes += 1
+	var t_ms := (agora - _inicio_us) / 1000.0
+	_janela.append([t_ms, quadro_ms])
+	while not _janela.is_empty() and t_ms - _janela[0][0] > JANELA_S * 1000.0:
+		_janela.pop_front()
+	_ver_cena_e_pedaco()
+	_anotar(t_ms, quadro_ms)
+	if _quadros % QUADROS_POR_PAINEL == 0:
+		_atualizar_painel()
+
+
+## Anota um evento na linha deste quadro (ex.: "passeio:inicio").
+func evento(texto: String) -> void:
+	_eventos.append(texto)
+
+
+## Grava ja as linhas juntadas (tambem ao sair, pausar ou perder o foco).
+func gravar() -> void:
+	if _linhas.is_empty() or _arquivo == null:
+		return
+	_arquivo.store_string("\n".join(_linhas) + "\n")
+	_arquivo.flush()
+	linhas_gravadas += _linhas.size()
+	_linhas.clear()
+	blocos_gravados += 1
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT,
+			NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]:
+		evento("foco:fora" if what == NOTIFICATION_APPLICATION_FOCUS_OUT else "saindo")
+		gravar()
+	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		evento("foco:dentro")
+
+
+# ---------------------------------------------------------------- registro
+
+func _abrir_registro() -> void:
+	DirAccess.make_dir_recursive_absolute(pasta)
+	var hora := Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_")
+	caminho_registro = pasta.path_join("lag_%s.csv" % hora)
+	_arquivo = FileAccess.open(caminho_registro, FileAccess.WRITE)
+	if _arquivo == null:
+		push_warning("Medidor: nao consegui abrir %s" % caminho_registro)
+		return
+	_arquivo.store_string("# jogo %s | aparelho %s | %s | data %s\n" % [
+		ProjectSettings.get_setting("application/config/version", "?"), OS.get_model_name(),
+		OS.get_name(), Time.get_datetime_string_from_system()])
+	_arquivo.store_string(CABECALHO + "\n")
+	_arquivo.flush()
+
+
+func _anotar(t_ms: float, quadro_ms: float) -> void:
+	var casa := Vector2i(-1, -1)
+	var cena := ""
+	if is_instance_valid(_cena):
+		cena = _cena.nome_cena() if _cena.has_method("nome_cena") else String(_cena.name)
+		var h = _cena.get("heroi")
+		if h != null and is_instance_valid(h):
+			casa = h.casa_de(h.pos_mapa)
+	var pedaco := Vector2i(floori(casa.x / float(LADO_PEDACO)), floori(casa.y / float(LADO_PEDACO)))
+	_linhas.append("%.1f,%.2f,%.2f,%d,%s,%d,%d,%d,%d,%d,%d,%d,%.1f,%s" % [t_ms, quadro_ms,
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Engine.get_frames_per_second(),
+		cena, casa.x, casa.y, pedaco.x, pedaco.y, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, " ".join(_eventos)])
+	_eventos.clear()
+	if _linhas.size() >= LINHAS_POR_BLOCO:
+		gravar()
+
+
+# ---------------------------------------------------------------- cena, pedaco, painel
+
+func _ver_cena_e_pedaco() -> void:
+	var cena := get_tree().current_scene
+	if cena != _cena:
+		_cena = cena
+		_pedaco = Vector2i(-999, -999)
+		if is_instance_valid(cena):
+			var nome: String = cena.nome_cena() if cena.has_method("nome_cena") else String(cena.name)
+			evento("cena:" + nome)
+			if nome == "rua" and "SEMENTE" in cena:
+				evento("semente:%d" % cena.SEMENTE)
+				evento("resumo:" + ResumoMapa.resumo(cena))
+		if passeio.rodando:
+			passeio.parar("parado")
+	botao.visible = is_instance_valid(_cena) and _cena.has_method("nome_cena") and _cena.nome_cena() == "rua"
+	if not is_instance_valid(_cena):
+		return
+	var h = _cena.get("heroi")
+	if h == null or not is_instance_valid(h):
+		return
+	var casa: Vector2i = h.casa_de(h.pos_mapa)
+	var p := Vector2i(floori(casa.x / float(LADO_PEDACO)), floori(casa.y / float(LADO_PEDACO)))
+	if p != _pedaco:
+		if _pedaco.x > -999:
+			evento("pedaco:%d,%d" % [p.x, p.y])
+		_pedaco = p
+
+
+func _atualizar_painel() -> void:
+	var tempos := []
+	for q in _janela:
+		tempos.append(q[1])
+	var r := Estatistica.resumo(tempos)
+	var media := 0.0
+	for q in tempos:
+		media += q
+	media /= maxf(1.0, tempos.size())
+	painel.text = "FPS %d | quadro %.1f ms (pior %.1f) | engasgos %d (>50 ms: %d) | nos %d | objetos %d | desenhos %d | %.0f MB | pedaco %d,%d%s" % [
+		Engine.get_frames_per_second(), media, r.pior, _engasgos, _fortes,
+		Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, _pedaco.x, _pedaco.y,
+		" | PASSEIO %d/%d" % [passeio.indice, passeio.rota.size()] if passeio.rodando else ""]
+
+
+# ---------------------------------------------------------------- passeio
+
+func _ao_tocar_passeio() -> void:
+	if passeio.rodando:
+		passeio.parar("parado")
+		return
+	if not is_instance_valid(_cena) or not _cena.has_method("nome_cena") or _cena.nome_cena() != "rua":
+		return
+	passeio.comecar(_cena)
+	botao.text = "Parar"
+	evento("passeio:inicio")
+
+
+func _ao_terminar_passeio(motivo: String) -> void:
+	botao.text = "Passeio"
+	evento("passeio:fim:%s:presos=%d:golpes=%d:%.0fs" % [motivo, passeio.presos, passeio.golpes, passeio.tempo])
+	gravar()

@@ -11,6 +11,10 @@ const CENAS := {"base": "res://base/base.tscn", "rua": "res://rua/rua.tscn",
 	"abertura": "res://personagem/tela_abertura.tscn", "nome": "res://personagem/tela_nome.tscn"}
 const Opcoes := preload("res://inicio/opcoes.gd")
 const NOME_EXIBIDO := "Hollowstone"   ## titulo da janela (o nome do projeto nao muda: e a pasta do save)
+## Medidor de lag (lote M0): so liga no APK de teste, cujo export ("Android medidor") tem
+## esta marca e leva a pasta medidor/. O export normal nao tem a marca nem a pasta.
+const MARCA_MEDIDOR := "medidor"
+const CAMINHO_MEDIDOR := "res://medidor/medidor.gd"
 
 var trocando := false  ## true do pedido ate a cena nova entrar
 
@@ -35,6 +39,7 @@ var musica: AudioStreamPlayer
 func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	ligar_medidor()
 	_tela = ColorRect.new()
 	_tela.color = Color(0.08, 0.06, 0.06, 1.0)
 	_tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -56,6 +61,18 @@ func _ready() -> void:
 	add_child(musica)
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_title(NOME_EXIBIDO)
+
+
+## Liga o medidor de lag se este e o APK de teste (marca "medidor" e a pasta presente).
+## Devolve o no do medidor ou null (jogo normal, PC e testes: sempre null). Fica na raiz
+## (pai = null) e passa por todas as cenas.
+func ligar_medidor(pai: Node = null) -> Node:
+	if not OS.has_feature(MARCA_MEDIDOR) or not ResourceLoader.exists(CAMINHO_MEDIDOR):
+		return null
+	var m: Node = load(CAMINHO_MEDIDOR).new()
+	m.name = "Medidor"
+	(pai if pai != null else get_tree().root).add_child.call_deferred(m)
+	return m
 
 
 ## Vai para a cena "nome" ("base" ou "rua"). entrada = "ponte": atravessou a ponte (o

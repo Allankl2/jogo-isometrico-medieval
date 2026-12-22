@@ -147,7 +147,7 @@ Quatro mudanças no projeto deixam a exportação pronta. Todas já estão no co
 | Versão | código 1, nome 0.1 |
 | Tela cheia (`screen/immersive_mode`) | ligado |
 | Arquivo de saída | `builds/android/jogo-teste.apk` |
-| Excluir da exportação | `builds/*, testes/*, assets/_preview/*` |
+| Excluir da exportação | `builds/*, testes/*, assets/_preview/*, medidor/*` |
 
 **Orientação.** Na Godot 4 ela vem das Configurações do Projeto e não da predefinição. O `project.godot` já tinha `window/handheld/orientation=4`, que é `sensor_landscape` (paisagem que gira com o celular).
 
@@ -241,4 +241,8 @@ Para atualizar, instale o APK novo por cima. Os dados do jogo continuam no celul
 
 ## O que fica fora do APK
 
-O `exclude_filter` do preset Android em `export_presets.cfg` tira `builds/*`, `testes/*` e `assets/_preview/*` (a última já tem `.gdignore`). Por isso nada do jogo pode carregar um arquivo de `res://testes/`: o teste "APK" em `testes/testes_luta_tropas.gd` confere o filtro e essa regra.
+O `exclude_filter` do preset Android em `export_presets.cfg` tira `builds/*`, `testes/*`, `assets/_preview/*` (a penúltima já tem `.gdignore`) e `medidor/*`. Por isso nada do jogo pode carregar um arquivo de `res://testes/`: o teste "APK" em `testes/testes_luta_tropas.gd` confere o filtro e essa regra.
+
+## APK de teste com o medidor de lag
+
+O segundo preset, **"Android medidor"**, é igual ao normal com três diferenças: tem a marca `medidor` (custom feature), leva a pasta `medidor/` e usa outro pacote (`com.allan.jogomedieval.medidor`, nome "Hollowstone medidor"), para instalar ao lado do jogo normal sem mexer no save dele. O `Telas` só liga o medidor com essa marca. Como gerar, medir e ler o resultado: `docs/medir-lag.md`. Os testes do medidor (`testes/testes_medidor.gd`) conferem os dois presets.

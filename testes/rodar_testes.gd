@@ -955,6 +955,8 @@ func _testes_ponte() -> void:
 	await _script_de_teste("testes_combate").new().rodar(self, jogo, rua)
 	_titulo("GOBLINS, MOEDAS E RENASCER")
 	await tg.rodar(self, jogo, rua)
+	_titulo("MEDIDOR DE LAG E PASSEIO AUTOMATICO (lote M0)")
+	await _script_de_teste("testes_medidor").new().rodar(self, jogo, rua)
 
 	# rua -> base com saque
 	jogo.saque_saida = 7

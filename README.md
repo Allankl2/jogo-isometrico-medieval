@@ -48,6 +48,7 @@ game/
 ├── tropas/     Script da tropa, fichas (fichas/*.tres), animações (animacoes/) e as tropas no pátio
 ├── caminho/    Busca de caminho das tropas na base (AStarGrid2D)
 ├── ui/         HUD, joystick e tema visual
+├── medidor/    Medidor de lag e passeio automático, só no APK de teste (docs/medir-lag.md)
 ├── assets/     Arte final usada pelo jogo (situação de cada peça em assets/LISTA.md)
 ├── testes/     Testes automáticos, cenas de teste e roteiro manual do celular
 ├── tools/      Scripts Python que desenham tropas, construções e ícones
