@@ -358,7 +358,7 @@ func _linha(n: String) -> Control:
 		caixa_pips.add_child(p)
 		pips.append(p)
 	linha.add_child(nome)
-	var b_menos := _botao("-", 34, Vector2(64, ALTURA_TOQUE))
+	var b_menos := _botao("-", 34, Vector2(ALTURA_TOQUE, ALTURA_TOQUE))
 	b_menos.pressed.connect(func(): menos(n))
 	linha.add_child(b_menos)
 	var valor := _texto("1", 34, COR_TEXTO)
@@ -366,7 +366,7 @@ func _linha(n: String) -> Control:
 	valor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	valor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	linha.add_child(valor)
-	var b_mais := _botao("+", 34, Vector2(64, ALTURA_TOQUE))
+	var b_mais := _botao("+", 34, Vector2(ALTURA_TOQUE, ALTURA_TOQUE))
 	b_mais.pressed.connect(func(): mais(n))
 	linha.add_child(b_mais)
 	linhas[n] = {"fundo": fundo, "pips": pips, "mais": b_mais, "menos": b_menos, "valor": valor, "nome": nome}

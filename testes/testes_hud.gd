@@ -263,12 +263,38 @@ func _botoes_de_polegar() -> void:
 			r.checar(nome + ": todo botao com area de toque de 80 px ou mais", peq.is_empty(), str(peq))
 			var sob: Array = UiCabe.sobrepostos(raizes)
 			r.checar(nome + ": nenhum botao por cima de outro", sob.is_empty(), str(sob))
+			if caso == "loja":
+				_torre_no_cartao(nome)
 		r.checar("base %dx%d: os botoes de cada modo aparecem (Tropas, Atacar e Subir no chao; Construir e Descer na torre)"
 			% [lado.x, lado.y], _visiveis_por_modo())
 		mapa.balao_acao.esconder()
 	r.root.size = tamanho_antes
 	jogo.mudar_modo_camera("chao")
 	await _quadros(2)
+
+
+## QA: o texto "Torre de arqueiros" (o texto em si, pela largura da fonte) fica dentro do
+## proprio cartao da loja, sem encostar na margem interna; e nenhum texto do cartao sai dele.
+func _torre_no_cartao(nome: String) -> void:
+	var cartao: Button = hud.loja.cartoes["torre_arqueiros"]
+	var rotulo: Label = null
+	for l in cartao.find_children("*", "Label", true, false):
+		if l.text == jogo.ficha("torre_arqueiros").nome:
+			rotulo = l
+	var dentro := false
+	var info := "sem o texto"
+	if rotulo != null:
+		var fonte: Font = rotulo.get_theme_font("font")
+		var largura: float = fonte.get_string_size(rotulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			rotulo.get_theme_font_size("font_size")).x
+		var texto: Rect2 = UiCabe.retangulo_texto(rotulo, largura)
+		var area: Rect2 = UiCabe.area_interna(cartao)
+		dentro = area.grow(0.5).encloses(texto)
+		info = "texto %s, cartao por dentro %s" % [texto, area]
+	r.checar(nome + ": \"Torre de arqueiros\" fica inteiro dentro do cartao (pelo texto, nao pelo Label)",
+		dentro, info)
+	var p: Array = UiCabe.problemas(cartao, Rect2(Vector2.ZERO, Vector2(r.root.size)))
+	r.checar(nome + ": nenhum texto do cartao da torre sai dele", p.is_empty(), str(p))
 
 
 ## Confere de novo cada modo (o teste acima so serve se os botoes estiverem na tela).

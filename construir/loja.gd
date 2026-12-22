@@ -137,9 +137,8 @@ func _criar_cartao(tipo: String) -> void:
 	_grade.add_child(b)
 	cartoes[tipo] = b
 	_motivos[tipo] = motivo
-	# o Button nao cresce sozinho com os filhos: a altura vem da caixa
-	caixa.minimum_size_changed.connect(func(): b.custom_minimum_size.y = caixa.get_combined_minimum_size().y + 12)
-	b.custom_minimum_size.y = caixa.get_combined_minimum_size().y + 12
+	# o Button nao cresce sozinho com os filhos: o tamanho vem da caixa (mais a margem)
+	Estilo.encaixar_conteudo(b, caixa, LARGURA_CARTAO)
 
 
 func _escolher(tipo: String) -> void:

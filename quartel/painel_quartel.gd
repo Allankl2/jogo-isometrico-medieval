@@ -27,6 +27,8 @@ const TEXTO_TEMPO := "%d s"
 ## treino. ms (gesto de interface, nada salvo).
 const TRAVA_CANCELAR_MS := 350
 const LADO_ARTE := 48.0
+const LARGURA_CARTAO := 150.0
+const LADO_TOQUE := 80.0   ## area de toque minima (px) de todo botao, o X da fila tambem
 const LADO_ICONE := 18.0
 const COR_APAGADO := Color(1, 1, 1, 0.45)
 const COR_MOTIVO := Color(1.0, 0.55, 0.45)
@@ -181,7 +183,7 @@ func _montar_fila() -> void:
 		_tempos.append(tempo)
 		var x := Button.new()
 		x.text = "X"
-		x.custom_minimum_size = Vector2(64, 80)
+		x.custom_minimum_size = Vector2(LADO_TOQUE, LADO_TOQUE)
 		Estilo.aplicar_ouro(x)
 		var id := int(t.id)
 		x.pressed.connect(func(): _cancelar(id))
@@ -225,7 +227,7 @@ func _criar_cartao(tipo: String) -> Button:
 	var f := Jogo.ficha_tropa(tipo)
 	var b := Button.new()
 	b.name = tipo.to_pascal_case()
-	b.custom_minimum_size = Vector2(150, 0)
+	b.custom_minimum_size = Vector2(LARGURA_CARTAO, 0)
 	Estilo.aplicar_cartao(b)
 	b.pressed.connect(func(): _treinar(tipo))
 	var caixa := VBoxContainer.new()
@@ -271,6 +273,5 @@ func _criar_cartao(tipo: String) -> Button:
 	caixa.add_child(motivo)
 	cartoes[tipo] = b
 	_motivos[tipo] = motivo
-	caixa.minimum_size_changed.connect(func(): b.custom_minimum_size.y = caixa.get_combined_minimum_size().y + 12)
-	b.custom_minimum_size.y = caixa.get_combined_minimum_size().y + 12
+	Estilo.encaixar_conteudo(b, caixa, LARGURA_CARTAO)
 	return b

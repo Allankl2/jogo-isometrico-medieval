@@ -38,6 +38,27 @@ static func aplicar_cartao(b: Button) -> void:
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
+## Conteudo montado dentro de um cartao (arte, nome, custo): a caixa fica dentro da margem
+## interna do cartao e o cartao cresce com ela (nunca menos que largura_min), para nenhum
+## texto sair do botao (ex.: "Torre de arqueiros" na loja).
+static func encaixar_conteudo(b: Button, caixa: Control, largura_min: float) -> void:
+	var s: StyleBox = b.get_theme_stylebox("normal")
+	var esq := s.get_margin(SIDE_LEFT)
+	var cima := s.get_margin(SIDE_TOP)
+	var dir := s.get_margin(SIDE_RIGHT)
+	var baixo := s.get_margin(SIDE_BOTTOM)
+	caixa.set_anchors_preset(Control.PRESET_FULL_RECT)
+	caixa.offset_left = esq
+	caixa.offset_top = cima
+	caixa.offset_right = -dir
+	caixa.offset_bottom = -baixo
+	var ajustar := func():
+		var m := caixa.get_combined_minimum_size()
+		b.custom_minimum_size = Vector2(maxf(largura_min, m.x + esq + dir), m.y + cima + baixo)
+	caixa.minimum_size_changed.connect(ajustar)
+	ajustar.call()
+
+
 ## Margem interna dos botoes: o texto nunca encosta na borda.
 const MARGEM_BOTAO_LADO := 16.0
 const MARGEM_BOTAO_ALTO := 6.0

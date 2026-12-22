@@ -574,6 +574,14 @@ func _painel_de_polegar() -> void:
 			if nivel == 3:
 				r.checar(nome + ": a fila cheia tem um X para cada um dos 5", painel.botoes_cancelar.size() == 5
 					and jogo.fila.size() == 5, "%d X, fila %d" % [painel.botoes_cancelar.size(), jogo.fila.size()])
+			# QA: a area de toque medida e a do proprio X (o botao), nao a do item da fila em volta
+			var xs_pequenos := []
+			for x: Button in painel.botoes_cancelar:
+				var area := x.get_global_rect()
+				if area.size.x < 79.5 or area.size.y < 79.5 or not Rect2(Vector2.ZERO, Vector2(lado)).encloses(area):
+					xs_pequenos.append(area)
+			r.checar(nome + ": cada X da fila tem area de toque propria de 80x80 px ou mais, dentro da tela",
+				not painel.botoes_cancelar.is_empty() and xs_pequenos.is_empty(), str(xs_pequenos))
 	painel.fechar()
 	r.root.size = tamanho_antes
 	_quartel_nivel(1)
