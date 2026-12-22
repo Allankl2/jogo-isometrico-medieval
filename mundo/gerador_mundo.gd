@@ -34,7 +34,8 @@ const ETAPA_CAMINHO := 3
 
 
 ## Gera o mundo de lado_pedacos x lado_pedacos pedacos (16 casas cada). borda_mar: mar em
-## volta (menos no lado do fosso). protegida: area da base (a conferencia nao mexe nela).
+## volta (menos no lado do fosso). protegida: area da base. Nenhuma etapa mexe nela (mar,
+## caminho, lagoas, arvores, pedras e a conferencia): fica terra limpa para a base.
 ## linha_ponte: linha da ponte (-1 = o meio; a rua maior do APK de teste usa a da rua normal).
 static func gerar(semente: int, lado_pedacos: int, borda_mar := false, protegida := Rect2i(),
 		linha_ponte := -1) -> RefCounted:
@@ -52,7 +53,7 @@ static func gerar(semente: int, lado_pedacos: int, borda_mar := false, protegida
 			var t := Dados.TERRA
 			if x < LARGURA_FOSSO:
 				t = Dados.FOSSO
-			elif mar > 0 and (y < mar or y >= lado - mar or x >= lado - mar):
+			elif mar > 0 and (y < mar or y >= lado - mar or x >= lado - mar) and not protegida.has_point(Vector2i(x, y)):
 				t = Dados.AGUA
 			d.chao[y * lado + x] = t
 	_tracar_caminho(d, mar)
@@ -96,14 +97,20 @@ static func _tracar_caminho(d: RefCounted, mar: int) -> void:
 	var y := linha
 	for x in range(LARGURA_FOSSO, lado - mar):
 		if x - LARGURA_FOSSO < CAMINHO_RETO:
-			d.chao[d.indice(Vector2i(x, linha))] = Dados.CAMINHO
-			d.chao[d.indice(Vector2i(x, linha + 1))] = Dados.CAMINHO
+			_marcar_caminho(d, Vector2i(x, linha))
+			_marcar_caminho(d, Vector2i(x, linha + 1))
 			continue
 		var alvo := clampi(linha + roundi(ruido.get_noise_1d(x) * desvio), y_min, y_max)
 		var novo := clampi(alvo, y - 1, y + 1)
-		d.chao[d.indice(Vector2i(x, y))] = Dados.CAMINHO
+		_marcar_caminho(d, Vector2i(x, y))
 		y = novo
-		d.chao[d.indice(Vector2i(x, y))] = Dados.CAMINHO
+		_marcar_caminho(d, Vector2i(x, y))
+
+
+## Marca a casa como caminho, menos dentro da area da base (a base faz a propria entrada).
+static func _marcar_caminho(d: RefCounted, c: Vector2i) -> void:
+	if not d.protegida.has_point(c):
+		d.chao[d.indice(c)] = Dados.CAMINHO
 
 
 static func _perto_do_caminho(d: RefCounted, casa: Vector2i, raio: int) -> bool:
@@ -133,7 +140,8 @@ static func _lagoas(d: RefCounted, lado_pedacos: int) -> void:
 				if pow(dx / rx, 2) + pow(dy / ry, 2) > 1.0:
 					continue
 				var casa := c + Vector2i(dx, dy)
-				if not d.dentro(casa) or d.chao_em(casa) != Dados.TERRA or _perto_do_caminho(d, casa, LONGE_DO_CAMINHO):
+				if not d.dentro(casa) or d.chao_em(casa) != Dados.TERRA or _perto_do_caminho(d, casa, LONGE_DO_CAMINHO) \
+						or d.protegida.has_point(casa):
 					ok = false
 				casas.append(casa)
 		if ok:
@@ -152,6 +160,7 @@ static func _espalhar(d: RefCounted, rng: RandomNumberGenerator, tipo: int, qtd:
 		tentativas += 1
 		var casa := Vector2i(rng.randi_range(LARGURA_FOSSO, lado - 1), rng.randi_range(0, lado - 1))
 		if d.chao_em(casa) != Dados.TERRA or d.objeto_em(casa) != Dados.NADA or _tem_vizinho(d, casa) \
+				or d.protegida.has_point(casa) \
 				or Vector2(casa).distance_to(Vector2(d.chegada)) <= LIVRE_PERTO_DA_PONTE:
 			continue
 		d.objeto[d.indice(casa)] = tipo

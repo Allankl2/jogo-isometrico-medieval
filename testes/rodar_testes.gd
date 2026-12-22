@@ -1010,6 +1010,9 @@ func _testes_ponte() -> void:
 	if current_scene.has_method("nome_cena") and current_scene.nome_cena() == "base":
 		_titulo("RUA MAIOR DO APK DE TESTE (lote M4)")
 		await _script_de_teste("testes_rua_andando").new().rua_grande(self, jogo)
+		if current_scene.has_method("nome_cena") and current_scene.nome_cena() == "base":
+			_titulo("TROCA DE TELA SO COM O MUNDO PRONTO (lote M4)")
+			await _script_de_teste("testes_rua_andando").new().troca_so_com_mundo(self, jogo)
 
 
 # ================================================= NOVO JOGO > APAGAR > VOLTAR

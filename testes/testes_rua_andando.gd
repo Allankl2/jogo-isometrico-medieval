@@ -351,3 +351,79 @@ func rua_grande(executor, jogo: Node) -> void:
 		var antes: Node = r.current_scene
 		ok = telas.ir_para("base", "salvo") and await r._esperar_troca(antes)
 		r.checar("volta da rua maior para a base", ok and r.current_scene.nome_cena() == "base")
+
+
+# ---------------------------------------------------------------- troca so com o mundo pronto
+
+var _entrou_sem_mundo := 0
+
+
+## Na hora em que a cena nova entra na arvore (antes do _ready dela): o mundo do Telas "t"
+## ja estava pronto?
+func _ao_entrar(n: Node, t: Node) -> void:
+	if n.get_parent() == r.root and n.has_method("nome_cena") and not t.mundo_pronto():
+		_entrou_sem_mundo += 1
+
+
+## Atravessa para a rua com o Telas "t" e uma rua 12x12 (o mundo leva uns 0,4 s para ficar
+## pronto, bem mais que a cena para carregar). Conta as vezes em que a cena entrou com o
+## mundo ainda gerando (tem que ser 0) e os quadros que esperaram o mundo.
+## Volta para a base pelo Telas de verdade. Devolve [cedo, esperando, abriu, tamanho].
+func _trocar_com(t: Node, jogo: Node, semente: int) -> Array:
+	var base: Node = r.current_scene
+	MapaRua.lado_forcado = 12
+	jogo.semente_rua = semente
+	_entrou_sem_mundo = 0
+	var olhar := _ao_entrar.bind(t)
+	r.node_added.connect(olhar)
+	var cedo := 0
+	var esperando := 0
+	var abriu := false
+	var tamanho := 0
+	if t.ir_para("rua"):
+		for i in 1500:
+			await r.process_frame
+			var pronto: bool = t.mundo_pronto()
+			var trocou: bool = r.current_scene != base
+			if not trocou and not pronto:
+				esperando += 1
+			if trocou and not t.trocando:
+				await r.process_frame
+				abriu = r.current_scene.has_method("nome_cena") and r.current_scene.nome_cena() == "rua"
+				tamanho = r.current_scene.get("tamanho") if abriu else 0
+				break
+	r.node_added.disconnect(olhar)
+	cedo = _entrou_sem_mundo
+	MapaRua.lado_forcado = 0
+	var telas: Node = r.root.get_node("Telas")
+	if r.current_scene != base:
+		var antes: Node = r.current_scene
+		if telas.ir_para("base", "salvo"):
+			await r._esperar_troca(antes)
+	return [cedo, esperando, abriu, tamanho]
+
+
+## Chamado com a base aberta (depois da rua maior).
+func troca_so_com_mundo(executor, jogo: Node) -> void:
+	r = executor
+	var posicoes: Dictionary = jogo.heroi.posicoes.duplicate(true)
+	var v: Array = await _trocar_com(r.root.get_node("Telas"), jogo, 31337)
+	r.checar("a tela so troca para a rua com o mundo pronto: esperou %d quadros com o mundo gerando e nao trocou antes (rua 12x12)" % v[1],
+		v[0] == 0 and v[1] >= 3 and v[2] and v[3] == 192, str(v))
+	var fonte := FileAccess.get_file_as_string("res://autoload/telas.gd")
+	var s := GDScript.new()
+	s.source_code = fonte.replace(
+		"	if estado == ResourceLoader.THREAD_LOAD_IN_PROGRESS or not mundo_pronto():\n",
+		"	if estado == ResourceLoader.THREAD_LOAD_IN_PROGRESS:\n")
+	var quebrou := false
+	if s.source_code != fonte and s.reload() == OK:
+		var c: Node = s.new()
+		c.name = "TelasCopia"
+		r.root.add_child(c)
+		var q: Array = await _trocar_com(c, jogo, 4242)
+		quebrou = q[0] > 0
+		c.queue_free()
+		await r.process_frame
+	r.checar("copia quebrada (troca sem esperar o mundo): o teste da troca REPROVA", quebrou)
+	jogo.heroi.posicoes = posicoes
+	jogo.semente_rua = jogo.SEMENTE_ANTIGA_RUA

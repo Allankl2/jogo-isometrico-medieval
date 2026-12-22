@@ -276,6 +276,44 @@ func _base_protegida() -> void:
 	var c := _copia(" or d.protegida.has_point(c):", ":")
 	r.checar("copia quebrada (conserto sem olhar a base): o teste da base protegida REPROVA",
 		c != null and not _base_intacta(c).is_empty())
+	_base_na_geracao()
+
+
+## Areas de base de prova num mundo 6x6 com mar (96x96, ponte na linha 48): uma em cima do
+## caminho, uma encostada no mar de cima, uma no canto do mar e uma no meio do mundo.
+const BASES_DE_PROVA := [Rect2i(10, 38, 24, 24), Rect2i(50, 0, 24, 24), Rect2i(72, 72, 24, 24), Rect2i(40, 60, 24, 24)]
+
+
+## Casas da area da base que alguma etapa mexeu (caminho, lagoa, mar, arvore ou pedra),
+## gerando com o gerador "g" em varias sementes.
+func _mexidas_na_base(g) -> Array:
+	var p := []
+	for s in [2027, 5, 42, 123, 99]:
+		for area in BASES_DE_PROVA:
+			var d: RefCounted = g.gerar(s, 6, true, area)
+			for y in range(area.position.y, area.end.y):
+				for x in range(area.position.x, area.end.x):
+					var c := Vector2i(x, y)
+					if d.chao_em(c) != Dados.TERRA or d.objeto_em(c) != Dados.NADA:
+						p.append("semente %d, base %s: casa %s com chao %d e objeto %d" % [s, area, c, d.chao_em(c), d.objeto_em(c)])
+						break
+	return p
+
+
+func _base_na_geracao() -> void:
+	var p := _mexidas_na_base(Gerador)
+	r.checar("area da base reservada: caminho, lagoas, mar, arvores e pedras nao entram nela (5 sementes x 4 lugares, inclusive em cima do caminho e do mar)",
+		p.is_empty(), str(p.slice(0, 3)))
+	var quebras := {
+		"caminho": ["	if not d.protegida.has_point(c):\n		d.chao[d.indice(c)] = Dados.CAMINHO", "	if true:\n		d.chao[d.indice(c)] = Dados.CAMINHO"],
+		"mar": [" and not protegida.has_point(Vector2i(x, y)):", ":"],
+		"lagoas": [" \\\n						or d.protegida.has_point(casa):", ":"],
+		"arvores e pedras": ["				or d.protegida.has_point(casa) \\\n", ""],
+	}
+	for etapa in quebras:
+		var c := _copia(quebras[etapa][0], quebras[etapa][1])
+		r.checar("copia quebrada (%s entra na base): o teste da base reservada REPROVA" % etapa,
+			c != null and not _mexidas_na_base(c).is_empty())
 
 
 # ---------------------------------------------------------------- faixa segura
