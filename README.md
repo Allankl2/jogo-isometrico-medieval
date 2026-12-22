@@ -45,7 +45,8 @@ game/
 ├── personagem/ Status do personagem (regras) e as telas de criação (status; nome no P4)
 ├── heroi/      O herói: movimento, colisão, animação, espada e a câmera do modo chão
 ├── combate/    Regras dos golpes (gesto, área, dano) e o número de dano
-├── tropas/     Script da tropa, fichas (fichas/*.tres) e animações (animacoes/)
+├── tropas/     Script da tropa, fichas (fichas/*.tres), animações (animacoes/) e as tropas no pátio
+├── caminho/    Busca de caminho das tropas na base (AStarGrid2D)
 ├── ui/         HUD, joystick e tema visual
 ├── assets/     Arte final usada pelo jogo (situação de cada peça em assets/LISTA.md)
 ├── testes/     Testes automáticos, cenas de teste e roteiro manual do celular

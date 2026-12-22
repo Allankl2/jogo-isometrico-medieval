@@ -1,6 +1,6 @@
 extends Node
-## Tropas no patio (Etapa 3, lote T2): cada tropa pronta do exercito (Jogo.exercito)
-## aparece parada no patio do quartel, uma por casa, virada para longe do quartel.
+## Tropas no patio (Etapa 3, lotes T2 e T3): cada tropa pronta do exercito (Jogo.exercito)
+## fica parada no patio do quartel, uma por casa, virada para longe do quartel.
 ## A fila (ainda treinando) nao aparece.
 ## Ordem fixa, para o arranjo ser o mesmo toda vez que o jogo abre: soldados, depois
 ## arqueiros e magos (Jogo.TROPAS_TREINO), da fileira mais perto do quartel para o fundo
@@ -11,21 +11,37 @@ extends Node
 ## achando o quartel, a arvore ou o chao (objeto_na_posicao so olha Sprite2D).
 ## Quartel sem espaco para o patio (save antigo): nenhuma tropa aparece, o exercito fica
 ## igual e o aviso "mova o quartel" continua.
+##
+## Andar (T3): ao abrir a base cada tropa ja esta na casa dela. Depois, a tropa nova (treino
+## terminou) sai da porta do quartel e anda ate a casa dela, e quando o arranjo muda (mover o
+## quartel, melhoria pronta) as tropas andam ate a casa nova, pela busca de caminho
+## (caminho/caminho_base.gd), desviando do que bloqueia. Se o mapa muda no meio (construiu no
+## caminho), a rota e refeita. Sem caminho possivel: a tropa aparece direto na casa dela.
+## Andar e movimento, como o do heroi: usa o tempo do quadro (treino e obra seguem a hora).
 
 const Tropa := preload("res://tropas/tropa.gd")
+const CaminhoBase := preload("res://caminho/caminho_base.gd")
 const PE := Vector2(11, 21)   ## ponto de apoio das tropas mini (assets/LISTA.md)
 const META_TROPA := "tropa"   ## metadado com o tipo da tropa
 
 var mapa: Node2D
-var _assinatura := []         ## [[tipo, casa], ...] do arranjo desenhado agora
+var caminho: CaminhoBase
+var teleportes := 0           ## tropas que apareceram direto na casa por falta de caminho
+var _assinatura := []         ## [[tipo, casa], ...] do arranjo pedido agora
+var _lista: Array = []        ## as tropas, na ordem do arranjo
+var _montado := false         ## false so na primeira montagem (abrir a base: sem andar)
+var _passo_px := 1.0          ## pixels de uma casa (a velocidade da ficha esta em px/s)
 
 
-## Liga ao mapa da base e monta as tropas. Depois o mapa chama atualizar() junto com o aviso
-## do patio (mapa_base.atualizar_aviso_patio: a cada estado_mudou e depois de construir,
-## mover ou melhorar).
+## Liga ao mapa da base e monta as tropas (ja nas casas delas). Depois o mapa chama
+## atualizar() junto com o aviso do patio (mapa_base.atualizar_aviso_patio: a cada
+## estado_mudou e depois de construir, mover ou melhorar).
 func configurar(m: Node2D) -> void:
 	mapa = m
+	caminho = CaminhoBase.new(m)
+	_passo_px = (m.centro_da_casa(Vector2i(1, 0)) - m.centro_da_casa(Vector2i.ZERO)).length()
 	atualizar()
+	_montado = true
 
 
 ## Tipos das tropas prontas, na ordem do arranjo.
@@ -61,14 +77,23 @@ func arranjo() -> Array:
 	return lista
 
 
-## Tropas desenhadas agora (nos).
+## Tropas desenhadas agora (nos), na ordem do arranjo.
 func tropas() -> Array:
-	if mapa == null:
-		return []
-	return mapa.objetos.get_children().filter(func(n): return n.has_meta(META_TROPA) and not n.is_queued_for_deletion())
+	return _lista.filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion())
 
 
-## Refaz as tropas se o arranjo mudou (treino terminou, quartel mudou de lugar ou de nivel).
+## Quantas tropas estao andando agora.
+func andando() -> int:
+	return tropas().filter(func(t): return t.has_meta("rota")).size()
+
+
+## Casa (fracionada) onde a tropa esta agora.
+static func pos_de(t: Node) -> Vector2:
+	return t.get_meta("pos")
+
+
+## Acerta as tropas se o arranjo mudou (treino terminou, quartel mudou de lugar ou de nivel):
+## as que ja existem andam ate a casa nova; as novas saem da porta do quartel.
 func atualizar() -> void:
 	if mapa == null or not is_instance_valid(mapa):
 		return
@@ -76,21 +101,134 @@ func atualizar() -> void:
 	if novo == _assinatura:
 		return
 	_assinatura = novo
-	for n in tropas():
-		mapa.objetos.remove_child(n)
-		n.queue_free()
-	var frente: String = Tropa.direcao_de(mapa.mundo_de(Vector2(0, 1)) - mapa.mundo_de(Vector2.ZERO))
+	var sobrando := {}  # tipo -> tropas desse tipo que ja estao na tela, na ordem
+	for t in tropas():
+		sobrando.get_or_add(t.get_meta(META_TROPA), []).append(t)
+	var lista := []
 	for i in novo.size():
 		var tipo: String = novo[i][0]
 		var casa: Vector2i = novo[i][1]
-		var t: AnimatedSprite2D = Tropa.new()
-		t.name = "Tropa%d" % i
-		t.sprite_frames = Jogo.ficha_tropa(tipo).animacoes
-		t.offset = -PE
-		t.estado = "parado"
-		t.direcao = frente
-		t.position = mapa.centro_da_casa(casa)
-		t.set_meta(META_TROPA, tipo)
+		var livres: Array = sobrando.get(tipo, [])
+		var t: AnimatedSprite2D
+		if livres.is_empty():
+			t = _criar(tipo, casa, i)
+			if _montado:
+				_sair_da_porta(t)
+		else:
+			t = livres.pop_front()
 		t.set_meta("casa_patio", casa)
-		mapa.objetos.add_child(t)
+		_mandar(t, casa)
+		lista.append(t)
+	for tipo in sobrando:
+		for t in sobrando[tipo]:
+			mapa.objetos.remove_child(t)
+			t.queue_free()
+	_lista = lista
 
+
+## Anda as tropas dt segundos. Se o mapa mudou (a grade foi refeita), quem esta andando
+## refaz a rota a partir de onde esta.
+func passar(dt: float) -> void:
+	if mapa == null or andando() == 0:
+		return  # tropas paradas: nada a fazer (nem conferir a grade)
+	caminho.atualizar()
+	for t in tropas():
+		if not t.has_meta("rota"):
+			continue
+		if int(t.get_meta("versao")) != caminho.refeitas:
+			_mandar(t, t.get_meta("casa_patio"))
+			if not t.has_meta("rota"):
+				continue
+		_andar(t, dt)
+
+
+func _process(delta: float) -> void:
+	passar(delta)
+
+
+func _criar(tipo: String, casa: Vector2i, i: int) -> AnimatedSprite2D:
+	var t: AnimatedSprite2D = Tropa.new()
+	t.name = "Tropa%d_%d" % [i, Time.get_ticks_usec()]
+	t.sprite_frames = Jogo.ficha_tropa(tipo).animacoes
+	t.offset = -PE
+	t.estado = "parado"
+	t.direcao = _frente()
+	t.set_meta(META_TROPA, tipo)
+	t.set_meta("pos", Vector2(casa))
+	t.position = mapa.centro_da_casa(casa)
+	mapa.objetos.add_child(t)
+	return t
+
+
+## Poe a tropa nova na porta do quartel (meio da face da frente).
+func _sair_da_porta(t: Node2D) -> void:
+	var q: Node2D = mapa._no_do_quartel()
+	if q == null:
+		return
+	var tam: Vector2i = q.ficha.tamanho
+	var porta := Vector2i(q.dados.casa[0], q.dados.casa[1]) + Vector2i(tam.x / 2, tam.y)
+	t.set_meta("pos", Vector2(porta) - Vector2(0, 0.5))
+	t.position = mapa.mundo_de(pos_de(t))
+
+
+## Manda a tropa andar ate a casa (rota pela busca de caminho); sem caminho, ela aparece la.
+func _mandar(t: AnimatedSprite2D, casa: Vector2i) -> void:
+	var pos := pos_de(t)
+	if pos.is_equal_approx(Vector2(casa)):
+		_parar(t)
+		return
+	var r := caminho.rota(Vector2i(pos.round()), casa)
+	if r.is_empty():
+		t.set_meta("pos", Vector2(casa))
+		teleportes += 1
+		_parar(t)
+		return
+	t.set_meta("rota", r)
+	t.set_meta("passo", 0)
+	t.set_meta("versao", caminho.refeitas)
+	t.estado = "andar"
+	t.tocar()
+
+
+func _andar(t: AnimatedSprite2D, dt: float) -> void:
+	var velocidade: float = Jogo.ficha_tropa(t.get_meta(META_TROPA)).velocidade / _passo_px  # casas/s
+	var falta := velocidade * dt
+	var r: Array = t.get_meta("rota")
+	var i: int = t.get_meta("passo")
+	var pos := pos_de(t)
+	while falta > 0.0 and i < r.size():
+		var alvo := Vector2(r[i])
+		var d := pos.distance_to(alvo)
+		if d > 0.001:
+			t.direcao = Tropa.direcao_de(mapa.mundo_de(alvo) - mapa.mundo_de(pos))
+		if d <= falta:
+			pos = alvo
+			falta -= d
+			i += 1
+		else:
+			pos += (alvo - pos) / d * falta
+			falta = 0.0
+	t.set_meta("pos", pos)
+	t.set_meta("passo", i)
+	t.position = mapa.mundo_de(pos)
+	if i >= r.size():
+		_parar(t)
+	else:
+		t.estado = "andar"
+		t.tocar()
+
+
+func _parar(t: AnimatedSprite2D) -> void:
+	t.remove_meta("rota")
+	t.remove_meta("passo")
+	t.remove_meta("versao")
+	t.estado = "parado"
+	t.direcao = _frente()
+	t.position = mapa.mundo_de(pos_de(t))
+	if t.is_inside_tree():
+		t.tocar()
+
+
+## Virada para longe do quartel (a frente do patio: y maior).
+func _frente() -> String:
+	return Tropa.direcao_de(mapa.mundo_de(Vector2(0, 1)) - mapa.mundo_de(Vector2.ZERO))

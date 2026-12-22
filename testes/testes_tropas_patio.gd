@@ -71,6 +71,11 @@ func _quartel_nivel(n: int, exercito: Dictionary) -> void:
 	jogo.estado_mudou.emit()
 
 
+## Deixa as tropas andarem ate chegar (T3: elas andam ate a casa; 60 s sobram para qualquer rota).
+func _chegar() -> void:
+	mapa.tropas_patio.passar(60.0)
+
+
 func _tropas() -> Array:
 	return mapa.tropas_patio.tropas()
 
@@ -82,6 +87,7 @@ func _casas_tropas() -> Array:
 ## As tropas na tela batem com o exercito pronto: quantidade, uma por casa, todas no patio
 ## do nivel em uso, fora da ocupacao, na ordem fixa, paradas e viradas para longe do quartel.
 func _confere(motivo: Array) -> bool:
+	_chegar()
 	var tropas := _tropas()
 	var tipos: Array[String] = TropasPatio.tipos_em_ordem(jogo.exercito)
 	var patio: Array = mapa.casas_patio("quartel", Vector2i(q.casa[0], q.casa[1]), jogo.nivel_quartel())
@@ -398,6 +404,7 @@ func _heroi_passa() -> void:
 ## Ponto do mundo em cima de um pixel desenhado de alguma tropa que tambem esta em cima do
 ## desenho do quartel (a tropa da frente cobrindo o quartel); Vector2.INF se nao houver.
 func _ponto_tropa_sobre_quartel() -> Vector2:
+	_chegar()
 	for t: AnimatedSprite2D in _tropas():
 		var tex: Texture2D = t.sprite_frames.get_frame_texture(t.animation, t.frame)
 		var img := tex.get_image()
@@ -454,6 +461,7 @@ func _com_copia(s: GDScript, teste: Callable) -> bool:
 		mapa.objetos.remove_child(n)
 		n.free()
 	real._assinatura = []
+	real._lista = []
 	var copia: Node = s.new()
 	mapa.add_child(copia)
 	mapa.tropas_patio = copia
@@ -482,7 +490,7 @@ func _copias_quebradas() -> void:
 	var s := _copia("		lista.append([tipos[i], casas[i]])", "		lista.append([tipos[i], casas[0]])")
 	r.checar("copia quebrada (todas as tropas na mesma casa): o teste de uma por casa REPROVA",
 		s != null and not _com_copia(s, uma_por_casa))
-	s = _copia("		mapa.objetos.add_child(t)\n", "		mapa.objetos.add_child(t)\n		mapa.ocupacao[casa] = t\n")
+	s = _copia("	mapa.objetos.add_child(t)\n	return t\n", "	mapa.objetos.add_child(t)\n	mapa.ocupacao[casa] = t\n	return t\n")
 	r.checar("copia quebrada (tropa ocupando a casa): o teste do heroi passar REPROVA",
 		s != null and not _com_copia(s, heroi_passa))
 	r.checar("e o de verdade passa nos dois testes", uma_por_casa.call() and heroi_passa.call())
