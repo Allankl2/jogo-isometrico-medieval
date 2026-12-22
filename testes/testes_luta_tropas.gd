@@ -19,11 +19,13 @@ const TETO_MS_MEDIA := 1.0
 var r
 var jogo: Node
 var arena: Node2D
+var save: Node
 
 
-func rodar(executor, j: Node, _m: Node, _s: Node) -> void:
+func rodar(executor, j: Node, _m: Node, s: Node) -> void:
 	r = executor
 	jogo = j
+	save = s
 	_vai_ao_mais_perto()
 	_um_golpe_por_ataque()
 	_mago_em_area()
@@ -35,6 +37,9 @@ func rodar(executor, j: Node, _m: Node, _s: Node) -> void:
 	_alt_tab_no_ataque()
 	_goblins_nao_atacam()
 	_dez_contra_cinco()
+	_mago_so_inimigos()
+	_arena_nao_grava()
+	_arena_nao_abre_no_jogo()
 	_tirar_arena()
 	await r.process_frame
 
@@ -333,3 +338,120 @@ func _dez_contra_cinco() -> void:
 	r.checar("10 tropas contra 5 goblins: cada passo da arena leva menos de %.1f ms (media < %.1f ms)" % [TETO_MS_QUADRO, TETO_MS_MEDIA],
 		maior < TETO_MS_QUADRO and media < TETO_MS_MEDIA, "maior %.3f ms, media %.3f ms" % [maior, media])
 	print("    (10 contra 5: %.1f s de luta, maior %.3f ms, media %.3f ms)" % [passos * DT, maior, media])
+
+
+# ---------------------------------------------------------------- pedidos do QA (antes do push)
+
+## O mago acerta so inimigos: um soldado aliado e um "heroi" (nao esta no grupo inimigos)
+## parados dentro da area do golpe nao apanham.
+func _cenario_mago_aliados(s_script: GDScript) -> Dictionary:
+	_nova_arena()
+	var m := _tropa("mago", Vector2(2, 8), s_script)
+	var alvo: Node2D = arena.criar_alvo(Vector2(5, 8), 9999)
+	var aliado: Node2D = _tropa("soldado", Vector2(5, 8.6))      # 0,6 casa do alvo
+	var heroi: Node2D = arena.criar_alvo(Vector2(5.6, 8), 9999)  # 0,6 casa do alvo
+	heroi.name = "HeroiNaArea"
+	heroi.remove_from_group("inimigos")
+	var ok := _ate(func(): return m.golpes_dados >= 2, 12.0)
+	return {"mago_golpeou": ok, "alvo": alvo.golpes.size(), "vida_aliado": aliado.vida,
+		"vida_cheia": aliado.ficha.vida, "heroi": heroi.golpes.size()}
+
+
+func _mago_so_inimigos() -> void:
+	var c := _cenario_mago_aliados(null)
+	r.checar("QA T4: o mago acerta so inimigos: tropa aliada e heroi dentro da area nao apanham",
+		c.mago_golpeou and c.alvo >= 2 and c.vida_aliado == c.vida_cheia and c.heroi == 0, str(c))
+	var s := _copia("		for e in Luta.alvos_da_area(centro, mapa.inimigos()):\n			e.receber_golpe(ficha.dano, Vector2.ZERO)\n",
+		"		for e in mapa.get_children():\n			if e != self and \"pos_mapa\" in e and centro.distance_to(e.pos_mapa) <= Luta.RAIO_AREA_MAGO + 0.001:\n				if e.has_method(\"receber_golpe\"):\n					e.receber_golpe(ficha.dano, Vector2.ZERO)\n				elif e.has_method(\"receber_dano\"):\n					e.receber_dano(ficha.dano)\n")
+	var q: Dictionary = _cenario_mago_aliados(s) if s else {}
+	r.checar("copia quebrada (o mago acerta todo mundo na area): o teste do mago REPROVA",
+		s != null and (q.vida_aliado < q.vida_cheia or q.heroi > 0), str(q))
+
+
+## A arena nao grava o save: uma luta inteira, com goblin e tropa morrendo, nao emite
+## estado_mudou, nao grava e deixa o estado do Jogo e o arquivo do save iguais.
+func _cenario_save(s_script: GDScript) -> Dictionary:
+	_nova_arena()
+	var mudancas := [0]
+	var contar := func(): mudancas[0] += 1
+	jogo.estado_mudou.connect(contar)
+	var gravacoes_antes: int = save.gravacoes
+	var arquivo_antes := FileAccess.get_file_as_string(save.caminho)
+	var estado_antes := JSON.stringify(jogo.exportar_estado())
+	var s := _tropa("soldado", Vector2(5, 8), s_script)
+	var m := _tropa("mago", Vector2(4, 9), s_script)
+	var g: Node2D = arena.criar_goblin(Vector2i(6, 8))
+	_ate(func(): return not g.esta_vivo(), 10.0)
+	s.receber_dano(9999)
+	_andar(3.0)
+	jogo.estado_mudou.disconnect(contar)
+	return {"goblin_morreu": not g.esta_vivo(), "tropa_morreu": not s.esta_viva(), "mago_vivo": m.esta_viva(),
+		"estado_mudou": mudancas[0], "gravacoes": save.gravacoes - gravacoes_antes,
+		"arquivo_igual": FileAccess.get_file_as_string(save.caminho) == arquivo_antes,
+		"estado_igual": JSON.stringify(jogo.exportar_estado()) == estado_antes}
+
+
+func _arena_nao_grava() -> void:
+	var c := _cenario_save(null)
+	r.checar("QA T4: luta na arena com goblin e tropa morrendo: nada avisa mudanca, nada grava, save e estado do Jogo iguais",
+		c.goblin_morreu and c.tropa_morreu and c.estado_mudou == 0 and c.gravacoes == 0
+		and c.arquivo_igual and c.estado_igual, str(c))
+	var s := _copia("	morreu.emit(self)\n", "	morreu.emit(self)\n	Jogo.marcar_mudanca()\n	Save.salvar_agora()\n")
+	var q: Dictionary = _cenario_save(s) if s else {}
+	r.checar("copia quebrada (tropa que morre avisa e grava o save): o teste do save REPROVA",
+		s != null and q.tropa_morreu and (q.estado_mudou > 0 or q.gravacoes > 0), str(q))
+
+
+## Quem, fora dos testes, chega na arena (nome do arquivo numa linha que nao e comentario)
+## ou a lista como tela.
+func _quem_abre_arena(arquivos: Dictionary, cenas: Dictionary) -> Array:
+	var achados := []
+	for caminho in arquivos:
+		for linha in String(arquivos[caminho]).split("\n"):
+			if linha.strip_edges().begins_with("#"):
+				continue  # comentario que cita a arena nao abre nada
+			if "arena_tropas" in linha or "alvo_treino" in linha:
+				achados.append(caminho)
+				break
+	for nome in cenas:
+		if "testes/" in String(cenas[nome]):
+			achados.append("Telas.CENAS[%s]" % nome)
+	return achados
+
+
+func _arquivos_do_jogo(pasta: String, saida: Dictionary) -> void:
+	for sub in DirAccess.get_directories_at(pasta):
+		var caminho := pasta.path_join(sub)
+		if caminho in ["res://testes", "res://assets/_preview", "res://.godot", "res://builds"]:
+			continue
+		_arquivos_do_jogo(caminho, saida)
+	for arq in DirAccess.get_files_at(pasta):
+		if arq.get_extension() in ["gd", "tscn", "tres", "godot", "cfg"]:
+			saida[pasta.path_join(arq)] = FileAccess.get_file_as_string(pasta.path_join(arq))
+
+
+## A arena e so de teste: nenhum script, cena, recurso ou configuracao do jogo fala dela,
+## nenhuma tela do Telas e ela, e a cena inicial do projeto nao e ela.
+func _arena_nao_abre_no_jogo() -> void:
+	var arquivos := {}
+	_arquivos_do_jogo("res://", arquivos)
+	var telas: Node = r.root.get_node("Telas")
+	var achados := _quem_abre_arena(arquivos, telas.CENAS)
+	var inicial := String(ProjectSettings.get_setting("application/run/main_scene"))
+	r.checar("QA T4: a arena nao abre de nenhum lugar do jogo (%d arquivos fora de testes/, telas e cena inicial)" % arquivos.size(),
+		arquivos.size() > 50 and "res://autoload/telas.gd" in arquivos and achados.is_empty()
+		and not "testes/" in inicial, str(achados))
+	# copias quebradas: o Telas ganha a arena como tela; um botao da base abre a arena
+	var telas_quebrado := arquivos.duplicate()
+	var de := "\"nome\": \"res://personagem/tela_nome.tscn\"}"
+	telas_quebrado["res://autoload/telas.gd"] = String(arquivos["res://autoload/telas.gd"]).replace(de,
+		"\"nome\": \"res://personagem/tela_nome.tscn\", \"arena\": \"res://testes/cenas/arena_tropas.gd\"}")
+	var cenas_quebradas: Dictionary = telas.CENAS.duplicate()
+	cenas_quebradas["arena"] = "res://testes/cenas/arena_tropas.gd"
+	r.checar("copia quebrada (a arena vira uma tela do Telas): o teste da arena REPROVA",
+		de in String(arquivos["res://autoload/telas.gd"]) and _quem_abre_arena(telas_quebrado, cenas_quebradas).size() == 2)
+	var base_quebrada := arquivos.duplicate()
+	base_quebrada["res://base/mapa_base.gd"] = String(arquivos["res://base/mapa_base.gd"]) \
+		+ "\nfunc _abrir_arena() -> void:\n\tadd_child(preload(\"res://testes/cenas/arena_tropas.gd\").new())\n"
+	r.checar("copia quebrada (a base abre a arena): o teste da arena REPROVA",
+		_quem_abre_arena(base_quebrada, telas.CENAS) == ["res://base/mapa_base.gd"])
