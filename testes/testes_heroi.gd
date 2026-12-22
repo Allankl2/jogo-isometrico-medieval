@@ -390,6 +390,21 @@ func _joystick(livre: Vector2i) -> void:
 	r.checar("soltar o segundo dedo mantem o primeiro", joy.em_uso())
 	r._dedo(0, esq, false)
 
+	# joystick andando + segundo dedo arrastando no mapa (metade direita): o joystick segue
+	# so o primeiro dedo, e soltar o segundo nao atrapalha
+	r._dedo(0, esq, true)
+	r._arrastar_dedo(0, esq, esq + Vector2(40, 0))
+	var vetor_antes: Vector2 = joy.vetor
+	r._dedo(1, dir, true)
+	r._arrastar_dedo(1, dir, dir + Vector2(-80, 50))
+	r.checar("joystick andando + segundo dedo arrastando no mapa: o joystick nao muda",
+		joy.em_uso() and vetor_antes.x > 0.0 and joy.vetor == vetor_antes, "%s -> %s" % [vetor_antes, joy.vetor])
+	r._dedo(1, dir + Vector2(-80, 50), false)
+	r._arrastar_dedo(0, esq + Vector2(40, 0), esq + Vector2(0, 40))
+	r.checar("soltou o segundo dedo: o primeiro continua mandando no joystick",
+		joy.em_uso() and joy.vetor.y > 0.0 and absf(joy.vetor.x) < 0.01, str(joy.vetor))
+	r._dedo(0, esq + Vector2(0, 40), false)
+
 	# modo torre: joystick desligado, o toque vai para a camera
 	jogo.mudar_modo_camera("torre")
 	mundo.clear()

@@ -88,6 +88,12 @@ func configurar_cena(nome: String) -> void:
 	_aplicar_modo(Jogo.modo_camera)
 
 
+## true se a loja ou o painel do quartel esta aberto: enquanto isso o mapa nao reage a
+## toque nem a segurar (nada de mover construcao por baixo do painel).
+func painel_aberto() -> bool:
+	return (loja != null and loja.visible) or (painel_quartel != null and painel_quartel.visible)
+
+
 ## O mapa chama quando o heroi chega perto da torre de comando ou se afasta.
 func mostrar_subir(perto: bool) -> void:
 	_perto_torre = perto

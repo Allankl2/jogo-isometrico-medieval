@@ -2,9 +2,11 @@ extends SceneTree
 ## Testes automaticos da etapa 1 (sem plugin).
 ## Rodar:  godot --headless --path . -s res://testes/rodar_testes.gd
 ## Sai com codigo 1 se algum teste falhar.
-## Erro de script dentro de um teste (que para a funcao em silencio) conta como FALHOU:
-## um Logger pega cada erro de script, e ele aparece como FALHOU no fim da secao em que
-## aconteceu. O total mostra quantos testes rodaram.
+## Todo erro durante a rodada conta como FALHOU: erro de script (que para a funcao em
+## silencio), push_error e erro da Godot causado pelo jogo (no nao encontrado, sinal ligado
+## duas vezes...), venha ele de um teste ou do proprio jogo. Um Logger pega cada erro, e ele
+## aparece como FALHOU no fim da secao em que aconteceu. Avisos (push_warning) nao contam.
+## O total mostra quantos testes rodaram.
 
 const CAMINHO_SAVE_TESTE := "user://save_teste.json"
 const GRAMA := 0
@@ -17,7 +19,7 @@ var _falhas := 0
 var _erros: ContadorErros
 
 
-## Recebe os erros da Godot; guarda so os de script (tipo SCRIPT). Pode ser chamado de
+## Recebe os erros da Godot; guarda todos, menos os avisos. Pode ser chamado de
 ## outras threads (carregamento em segundo plano), por isso o Mutex.
 class ContadorErros extends Logger:
 	var _lista := []
@@ -25,10 +27,11 @@ class ContadorErros extends Logger:
 
 	func _log_error(_function: String, file: String, line: int, code: String, rationale: String,
 			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type != ERROR_TYPE_SCRIPT:
+		if error_type == ERROR_TYPE_WARNING:
 			return
+		var tipo := "erro de script" if error_type == ERROR_TYPE_SCRIPT else "erro"
 		_trava.lock()
-		_lista.append("%s (%s:%d)" % [rationale if rationale != "" else code, file, line])
+		_lista.append("%s: %s (%s:%d)" % [tipo, rationale if rationale != "" else code, file, line])
 		_trava.unlock()
 
 	func _log_message(_message: String, _error: bool) -> void:
@@ -73,12 +76,12 @@ func _titulo(nome: String) -> void:
 	print("\n=== %s ===" % nome)
 
 
-## Cada erro de script guardado pelo Logger vira um FALHOU (o teste parou no meio).
+## Cada erro guardado pelo Logger vira um FALHOU (de script: o teste parou no meio).
 func _contar_erros_de_script() -> void:
 	if _erros == null:
 		return
 	for e in _erros.pegar():
-		checar("erro de script (o teste parou no meio)", false, e)
+		checar("erro durante a rodada (do jogo ou de um teste)", false, e)
 
 
 func _rodar() -> void:
@@ -155,6 +158,15 @@ func _conferir_scripts() -> void:
 	quebrado.new().f()
 	var pegos: Array = _erros.pegar()
 	checar("o executor pega erro de script dentro de um teste (vira FALHOU)", pegos.size() == 1, str(pegos))
+	# erros do proprio jogo (nao de script): no que nao existe num autoload e push_error
+	root.get_node("Jogo").get_node("NaoExiste")
+	push_error("erro de proposito (autoteste do executor)")
+	pegos = _erros.pegar()
+	checar("o executor pega erro do jogo (no nao encontrado e push_error) e nao so de script",
+		pegos.size() == 2, str(pegos))
+	push_warning("aviso de proposito (autoteste do executor)")
+	pegos = _erros.pegar()
+	checar("aviso (push_warning) nao conta como erro", pegos.is_empty(), str(pegos))
 	for arq in DirAccess.get_files_at("res://testes"):
 		if arq.begins_with("testes_") and arq.ends_with(".gd"):
 			var s: GDScript = load("res://testes/" + arq)
@@ -570,6 +582,25 @@ func _testes_camera() -> void:
 	checar("pinca: manual e MagnifyGesture nunca na mesma sequencia", is_equal_approx(z1, z2),
 		"zoom antes do arrasto %s, depois %s" % [z1, z2])
 	await _esperar(0.5)
+
+	# arrastando o mapa com um dedo, um segundo dedo encosta parado e sai: o mapa nao pula
+	cam.zoom = Vector2(2, 2)
+	cam.position = meio_mapa
+	cam._prender()
+	await process_frame
+	_dedo(0, centro, true)
+	var p0: Vector2 = cam.position
+	_arrastar_dedo(0, centro, centro + Vector2(-2, 0))
+	var passo: Vector2 = cam.position - p0
+	_dedo(1, centro + Vector2(150, 80), true)
+	_dedo(1, centro + Vector2(150, 80), false)
+	var p1: Vector2 = cam.position
+	_arrastar_dedo(0, centro + Vector2(-2, 0), centro + Vector2(-4, 0))
+	checar("arrastando o mapa, um segundo dedo que encosta e sai nao faz o mapa pular (nem muda o zoom)",
+		passo.x > 0.0 and p1.is_equal_approx(p0 + passo) and (cam.position - p1).is_equal_approx(passo)
+		and cam.zoom == Vector2(2, 2), "passo %s, depois %s, zoom %s" % [passo, cam.position - p1, cam.zoom])
+	_dedo(0, centro + Vector2(-4, 0), false)
+	await _esperar(0.3)
 
 	# tela -> mundo e mundo -> tela
 	var erros := []

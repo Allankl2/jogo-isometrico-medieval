@@ -591,6 +591,8 @@ func _aplicar_modo(modo: String) -> void:
 # ---------------------------------------------------------------- toque
 
 func _ao_tocar(pos_mundo: Vector2) -> void:
+	if hud.painel_aberto():
+		return  # com a loja ou o painel do quartel aberto, tocar fora dele nao faz nada
 	if posicionador.ativo:
 		posicionador.mover_para_ponto(pos_mundo)  # o chao, mesmo sob um objeto
 		return

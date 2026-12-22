@@ -42,6 +42,8 @@ func cancelar() -> void:
 	if movendo and is_instance_valid(alvo):
 		alvo.posicionar(mapa)
 		alvo.modulate.a = 1.0
+	if movendo:
+		mapa.camera.tomar_gestos(false)
 	movendo = false
 	alvo = null
 	_dedo = -1
@@ -58,8 +60,7 @@ func _nivel() -> int:
 
 
 func _ativo() -> bool:
-	return Jogo.modo_camera == "torre" and not mapa.posicionador.ativo \
-		and not (mapa.hud.loja and mapa.hud.loja.visible)
+	return Jogo.modo_camera == "torre" and not mapa.posicionador.ativo and not mapa.hud.painel_aberto()
 
 
 func _input(event: InputEvent) -> void:
@@ -130,7 +131,7 @@ func _levantar() -> void:
 		cancelar()
 		return
 	movendo = true
-	mapa.camera.soltar_gestos()  # o resto do gesto e da construcao, nao do mapa
+	mapa.camera.tomar_gestos(true)  # o resto do gesto (e outro dedo) e da construcao, nao do mapa
 	_pega = alvo.position - _mundo(_inicio_tela)
 	alvo.modulate.a = ALFA_LEVANTADA
 	canto = Vector2i(alvo.dados.casa[0], alvo.dados.casa[1])
@@ -153,6 +154,7 @@ func _soltar() -> void:
 	if not mudou:
 		n.posicionar(mapa)  # vermelho (ou mesmo lugar): volta
 	n.modulate.a = 1.0
+	mapa.camera.tomar_gestos(false)
 	movendo = false
 	alvo = null
 	_dedo = -1

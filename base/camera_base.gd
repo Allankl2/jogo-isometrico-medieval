@@ -19,6 +19,7 @@ const GRUPO_HUD := "hud_bloqueia"  ## controles do HUD que bloqueiam o toque no 
 var _area := Rect2()            ## area do mundo que pode aparecer (ja com margem)
 var livre := true               ## false no modo "chao": so toques, sem mexer a camera
 
+var gestos_tomados := false  ## ver tomar_gestos()
 # toque (dedos): index -> posicao atual na tela
 var _dedos := {}
 var _dedo_inicio := Vector2.ZERO
@@ -75,6 +76,15 @@ func soltar_gestos() -> void:
 	_dedo_vale_toque = false
 	_modo_pinca = ""
 	_pinca_dist = 0.0
+
+
+## Outro dono do gesto (mover uma construcao): enquanto "sim", a camera esquece os dedos e
+## ignora dedo novo, arrasto, pinca e mouse (um segundo dedo nao arrasta o mapa por baixo
+## da construcao levantada). Ao devolver, os dedos que continuam na tela seguem ignorados
+## ate soltar.
+func tomar_gestos(sim: bool) -> void:
+	gestos_tomados = sim
+	soltar_gestos()
 
 
 ## Volta para o ponto pedido com o zoom inicial (ao subir na torre).
@@ -191,6 +201,8 @@ func _process(delta: float) -> void:
 
 # _unhandled_input: o que o HUD (botoes, barra) consumir nao chega aqui.
 func _unhandled_input(event: InputEvent) -> void:
+	if gestos_tomados and not event is InputEventKey:
+		return
 	if event is InputEventScreenTouch:
 		_toque(event)
 	elif event is InputEventScreenDrag:

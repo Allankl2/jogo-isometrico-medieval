@@ -46,6 +46,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_gravar_ao_sair()
 	await _mover()
 	await _mover_casos_do_qa()
+	await _painel_segundo_dedo_e_casas_livres()
 	_producao_casos_do_qa()
 	await _limpar_terreno()
 	_melhorar_castelo()
@@ -968,3 +969,113 @@ func _toque_cortado() -> void:
 			and not mov.movendo and c.casa == [origem.x, origem.y] and n.position.is_equal_approx(pe)
 			and mapa.ocupacao.get(origem) == n and save.gravacoes == gravacoes
 			and is_equal_approx(n.modulate.a, 1.0), "verde %s casa %s" % [verde, c.casa])
+
+
+# ---------------------------------------------------------------- lote C (bugs)
+
+## Lote C: (2) com o painel do quartel aberto, segurar uma construcao nao levanta e tocar
+## no mapa fora do painel nao faz nada; (4) com a construcao levantada, um segundo dedo
+## nao arrasta nem da zoom no mapa e a construcao segue o primeiro dedo; (6) depois de
+## mover, as casas antigas ficam livres (outra construcao cabe, o heroi anda), tambem
+## depois de salvar e carregar.
+func _painel_segundo_dedo_e_casas_livres() -> void:
+	var mov: Node2D = mapa.movedor
+	var cam: Camera2D = mapa.camera
+	jogo.mudar_modo_camera("torre")
+	await r.process_frame
+	_dar(1000, 0, 0)
+	jogo.relogio_teste = T0 + 40000
+	jogo.hora_maxima = T0 + 40000
+	var canto := _canto_isolado("serraria")
+	mapa.construir("serraria", canto)
+	var c: Dictionary = jogo.construcoes.back()
+	var n := _no_de(c)
+	# a serraria perto do canto de baixo a esquerda da tela, longe do painel (que fica no meio)
+	var tela: Vector2 = mapa.get_viewport().get_visible_rect().size
+	var zoom_teste: Vector2 = cam.zoom
+	cam.zoom = Vector2(2, 2)  # perto: sobra espaco para levar a serraria ao canto da tela
+	cam.position = n.position
+	await r.process_frame
+	var dedo := _tela_de(mapa.centro_da_casa(canto + Vector2i.ONE))
+	cam.position += (dedo - Vector2(200, tela.y - 220)) / cam.zoom.x
+	await r.process_frame
+	dedo = _tela_de(mapa.centro_da_casa(canto + Vector2i.ONE))
+	hud.painel_quartel.abrir()
+	await r.process_frame
+
+	# (2) painel aberto
+	r.checar("painel aberto: o toque de teste cai na serraria, fora do painel (teste valido)",
+		mov._construcao_em(dedo) == n and not mov._sobre_hud(dedo) and hud.painel_quartel.visible, str(dedo))
+	mapa.selecao.hide()
+	r._dedo(0, dedo, true)
+	await _segurar(500)
+	r.checar("painel do quartel aberto: segurar a construcao 0,4 s nao levanta", not mov.movendo
+		and c.casa == [canto.x, canto.y] and is_equal_approx(n.modulate.a, 1.0))
+	r._dedo(0, dedo, false)
+	await r.process_frame
+	r.checar("painel aberto: soltar depois de segurar nao seleciona nada e o painel fica",
+		not mapa.selecao.visible and hud.painel_quartel.visible)
+	r._dedo(0, dedo, true)
+	await r.process_frame
+	r._dedo(0, dedo, false)
+	await r.process_frame
+	r.checar("painel aberto: toque rapido no mapa fora dele nao faz nada (nem seleciona) e o painel fica",
+		not mapa.selecao.visible and hud.painel_quartel.visible)
+	hud.painel_quartel.fechar()
+	await r.process_frame
+
+	# (4) segundo dedo com a construcao levantada
+	r._dedo(0, dedo, true)
+	await _segurar(500)
+	r.checar("painel fechado: segurar levanta de novo (teste valido)", mov.movendo and mov.alvo == n)
+	var cam_antes: Vector2 = cam.position
+	var zoom_antes: Vector2 = cam.zoom
+	var outro := dedo + Vector2(300, -150)
+	r._dedo(1, outro, true)
+	r._arrastar_dedo(1, outro, outro + Vector2(120, 60))
+	r._magnify(1.5, outro)
+	await r.process_frame
+	r.checar("construcao levantada + segundo dedo: o mapa nao anda nem muda o zoom",
+		cam.position == cam_antes and cam.zoom == zoom_antes, "%s -> %s, zoom %s" % [cam_antes, cam.position, cam.zoom])
+	var destino := _canto_isolado("serraria", [canto])
+	var dedo_destino := _tela_de(_pe_em(destino, Vector2i(2, 2)) - mov._pega)
+	r._arrastar_dedo(0, dedo, dedo_destino)
+	await r.process_frame
+	r.checar("com o segundo dedo na tela, a construcao segue o primeiro dedo", mov.movendo and mov.canto == destino
+		and n.position.is_equal_approx(_pe_em(destino, Vector2i(2, 2))), "canto %s destino %s" % [mov.canto, destino])
+	r._dedo(1, outro + Vector2(120, 60), false)
+	await r.process_frame
+	r.checar("soltar o segundo dedo nao solta a construcao", mov.movendo and mov.canto == destino)
+	r._dedo(0, dedo_destino, false)
+	await r.process_frame
+	r.checar("soltar o primeiro dedo: a construcao muda de lugar e o mapa nao andou", not mov.movendo
+		and c.casa == [destino.x, destino.y] and cam.position == cam_antes)
+	var p := Vector2(tela.x * 0.75, tela.y * 0.5)
+	r._dedo(0, p, true)
+	r._arrastar_dedo(0, p, p + Vector2(40, 0))
+	await r.process_frame
+	r._dedo(0, p + Vector2(40, 0), false)
+	await r.process_frame
+	r.checar("depois de soltar, arrastar com um dedo volta a mexer o mapa", cam.position != cam_antes)
+
+	# (6) casas antigas livres
+	var novas: Array = mapa.casas_da_area(destino, Vector2i(2, 2))
+	var antigas: Array = mapa.casas_da_area(canto, Vector2i(2, 2)).filter(func(k): return not k in novas)
+	r.checar("depois de mover: outra construcao cabe nas casas antigas", antigas.size() == 4
+		and mapa.motivo_nao_cabe("serraria", canto) == "" and antigas.all(func(k): return not mapa.ocupacao.has(k)),
+		mapa.motivo_nao_cabe("serraria", canto))
+	r.checar("depois de mover: o heroi anda nas casas antigas", antigas.all(func(k): return mapa.pode_andar(k)))
+	cam.zoom = zoom_teste
+	var id_unico: int = c.id_unico
+	save.salvar()
+	save.carregar()
+	_religar_nos()
+	var cobre := false
+	for k in jogo.construcoes:
+		var f = jogo.ficha(k.tipo)
+		for casa in mapa.casas_da_area(Vector2i(k.casa[0], k.casa[1]), f.tamanho):
+			if casa in antigas:
+				cobre = true
+	var e := _entrada(id_unico)
+	r.checar("depois de salvar e carregar: a serraria esta no lugar novo e nada no Jogo ocupa as casas antigas",
+		not e.is_empty() and e.casa == [destino.x, destino.y] and not cobre)
