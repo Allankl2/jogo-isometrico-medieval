@@ -31,6 +31,7 @@ func rodar(executor, j: Node, m: Node2D) -> void:
 	await _registro()
 	await _limite_do_registro()
 	await _guarda_os_mais_novos()
+	await _tela_do_nome()
 	_rota()
 	await _passeio_de_verdade()
 	await _so_no_apk_de_teste()
@@ -209,6 +210,46 @@ func _guarda_os_mais_novos() -> void:
 	var q: Dictionary = await _cenario_guardar(s) if s else {}
 	r.checar("copia quebrada (nao apaga os antigos): o teste dos 5 registros REPROVA",
 		s != null and q.ficaram.filter(func(a): return a.begins_with("lag_")).size() > 5, str(q.get("ficaram")))
+
+
+# ---------------------------------------------------------------- tela do nome (QA)
+
+## Na tela do nome o "heroi" e uma imagem (TextureRect). O medidor so le o heroi de
+## verdade: nenhum erro de script e uma linha por quadro, com a cena "nome" e casa -1.
+func _tela_do_nome() -> void:
+	var tela: Control = preload("res://personagem/tela_nome.tscn").instantiate()
+	tela.navegar = false
+	r.root.add_child(tela)
+	r.checar("tela do nome: o \"heroi\" dela e uma imagem, e o medidor nao a toma por heroi (na rua, toma o heroi de verdade)",
+		tela.heroi is TextureRect and Medidor.heroi_da_cena(tela) == null and Medidor.heroi_da_cena(rua) == rua.heroi)
+	_limpar_pasta()
+	var m: CanvasLayer = Medidor.new()
+	m.name = "MedidorTeste"
+	m.pasta = PASTA_TESTE
+	m.cena_de_teste = tela
+	r.root.add_child(m)
+	for i in 30:
+		await r.process_frame
+	var caminho: String = m.caminho_registro
+	r.root.remove_child(m)
+	m.free()
+	var texto := FileAccess.get_file_as_string(caminho)
+	var linhas_nome := 0
+	for linha in texto.split("\n"):
+		if ",%s,-1,-1," % tela.name in linha:
+			linhas_nome += 1
+	r.checar("QA M0: medidor ligado com a tela do nome aberta: sem erro de script e uma linha por quadro no registro (cena da tela do nome, sem casa)",
+		linhas_nome >= 25 and ("cena:%s" % tela.name) in texto, "%d linhas da tela do nome (%s)" % [linhas_nome, tela.name])
+	_limpar_pasta()
+	# copia quebrada: sem a conferencia, a imagem passaria por heroi (e o medidor leria
+	# pos_mapa dela: 2 erros por quadro). Testada so na funcao, sem rodar o erro.
+	var s := _copia("res://medidor/medidor.gd",
+		"	if h is Node2D and is_instance_valid(h) and \"pos_mapa\" in h and h.has_method(\"casa_de\"):",
+		"	if h != null and is_instance_valid(h):")
+	r.checar("copia quebrada (aceita qualquer \"heroi\"): o teste da tela do nome REPROVA",
+		s != null and s.heroi_da_cena(tela) != null)
+	r.root.remove_child(tela)
+	tela.free()
 
 
 # ---------------------------------------------------------------- passeio

@@ -34,6 +34,7 @@ var linhas_gravadas := 0
 var limite_bytes := LIMITE_BYTES   ## os testes usam um limite pequeno
 var bytes_gravados := 0
 var no_limite := false             ## true: o registro chegou ao limite e parou de gravar
+var cena_de_teste: Node            ## os testes trocam a cena olhada (null = a cena atual)
 var painel: Label
 var botao: Button
 var passeio: Node
@@ -175,8 +176,8 @@ func _anotar(t_ms: float, quadro_ms: float) -> void:
 	var cena := ""
 	if is_instance_valid(_cena):
 		cena = _cena.nome_cena() if _cena.has_method("nome_cena") else String(_cena.name)
-		var h = _cena.get("heroi")
-		if h != null and is_instance_valid(h):
+		var h = heroi_da_cena(_cena)
+		if h != null:
 			casa = h.casa_de(h.pos_mapa)
 	var pedaco := Vector2i(floori(casa.x / float(LADO_PEDACO)), floori(casa.y / float(LADO_PEDACO)))
 	_linhas.append("%.1f,%.2f,%.2f,%d,%s,%d,%d,%d,%d,%d,%d,%d,%.1f,%s" % [t_ms, quadro_ms,
@@ -193,7 +194,7 @@ func _anotar(t_ms: float, quadro_ms: float) -> void:
 # ---------------------------------------------------------------- cena, pedaco, painel
 
 func _ver_cena_e_pedaco() -> void:
-	var cena := get_tree().current_scene
+	var cena := cena_de_teste if cena_de_teste != null else get_tree().current_scene
 	if cena != _cena:
 		_cena = cena
 		_pedaco = Vector2i(-999, -999)
@@ -208,8 +209,8 @@ func _ver_cena_e_pedaco() -> void:
 	botao.visible = is_instance_valid(_cena) and _cena.has_method("nome_cena") and _cena.nome_cena() == "rua"
 	if not is_instance_valid(_cena):
 		return
-	var h = _cena.get("heroi")
-	if h == null or not is_instance_valid(h):
+	var h = heroi_da_cena(_cena)
+	if h == null:
 		return
 	var casa: Vector2i = h.casa_de(h.pos_mapa)
 	var p := Vector2i(floori(casa.x / float(LADO_PEDACO)), floori(casa.y / float(LADO_PEDACO)))
@@ -217,6 +218,17 @@ func _ver_cena_e_pedaco() -> void:
 		if _pedaco.x > -999:
 			evento("pedaco:%d,%d" % [p.x, p.y])
 		_pedaco = p
+
+
+## O heroi de verdade da cena (com pos_mapa e casa_de) ou null. Na tela do nome o "heroi"
+## e so uma imagem (TextureRect): nao conta.
+static func heroi_da_cena(cena: Node):
+	if cena == null or not is_instance_valid(cena):
+		return null
+	var h = cena.get("heroi")
+	if h is Node2D and is_instance_valid(h) and "pos_mapa" in h and h.has_method("casa_de"):
+		return h
+	return null
 
 
 func _atualizar_painel() -> void:

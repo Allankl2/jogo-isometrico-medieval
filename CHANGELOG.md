@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Medidor de lag: na tela do nome o "herói" é só uma imagem, e o medidor tentava ler a posição dela (2 erros por quadro e nenhuma linha no registro). Agora ele só lê o herói de verdade (1147 testes).
 - Medidor de lag: o registro não enche mais o celular. Cada um para em 20 MB e anota "limite", e ao abrir ficam só os 5 registros mais novos (1144 testes).
 - M0 (mapa novo): medidor de lag só no APK de teste ("Hollowstone medidor"). Tem painel com FPS, tempo do quadro e engasgos, registro de cada quadro no celular e passeio automático do herói pela rua. O relatório fica em `tools/relatorio_medidor.py` e o guia em `docs/medir-lag.md`. O APK normal não leva nada disso (1139 testes).
 - Teste do save da arena (T4) mais forte: a contagem começa antes de abrir a arena, então uma gravação na hora em que ela abre também reprova (cópia quebrada que grava no `_ready` da arena) (1119 testes).
