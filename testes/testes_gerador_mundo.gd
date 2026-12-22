@@ -19,6 +19,8 @@ const SEMENTES := [1, 2, 3, 7, 42, 99, 123, 2027, 4096, 31337, 65535, 100000, 77
 ## Teto do tempo de gerar no PC (provisorio). No Redmi conta uns 5 vezes mais.
 const TETO_MS_3X3 := 60.0
 const TETO_MS_12X12 := 2500.0
+## Sementes do 12x12 com mar que tem area fechada antes do conserto (achadas pelo QA).
+const SEMENTES_COM_CONSERTO := [5, 42]
 
 var r
 
@@ -219,7 +221,27 @@ func _redondo() -> void:
 	if c:
 		c.fechar_areas(q)
 	r.checar("copia quebrada (nao fecha a area): o teste do redondo REPROVA", c != null and _fechadas(q) > 0)
+	_conserto_nos_gerados()
 	_base_protegida()
+
+
+## Mundos gerados que precisam do conserto (pedido do QA, 22/12): 12x12 com mar, sementes
+## 5 e 42, com 1 casa fechada cada antes do conserto. O conserto tem que rodar no gerar().
+func _conserto_nos_gerados() -> void:
+	var ruins := []
+	for s in SEMENTES_COM_CONSERTO:
+		var d: RefCounted = Gerador.gerar(s, 12, true)
+		if d.consertos == 0 or _fechadas(d) > 0:
+			ruins.append([s, d.consertos, _fechadas(d)])
+	r.checar("redondo nos mundos gerados: 12x12 com mar, sementes %s, o conserto rodou e nenhuma area ficou fechada" % str(SEMENTES_COM_CONSERTO),
+		ruins.is_empty(), str(ruins))
+	var c := _copia("	fechar_areas(d)\n	return d\n", "	return d\n")
+	var quebrou := false
+	if c:
+		for s in SEMENTES_COM_CONSERTO:
+			if _fechadas(c.gerar(s, 12, true)) > 0:
+				quebrou = true
+	r.checar("copia quebrada (gerar() sem a chamada do conserto): o teste dos mundos gerados REPROVA", quebrou)
 
 
 ## Mundo com a area fechada e com a "base" (protegida) em volta dela: o conserto nao mexe
