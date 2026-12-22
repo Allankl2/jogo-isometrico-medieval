@@ -227,6 +227,7 @@ A base e a rua são **cenas separadas**; só uma fica carregada. A ponte é o ú
   - **Orçamento:** monta e desmonta **uma linha de 16 casas por vez**, até gastar `ORCAMENTO_US` (2 ms) no quadro. Primeiro desmonta o que saiu da janela (os nós voltam para a reserva), depois monta do pedaço mais perto do herói para o mais longe. Trocar a janela inteira (9 pedaços saem, 9 entram, 288 linhas) leva uns 11 quadros no PC, com o pior quadro em uns 2,1 ms.
   - **Casa não montada não deixa andar** (sem chão = bloqueada) e os goblins só nascem na parte montada (`area_montada()`). Os limites da câmera são os do mundo todo (`_casas_do_mundo()`), não os da parte montada.
   - **Na abertura** a janela inteira é montada de uma vez, ainda atrás do "Carregando…".
+  - **Rua maior só no APK de teste** (Allan, 22/12): com a marca `medidor` (`MARCA_APK_TESTE`), `lado_pedacos()` dá `LADO_PEDACOS_TESTE` (8x8 pedaços, 128x128 casas), para medir no Redmi o montar e desmontar andando. A ponte fica na mesma linha da rua normal (o gerador recebe `linha_ponte`). O APK normal e o PC continuam com 3x3. Os testes forçam o tamanho com `lado_forcado`.
 - **O chão continua numa camada só** (`Chao`, um `TileMapLayer`). Se vale a pena separar por pedaço, mede-se no Redmi.
 
 Cada casa da rua tem um **nível de corrupção** (`rua/bioma.gd`), pela distância `d` até a ponta da ponte (`ORIGEM_CORRUPCAO`) e um ruído suave (`FastNoiseLite`, de 0 a 1, com a semente da rua):

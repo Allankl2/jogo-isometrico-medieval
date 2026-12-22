@@ -53,6 +53,7 @@ Mostra, para o jogo todo e só para o passeio:
 - **Quadros acima de 16,7 ms**, em porcentagem.
 - **Engasgos por minuto** (acima de 33 ms) e **engasgos fortes** (acima de 50 ms).
 - **Engasgos perto de uma troca de pedaço.**
+- **Rua maior (M4):** no APK de teste a rua tem 8x8 pedaços (128x128 casas) e só os 3x3 em volta do herói ficam montados. O passeio vai até a outra borda e cruza as emendas. A coluna `montar_us` do registro é o tempo que a rua gastou montando e desmontando pedaços em cada quadro; o relatório mostra o 95% e o pior (meta: no máximo 2 ms). Na rua maior o medidor não grava o resumo da rua (só parte dela está montada); a conferência PC × celular fica com os mundos de prova.
 - **Mundos de prova (M1):** ao abrir, o medidor gera o mundo 3x3 e o 12x12 com mar (semente 2027) e mostra se o resumo é **IGUAL** ao do PC e quanto tempo o celular levou. Esse primeiro quadro fica fora da conta do lag.
 - **Resumo da rua:** se é **IGUAL** ao do PC (`RESUMO_RUA_2027` em `medidor/resumo_mapa.gd`). Diferente quer dizer que o mesmo mapa saiu diferente no celular. Só compara quando a semente da rua é 2027 (save de antes do M2); numa partida nova a semente é sorteada e o relatório só mostra o resumo.
 

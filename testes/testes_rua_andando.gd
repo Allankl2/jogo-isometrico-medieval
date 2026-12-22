@@ -234,4 +234,74 @@ func _rua_normal(rua: Node) -> void:
 			ruins.append(casa)
 	rua.atualizar_pedacos(rua.heroi.casa_de(rua.heroi.pos_mapa))
 	r.checar("rua normal 3x3: com o heroi em qualquer lugar os 9 pedacos ficam montados (nada a montar nem desmontar)",
-		ruins.is_empty() and MapaRua.lado_pedacos() == 3, str(ruins))
+		ruins.is_empty(), str(ruins))
+	r.checar("a rua maior (8x8) so existe no APK de teste: no PC e no APK normal a rua tem 3x3 pedacos",
+		MapaRua.lado_pedacos() == 3 and MapaRua.LADO_PEDACOS_TESTE == LADO and MapaRua.MARCA_APK_TESTE == "medidor")
+	var q := _fonte("", "	return LADO_PEDACOS_TESTE if OS.has_feature(MARCA_APK_TESTE) else LADO_PEDACOS\n",
+		"	return LADO_PEDACOS_TESTE\n")
+	r.checar("copia quebrada (rua maior sempre): o teste do APK de teste REPROVA", q != null and q.lado_pedacos() != 3)
+
+
+# ---------------------------------------------------------------- rua maior de verdade
+
+## A rua maior do APK de teste aberta pelo Telas (lado forcado em LADO), com o heroi
+## atravessando ela pelo caminho em quadros de verdade (0,25 casa por quadro, para o teste
+## andar rapido). Chamado com a base aberta; volta para a base no fim.
+func rua_grande(executor, jogo: Node) -> void:
+	r = executor
+	var telas: Node = r.root.get_node("Telas")
+	var base: Node = r.current_scene
+	var posicoes: Dictionary = jogo.heroi.posicoes.duplicate(true)
+	MapaRua.lado_forcado = LADO
+	jogo.semente_rua = jogo.SEMENTE_ANTIGA_RUA
+	var ok: bool = telas.ir_para("rua") and await r._esperar_troca(base)
+	var rua: Node = r.current_scene
+	ok = ok and rua.has_method("nome_cena") and rua.nome_cena() == "rua"
+	r.checar("rua maior (8x8 pedacos, 128x128 casas) abre pelo Telas: heroi na chegada da ponte, 9 pedacos montados, camera com os limites do mundo todo",
+		ok and rua.tamanho == 128 and rua.montados.size() == 9 and not rua.ha_trabalho()
+		and rua.heroi.casa_de(rua.heroi.pos_mapa) == rua.CASA_CHEGADA_PONTE
+		and rua.heroi.camera.limit_right >= rua.centro_da_casa(Vector2i(127, 0)).x,
+		str(rua.get("tamanho")) if ok else str(r.current_scene))
+	if ok:
+		rua.goblins.limpar()
+		var h: Node2D = rua.heroi
+		var pos := Vector2(rua.CASA_CHEGADA_PONTE)
+		var problemas := []
+		var pior := 0
+		var quadros := 0
+		var trocas := 0
+		var ultimo: Vector2i = rua.centro
+		while pos.x < 125 and quadros < 2000:
+			pos.x += 0.25
+			for yy in [pos.y, pos.y + 1, pos.y - 1]:
+				if rua.no_caminho(Vector2i(roundi(pos.x), int(yy))):
+					pos.y = yy
+					break
+			h.pos_mapa = pos
+			h.position = h.mundo_de(pos)
+			await r.process_frame
+			quadros += 1
+			pior = maxi(pior, rua.trabalho_us)
+			if rua.centro != ultimo:
+				trocas += 1
+				ultimo = rua.centro
+			if not rua.pedaco_pronto(rua.pedaco_da_casa(h.casa_de(h.pos_mapa))):
+				problemas.append("pedaco do heroi sem montar em %s" % pos)
+			if problemas.size() > 3:
+				break
+		r.checar("andando na rua maior de verdade (%d quadros, %d trocas de janela): o pedaco do heroi sempre montado e nenhum quadro passou de %.1f ms montando (pior %.2f ms)" % [quadros, trocas, TETO_US / 1000.0, pior / 1000.0],
+			problemas.is_empty() and trocas >= LADO - 3 and pior <= TETO_US and rua.montados.size() <= 9 + 9, str(problemas))
+		print("    (rua maior: %d quadros, %d trocas de janela, pior quadro de montagem %.2f ms)" % [quadros, trocas, pior / 1000.0])
+		var fora := []
+		for i in 5:
+			var g: Node2D = rua.goblins.nascer()
+			if g != null and not rua.area_montada().has_point(Vector2i(g.pos_mapa.round())):
+				fora.append(g.pos_mapa)
+		r.checar("na rua maior os goblins nascem so na parte montada", fora.is_empty(), str(fora))
+		rua.goblins.limpar()
+	MapaRua.lado_forcado = 0
+	jogo.heroi.posicoes = posicoes
+	if r.current_scene != base and r.current_scene.has_method("nome_cena"):
+		var antes: Node = r.current_scene
+		ok = telas.ir_para("base", "salvo") and await r._esperar_troca(antes)
+		r.checar("volta da rua maior para a base", ok and r.current_scene.nome_cena() == "base")
