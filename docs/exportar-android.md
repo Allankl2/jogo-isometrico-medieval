@@ -147,7 +147,7 @@ Quatro mudanças no projeto deixam a exportação pronta. Todas já estão no co
 | Versão | código 1, nome 0.1 |
 | Tela cheia (`screen/immersive_mode`) | ligado |
 | Arquivo de saída | `builds/android/jogo-teste.apk` |
-| Excluir da exportação | `builds/*` |
+| Excluir da exportação | `builds/*, testes/*, assets/_preview/*` |
 
 **Orientação.** Na Godot 4 ela vem das Configurações do Projeto e não da predefinição. O `project.godot` já tinha `window/handheld/orientation=4`, que é `sensor_landscape` (paisagem que gira com o celular).
 
@@ -238,3 +238,7 @@ Para atualizar, instale o APK novo por cima. Os dados do jogo continuam no celul
 | Chave de depuração inexistente | A Godot anotou o caminho, mas não criou o arquivo | Criar com o keytool (Passo 4) |
 | `--export-debug` não devolve o terminal | O servidor adb que a Godot abre fica preso à saída do terminal | Esperar o APK aparecer e fechar o processo da Godot console e o `adb` |
 | `EditorSettings not instantiated yet` no fim do `--import` | Aviso da Godot ao fechar no modo headless | Inofensivo; a importação termina normalmente |
+
+## O que fica fora do APK
+
+O `exclude_filter` do preset Android em `export_presets.cfg` tira `builds/*`, `testes/*` e `assets/_preview/*` (a última já tem `.gdignore`). Por isso nada do jogo pode carregar um arquivo de `res://testes/`: o teste "APK" em `testes/testes_luta_tropas.gd` confere o filtro e essa regra.

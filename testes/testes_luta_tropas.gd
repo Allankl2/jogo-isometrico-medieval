@@ -40,6 +40,7 @@ func rodar(executor, j: Node, _m: Node, s: Node) -> void:
 	_mago_so_inimigos()
 	_arena_nao_grava()
 	_arena_nao_abre_no_jogo()
+	_testes_fora_do_apk()
 	_tirar_arena()
 	await r.process_frame
 
@@ -455,3 +456,41 @@ func _arena_nao_abre_no_jogo() -> void:
 		+ "\nfunc _abrir_arena() -> void:\n\tadd_child(preload(\"res://testes/cenas/arena_tropas.gd\").new())\n"
 	r.checar("copia quebrada (a base abre a arena): o teste da arena REPROVA",
 		_quem_abre_arena(base_quebrada, telas.CENAS) == ["res://base/mapa_base.gd"])
+
+
+## Pastas fora do APK: testes/ e assets/_preview/ no exclude_filter do export do Android.
+## So e seguro porque nada do jogo carrega um arquivo de res://testes/.
+func _filtro_tira_do_apk(presets: String, arquivos: Dictionary) -> Array:
+	var problemas := []
+	var filtro := ""
+	for linha in presets.split("\n"):
+		if linha.begins_with("exclude_filter="):
+			filtro = linha
+	for pasta in ["builds/*", "testes/*", "assets/_preview/*"]:
+		if not pasta in filtro:
+			problemas.append("filtro sem " + pasta)
+	for caminho in arquivos:
+		if caminho == "res://export_presets.cfg":
+			continue
+		for linha in String(arquivos[caminho]).split("\n"):
+			if not linha.strip_edges().begins_with("#") and "res://testes/" in linha:
+				problemas.append(caminho + " usa res://testes/")
+				break
+	return problemas
+
+
+func _testes_fora_do_apk() -> void:
+	var arquivos := {}
+	_arquivos_do_jogo("res://", arquivos)
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	var achados := _filtro_tira_do_apk(presets, arquivos)
+	r.checar("APK: o export do Android tira testes/ e assets/_preview/, e nada do jogo carrega res://testes/",
+		presets != "" and achados.is_empty(), str(achados))
+	var sem := presets.replace("builds/*, testes/*, assets/_preview/*", "builds/*")
+	r.checar("copia quebrada (filtro so com builds/): o teste do APK REPROVA",
+		sem != presets and _filtro_tira_do_apk(sem, arquivos).size() == 2)
+	var quebrado := arquivos.duplicate()
+	quebrado["res://base/mapa_base.gd"] = String(arquivos["res://base/mapa_base.gd"]) \
+		+ "\nconst Alvo := preload(\"res://testes/cenas/alvo_treino.gd\")\n"
+	r.checar("copia quebrada (a base carrega um arquivo de testes/, que faltaria no APK): o teste do APK REPROVA",
+		_filtro_tira_do_apk(presets, quebrado) == ["res://base/mapa_base.gd usa res://testes/"])
