@@ -14,12 +14,12 @@ const RESUMO_RUA_2027 := "1ecfd5458a4fe47a"
 const RESUMO_MUNDO_2027_3X3 := "473a94feb2d1c655"
 const RESUMO_MUNDO_2027_12X12_MAR := "448bca79af74e89e"
 
-## Texto curto (16 letras) que resume o mapa "m" (precisa de TAMANHO, chao e objetos).
+## Texto curto (16 letras) que resume o mapa "m" (precisa de tamanho, chao e objetos).
 static func resumo(m: Node) -> String:
 	var partes := PackedStringArray()
-	for y in m.TAMANHO:
+	for y in m.tamanho:
 		var linha := PackedStringArray()
-		for x in m.TAMANHO:
+		for x in m.tamanho:
 			linha.append(str(m.chao.get_cell_source_id(Vector2i(x, y))))
 		partes.append(",".join(linha))
 	var objetos := PackedStringArray()

@@ -4,8 +4,13 @@ extends "res://mundo/mapa_iso.gd"
 ## Lote M2 do mapa novo: a rua sai do gerador do mundo por semente (mundo/gerador_mundo.gd),
 ## com 3x3 pedacos de 16x16 casas. A semente e da partida (Jogo.semente_rua; save antigo:
 ## 2027). O Telas gera os dados em segundo plano durante o "Carregando..."; a rua so monta
-## os pedacos (chao e objetos, com reserva de nos para o M4 montar e desmontar sem criar
-## no novo). Cada casa tem um nivel de corrupcao (rua/bioma.gd): perto da ponte terra seca,
+## os pedacos (chao e objetos, com reserva de nos: desmontar e montar nao cria no novo).
+## Lote M4: ficam montados os 3x3 pedacos em volta do heroi (perto da borda a janela anda
+## para dentro: na rua 3x3 ficam sempre os 9). A janela so muda quando o heroi passa
+## FOLGA_PEDACO casas da borda do pedaco; montar e desmontar vao uma linha de casas por vez,
+## no maximo ORCAMENTO_US por quadro. Casa ainda nao montada nao deixa andar. No APK de
+## teste (marca "medidor") a rua tem LADO_PEDACOS_TESTE pedacos de lado, para medir isso.
+## Cada casa tem um nivel de corrupcao (rua/bioma.gd): perto da ponte terra seca,
 ## longe roxo. O nivel escolhe o chao, o caminho, a agua, a arvore e a pedra
 ## (tabela em assets/LISTA.md).
 
@@ -15,7 +20,16 @@ const Dados := preload("res://mundo/dados_mundo.gd")
 
 const NOME_CENA := "rua"
 const LADO_PEDACOS := 3      ## pedacos de lado (provisorio; o mundo grande vem depois)
-const TAMANHO := LADO_PEDACOS * Dados.LADO_PEDACO  ## casas de lado (48)
+const TAMANHO := LADO_PEDACOS * Dados.LADO_PEDACO  ## casas de lado da rua normal (48)
+## Rua maior, escondida, so no APK de teste (Allan, 22/12): mede montar e desmontar
+## andando. A ponte fica na mesma linha da rua normal. Provisorio.
+const LADO_PEDACOS_TESTE := 8
+const MARCA_APK_TESTE := "medidor"
+const JANELA := 1            ## pedacos montados de cada lado do pedaco do heroi (3x3)
+const FOLGA_PEDACO := 2      ## casas alem da borda antes de trocar a janela (plano, 22/12)
+const ORCAMENTO_US := 2000   ## microssegundos por quadro para montar/desmontar (meta: 2 ms)
+## So para testes: > 0 troca o lado da rua (em pedacos).
+static var lado_forcado := 0
 const LARGURA_FOSSO := Gerador.LARGURA_FOSSO  ## o fosso fica nas colunas x = 0 e 1
 const LINHA_PONTE := TAMANHO / 2
 ## Ponte 2x2: 2 casas de largura (linhas 24 e 25) por 2 de fosso.
@@ -56,6 +70,11 @@ const TEMPO_DESMAIO := 2.5     ## s ate voltar para a base
 const ESCURO := 0.75           ## opacidade da tela escura
 
 var semente := 0             ## a da partida (Jogo.semente_rua)
+var tamanho := TAMANHO       ## casas de lado desta rua (maior no APK de teste)
+var centro := Vector2i(-99, -99)  ## pedaco do meio da janela montada
+var pedaco_do_heroi := Vector2i(-99, -99)  ## com a folga: so muda FOLGA_PEDACO casas depois da borda
+var trabalho_us := 0         ## tempo do ultimo atualizar_pedacos (o medidor mostra)
+var _linhas := {}            ## Vector2i (pedaco) -> linhas de casas ja montadas (0 a 16)
 var mundo: RefCounted        ## mundo/dados_mundo.gd: chao, nivel e objeto de cada casa
 var bioma: RefCounted
 var goblins: Node            ## inimigos/gerador_goblins.gd
@@ -70,11 +89,14 @@ func _ready() -> void:
 	if Telas.abrir_cena_salva(NOME_CENA):
 		return
 	semente = Jogo.semente_rua
-	mundo = Telas.mundo_da_rua(semente)
+	usar_mundo(Telas.mundo_da_rua(semente, lado_pedacos()))
 	bioma = Bioma.new(semente)
-	for py in LADO_PEDACOS:
-		for px in LADO_PEDACOS:
-			montar_pedaco(Vector2i(px, py))
+	var salva: Dictionary = Jogo.posicao_heroi(NOME_CENA)
+	var onde := casa_inicial_heroi()
+	if not salva.is_empty():
+		onde = Vector2i(salva.casa[0], salva.casa[1])
+	atualizar_pedacos(onde, -1)  # monta a janela inteira ja (atras do "Carregando...")
+	trabalho_us = 0  # o medidor mede so a montagem durante o jogo
 	_montar_ponte(CASAS_PONTE, CASAS_SAIDA_PONTE, "base")
 	_criar_heroi()
 	hud.configurar_cena(NOME_CENA)
@@ -126,7 +148,7 @@ func nome_cena() -> String:
 
 
 func dentro_do_mapa(casa: Vector2i) -> bool:
-	return casa.x >= 0 and casa.y >= 0 and casa.x < TAMANHO and casa.y < TAMANHO
+	return casa.x >= 0 and casa.y >= 0 and casa.x < tamanho and casa.y < tamanho
 
 
 ## true se a casa e do fosso (agua entre a rua e a base).
@@ -154,51 +176,181 @@ func direcao_inicial_heroi() -> String:
 	return DIRECAO_CHEGADA_PONTE
 
 
+## Agua e casa ainda nao montada (sem chao): nada se poe e ninguem pisa.
 func _chao_bloqueia_objeto(fonte: int) -> bool:
-	return fonte in AGUA
+	return fonte == -1 or fonte in AGUA
+
+
+## O mundo todo (os limites da camera nao mudam ao montar e desmontar pedacos).
+func _casas_do_mundo() -> Rect2i:
+	return Rect2i(0, 0, tamanho, tamanho)
+
+
+## Pedacos de lado da rua: 3; no APK de teste, LADO_PEDACOS_TESTE.
+static func lado_pedacos() -> int:
+	if lado_forcado > 0:
+		return lado_forcado
+	return LADO_PEDACOS_TESTE if OS.has_feature(MARCA_APK_TESTE) else LADO_PEDACOS
+
+
+## Passa a mostrar os dados "d" (mundo/dados_mundo.gd).
+func usar_mundo(d: RefCounted) -> void:
+	mundo = d
+	tamanho = d.tamanho
 
 
 # ---------------------------------------------------------------- pedacos
 
-## Pinta o chao e poe as arvores e pedras de um pedaco (16x16 casas), lidos dos dados do
-## mundo. Os objetos vem da reserva quando ha (sem criar no novo). Ja montado: nada.
+# ---------------------------------------------------------------- janela que segue o heroi
+
+## Chamado a cada quadro com a casa do heroi: acha a janela (3x3 pedacos) e monta ou
+## desmonta uma linha de casas por vez ate gastar orcamento_us (pelo menos uma linha;
+## -1 = sem limite). Devolve quantas linhas mexeu.
+func atualizar_pedacos(casa_heroi: Vector2i, orcamento_us := ORCAMENTO_US) -> int:
+	var t0 := Time.get_ticks_usec()
+	_seguir(casa_heroi)
+	var passos := 0
+	while true:
+		var tarefa := _proxima_tarefa()
+		if tarefa.is_empty():
+			break
+		if tarefa[1]:
+			_montar_linha(tarefa[0])
+		else:
+			_desmontar_linha(tarefa[0])
+		passos += 1
+		if orcamento_us >= 0 and Time.get_ticks_usec() - t0 >= orcamento_us:
+			break
+	trabalho_us = Time.get_ticks_usec() - t0
+	return passos
+
+
+## Pedaco onde a casa esta (pode ser fora do mundo).
+static func pedaco_da_casa(casa: Vector2i) -> Vector2i:
+	return Vector2i(floori(casa.x / float(Dados.LADO_PEDACO)), floori(casa.y / float(Dados.LADO_PEDACO)))
+
+
+## Troca o pedaco do heroi so quando ele sai FOLGA_PEDACO casas do pedaco atual; o centro da
+## janela e esse pedaco, puxado para dentro do mundo.
+func _seguir(casa: Vector2i) -> void:
+	var r := Rect2i(pedaco_do_heroi * Dados.LADO_PEDACO, Vector2i.ONE * Dados.LADO_PEDACO).grow(FOLGA_PEDACO)
+	if not r.has_point(casa):
+		pedaco_do_heroi = pedaco_da_casa(casa)
+	var lado: int = tamanho / Dados.LADO_PEDACO
+	var minimo := mini(JANELA, lado - 1)
+	var maximo := maxi(lado - 1 - JANELA, minimo)
+	centro = Vector2i(clampi(pedaco_do_heroi.x, minimo, maximo), clampi(pedaco_do_heroi.y, minimo, maximo))
+
+
+## true se o pedaco faz parte da janela montada.
+func na_janela(p: Vector2i) -> bool:
+	var lado: int = tamanho / Dados.LADO_PEDACO
+	return absi(p.x - centro.x) <= JANELA and absi(p.y - centro.y) <= JANELA \
+		and p.x >= 0 and p.y >= 0 and p.x < lado and p.y < lado
+
+
+## Casas da janela montada (onde os goblins podem nascer).
+func area_montada() -> Rect2i:
+	var canto := (centro - Vector2i.ONE * JANELA) * Dados.LADO_PEDACO
+	return Rect2i(canto, Vector2i.ONE * (2 * JANELA + 1) * Dados.LADO_PEDACO).intersection(_casas_do_mundo())
+
+
+## true se o pedaco esta inteiro na tela.
+func pedaco_pronto(p: Vector2i) -> bool:
+	return _linhas.get(p, 0) == Dados.LADO_PEDACO
+
+
+## true se ainda falta montar ou desmontar alguma linha.
+func ha_trabalho() -> bool:
+	return not _proxima_tarefa().is_empty()
+
+
+## [pedaco, montar?] da proxima linha a mexer, ou [] se a janela esta pronta. Primeiro
+## desmonta o que saiu da janela (devolve os nos para a reserva); depois monta, do pedaco
+## mais perto do heroi para o mais longe.
+func _proxima_tarefa() -> Array:
+	for p in _linhas:
+		if not na_janela(p):
+			return [p, false]
+	var melhor := Vector2i(-1, -1)
+	var melhor_d := 1 << 30
+	for dy in range(-JANELA, JANELA + 1):
+		for dx in range(-JANELA, JANELA + 1):
+			var p := centro + Vector2i(dx, dy)
+			if na_janela(p) and not pedaco_pronto(p):
+				var d := (p - pedaco_do_heroi).length_squared()
+				if d < melhor_d:
+					melhor = p
+					melhor_d = d
+	return [] if melhor.x < 0 else [melhor, true]
+
+
+## Monta o pedaco inteiro agora (sem orcamento). Ja montado: nada.
 func montar_pedaco(p: Vector2i) -> void:
-	if montados.has(p) or mundo == null:
+	if mundo == null:
 		return
-	var canto := p * Dados.LADO_PEDACO
-	var lista: Array[Sprite2D] = []
-	for y in Dados.LADO_PEDACO:
-		for x in Dados.LADO_PEDACO:
-			var casa := canto + Vector2i(x, y)
-			var n: int = mundo.nivel_em(casa)
-			var tipo: int = mundo.chao_em(casa)
-			var fonte: int = CHAO[n]
-			if tipo == Dados.AGUA or tipo == Dados.FOSSO:
-				fonte = AGUA[n]
-			elif tipo == Dados.CAMINHO:
-				fonte = CAMINHO[n]
-			chao.set_cell(casa, fonte, Vector2i.ZERO)
-			var o: int = mundo.objeto_em(casa)
-			if o != Dados.NADA:
-				lista.append(_por_objeto(o, casa, n))
-	montados[p] = lista
+	while not pedaco_pronto(p):
+		_montar_linha(p)
 
 
-## Tira o pedaco da tela: apaga o chao e guarda os objetos na reserva (fora da arvore de
-## nos e da ocupacao). Os dados do mundo nao mudam.
+## Desmonta o pedaco inteiro agora: apaga o chao e guarda os objetos na reserva.
 func desmontar_pedaco(p: Vector2i) -> void:
-	if not montados.has(p):
-		return
+	while _linhas.has(p):
+		_desmontar_linha(p)
+
+
+## Pinta a proxima linha (16 casas) do pedaco e poe as arvores e pedras dela, lidas dos
+## dados do mundo. Os objetos vem da reserva quando ha (sem criar no novo).
+func _montar_linha(p: Vector2i) -> void:
+	var y: int = _linhas.get(p, 0)
+	var lista: Array = montados.get(p, [])
 	var canto := p * Dados.LADO_PEDACO
-	for y in Dados.LADO_PEDACO:
-		for x in Dados.LADO_PEDACO:
-			chao.erase_cell(canto + Vector2i(x, y))
+	for x in Dados.LADO_PEDACO:
+		var casa := canto + Vector2i(x, y)
+		var n: int = mundo.nivel_em(casa)
+		var tipo: int = mundo.chao_em(casa)
+		var fonte: int = CHAO[n]
+		if tipo == Dados.AGUA or tipo == Dados.FOSSO:
+			fonte = AGUA[n]
+		elif tipo == Dados.CAMINHO:
+			fonte = CAMINHO[n]
+		chao.set_cell(casa, fonte, Vector2i.ZERO)
+		var o: int = mundo.objeto_em(casa)
+		if o != Dados.NADA:
+			lista.append(_por_objeto(o, casa, n))
+	montados[p] = lista
+	_linhas[p] = y + 1
+
+
+## Tira a ultima linha montada do pedaco: apaga o chao e guarda os objetos dela na reserva
+## (fora da arvore de nos e da ocupacao). Os dados do mundo nao mudam.
+func _desmontar_linha(p: Vector2i) -> void:
+	var y: int = _linhas[p] - 1
+	var canto := p * Dados.LADO_PEDACO
+	for x in Dados.LADO_PEDACO:
+		chao.erase_cell(canto + Vector2i(x, y))
+	var ficam: Array = []
 	for s: Sprite2D in montados[p]:
-		ocupacao.erase(s.get_meta("casa"))
+		var c: Vector2i = s.get_meta("casa")
+		if c.y != canto.y + y:
+			ficam.append(s)
+			continue
+		ocupacao.erase(c)
 		_na_frente.erase(s)
 		objetos.remove_child(s)
 		_reserva.append(s)
-	montados.erase(p)
+	if y == 0:
+		_linhas.erase(p)
+		montados.erase(p)
+	else:
+		_linhas[p] = y
+		montados[p] = ficam
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if heroi != null and mundo != null:
+		atualizar_pedacos(heroi.casa_de(heroi.pos_mapa))
 
 
 ## Quantos objetos esperam na reserva.

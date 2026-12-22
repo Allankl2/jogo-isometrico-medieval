@@ -189,9 +189,15 @@ func _criar_heroi() -> void:
 	heroi.definir_area(_area_do_mundo())
 
 
+## Casas do mapa inteiro (por padrao, as pintadas no chao; a rua usa o mundo todo, mesmo
+## com pedacos desmontados).
+func _casas_do_mundo() -> Rect2i:
+	return chao.get_used_rect()
+
+
 ## Retangulo do mundo coberto pelo mapa, com margem de 2 casas (para os limites da camera).
 func _area_do_mundo() -> Rect2:
-	var r := chao.get_used_rect().grow(2)
+	var r := _casas_do_mundo().grow(2)
 	var meio_tile := Vector2(chao.tile_set.tile_size) / 2.0
 	var topo := chao.map_to_local(r.position)
 	var direita := chao.map_to_local(Vector2i(r.end.x - 1, r.position.y))

@@ -221,8 +221,13 @@ A base e a rua são **cenas separadas**; só uma fica carregada. A ponte é o ú
 
 **Desde o lote M2 a rua sai do gerador do mundo** (seção "Gerador do mundo por semente"): 3x3 pedaços de 16x16 casas (48x48), com a semente da partida (`Jogo.semente_rua`: sorteada no Novo jogo; 2027 nos saves antigos). A rua dos saves antigos mudou de desenho (Allan, 22/12); se o herói estava numa casa que virou árvore ou água, ele nasce na casa livre mais perto.
 
-- **Pedaços e reserva de nós:** `montar_pedaco(p)` pinta o chão do pedaço e põe as árvores e pedras dele; `desmontar_pedaco(p)` apaga o chão e guarda os objetos numa **reserva** (fora da árvore de nós e da ocupação). Montar de novo reaproveita os nós da reserva, sem criar nó novo. No M2 os 9 pedaços ficam montados; o M4 vai montar e desmontar conforme o herói anda. Montar um pedaço leva uns 1,5 ms no PC.
-- **O chão continua numa camada só** (`Chao`, um `TileMapLayer`). Se vale a pena separar por pedaço, mede-se no Redmi com o M4.
+- **Pedaços e reserva de nós:** `montar_pedaco(p)` pinta o chão do pedaço e põe as árvores e pedras dele; `desmontar_pedaco(p)` apaga o chão e guarda os objetos numa **reserva** (fora da árvore de nós e da ocupação). Montar de novo reaproveita os nós da reserva, sem criar nó novo. Montar um pedaço inteiro leva uns 1,5 ms no PC.
+- **Pedaços que seguem o herói (lote M4):** a cada quadro, `atualizar_pedacos(casa do herói)` mantém montados os **3x3 pedaços em volta dele** (`JANELA`). Perto da borda do mundo a janela é puxada para dentro, então são sempre 9 pedaços; na rua normal (3x3) são os 9 de sempre e nada muda.
+  - **Folga:** a janela só troca quando o herói passa `FOLGA_PEDACO` (2) casas da borda do pedaço. Andar para lá e para cá em cima da borda não monta nem desmonta nada.
+  - **Orçamento:** monta e desmonta **uma linha de 16 casas por vez**, até gastar `ORCAMENTO_US` (2 ms) no quadro. Primeiro desmonta o que saiu da janela (os nós voltam para a reserva), depois monta do pedaço mais perto do herói para o mais longe. Trocar a janela inteira (9 pedaços saem, 9 entram, 288 linhas) leva uns 11 quadros no PC, com o pior quadro em uns 2,1 ms.
+  - **Casa não montada não deixa andar** (sem chão = bloqueada) e os goblins só nascem na parte montada (`area_montada()`). Os limites da câmera são os do mundo todo (`_casas_do_mundo()`), não os da parte montada.
+  - **Na abertura** a janela inteira é montada de uma vez, ainda atrás do "Carregando…".
+- **O chão continua numa camada só** (`Chao`, um `TileMapLayer`). Se vale a pena separar por pedaço, mede-se no Redmi.
 
 Cada casa da rua tem um **nível de corrupção** (`rua/bioma.gd`), pela distância `d` até a ponta da ponte (`ORIGEM_CORRUPCAO`) e um ruído suave (`FastNoiseLite`, de 0 a 1, com a semente da rua):
 

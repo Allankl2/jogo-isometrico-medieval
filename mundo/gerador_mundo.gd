@@ -35,11 +35,13 @@ const ETAPA_CAMINHO := 3
 
 ## Gera o mundo de lado_pedacos x lado_pedacos pedacos (16 casas cada). borda_mar: mar em
 ## volta (menos no lado do fosso). protegida: area da base (a conferencia nao mexe nela).
-static func gerar(semente: int, lado_pedacos: int, borda_mar := false, protegida := Rect2i()) -> RefCounted:
+## linha_ponte: linha da ponte (-1 = o meio; a rua maior do APK de teste usa a da rua normal).
+static func gerar(semente: int, lado_pedacos: int, borda_mar := false, protegida := Rect2i(),
+		linha_ponte := -1) -> RefCounted:
 	var lado := lado_pedacos * Dados.LADO_PEDACO
 	var d: RefCounted = Dados.new(semente, lado)
 	d.protegida = protegida
-	var linha := lado / 2
+	var linha := lado / 2 if linha_ponte < 0 else linha_ponte
 	var ponte: Array[Vector2i] = [Vector2i(0, linha), Vector2i(1, linha), Vector2i(0, linha + 1), Vector2i(1, linha + 1)]
 	d.casas_ponte = ponte
 	d.chegada = Vector2i(LARGURA_FOSSO, linha)
@@ -83,7 +85,7 @@ static func desvio_caminho(lado: int) -> int:
 ## nas duas linhas (sempre ligado de lado, nunca so na diagonal).
 static func _tracar_caminho(d: RefCounted, mar: int) -> void:
 	var lado: int = d.tamanho
-	var linha := lado / 2
+	var linha: int = d.chegada.y
 	var desvio := desvio_caminho(lado)
 	var y_min := maxi(linha - desvio, mar + 1)
 	var y_max := mini(linha + desvio, lado - mar - 2)

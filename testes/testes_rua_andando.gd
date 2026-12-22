@@ -1,0 +1,237 @@
+extends RefCounted
+## Testes do lote M4 do mapa novo: os pedacos da rua montam e desmontam conforme o heroi
+## anda (janela 3x3 em volta dele, folga de 2 casas, no maximo 2 ms por quadro). Usa uma
+## rua de prova de 8x8 pedacos (a do APK de teste) sem heroi nem goblins, e no fim a rua
+## maior de verdade, aberta pelo Telas. Cada regra com copia quebrada que reprova.
+
+const Gerador := preload("res://mundo/gerador_mundo.gd")
+const Dados := preload("res://mundo/dados_mundo.gd")
+const MapaRua := preload("res://rua/mapa_rua.gd")
+const LADO := 8                ## pedacos de lado da rua de prova
+const PASSO := 0.04            ## casas por quadro (2,5 casas/s a 60 quadros)
+const TETO_US := 3000          ## um quadro de montagem no PC: 2 ms + uma linha de folga
+
+var r
+var _mundo: RefCounted
+
+
+func rodar(executor, jogo: Node, mapa_rua: Node) -> void:
+	r = executor
+	_mundo = Gerador.gerar(2027, LADO, false, Rect2i(), MapaRua.LINHA_PONTE)
+	_janela()
+	_orcamento()
+	_folga()
+	_andando()
+	_rua_normal(mapa_rua)
+	await r.process_frame
+
+
+func _fonte(s: String, de := "", para := "") -> GDScript:
+	var fonte := FileAccess.get_file_as_string("res://rua/mapa_rua.gd")
+	var g := GDScript.new()
+	g.source_code = fonte.replace("func _ready() -> void:", "func _ready_desligado() -> void:")
+	if de != "":
+		if not de in g.source_code:
+			return null
+		g.source_code = g.source_code.replace(de, para)
+	return g if g.reload() == OK else null
+
+
+## Rua de prova (sem o _ready: nada de heroi, goblins nem camera; sem heroi o _process nao
+## mexe nos pedacos) com o mundo grande.
+func prova(s: GDScript) -> Node:
+	var m: Node = load("res://rua/rua.tscn").instantiate()
+	m.set_script(s)
+	m.name = "RuaGrandeDeProva"
+	m.visible = false
+	r.root.add_child(m)
+	m.hud.visible = false
+	m.usar_mundo(_mundo)
+	return m
+
+
+# ---------------------------------------------------------------- janela
+
+## Problemas da janela montada com o heroi em "casa" (depois de montar tudo).
+func _problemas_janela(m: Node, casa: Vector2i) -> Array:
+	var p := []
+	var ph: Vector2i = MapaRua.pedaco_da_casa(casa)
+	var c := Vector2i(clampi(ph.x, 1, LADO - 2), clampi(ph.y, 1, LADO - 2))
+	var esperado := {}
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			esperado[c + Vector2i(dx, dy)] = true
+	for q in esperado:
+		if not m.pedaco_pronto(q):
+			p.append("pedaco %s da janela nao montou" % q)
+	for q in m._linhas:
+		if not esperado.has(q):
+			p.append("pedaco %s fora da janela montado" % q)
+	if not esperado.has(ph):
+		p.append("o pedaco do heroi %s ficou fora" % ph)
+	var area := Rect2i((c - Vector2i.ONE) * 16, Vector2i(48, 48))
+	if m.chao.get_used_rect() != area:
+		p.append("chao pintado em %s, janela %s" % [m.chao.get_used_rect(), area])
+	var objs := 0
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			if _mundo.objeto_em(Vector2i(x, y)) != Dados.NADA:
+				objs += 1
+	if m.ocupacao.size() != objs:
+		p.append("%d objetos na ocupacao, %d nos dados da janela" % [m.ocupacao.size(), objs])
+	var fora := area.position + Vector2i(-1, 5)
+	if m.dentro_do_mapa(fora) and _mundo.andavel(fora) and m.pode_andar(fora):
+		p.append("da para andar fora da janela em %s" % fora)
+	return p
+
+
+func _rodar_janela(s: GDScript) -> Array:
+	var m := prova(s)
+	var p := []
+	for casa in [Vector2i(2, 24), Vector2i(40, 24), Vector2i(100, 90), Vector2i(127, 127), Vector2i(70, 3)]:
+		m.atualizar_pedacos(casa, -1)
+		for e in _problemas_janela(m, casa):
+			p.append("%s: %s" % [casa, e])
+	m.free()
+	return p
+
+
+func _janela() -> void:
+	var p := _rodar_janela(_fonte(""))
+	r.checar("rua 8x8 pedacos: com o heroi em 5 lugares (ponte, meio, cantos), monta so os 3x3 em volta dele (puxados para dentro na borda); fora da janela nao tem chao nem se anda",
+		p.is_empty(), str(p.slice(0, 4)))
+	var q := _fonte("", "	return absi(p.x - centro.x) <= JANELA and absi(p.y - centro.y) <= JANELA",
+		"	return absi(p.x - centro.x) <= JANELA + 1 and absi(p.y - centro.y) <= JANELA + 1")
+	r.checar("copia quebrada (janela 5x5): o teste da janela REPROVA", q != null and not _rodar_janela(q).is_empty())
+
+
+# ---------------------------------------------------------------- orcamento
+
+## Heroi na ponte (tudo montado), pula para longe e conta os quadros ate a janela nova
+## ficar pronta. Devolve [quadros, pior us, linhas no primeiro quadro, linhas esperadas].
+func _rodar_orcamento(s: GDScript, orcamento: int) -> Array:
+	var m := prova(s)
+	m.atualizar_pedacos(Vector2i(2, 24), -1)
+	var quadros := 0
+	var pior := 0
+	var primeiro := 0
+	var linhas := 0
+	while quadros < 1000:
+		var n: int = m.atualizar_pedacos(Vector2i(100, 90), orcamento)
+		if quadros == 0:
+			primeiro = n
+		linhas += n
+		pior = maxi(pior, m.trabalho_us)
+		quadros += 1
+		if not m.ha_trabalho():
+			break
+	m.free()
+	return [quadros, pior, primeiro, linhas]
+
+
+func _orcamento() -> void:
+	var v := _rodar_orcamento(_fonte(""), MapaRua.ORCAMENTO_US)
+	r.checar("no maximo 2 ms por quadro: trocar a janela inteira (9 pedacos sai, 9 entram) leva varios quadros e nenhum passa de %.1f ms no PC" % (TETO_US / 1000.0),
+		v[0] >= 2 and v[1] <= TETO_US and v[3] == 18 * 16, "%d quadros, pior %.2f ms, %d linhas" % [v[0], v[1] / 1000.0, v[3]])
+	print("    (trocar a janela: %d quadros, pior %.2f ms, %d linhas de casas)" % [v[0], v[1] / 1000.0, v[3]])
+	var um := _rodar_orcamento(_fonte(""), 1)
+	r.checar("com orcamento minimo, uma linha de casas por quadro (288 quadros)", um[2] == 1 and um[0] == 288,
+		"%d quadros, %d no primeiro" % [um[0], um[2]])
+	var q := _fonte("", "		if orcamento_us >= 0 and Time.get_ticks_usec() - t0 >= orcamento_us:\n", "		if false:\n")
+	var w := _rodar_orcamento(q, MapaRua.ORCAMENTO_US) if q else [1, 0, 0, 0]
+	r.checar("copia quebrada (monta tudo num quadro so): o teste do orcamento REPROVA",
+		q != null and not (w[0] >= 2 and w[1] <= TETO_US), "%d quadros, pior %.2f ms" % [w[0], w[1] / 1000.0])
+
+
+# ---------------------------------------------------------------- folga
+
+## Anda o heroi pelas casas (x, 24) e devolve em que x a janela trocou.
+func _trocas(s: GDScript, xs: Array) -> Array:
+	var m := prova(s)
+	var trocas := []
+	m.atualizar_pedacos(Vector2i(24, 24), -1)
+	var antes: Vector2i = m.pedaco_do_heroi
+	for x in xs:
+		m.atualizar_pedacos(Vector2i(x, 24), -1)
+		if m.pedaco_do_heroi != antes:
+			trocas.append(x)
+			antes = m.pedaco_do_heroi
+	m.free()
+	return trocas
+
+
+func _folga() -> void:
+	# borda entre os pedacos 1 e 2 em x = 32; vai e volta 1 casa em cima dela, depois passa
+	var xs := [30, 31, 32, 33, 32, 31, 32, 33, 31, 33, 34, 33, 31, 30, 29]
+	var t := _trocas(_fonte(""), xs)
+	r.checar("folga de 2 casas: andar para la e para ca em cima da borda nao troca a janela; troca 2 casas depois dela (x = 34 e, na volta, x = 29)",
+		t == [34, 29], str(t))
+	var q := _fonte("", "const FOLGA_PEDACO := 2", "const FOLGA_PEDACO := 0")
+	r.checar("copia quebrada (sem folga): o teste da folga REPROVA", q != null and _trocas(q, xs) != [34, 29])
+
+
+# ---------------------------------------------------------------- andando
+
+## Anda da ponte ate a outra borda pelo caminho, PASSO casas por quadro, com o orcamento
+## de verdade. Devolve [problemas, nos criados, objetos no mundo, maior janela, pior us].
+func _rodar_andando(s: GDScript) -> Array:
+	var m := prova(s)
+	var p := []
+	var pos := Vector2(2, 24)
+	m.atualizar_pedacos(Vector2i(pos), -1)
+	var maior := 0
+	var pior := 0
+	while pos.x < 126:
+		pos.x += PASSO
+		var y := pos.y
+		for d in 3:  # segue o caminho (sobe ou desce no maximo 1 por coluna)
+			for yy in [y, y + d, y - d]:
+				if m.no_caminho(Vector2i(roundi(pos.x), int(yy))):
+					y = yy
+		pos.y = y
+		var casa := Vector2i(roundi(pos.x), roundi(pos.y))
+		m.atualizar_pedacos(casa)
+		pior = maxi(pior, m.trabalho_us)
+		maior = maxi(maior, m.ocupacao.size())
+		if not m.pedaco_pronto(MapaRua.pedaco_da_casa(casa)):
+			p.append("o pedaco do heroi nao estava pronto em %s" % casa)
+		var frente := casa + Vector2i(10, 0)
+		if m.dentro_do_mapa(frente) and m.chao.get_cell_source_id(frente) == -1:
+			p.append("10 casas a frente sem chao em %s" % casa)
+		if p.size() > 3:
+			break
+	var total := 0
+	for o in _mundo.objeto:
+		if o != Dados.NADA:
+			total += 1
+	var nos: int = m.nos_criados
+	m.free()
+	return [p, nos, total, maior, pior]
+
+
+func _andando() -> void:
+	var v := _rodar_andando(_fonte(""))
+	r.checar("andando da ponte ate a outra borda (126 casas): o pedaco do heroi esta sempre montado e o chao 10 casas a frente ja esta la",
+		v[0].is_empty(), str(v[0]))
+	r.checar("reserva: andando o mundo todo, cria so os nos de uma janela (%d nos para %d objetos no mundo)" % [v[1], v[2]],
+		v[1] <= v[3] + 40 and v[2] > 2 * v[1], "%d nos, janela ate %d" % [v[1], v[3]])
+	r.checar("andando: nenhum quadro passou de %.1f ms montando no PC (pior %.2f ms)" % [TETO_US / 1000.0, v[4] / 1000.0],
+		v[4] <= TETO_US)
+	print("    (andando 126 casas: pior quadro de montagem %.2f ms; %d nos criados)" % [v[4] / 1000.0, v[1]])
+	var q := _fonte("", "		_reserva.append(s)\n", "		s.queue_free()\n")
+	var w := _rodar_andando(q) if q else [[], 0, 1, 0, 0]
+	r.checar("copia quebrada (desmontar joga os nos fora): o teste da reserva andando REPROVA",
+		q != null and not (w[1] <= w[3] + 40 and w[2] > 2 * w[1]), "%d nos" % w[1])
+
+
+# ---------------------------------------------------------------- rua normal
+
+func _rua_normal(rua: Node) -> void:
+	var ruins := []
+	for casa in [Vector2i(2, 24), Vector2i(0, 0), Vector2i(47, 47), Vector2i(47, 0), Vector2i(20, 40)]:
+		rua.atualizar_pedacos(casa)
+		if rua.montados.size() != 9 or rua.ha_trabalho() or rua.area_montada() != Rect2i(0, 0, 48, 48):
+			ruins.append(casa)
+	rua.atualizar_pedacos(rua.heroi.casa_de(rua.heroi.pos_mapa))
+	r.checar("rua normal 3x3: com o heroi em qualquer lugar os 9 pedacos ficam montados (nada a montar nem desmontar)",
+		ruins.is_empty() and MapaRua.lado_pedacos() == 3, str(ruins))

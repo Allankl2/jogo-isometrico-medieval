@@ -83,10 +83,12 @@ func nascer(casa := Vector2i(-1, -1)) -> Node2D:
 
 
 ## Casa de nivel 2, livre, longe do heroi e dos outros goblins. (-1, -1) se nao achar.
+## So na parte montada do mapa (na rua 3x3, a rua toda).
 func _casa_para_nascer() -> Vector2i:
 	var outros := vivos()
+	var area: Rect2i = mapa.area_montada() if mapa.has_method("area_montada") else Rect2i(0, 0, mapa.TAMANHO, mapa.TAMANHO)
 	for i in 300:
-		var c := Vector2i(_rng.randi_range(0, mapa.TAMANHO - 1), _rng.randi_range(0, mapa.TAMANHO - 1))
+		var c := Vector2i(_rng.randi_range(area.position.x, area.end.x - 1), _rng.randi_range(area.position.y, area.end.y - 1))
 		if mapa.nivel_em(c) != NIVEL_NASCER or not mapa.cabe(Vector2(c), 0.25, true):
 			continue
 		if heroi != null and Vector2(c).distance_to(heroi.pos_mapa) < DISTANCIA_MINIMA_HEROI:

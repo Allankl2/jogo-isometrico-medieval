@@ -106,7 +106,7 @@ func ir_para(nome: String, entrada := "ponte") -> bool:
 	_caminho = CENAS[nome]
 	_tela.show()
 	if nome == "rua":
-		preparar_mundo(Jogo.semente_rua, Jogo.MapaRua.LADO_PEDACOS)
+		preparar_mundo(Jogo.semente_rua, Jogo.MapaRua.lado_pedacos())
 	if ResourceLoader.load_threaded_request(_caminho) != OK:
 		push_warning("Telas: nao consegui pedir %s" % _caminho)
 	set_process(true)
@@ -259,18 +259,23 @@ func mundo_pronto() -> bool:
 
 ## Dados do mundo da rua dessa semente. Se o Telas ja gerou (ou esta gerando), usa; senao
 ## gera agora (so quando a rua abre sem passar pelo Telas, como nas previas).
-func mundo_da_rua(semente: int, lado_pedacos: int = Jogo.MapaRua.LADO_PEDACOS) -> RefCounted:
+func mundo_da_rua(semente: int, lado_pedacos: int) -> RefCounted:
 	_esperar_tarefa()
 	var chave := [semente, lado_pedacos]
 	if _mundo_chave != chave:
-		_mundo = GeradorMundo.gerar(semente, lado_pedacos)
+		_mundo = _gerar(semente, lado_pedacos)
 		_mundo_chave = chave
 		thread_do_ultimo_mundo = OS.get_thread_caller_id()
 	return _mundo
 
 
+## Mundo da rua: a ponte na linha da rua normal (a rua maior do APK de teste tambem).
+static func _gerar(semente: int, lado_pedacos: int) -> RefCounted:
+	return GeradorMundo.gerar(semente, lado_pedacos, false, Rect2i(), Jogo.MapaRua.LINHA_PONTE)
+
+
 func _gerar_na_thread(semente: int, lado_pedacos: int) -> void:
-	_gerado = GeradorMundo.gerar(semente, lado_pedacos)
+	_gerado = _gerar(semente, lado_pedacos)
 	thread_do_ultimo_mundo = OS.get_thread_caller_id()
 
 

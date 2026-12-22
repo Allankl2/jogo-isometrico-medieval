@@ -58,6 +58,9 @@ def mostrar(nome, linhas):
     print(f"    tempo do quadro: comum {r['p50']:.1f} ms | 95% {r['p95']:.1f} | 99% {r['p99']:.1f} | pior {r['pior']:.1f}")
     print(f"    acima de 16,7 ms: {100.0 * r['acima_meta'] / r['quadros']:.1f}% dos quadros (meta: menos de 5%)")
     print(f"    engasgos (>33 ms): {r['engasgos']} ({r['engasgos'] / minutos:.1f} por minuto; meta: no maximo 1)")
+    montar = sorted(float(l.get("montar_us") or 0) / 1000.0 for l in linhas)
+    if montar and montar[-1] > 0:
+        print(f"    montar/desmontar pedacos: 95% {percentil(montar, 95):.2f} ms | pior {montar[-1]:.2f} ms (meta: no maximo 2 ms por quadro)")
     print(f"    engasgos fortes (>50 ms): {r['fortes']} (meta: nenhum)")
 
 

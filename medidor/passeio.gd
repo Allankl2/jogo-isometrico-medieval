@@ -59,7 +59,7 @@ func parar(motivo := "parado") -> void:
 static func rota_da_rua(m: Node) -> Array:
 	var ida := []
 	var y: int = m.CASA_CHEGADA_PONTE.y
-	for x in range(m.CASA_CHEGADA_PONTE.x + 1, m.TAMANHO - 1, PASSO_ROTA):
+	for x in range(m.CASA_CHEGADA_PONTE.x + 1, m.tamanho - 1, PASSO_ROTA):
 		y = _y_do_caminho(m, x, y)
 		ida.append(Vector2(x, y))
 	var r := ida.duplicate()

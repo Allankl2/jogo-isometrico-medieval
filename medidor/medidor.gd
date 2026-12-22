@@ -30,7 +30,8 @@ const REGISTROS_GUARDADOS := 5     ## registros lag_*.csv que ficam no celular (
 ## o do PC (resumo_mapa.gd) e o tempo mostra quanto o Redmi leva para gerar.
 const MUNDOS_DE_PROVA := [[3, false], [12, true]]
 const SEMENTE_DE_PROVA := 2027
-const CABECALHO := "t_ms,quadro_ms,cpu_ms,fps,cena,casa_x,casa_y,pedaco_x,pedaco_y,nos,objetos,desenhos,mem_mb,evento"
+## montar_us: tempo que a rua gastou montando e desmontando pedacos no quadro (M4).
+const CABECALHO := "t_ms,quadro_ms,cpu_ms,fps,cena,casa_x,casa_y,pedaco_x,pedaco_y,nos,objetos,desenhos,mem_mb,montar_us,evento"
 
 var pasta := PASTA                 ## os testes trocam por uma pasta propria
 var caminho_registro := ""
@@ -198,12 +199,13 @@ func _anotar(t_ms: float, quadro_ms: float) -> void:
 		if h != null:
 			casa = h.casa_de(h.pos_mapa)
 	var pedaco := Vector2i(floori(casa.x / float(LADO_PEDACO)), floori(casa.y / float(LADO_PEDACO)))
-	_linhas.append("%.1f,%.2f,%.2f,%d,%s,%d,%d,%d,%d,%d,%d,%d,%.1f,%s" % [t_ms, quadro_ms,
+	var montar_us: int = _cena.get("trabalho_us") if is_instance_valid(_cena) and "trabalho_us" in _cena else 0
+	_linhas.append("%.1f,%.2f,%.2f,%d,%s,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%s" % [t_ms, quadro_ms,
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Engine.get_frames_per_second(),
 		cena, casa.x, casa.y, pedaco.x, pedaco.y, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
-		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, " ".join(_eventos)])
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, montar_us, " ".join(_eventos)])
 	_eventos.clear()
 	if _linhas.size() >= LINHAS_POR_BLOCO:
 		gravar()
@@ -221,7 +223,10 @@ func _ver_cena_e_pedaco() -> void:
 			evento("cena:" + nome)
 			if nome == "rua" and "semente" in cena:
 				evento("semente:%d" % cena.semente)
-				evento("resumo:" + ResumoMapa.resumo(cena))
+				if cena.tamanho == cena.TAMANHO:
+					evento("resumo:" + ResumoMapa.resumo(cena))
+				else:  # rua maior do APK de teste: so parte dela fica montada
+					evento("rua_grande:%d" % cena.tamanho)
 		if passeio.rodando:
 			passeio.parar("parado")
 	botao.visible = is_instance_valid(_cena) and _cena.has_method("nome_cena") and _cena.nome_cena() == "rua"

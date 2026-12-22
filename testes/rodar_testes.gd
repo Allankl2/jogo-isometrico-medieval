@@ -956,6 +956,8 @@ func _testes_ponte() -> void:
 	await _script_de_teste("testes_rua").new().rodar(self, jogo, rua)
 	_titulo("RUA EM PEDACOS DO GERADOR (lote M2)")
 	await _script_de_teste("testes_rua_pedacos").new().rodar(self, jogo, rua)
+	_titulo("PEDACOS QUE SEGUEM O HEROI (lote M4)")
+	await _script_de_teste("testes_rua_andando").new().rodar(self, jogo, rua)
 	_titulo("COMBATE DO HEROI")
 	await _script_de_teste("testes_combate").new().rodar(self, jogo, rua)
 	_titulo("GOBLINS, MOEDAS E RENASCER")
