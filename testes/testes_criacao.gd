@@ -123,6 +123,9 @@ func _voltar_abre_uma_vez(t: Control, jeito: String) -> bool:
 	t.terminou.connect(func(): fins[0] += 1)
 	var tocando: bool = t.modo == "video" and t.video.is_playing()
 	match jeito:
+		"Voltar sozinho":
+			t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+			return tocando and fins[0] == 1 and t.acabou and not t.video.is_playing()  # sem Pular e sem o fim do video
 		"Voltar duas vezes":
 			t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 			t.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -178,7 +181,7 @@ func _abertura_video() -> void:
 	t.queue_free()
 
 	# Voltar do Android = Pular (sozinho, duas vezes, e junto com o Pular nas duas ordens)
-	for jeito in ["Voltar duas vezes", "Voltar e Pular", "Pular e Voltar"]:
+	for jeito in ["Voltar sozinho", "Voltar duas vezes", "Voltar e Pular", "Pular e Voltar"]:
 		t = await _nova_abertura()
 		await _esperar(0.2)
 		r.checar("video: Voltar do Android faz o mesmo que o Pular (%s): abre o nome UMA vez so e o video para" % jeito,
@@ -698,6 +701,17 @@ func _copia_quebrada_reprova() -> void:
 	t = await _nova_abertura()
 	await _esperar(0.2)
 	r.checar("e a abertura de verdade passa no mesmo teste", _voltar_abre_uma_vez(t, "Voltar e Pular"))
+	t.queue_free()
+	# g) a abertura com o Voltar sem fazer nada no video (como era antes)
+	s = _copia("res://personagem/tela_abertura.gd", "func voltar() -> void:\n	if modo == \"video\":\n		pular()\n",
+		"func voltar() -> void:\n	pass\n")
+	if s == null:
+		r.checar("copia quebrada da abertura (Voltar parado) montada", false)
+		return
+	t = await _nova_abertura("", s)
+	await _esperar(0.2)
+	r.checar("copia quebrada da abertura (Voltar nao faz nada): o teste do Voltar sozinho REPROVA",
+		t.modo == "video" and not _voltar_abre_uma_vez(t, "Voltar sozinho"))
 	t.queue_free()
 	# e) a abertura sem pausar o video
 	s = _copia("res://personagem/tela_abertura.gd", "		video.paused = p\n", "		pass\n")

@@ -57,7 +57,8 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 | Herói | `heroi/heroi.gd` | Anda com o joystick ou WASD/setas, bate nos objetos, escolhe a animação e tem a câmera do modo chão. Avisa o `Jogo` quando muda de casa. |
 | Joystick | `ui/joystick.gd` | Joystick flutuante da metade esquerda da tela; toque rápido sem arrastar vira toque no mundo. |
 | HUD | `ui/hud.gd` | Mostra os recursos, o aviso de ataque e os botões de cada modo (Subir/Descer trocam o modo pelo `Jogo` e gravam na hora); respeita a área segura do celular. |
-| Tropa | `tropas/tropa.gd` | Animação e direção de uma tropa (ainda só usada na cena de teste). |
+| Tropa | `tropas/tropa.gd` | Animação e direção de uma tropa (as do pátio e a cena de teste). |
+| Tropas no pátio | `tropas/tropas_patio.gd` | Desenha o exército pronto parado no pátio do quartel (nó `TropasPatio` do mapa da base). |
 
 **Regra de comunicação:** de baixo para cima por **sinais**, de cima para baixo por **chamada de função**. O HUD não conhece o mapa; o mapa não conhece o HUD. Quem precisa de recursos fala com o autoload `Jogo`.
 
@@ -363,6 +364,10 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 **Natureza x construção:** ao montar uma construção, uma árvore ou pedra da semente na mesma casa sai (a construção ganha). O que foi limpo continua limpo (`removidos`).
 
 **Pátio do quartel** (`casas_patio`): 3x3 (quartel nível 1 e 2) ou 4x4 (nível 3), na frente da face da porta (y maior), centrado nela — no 3x3 a casa que sobra fica à **direita** (x maior, decisão do Allan, 21/12/2026); as tropas vão ficar nele (Etapa 3). Posicionar e mover o quartel conferem o pátio (`motivo_casa_patio`: dentro da área, sem construção, árvore, pedra ou água, fora de outro pátio; caminho e o lugar do herói servem) — a prévia mostra os losangos do pátio também. Outra construção não entra num pátio (`MOTIVO_PATIO`). Quartel cujo pátio não cabe (save antigo) faz aparecer o aviso "mova o quartel" no topo (`quarteis_sem_patio()`, `atualizar_aviso_patio()`).
+
+**Tropas no pátio** (lote T2, `tropas/tropas_patio.gd`): cada tropa pronta de `Jogo.exercito` aparece parada no pátio, uma por casa, virada para longe do quartel. A fila (ainda treinando) não aparece; quando o treino termina pelo relógio (também com o jogo fechado), a tropa aparece. Ordem fixa: soldados, arqueiros e magos, da fileira mais perto do quartel para o fundo e da esquerda para a direita, então fechar e abrir o jogo dá o mesmo arranjo. Nada é gravado (o save não muda): a posição vem do quartel e do exército. Usa o pátio do nível **em uso**: durante a melhoria as tropas ficam onde estavam e só se espalham no 4x4 quando o nível 3 vale. Mover o quartel leva as tropas. As tropas são `AnimatedSprite2D` sem `casa` e **não entram na ocupação**: o herói passa por elas e o toque continua achando o quartel (painel, mover), a árvore ou o chão (`objeto_na_posicao` só olha `Sprite2D`). Quartel sem espaço para o pátio: nenhuma tropa aparece, o exército fica igual e o aviso continua. O mapa refaz as tropas junto com o aviso (`atualizar_aviso_patio()`), só quando o arranjo muda.
+
+**Melhorar sem espaço para o pátio novo:** se o 4x4 do nível 3 não cabe onde o quartel está, a melhoria fica bloqueada (nada é cobrado) e o painel mostra embaixo do Melhorar "Sem espaço para o pátio: mova o quartel" (`MOTIVO_MOVER_QUARTEL`).
 
 **Na torre** (`construir/area_base.gd`): as casas travadas ficam escuras, a área liberada tem contorno dourado e os pátios aparecem (vermelhos quando não cabem). Quando a melhoria do castelo termina pelo relógio, o tique de 1 s redesenha a área e confere de novo o aviso "mova o quartel".
 

@@ -80,6 +80,9 @@ const TIPOS_COM_PATIO := ["quartel"]
 const LADO_PATIO_POR_NIVEL := {1: 3, 2: 3, 3: 4}
 const TEXTO_AVISO_PATIO := "O quartel precisa de espaço livre na frente para o pátio: mova-o"
 const AreaBase := preload("res://construir/area_base.gd")
+const TropasPatio := preload("res://tropas/tropas_patio.gd")
+## Melhoria do quartel sem espaco para o patio do nivel novo (4x4 no nivel 3): bloqueada.
+const MOTIVO_MOVER_QUARTEL := "Sem espaço para o pátio: mova o quartel"
 
 var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
@@ -92,6 +95,7 @@ var movedor: Node2D  ## construir/movedor.gd: segurar e arrastar uma construcao 
 var balao_acao: PanelContainer  ## construir/balao_acao.gd: Limpar (arvore/pedra) e Melhorar (castelo)
 var area_base: Node2D  ## construir/area_base.gd: area travada escura e patios (modo torre)
 var aviso_patio: Label  ## "mova o quartel" quando um quartel nao tem espaco para o patio
+var tropas_patio: Node  ## tropas/tropas_patio.gd: o exercito parado no patio do quartel (T2)
 
 var _tween_balao: Tween
 var _perto_torre := false
@@ -142,6 +146,10 @@ func _ready() -> void:
 	aviso_patio.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	aviso_patio.position.y = 104  # embaixo da barra de cima e do aviso de ataque
 	hud.get_node("Raiz").add_child(aviso_patio)
+	tropas_patio = TropasPatio.new()
+	tropas_patio.name = "TropasPatio"
+	add_child(tropas_patio)
+	tropas_patio.configurar(self)
 	Jogo.estado_mudou.connect(atualizar_aviso_patio)
 	atualizar_aviso_patio()
 	balao_acao = BalaoAcao.new()
@@ -338,10 +346,12 @@ func quarteis_sem_patio() -> Array:
 	return lista
 
 
-## Mostra ou esconde o aviso "mova o quartel".
+## Mostra ou esconde o aviso "mova o quartel" e arruma as tropas do patio.
 func atualizar_aviso_patio() -> void:
 	if aviso_patio:
 		aviso_patio.visible = not quarteis_sem_patio().is_empty()
+	if tropas_patio:
+		tropas_patio.atualizar()
 	if area_base:
 		area_base.queue_redraw()
 
@@ -430,7 +440,7 @@ func motivo_patio_melhoria_quartel() -> String:
 		return ""
 	for casa in casas_patio("quartel", Vector2i(q.casa[0], q.casa[1]), proximo):
 		if motivo_casa_patio(casa, n) != "":
-			return MOTIVO_SEM_PATIO
+			return MOTIVO_MOVER_QUARTEL
 	return ""
 
 
