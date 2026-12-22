@@ -43,6 +43,11 @@ var fila: Array = []
 var exercito: Dictionary = {}
 ## Maior hora ja vista (segundos Unix). Serve para perceber o relogio voltando.
 var hora_maxima := 0
+## Semente da rua (lote M2 do mapa novo): o gerador do mundo (mundo/gerador_mundo.gd) monta
+## a rua por ela. Sorteada no Novo jogo; o save guarda como TEXTO (o JSON perde numeros
+## acima de 2^53). Save antigo (ate a v6) recebe SEMENTE_ANTIGA_RUA.
+var semente_rua := SEMENTE_ANTIGA_RUA
+const SEMENTE_ANTIGA_RUA := 2027
 
 ## So para testes: se >= 0, agora() devolve este valor em vez da hora do sistema.
 var relogio_teste := -1
@@ -85,6 +90,7 @@ func novo_jogo() -> void:
 	fila = []
 	exercito = {}
 	hora_maxima = agora()
+	semente_rua = sortear_semente()
 	adicionar_construcao("castelo", Vector2i(Mapa.CENTRO_BASE - 1, Mapa.CENTRO_BASE - 1), true)
 	adicionar_construcao("torre_comando", Mapa.CASA_TORRE_COMANDO, true)
 	recursos_mudaram.emit()
@@ -484,7 +490,7 @@ func exportar_estado() -> Dictionary:
 		"batalhas_desde_ataque": batalhas_desde_ataque, "proximo_id": proximo_id,
 		"hora_maxima": hora_maxima, "removidos": removidos.duplicate(true),
 		"fila": fila.duplicate(true), "exercito": exercito.duplicate(),
-		"personagem": personagem.duplicate(true),
+		"personagem": personagem.duplicate(true), "semente_rua": str(semente_rua),
 	}
 
 
@@ -504,8 +510,16 @@ func aplicar_estado(d: Dictionary) -> void:
 	fila = d.get("fila", [])
 	exercito = d.get("exercito", {})
 	personagem = d.get("personagem", {"nome": "", "status": Status.iniciais(), "criado": false})
+	semente_rua = int(d.get("semente_rua", SEMENTE_ANTIGA_RUA))
 	atualizar_treino()
 	recursos_mudaram.emit()
+
+
+## Semente nova para a rua de uma partida nova: numero grande e positivo (ate 2^63).
+static func sortear_semente() -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	return (int(rng.randi() & 0x7FFFFFFF) << 32) | int(rng.randi())
 
 
 ## Troca o modo da camera ("chao": anda com o heroi; "torre": camera livre).

@@ -11,6 +11,8 @@ func rodar(r, jogo: Node, save: Node) -> void:
 	_conversao_v1(r, jogo, save)
 	_conversao_v2(r, jogo, save)
 	_conversao_v3(r, jogo, save)
+	_semente_rua(r, jogo, save)
+	_conversao_v6(r, jogo, save)
 	jogo.relogio_teste = -1
 	jogo.aplicar_estado(guardado)
 
@@ -204,4 +206,115 @@ func _conversao_v3(r, jogo: Node, save: Node) -> void:
 	f.close()
 	r.checar("removidos estragado: nao carrega (vira corrompido)", not save.carregar() or jogo.removidos == [])
 	save.bloqueado = false  # o teste recusou de proposito: libera a gravacao para os proximos
+	jogo.novo_jogo()
+
+
+# ---------------------------------------------------------------- v7: semente da rua (M2)
+
+const SEMENTES_DE_PROVA := [0, 1, 2027, -5, 9007199254740993, 4611686018427387905, 9223372036854775807]
+
+
+## Grava o estado de "j" (o Jogo ou uma copia dele) e carrega pelo Save de verdade.
+func _gravar_e_ler(j: Object, save: Node) -> bool:
+	var d: Dictionary = j.exportar_estado()
+	d["versao"] = save.VERSAO
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	return save.carregar()
+
+
+func _semente_rua(r, jogo: Node, save: Node) -> void:
+	jogo.novo_jogo()
+	var a: int = jogo.semente_rua
+	jogo.novo_jogo()
+	var b: int = jogo.semente_rua
+	r.checar("Novo jogo sorteia a semente da rua (duas partidas novas, duas sementes; grande e positiva)",
+		a != b and a > 0 and b > 0, "%d %d" % [a, b])
+	var erradas := []
+	for s in SEMENTES_DE_PROVA + [a]:
+		jogo.semente_rua = s
+		if not save.salvar() or not save.carregar() or jogo.semente_rua != s:
+			erradas.append([s, jogo.semente_rua])
+	var texto := FileAccess.get_file_as_string(save.caminho)
+	r.checar("a semente volta igual depois de salvar e abrir, inclusive acima de 2^53 e a maior que cabe (%d sementes)" % (SEMENTES_DE_PROVA.size() + 1),
+		erradas.is_empty() and ('"semente_rua": "%d"' % a) in texto, str(erradas))
+	# copia quebrada: o Jogo grava a semente como numero no JSON
+	var fonte := FileAccess.get_file_as_string("res://autoload/jogo.gd")
+	var s := GDScript.new()
+	s.source_code = fonte.replace('"semente_rua": str(semente_rua)', '"semente_rua": semente_rua')
+	var quebrou := false
+	if s.source_code != fonte and s.reload() == OK:
+		var c: Object = s.new()
+		for p in jogo.get_script().get_script_property_list():
+			if p.name in c:
+				c.set(p.name, jogo.get(p.name))
+		c.semente_rua = 4611686018427387905
+		quebrou = not _gravar_e_ler(c, save) or jogo.semente_rua != 4611686018427387905
+		c.free()
+	save.bloqueado = false
+	r.checar("copia quebrada (semente gravada como numero no JSON): o teste da semente REPROVA", quebrou)
+	jogo.semente_rua = 2027
+	var ruins := []
+	for v in ["", "abc", "+5", "007", "-0", "1.5", "--3", "9223372036854775808", "99999999999999999999"]:
+		jogo.semente_rua = 1
+		var d: Dictionary = jogo.exportar_estado()
+		d["versao"] = save.VERSAO
+		d["semente_rua"] = v
+		var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+		f.store_string(JSON.stringify(d))
+		f.close()
+		if save.carregar():
+			ruins.append(v)
+		save.bloqueado = false
+	r.checar("semente estragada (vazia, letras, \"+5\", \"007\", fracao, 1 acima do maior, estouro): nao carrega (vira corrompido)",
+		ruins.is_empty(), str(ruins))
+	jogo.novo_jogo()
+
+
+## Save v6 (antes da semente): abre na v7 com a semente 2027 e a base inteira igual.
+func _conversao_v6(r, jogo: Node, save: Node) -> void:
+	jogo.novo_jogo()
+	jogo.recursos = {"ouro": 606, "madeira": 66, "pedra": 6, "comida": 60}
+	jogo.adicionar_construcao("serraria", Vector2i(24, 24))
+	jogo.adicionar_construcao("quartel", Vector2i(30, 30), true)
+	jogo.removidos = [[25, 26], [40, 22]]
+	jogo.exercito = {"soldado": 2}
+	jogo.personagem = {"nome": "Teo", "status": jogo.Status.iniciais(), "criado": false}
+	jogo.heroi = {"vida": 90, "posicoes": {"base": {"casa": [40, 21], "direcao": "noroeste"},
+		"rua": {"casa": [30, 10], "direcao": "sudoeste"}}}
+	jogo.cena_atual = "rua"
+	var v6: Dictionary = jogo.exportar_estado()
+	v6.erase("semente_rua")
+	v6["versao"] = 6
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(v6))
+	f.close()
+	jogo.novo_jogo()
+	var ok: bool = save.carregar()
+	var depois: Dictionary = jogo.exportar_estado()
+	var base_igual := true
+	for campo in v6:
+		if campo != "versao" and campo != "hora_maxima" and depois.get(campo) != v6[campo]:
+			base_igual = false
+	r.checar("save v6 abre na v7: semente da rua 2027 e todo o resto igual (base, recursos, exercito, heroi e posicoes)",
+		ok and jogo.semente_rua == 2027 and base_igual, "%s\n%s" % [v6, depois])
+	r.checar("depois de abrir o v6, grava na v7 com a semente como texto", save.salvar()
+		and int(JSON.parse_string(FileAccess.get_file_as_string(save.caminho)).versao) == 7
+		and JSON.parse_string(FileAccess.get_file_as_string(save.caminho)).semente_rua == "2027")
+	var fonte := FileAccess.get_file_as_string("res://autoload/save.gd")
+	var s := GDScript.new()
+	s.source_code = fonte.replace('		d["semente_rua"] = str(Jogo.SEMENTE_ANTIGA_RUA)\n', "")
+	var quebrou := false
+	if s.source_code != fonte and s.reload() == OK:
+		var c: Node = s.new()
+		c.caminho = save.caminho
+		f = FileAccess.open(save.caminho, FileAccess.WRITE)
+		f.store_string(JSON.stringify(v6))
+		f.close()
+		jogo.novo_jogo()
+		jogo.semente_rua = 1
+		quebrou = not c.carregar() or jogo.semente_rua != 2027
+		c.free()
+	r.checar("copia quebrada (a conversao esquece a semente): o teste do v6 REPROVA", quebrou)
 	jogo.novo_jogo()

@@ -149,7 +149,7 @@ func _save_v5_para_v6() -> void:
 	save.salvar()
 	var bruto = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
 	ok = save.carregar()
-	r.checar("personagem volta do arquivo (versao 6)", ok and int(bruto.versao) == 6 and jogo.personagem.nome == "Teo"
+	r.checar("personagem volta do arquivo (versao atual)", ok and int(bruto.versao) == save.VERSAO and jogo.personagem.nome == "Teo"
 		and jogo.personagem.criado and jogo.status("forca") == 5 and jogo.status("labia") == 1)
 	var ruim: Dictionary = jogo.exportar_estado()
 	ruim["versao"] = save.VERSAO

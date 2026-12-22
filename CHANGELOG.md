@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- M2a (mapa novo): o save passa para a versão 7 e guarda a semente da rua como texto, para não perder algarismos em números grandes. No Novo jogo a semente é sorteada; o save antigo fica com 2027 e a base continua igual. A rua ainda não usa a semente (1174 testes).
 - M1 (mapa novo): gerador do mundo por semente, só dados, ainda fora do jogo. Gera chão, caminho da ponte até a outra borda, lagoas, corrupção com a faixa segura perto da ponte, árvores e pedras, e confere que nenhuma área fica fechada. A borda de mar é opcional. O mundo de 192x192 leva uns 0,4 s no PC. O medidor do APK de teste gera os mesmos mundos no celular para comparar o resumo e o tempo (1167 testes).
 - Medidor de lag: na tela do nome o "herói" é só uma imagem, e o medidor tentava ler a posição dela (2 erros por quadro e nenhuma linha no registro). Agora ele só lê o herói de verdade (1147 testes).
 - Medidor de lag: o registro não enche mais o celular. Cada um para em 20 MB e anota "limite", e ao abrir ficam só os 5 registros mais novos (1144 testes).

@@ -11,7 +11,7 @@ extends Node
 
 ## Formato do arquivo; suba ao mudar campos e converta o antigo em _converter().
 ## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
-const VERSAO := 6
+const VERSAO := 7
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -237,6 +237,9 @@ func _validar(d):
 		return null
 	if p.criado and not Jogo.Status.validos(st):
 		return null  # criado: os 12 pontos usados
+	var sr = d.get("semente_rua")
+	if not _semente_valida(sr):
+		return null
 	var personagem := {"nome": p.nome, "status": st, "criado": p.criado}
 	if p.criado and not Jogo.Nome.valido(p.nome):
 		# criado sem um nome que serve: a partida abre e pede o nome uma vez (a base fica)
@@ -250,6 +253,7 @@ func _validar(d):
 		"modo_camera": d.modo_camera, "batalhas_desde_ataque": int(d.batalhas_desde_ataque),
 		"proximo_id": int(d.proximo_id), "hora_maxima": int(d.hora_maxima),
 		"removidos": removidos, "fila": fila, "exercito": exercito, "personagem": personagem,
+		"semente_rua": sr.to_int(),
 	}
 
 
@@ -304,7 +308,26 @@ func _converter(d: Dictionary) -> Dictionary:
 		# ainda por fazer: o save antigo mostra a tela de status e a de nome uma vez (P4).
 		d["personagem"] = {"nome": "", "status": Jogo.Status.iniciais(), "criado": false}
 		d["versao"] = 6
+	if int(d.versao) == 6:
+		# v6 -> v7: a rua passa a sair do gerador do mundo por semente (M2). O save antigo fica
+		# com a semente de antes (2027); a base nao muda. O desenho da rua muda (Allan, 22/12):
+		# o heroi que estava numa casa que virou arvore ou agua vai para a casa livre mais perto.
+		d["semente_rua"] = str(Jogo.SEMENTE_ANTIGA_RUA)
+		d["versao"] = 7
 	return d
+
+
+## Semente gravada como texto de um inteiro de 64 bits, escrito do jeito normal (so
+## algarismos com um "-" opcional, sem zeros na frente e sem passar do maior que cabe).
+func _semente_valida(v) -> bool:
+	if not (v is String):
+		return false
+	var digitos: String = v.trim_prefix("-")
+	if digitos == "" or digitos.lstrip("0123456789") != "" \
+			or (digitos.begins_with("0") and v != "0") or digitos.length() > 19:
+		return false
+	var maior := "9223372036854775808" if v.begins_with("-") else "9223372036854775807"
+	return digitos.length() < 19 or digitos <= maior
 
 
 func _numero(v) -> bool:

@@ -153,13 +153,14 @@ O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do heró
 
 **Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro, status fora de 1 a 6): guarda uma cópia com data e hora no nome (`save.corrompido-AAAA-MM-DD_HH-MM-SS.json`; um segundo arquivo recusado não apaga a cópia do primeiro), começa um jogo novo só na memória, registra um aviso e **bloqueia a gravação** (`Save.bloqueado`): nada é escrito por cima do `save.json` até o jogador escolher Novo jogo na tela inicial. `Save.estado_carga` diz como foi: "sem_save", "ok" ou "recusado".
 
-**Versão:** `Save.VERSAO` (hoje 6). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
+**Versão:** `Save.VERSAO` (hoje 7). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
 
 - **1 → 2** (lote R1): o herói `{casa, direcao}` vira `posicoes.base` (se a casa ainda existe no mapa novo; senão ele nasce ao lado da torre), vida cheia, `cena_atual` = base, saque 0.
 - **2 → 3** (19/12/2026): a torre de comando muda de (34, 32) para (35, 32); se o herói estava parado na casa nova, vai para a casa ao lado dela.
 - **3 → 4** (20/12/2026): campo `removidos` (casas das árvores e pedras limpas, vazio ao converter); a entrada do castelo pode ter `nivel` (opcional, 1 a 3).
 - **4 → 5** (21/12/2026): campos `fila` (treinos do quartel) e `exercito` (tropas prontas), vazios ao converter; a entrada do quartel pode ter `nivel` (1 a 3).
 - **5 → 6** (21/12/2026): campo `personagem` (`{nome, status, criado}`), com os status todos em 1 e `criado` = false ao converter (o save antigo mostra a criação uma vez).
+- **6 → 7** (22/12/2026, lote M2 do mapa novo): campo `semente_rua`, a semente que o gerador do mundo usa para montar a rua. Fica gravada como **texto** (ex.: `"4611686018427387905"`), porque o JSON guarda número como `float` e perde os algarismos acima de 2^53. O save antigo recebe `"2027"`; a base não muda. No Novo jogo a semente é sorteada (número positivo até 2^63). Semente estragada (letras, `"+5"`, `"007"`, maior que 64 bits) faz o save ser recusado.
 
 **Testes:** usam `user://save_teste.json` e começam de um jogo novo; nunca mexem no save de verdade.
 
