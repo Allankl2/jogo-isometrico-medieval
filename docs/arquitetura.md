@@ -479,6 +479,20 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 
 **Animações das tropas:** `tropas/animacoes/<id>.tres`, gerados por `tools/gera_spriteframes.py`. Recursos iniciais: `autoload/jogo.gd`.
 
+## Gerador do mundo por semente (lote M1 do mapa novo)
+
+`mundo/gerador_mundo.gd` gera os **dados do mundo inteiro** de uma vez (`mundo/dados_mundo.gd`), sem nenhum nó. O mundo tem fim (até 192x192 casas), então cabe na memória e andar nunca precisa gerar nada. A cena só vai mostrar os pedaços de 16x16 (M2 e M4). **Ainda não é usado pelo jogo:** a rua passa a ler daqui no M2.
+
+- **Dados:** listas simples (`PackedByteArray`, índice `y * tamanho + x`): chão (terra, caminho, água, fosso), nível de corrupção (0, 1, 2) e objeto (nada, árvore, pedra), mais as casas da ponte, a chegada e a origem da corrupção. `pedaco(p)` devolve um pedaço de 16x16; `resumo()` é a impressão digital (SHA-256) para comparar PC e celular.
+- **Mesma semente e mesmo tamanho = mesmo mundo.** Cada etapa tem o próprio sorteio (`hash([semente, etapa])`), então mudar uma etapa não muda as outras. Aceita semente negativa e acima de 2^53.
+- **Ordem:** fosso (e mar, se pedido) > caminho > lagoas > corrupção > árvores e pedras > conferência.
+  - **Caminho:** da chegada da ponte até a última coluna de terra. É reto e largo nas primeiras 6 casas; depois segue um ruído suave e sobe ou desce no máximo 1 casa por coluna, com o degrau marcado nas duas linhas.
+  - **Lagoas, árvores e pedras:** mesmas regras e densidades da rua de hoje (proporcionais ao tamanho).
+  - **Corrupção:** a regra da rua (`rua/bioma.gd`): terra seca e segura perto da ponte, roxo mais longe. É o único bioma por enquanto (Allan, 22/12).
+- **Conferência do "redondo"** (`fechar_areas`): toda casa andável tem que se ligar à chegada da ponte (andando de lado). Terra fechada por água vira água. Árvores e pedras nunca encostam uma na outra, nem na diagonal, então sozinhas não fecham passagem.
+- **Borda de mar** (opcional, para o mundo grande): 3 casas de mar em volta, menos no lado do fosso.
+- **Custo no PC:** rua 3x3 (48x48) uns 16 a 28 ms; mundo 12x12 (192x192) com mar uns 365 a 390 ms. No Redmi o medidor do APK de teste gera os dois mundos no começo e grava resumo e tempo.
+
 ## Medidor de lag (lote M0 do mapa novo)
 
 Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).

@@ -38,10 +38,13 @@ def resumo(quadros):
     }
 
 
-def resumo_pc():
+def resumo_pc(nome="RESUMO_RUA_2027"):
     texto = (Path(__file__).resolve().parent.parent / "medidor" / "resumo_mapa.gd").read_text(encoding="utf-8")
-    m = re.search(r'const RESUMO_RUA_2027 := "([0-9a-f]+)"', texto)
+    m = re.search(r'const ' + nome + r' := "([0-9a-f]+)"', texto)
     return m.group(1) if m else "?"
+
+
+MUNDOS_PC = {"3x3": "RESUMO_MUNDO_2027_3X3", "12x12mar": "RESUMO_MUNDO_2027_12X12_MAR"}
 
 
 def mostrar(nome, linhas):
@@ -80,10 +83,14 @@ def relatorio(caminho):
     print(f"== {caminho}")
     print("  " + cab.strip().lstrip("# "))
     trocas = [l["i"] for l in linhas if "pedaco:" in l["evento"]]
-    voltas = {l["i"] for l in linhas if "foco:dentro" in l["evento"]}
+    voltas = {l["i"] for l in linhas if "foco:dentro" in l["evento"] or "mundo:" in l["evento"]}
     validas = [l for l in linhas if l["i"] not in voltas]
     for l in linhas:
         for e in l["evento"].split():
+            if e.startswith("mundo:"):
+                _, qual, r, ms = e.split(":")
+                pc = resumo_pc(MUNDOS_PC.get(qual, "?"))
+                print(f"  mundo {qual} (semente 2027): {r} | PC: {pc} | {'IGUAL' if r == pc else 'DIFERENTE (o gerador saiu diferente no celular!)'} | gerou em {ms}")
             if e.startswith("resumo:"):
                 r = e.split(":", 1)[1]
                 pc = resumo_pc()
@@ -104,7 +111,7 @@ def relatorio(caminho):
     perto = {i + d for i in trocas for d in range(-PERTO_DA_TROCA, PERTO_DA_TROCA + 1)}
     na_troca = [l for l in validas if l["i"] in perto and l["quadro_ms"] > ENGASGO_MS]
     print(f"  trocas de pedaco: {len(trocas)} | engasgos perto de uma troca: {len(na_troca)}")
-    print(f"  quadros logo depois de voltar ao jogo (fora da conta): {len(voltas)}")
+    print(f"  quadros fora da conta (volta ao jogo e geracao dos mundos de prova): {len(voltas)}")
 
 
 if __name__ == "__main__":

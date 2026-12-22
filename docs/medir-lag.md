@@ -53,6 +53,7 @@ Mostra, para o jogo todo e só para o passeio:
 - **Quadros acima de 16,7 ms**, em porcentagem.
 - **Engasgos por minuto** (acima de 33 ms) e **engasgos fortes** (acima de 50 ms).
 - **Engasgos perto de uma troca de pedaço.**
+- **Mundos de prova (M1):** ao abrir, o medidor gera o mundo 3x3 e o 12x12 com mar (semente 2027) e mostra se o resumo é **IGUAL** ao do PC e quanto tempo o celular levou. Esse primeiro quadro fica fora da conta do lag.
 - **Resumo da rua:** se é **IGUAL** ao do PC (`RESUMO_RUA_2027` em `medidor/resumo_mapa.gd`). Diferente quer dizer que o mesmo mapa saiu diferente no celular.
 
 O quadro logo depois de voltar ao app fica fora da conta (é o tempo que o app ficou em segundo plano).

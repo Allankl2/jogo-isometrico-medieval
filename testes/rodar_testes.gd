@@ -141,6 +141,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_tropas_patio").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("CAMINHO DAS TROPAS (lote T3)")
 	await _script_de_teste("testes_caminho").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	_titulo("GERADOR DO MUNDO POR SEMENTE (lote M1)")
+	_script_de_teste("testes_gerador_mundo").new().rodar(self)
 	_titulo("LUTA DAS TROPAS NA ARENA (lote T4)")
 	await _script_de_teste("testes_luta_tropas").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("CRIACAO: ABERTURA E TELA DE NOME (lote P4)")

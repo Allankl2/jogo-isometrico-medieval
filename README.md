@@ -34,7 +34,7 @@ O projeto é organizado **por funcionalidade**: cada parte do jogo tem cena, scr
 ```
 game/
 ├── autoload/   Jogo (estado da partida e tempo real), Save (grava em user://save.json) e Telas (troca de cena)
-├── mundo/      O que a base e a rua têm em comum: mapa isométrico (mapa_iso.gd) e a ponte
+├── mundo/      O que a base e a rua têm em comum (mapa isométrico, ponte) e o gerador do mundo por semente
 ├── base/       Tela da base: cena, mapa (com fosso e ponte), câmera e TileSet do chão
 ├── inimigos/   Goblins (estados), o bando que os faz nascer e as moedas que soltam
 ├── rua/        A rua: área de luta fora da base, do outro lado da ponte (bioma, TileSet próprio)

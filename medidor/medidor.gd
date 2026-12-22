@@ -16,6 +16,7 @@ extends CanvasLayer
 const Estatistica := preload("res://medidor/estatistica.gd")
 const Passeio := preload("res://medidor/passeio.gd")
 const ResumoMapa := preload("res://medidor/resumo_mapa.gd")
+const GeradorMundo := preload("res://mundo/gerador_mundo.gd")
 
 const PASTA := "user://medidor"
 const JANELA_S := 2.0              ## s de quadros que o painel resume
@@ -25,6 +26,10 @@ const LADO_PEDACO := 16
 const ALTURA_BOTAO := 80.0         ## px (regra dos botoes)
 const LIMITE_BYTES := 20 * 1024 * 1024  ## 20 MB por registro (uns 70 min a 60 FPS)
 const REGISTROS_GUARDADOS := 5     ## registros lag_*.csv que ficam no celular (com o novo)
+## Mundos gerados no comeco (lote M1): [lado em pedacos, com mar]. O resumo tem que bater com
+## o do PC (resumo_mapa.gd) e o tempo mostra quanto o Redmi leva para gerar.
+const MUNDOS_DE_PROVA := [[3, false], [12, true]]
+const SEMENTE_DE_PROVA := 2027
 const CABECALHO := "t_ms,quadro_ms,cpu_ms,fps,cena,casa_x,casa_y,pedaco_x,pedaco_y,nos,objetos,desenhos,mem_mb,evento"
 
 var pasta := PASTA                 ## os testes trocam por uma pasta propria
@@ -35,6 +40,7 @@ var limite_bytes := LIMITE_BYTES   ## os testes usam um limite pequeno
 var bytes_gravados := 0
 var no_limite := false             ## true: o registro chegou ao limite e parou de gravar
 var cena_de_teste: Node            ## os testes trocam a cena olhada (null = a cena atual)
+var gerar_mundos := true           ## os testes desligam (geram os mundos por conta propria)
 var painel: Label
 var botao: Button
 var passeio: Node
@@ -82,8 +88,10 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var agora := Time.get_ticks_usec()
 	if _ultimo_us == 0:
-		_ultimo_us = agora
 		_abrir_registro()
+		if gerar_mundos:
+			_gerar_mundos_de_prova()
+		_ultimo_us = Time.get_ticks_usec()
 		return
 	var quadro_ms := (agora - _ultimo_us) / 1000.0
 	_ultimo_us = agora
@@ -169,6 +177,16 @@ func apagar_antigos() -> void:
 
 func _e_registro(arq: String) -> bool:
 	return arq.begins_with("lag_") and arq.ends_with(".csv")
+
+
+## Gera os mundos de prova e anota "mundo:<lado>:<resumo>:<ms>" (fica no primeiro quadro,
+## que o relatorio deixa fora da conta).
+func _gerar_mundos_de_prova() -> void:
+	for m in MUNDOS_DE_PROVA:
+		var t0 := Time.get_ticks_usec()
+		var d: RefCounted = GeradorMundo.gerar(SEMENTE_DE_PROVA, m[0], m[1])
+		evento("mundo:%dx%d%s:%s:%.0fms" % [m[0], m[0], "mar" if m[1] else "", d.resumo(),
+			(Time.get_ticks_usec() - t0) / 1000.0])
 
 
 func _anotar(t_ms: float, quadro_ms: float) -> void:

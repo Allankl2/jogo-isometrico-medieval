@@ -99,6 +99,7 @@ func _cenario_registro(script: GDScript) -> Dictionary:
 	var m: CanvasLayer = script.new()
 	m.name = "MedidorTeste"
 	m.pasta = PASTA_TESTE
+	m.gerar_mundos = script == Medidor  # so na primeira rodada (a copia nao precisa)
 	r.root.add_child(m)
 	for i in 140:
 		await r.process_frame
@@ -117,9 +118,10 @@ func _cenario_registro(script: GDScript) -> Dictionary:
 func _registro() -> void:
 	var c: Dictionary = await _cenario_registro(Medidor)
 	var t: String = c.texto
-	r.checar("registro: cabecalho (versao e aparelho), colunas e uma linha por quadro, com a cena, a semente e o resumo da rua",
+	r.checar("registro: cabecalho (versao e aparelho), colunas e uma linha por quadro, com a cena, a semente, o resumo da rua e os dois mundos de prova (M1)",
 		t.begins_with("# jogo ") and "aparelho" in t and Medidor.CABECALHO in t and c.linhas_no_arquivo >= 130
-		and "cena:rua" in t and "semente:2027" in t and ("resumo:" + ResumoMapa.RESUMO_RUA_2027) in t,
+		and "cena:rua" in t and "semente:2027" in t and ("resumo:" + ResumoMapa.RESUMO_RUA_2027) in t
+		and (":%s:" % ResumoMapa.RESUMO_MUNDO_2027_3X3) in t and (":%s:" % ResumoMapa.RESUMO_MUNDO_2027_12X12_MAR) in t,
 		"%d linhas" % c.linhas_no_arquivo)
 	r.checar("registro: grava em blocos de %d linhas (nao escreve no arquivo a cada quadro)" % Medidor.LINHAS_POR_BLOCO,
 		c.linhas >= Medidor.LINHAS_POR_BLOCO and c.blocos >= 1 and c.blocos <= 2, "blocos %d, linhas %d" % [c.blocos, c.linhas])
@@ -149,6 +151,7 @@ func _rodar_medidor(script: GDScript, quadros: int, limite := 0) -> Dictionary:
 	m.pasta = PASTA_TESTE
 	if limite > 0:
 		m.limite_bytes = limite
+	m.gerar_mundos = false
 	r.root.add_child(m)
 	for i in quadros:
 		await r.process_frame
@@ -227,6 +230,7 @@ func _tela_do_nome() -> void:
 	m.name = "MedidorTeste"
 	m.pasta = PASTA_TESTE
 	m.cena_de_teste = tela
+	m.gerar_mundos = false
 	r.root.add_child(m)
 	for i in 30:
 		await r.process_frame

@@ -8,6 +8,11 @@ extends RefCounted
 ## Resumo da rua de hoje (semente 2027), calculado no PC. O teste confere; o relatorio do
 ## celular (tools/relatorio_medidor.py) compara com o que o APK gravou.
 const RESUMO_RUA_2027 := "b9cdcbc2548c6e12"
+## Resumos do mundo gerado (lote M1, mundo/gerador_mundo.gd), semente 2027: a rua 3x3
+## pedacos e o mundo 12x12 (192x192 casas) com mar. O medidor gera os dois no celular e
+## grava o resumo e o tempo; o relatorio compara com estes.
+const RESUMO_MUNDO_2027_3X3 := "473a94feb2d1c655"
+const RESUMO_MUNDO_2027_12X12_MAR := "448bca79af74e89e"
 
 ## Texto curto (16 letras) que resume o mapa "m" (precisa de TAMANHO, chao e objetos).
 static func resumo(m: Node) -> String:
