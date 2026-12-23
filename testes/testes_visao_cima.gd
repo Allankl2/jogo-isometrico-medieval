@@ -21,6 +21,9 @@ func rodar(executor) -> void:
 	var p := _grade(m)
 	r.checar("grade quadrada: casa -> centro -> mesma casa nas 576 casas do mapa (e em pontos ate 15 px do centro); a casa (1,0) fica 32 px a direita e a (0,1) 32 px abaixo",
 		p.is_empty(), str(p.slice(0, 3)))
+	p = _chao_novo(m)
+	r.checar("chao da cena de teste com os tiles novos de cima (grama 4, terra 5 e agua 3 variacoes, 32x32): cada casa com uma variacao do chao certo, as 3 variacoes de agua e as de grama aparecem",
+		p.is_empty(), str(p.slice(0, 3)))
 	p = _agua(m)
 	r.checar("na cena de teste a agua bloqueia o passo; grama e terra deixam; fora do mapa bloqueia",
 		p.is_empty(), str(p))
@@ -47,6 +50,19 @@ func rodar(executor) -> void:
 		quebrada != null and not _agua(quebrada).is_empty())
 	if quebrada != null:
 		quebrada.free()
+
+	var g := GDScript.new()
+	g.source_code = fonte.replace('const FONTE := {"G": GRAMA, "T": TERRA, "A": AGUA}', 'const FONTE := {"G": GRAMA, "T": GRAMA, "A": AGUA}')
+	var sem_terra: Node2D = null
+	if g.source_code != fonte and g.reload() == OK:
+		sem_terra = load(CENA).instantiate()
+		sem_terra.set_script(g)
+		sem_terra.chao = sem_terra.get_node("Chao")
+		sem_terra._ready()
+	r.checar("copia quebrada (caminho pintado com grama): o teste do chao novo REPROVA",
+		sem_terra != null and not _chao_novo(sem_terra).is_empty())
+	if sem_terra != null:
+		sem_terra.free()
 
 	var arquivos := _arquivos_do_jogo("res://")
 	var usam := _usam_lisos(arquivos)
@@ -81,6 +97,27 @@ func _grade(m: Node2D) -> Array:
 				if m.casa_da_posicao(centro + d) != c:
 					p.append("casa %s, ponto %s -> %s" % [c, d, m.casa_da_posicao(centro + d)])
 					break
+	return p
+
+
+## Problemas no chao novo: tile de 32x32 da pasta topdown do chao que o MAPA pede.
+func _chao_novo(m: Node2D) -> Array:
+	var p := []
+	var usadas := {}
+	var pasta := {"G": "grama", "T": "terra", "A": "agua"}
+	for y in m.LADO:
+		for x in m.LADO:
+			var c := Vector2i(x, y)
+			var letra: String = m.MAPA[y][x]
+			var f: int = m.chao.get_cell_source_id(c)
+			usadas[f] = true
+			var src := m.chao.tile_set.get_source(f) as TileSetAtlasSource if m.chao.tile_set.has_source(f) else null
+			if not f in m.FONTE[letra] or src == null or not src.texture.resource_path.begins_with(
+					"res://assets/tiles/topdown/%s/" % pasta[letra]) or src.texture.get_size() != Vector2(32, 32):
+				p.append("casa %s (%s): fonte %d" % [c, letra, f])
+	for f in m.AGUA + m.GRAMA:
+		if not usadas.has(f):
+			p.append("variacao %d nao aparece" % f)
 	return p
 
 
@@ -195,10 +232,10 @@ func rodar_heroi(executor) -> void:
 	var arquivos := _arquivos_do_jogo("res://")
 	var usam := []
 	for c in arquivos:
-		for marca in ["heroi_cima.gd", "heroi_cima_frames", "heroi_topdown/", "teste_cima."]:
+		for marca in ["heroi_cima.gd", "heroi_cima_frames", "heroi_topdown/", "teste_cima.", "tiles/topdown/", "chao_cima"]:
 			if (arquivos[c] as String).contains(marca):
 				usam.append(c)
-	r.checar("o jogo de verdade ainda nao usa o heroi novo nem a cena de teste", usam.is_empty(), str(usam))
+	r.checar("o jogo de verdade ainda nao usa o heroi novo, o chao novo de cima nem a cena de teste", usam.is_empty(), str(usam))
 
 
 ## SpriteFrames: 12 animacoes (parado 4, correndo 4, ataque 3 sem repetir), quadros 64x64

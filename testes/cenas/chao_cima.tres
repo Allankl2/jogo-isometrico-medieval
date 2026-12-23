@@ -1,26 +1,89 @@
-[gd_resource type="TileSet" load_steps=7 format=3]
+[gd_resource type="TileSet" load_steps=25 format=3]
 
-[ext_resource type="Texture2D" path="res://assets/tiles/lisos/grama.png" id="1_grama"]
-[ext_resource type="Texture2D" path="res://assets/tiles/lisos/terra.png" id="2_terra"]
-[ext_resource type="Texture2D" path="res://assets/tiles/lisos/agua.png" id="3_agua"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/grama/grama_1.png" id="1_grama1"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/grama/grama_2.png" id="2_grama2"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/grama/grama_3.png" id="3_grama3"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/grama/grama_4.png" id="4_grama4"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/terra/terra_1.png" id="5_terra1"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/terra/terra_2.png" id="6_terra2"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/terra/terra_3.png" id="7_terra3"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/terra/terra_4.png" id="8_terra4"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/terra/terra_5.png" id="9_terra5"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/agua/agua_1.png" id="10_agua1"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/agua/agua_2.png" id="11_agua2"]
+[ext_resource type="Texture2D" path="res://assets/tiles/topdown/agua/agua_3.png" id="12_agua3"]
 
-[sub_resource type="TileSetAtlasSource" id="src_grama"]
-texture = ExtResource("1_grama")
+[sub_resource type="TileSetAtlasSource" id="src_grama1"]
+texture = ExtResource("1_grama1")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="src_terra"]
-texture = ExtResource("2_terra")
+[sub_resource type="TileSetAtlasSource" id="src_grama2"]
+texture = ExtResource("2_grama2")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="src_agua"]
-texture = ExtResource("3_agua")
+[sub_resource type="TileSetAtlasSource" id="src_grama3"]
+texture = ExtResource("3_grama3")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_grama4"]
+texture = ExtResource("4_grama4")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_terra1"]
+texture = ExtResource("5_terra1")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_terra2"]
+texture = ExtResource("6_terra2")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_terra3"]
+texture = ExtResource("7_terra3")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_terra4"]
+texture = ExtResource("8_terra4")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_terra5"]
+texture = ExtResource("9_terra5")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_agua1"]
+texture = ExtResource("10_agua1")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_agua2"]
+texture = ExtResource("11_agua2")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="src_agua3"]
+texture = ExtResource("12_agua3")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
 
 [resource]
 tile_size = Vector2i(32, 32)
-sources/0 = SubResource("src_grama")
-sources/1 = SubResource("src_terra")
-sources/2 = SubResource("src_agua")
+sources/0 = SubResource("src_grama1")
+sources/1 = SubResource("src_grama2")
+sources/2 = SubResource("src_grama3")
+sources/3 = SubResource("src_grama4")
+sources/10 = SubResource("src_terra1")
+sources/11 = SubResource("src_terra2")
+sources/12 = SubResource("src_terra3")
+sources/13 = SubResource("src_terra4")
+sources/14 = SubResource("src_terra5")
+sources/20 = SubResource("src_agua1")
+sources/21 = SubResource("src_agua2")
+sources/22 = SubResource("src_agua3")

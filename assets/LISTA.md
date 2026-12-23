@@ -13,9 +13,13 @@ Prévias (só no PC, fora do git): `assets/_preview/lote1.png`, `assets/_preview
 | pedra_grande | natureza/pedra_grande/pedra_grande.png | single large grey boulder rock with a few cracks and small moss spots, minable stone, isometric view, medieval fantasy, light from top-left, shadow to bottom-right (high top-down, contorno 1 cor) | 64x64 | 2026-12-16 | aprovado |
 
 
+### Chão da visão de cima (ARTE RECEBIDA PRONTA)
+
+Feito pelo desenho-do-game (branch `claude/project-thread-blocos-topdown-xokgnz`, commit 274b1f8). Só copiar: nunca gerar de novo nem redesenhar aqui. Copiados para a main só os que a cena de teste usa (23/12/2026): `tiles/topdown/grama/grama_1..4.png`, `tiles/topdown/terra/terra_1..5.png` e `tiles/topdown/agua/agua_1..3.png`, todos 32x32, sem transparência. A cena de teste (`testes/cenas/chao_cima.tres`) usa uma fonte por variação e escolhe a variação pela casa. O resto (rua, rocha, piso de pedra, grama fechada, natureza, retrato e morrer do herói) fica no branch até ser preciso. Ainda não existem as bordas entre chãos: hoje os chãos se encontram em corte reto. O jogo de verdade ainda não usa estes tiles (um teste confere).
+
 ### Tiles de cor lisa (PROVISÓRIOS, só da cena de teste da visão de cima)
 
-Liberados pelo Allan em 23/12/2026 só para a cena de teste `testes/cenas/teste_cima.tscn` (lote T1). O jogo de verdade não pode usar: um teste confere que nenhum arquivo fora de `testes/`, `tools/` e `assets/_preview/` aponta para eles. Script: `python tools/tiles_lisos.py`. Cor lisa com borda de 1 pixel um pouco mais escura, para ver a grade.
+Liberados pelo Allan em 23/12/2026 só para a cena de teste `testes/cenas/teste_cima.tscn` (lote T1). Desde o lote seguinte ao T2 a cena usa o chão de cima de verdade e estes tiles ficaram sem uso (guardados até a troca terminar). O jogo de verdade não pode usar: um teste confere que nenhum arquivo fora de `testes/`, `tools/` e `assets/_preview/` aponta para eles. Script: `python tools/tiles_lisos.py`. Cor lisa com borda de 1 pixel um pouco mais escura, para ver a grade.
 
 | Nome | Arquivo | Tamanho | Data | Situação |
 |---|---|---|---|---|

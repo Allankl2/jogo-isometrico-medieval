@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Visão de cima: a cena de teste trocou os tiles lisos pelo chão novo de cima (grama, terra e água, arte recebida pronta, com variações). A água continua bloqueando. O jogo de verdade não mudou (1240 testes).
 - T2 (visão de cima): o herói novo (arte recebida pronta, 64x64) anda na cena de teste nas 4 direções retas, com folga na diagonal para não ficar trocando de animação, colisão com a água e golpe. O jogo de verdade não mudou (1238 testes).
 - T1 (visão de cima): cena de teste em grade quadrada (casas de 32x32, mapa 24x24) com tiles de cor lisa provisórios. Testes da grade, da água que bloqueia e de que o jogo de verdade não usa os tiles lisos. O jogo de verdade não mudou (1229 testes).
 - Teste da troca de tela só com o mundo pronto: agora segura a geração do mundo até a cena carregar, então a cópia sem a espera reprova em qualquer máquina, rápida ou lenta (pedido do QA; 1221 testes).

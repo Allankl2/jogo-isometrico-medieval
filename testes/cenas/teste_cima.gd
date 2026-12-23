@@ -1,16 +1,17 @@
 extends Node2D
 ## Cena de teste da visao de cima (lote T1): grade quadrada de casas de 32x32 pixels, com
-## tiles de cor lisa provisorios (testes/cenas/chao_cima.tres). As casas sao as mesmas do
+## o chao novo de cima (assets/tiles/topdown/, arte recebida pronta; testes/cenas/chao_cima.tres). As casas sao as mesmas do
 ## jogo isometrico, so que +x vai para a direita na tela e +y para baixo. O heroi novo
 ## (lote T2) anda nela com o teclado (setas/WASD). O jogo de verdade nao usa esta cena.
 
 const LADO := 24           ## casas de lado do mapa de teste
 const TAMANHO_CASA := 32   ## pixels de lado de cada casa
-const GRAMA := 0
-const TERRA := 1
-const AGUA := 2
+## Fontes do TileSet de cada chao (variacoes do mesmo chao, escolhidas pela casa).
+const GRAMA := [0, 1, 2, 3]
+const TERRA := [10, 11, 12, 13, 14]
+const AGUA := [20, 21, 22]
 ## Chao que nao deixa andar.
-const BLOQUEIA := [AGUA]
+const BLOQUEIA := AGUA
 
 # G grama, T terra, A agua (24x24)
 const MAPA := [
@@ -48,7 +49,7 @@ const CASA_INICIAL_HEROI := Vector2i(11, 16)
 func _ready() -> void:
 	for y in LADO:
 		for x in LADO:
-			chao.set_cell(Vector2i(x, y), FONTE[MAPA[y][x]], Vector2i.ZERO)
+			chao.set_cell(Vector2i(x, y), variacao(FONTE[MAPA[y][x]], Vector2i(x, y)), Vector2i.ZERO)
 	var heroi := get_node_or_null("Heroi")
 	if heroi != null:
 		heroi.configurar(self, CASA_INICIAL_HEROI)
@@ -64,6 +65,12 @@ func _process(_delta: float) -> void:
 ## Posicao no mundo (pixels) de uma posicao em casas (fracionada).
 func mundo_de(p: Vector2) -> Vector2:
 	return centro_da_casa(Vector2i.ZERO) + p * TAMANHO_CASA
+
+
+## Fonte de uma das variacoes do chao para a casa: sempre a mesma para a mesma casa,
+## misturada para nao formar listras.
+static func variacao(fontes: Array, casa: Vector2i) -> int:
+	return fontes[posmod(casa.x * 7 + casa.y * 13 + (casa.x * casa.y) % 5, fontes.size())]
 
 
 ## true se a casa esta dentro do mapa de teste.
