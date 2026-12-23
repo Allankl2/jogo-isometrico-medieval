@@ -141,6 +141,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_tropas_patio").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("CAMINHO DAS TROPAS (lote T3)")
 	await _script_de_teste("testes_caminho").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	_titulo("GRADE QUADRADA NA BASE (lote 3 da etapa 2)")
+	await _script_de_teste("testes_grade_quadrada").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("GERADOR DO MUNDO POR SEMENTE (lote M1)")
 	_script_de_teste("testes_gerador_mundo").new().rodar(self)
 	_titulo("VISAO DE CIMA: CENA DE TESTE EM GRADE QUADRADA (lote T1)")
@@ -341,9 +343,9 @@ func _testes_mapa() -> void:
 		mapa.CASAS_PONTE.size() == 4 and mapa.CASAS_PONTE.all(func(c): return mapa.no_fosso(c) and mapa.pode_andar(c))
 		and mapa.casas_saida == [Vector2i(b, mapa.LINHA_PONTE), Vector2i(b, mapa.LINHA_PONTE + 1)]
 		and mapa.no_caminho(Vector2i(b - 3, mapa.LINHA_PONTE + 1)) and mapa.destino_saida == "rua")
-	checar("ponte desenhada perto da torre, no lado de baixo/direita da tela",
+	checar("ponte desenhada a direita da torre na tela, na altura dela (grade quadrada)",
 		mapa.centro_da_casa(mapa.CASA_SAIDA_PONTE).x > mapa.centro_da_casa(mapa.CASA_TORRE_COMANDO).x
-		and mapa.centro_da_casa(mapa.CASA_SAIDA_PONTE).y > mapa.centro_da_casa(mapa.CASA_TORRE_COMANDO).y
+		and absf(mapa.centro_da_casa(mapa.CASA_SAIDA_PONTE).y - mapa.centro_da_casa(mapa.CASA_TORRE_COMANDO).y) <= 64.0
 		and mapa.get_node("Ponte")._centros.size() == 4)
 	# a unica saida da base e a ponte: inundacao a partir da torre, andando so por onde o heroi pisa
 	var visto := {mapa.casa_inicial_heroi(): true}
@@ -960,6 +962,8 @@ func _testes_ponte() -> void:
 	tg.nascimento(self, jogo, rua)
 	_titulo("RUA: BIOMA E HUD")
 	await _script_de_teste("testes_rua").new().rodar(self, jogo, rua)
+	_titulo("GRADE QUADRADA NA RUA (lote 3 da etapa 2)")
+	_script_de_teste("testes_grade_quadrada").new().rua(self, rua)
 	_titulo("RUA EM PEDACOS DO GERADOR (lote M2)")
 	await _script_de_teste("testes_rua_pedacos").new().rodar(self, jogo, rua)
 	_titulo("PEDACOS QUE SEGUEM O HEROI (lote M4)")

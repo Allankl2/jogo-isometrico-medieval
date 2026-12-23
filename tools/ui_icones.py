@@ -1,4 +1,4 @@
-"""Gera os PNGs da interface: assets/ui/selecao.png (losango 32x16) e
+"""Gera os PNGs da interface: assets/ui/selecao.png (quadrado 32x32) e
 assets/ui/icones/{ouro,madeira,pedra,comida}.png (16x16). Rode: python tools/ui_icones.py"""
 import os
 from PIL import Image
@@ -8,13 +8,12 @@ os.makedirs(os.path.join(RAIZ, 'icones'), exist_ok=True)
 def hexc(h, a=255):
     h = h.lstrip('#'); return tuple(int(h[i:i+2], 16) for i in (0, 2, 4)) + (a,)
 
-# --- losango de selecao 32x16: contorno amarelo de 2 px + preenchimento leve
-sel = Image.new('RGBA', (32, 16), (0, 0, 0, 0))
-for y in range(16):
-    r = y if y < 8 else 15 - y
-    x0, x1 = 15 - 2 * r, 16 + 2 * r
-    for x in range(x0, x1 + 1):
-        borda = x <= x0 + 1 or x >= x1 - 1 or r == 0
+# --- quadrado de selecao 32x32 (a casa da grade quadrada, etapa 2): contorno amarelo de
+# 2 px + preenchimento leve
+sel = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+for y in range(32):
+    for x in range(32):
+        borda = x < 2 or y < 2 or x > 29 or y > 29
         sel.putpixel((x, y), hexc('#FFD84A') if borda else hexc('#FFE98A', 70))
 sel.save(os.path.join(RAIZ, 'selecao.png'))
 

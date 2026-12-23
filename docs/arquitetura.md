@@ -17,10 +17,10 @@ Telas (autoload) ── troca de cena: base ⇄ rua, com "Carregando…"
 Base (base/base.tscn) — mapa_base.gd herda de mundo/mapa_iso.gd
 ├── Chao        TileMapLayer iso (base/chao.tres): base 24x24 + divisa + fosso (casas 17..46)
 ├── Ponte       mundo/ponte.gd: ponte de madeira desenhada em código sobre o fosso
-├── Selecao     losango da casa tocada (atrás dos objetos)
+├── Selecao     quadrado da casa tocada (atrás dos objetos)
 ├── Objetos     Node2D com y_sort: construções (construcoes/construcao.tscn, montadas de Jogo.construcoes), árvores, pedras
 │   └── Heroi   heroi/heroi.tscn (criado de Jogo.heroi), com a Camera do modo "chao"
-├── SelecaoFrente  mesmo losango, por cima, 50% transparente
+├── SelecaoFrente  mesmo quadrado, por cima, 50% transparente
 ├── Balao       nome do objeto tocado (temporário)
 ├── Camera      base/camera_base.gd (modo "torre") ──toque_no_mundo──► mapa_base.gd
 └── HUD         ui/hud.tscn
@@ -74,13 +74,14 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 | **Mundo** | `Vector2` | posição de um Sprite2D | nós, câmera |
 | **Casa** (tile) | `Vector2i` | `(31, 32)` | grade de ocupação, TileMapLayer |
 
-- Tile: **32 x 16 px** (losango 2:1), TileSet `Diamond Down`. Mapa da base: casas 17 a 46 (30 x 30, ver "Mundo e base"); rua: 48 x 48 (`TAMANHO` em `rua/mapa_rua.gd`).
-- No `Diamond Down`, `x + 1` anda meia casa para a **direita e para baixo** na tela e `y + 1` anda para a **esquerda e para baixo**; `(x + 1, y + 1)` fica logo abaixo.
+- Tile: **32 x 32 px**, casa quadrada (desde o lote 3 da etapa 2; antes era o losango 32 x 16). Mapa da base: casas 17 a 46 (30 x 30, ver "Mundo e base"); rua: 48 x 48 (`TAMANHO` em `rua/mapa_rua.gd`).
+- `x + 1` anda uma casa (32 px) para a **direita** na tela e `y + 1` uma casa para **baixo**.
+- Chão: uma folha por mapa (`assets/tiles/topdown/folha_base.png` e `folha_rua.png`, montadas por `tools/folha_chao_cima.py`). Cada fonte do TileSet é um tipo de chão e aponta para uma linha da folha (`margins`), então o id da fonte continua dizendo o tipo; a variação de cada casa sai de `mapa.pintar_chao(casa, fonte)` (sempre a mesma para a mesma casa). Os arquivos ainda se chamam `mapa_iso.gd` por história.
 - **Tela → mundo:** só pela câmera, `camera.tela_para_mundo(pos_tela)` (considera zoom, posição e a escala do stretch).
 - **Mundo → casa:** `mapa.casa_da_posicao(pos_mundo)`.
-- **Casa → mundo:** `mapa.centro_da_casa(casa)` devolve o **centro do losango**.
-- Nunca faça a conta isométrica à mão; use sempre essas funções.
-- Direções das tropas seguem os eixos do mapa: direita-baixo = sudeste, esquerda-baixo = sudoeste, direita-cima = nordeste, esquerda-cima = noroeste.
+- **Casa → mundo:** `mapa.centro_da_casa(casa)` devolve o **centro da casa**.
+- Nunca faça a conta da casa à mão; use sempre essas funções.
+- Direções das tropas e do goblin: a arte ainda é isométrica (sudeste, sudoeste, nordeste, noroeste). Na grade quadrada, `Tropa.direcao_de(v, atual)` escolhe a direção reta do movimento na tela, com a folga na diagonal, e mostra a arte do mesmo eixo do mapa (direita = sudeste, baixo = sudoeste, cima = nordeste, esquerda = noroeste).
 - Direções do herói (desde o lote 2 da etapa 2, `heroi/direcoes.gd`): as 4 retas `direita`, `baixo`, `cima` e `esquerda`. Até o herói novo (lote 4), cada uma mostra a arte isométrica do mesmo eixo do mapa (`Direcoes.arte`): direita = sudeste (+x), baixo = sudoeste (+y), cima = nordeste (−y), esquerda = noroeste (−x).
 
 ## Ponto de apoio, offset e y_sort
@@ -427,7 +428,7 @@ O jogo tem dois modos, guardados em `Jogo.modo_camera` e trocados só por `Jogo.
 
 | | Modo **chão** | Modo **torre** |
 | --- | --- | --- |
-| Câmera atual | a do herói (zoom 3x, suave, segue ele) | a da torre (`base/camera_base.gd`, livre, zoom 1x a 2x); ao subir, volta ao centro da base em 1x |
+| Câmera atual | a do herói (zoom 2x, suave, segue ele) | a da torre (`base/camera_base.gd`, livre, zoom 1x a 2x); ao subir, volta ao centro da base em 1x |
 | Herói | anda (joystick, WASD/setas) | escondido e parado |
 | Joystick | ligado | desligado |
 | Arrastar / pinça / rodinha | nada | move e dá zoom |
@@ -458,14 +459,14 @@ O jogo tem dois modos, guardados em `Jogo.modo_camera` e trocados só por `Jogo.
 3. Se o dedo andou mais de `LIMIAR_TOQUE` (10 px de tela) entre apertar e soltar, foi **arrasto**: move a câmera (só no modo torre) e não seleciona nada.
 4. Dois dedos = **pinça**: zoom, e também não seleciona.
 5. Senão, foi **toque**: a câmera emite `toque_no_mundo(pos_mundo)`.
-6. O mapa usa `casa_tocada()`: se o ponto cai num **pixel visível** de um objeto (ex.: copa da árvore), seleciona a casa do objeto; senão, a casa do chão. Objetos são checados de frente para trás.
+6. O mapa usa `casa_tocada()` (regra em `casa_do_toque`, ajuste do QA na etapa 2): se a casa do chão tocada tem **dona** (construção, árvore ou pedra), vale a dona, mesmo com outro desenho por cima (a torre cobrindo a casa de trás). Numa casa sem dona, se o ponto cai num **pixel visível** de um objeto (a sobra do desenho, para cima e para os lados), seleciona a casa do objeto; senão, a casa do chão. Objetos são checados de frente para trás.
 
 Painel novo do HUD que deve bloquear o toque no mapa: adicione ao grupo `hud_bloqueia`.
 
 ## Pixel art nítida
 
 - Filtro **Nearest** no projeto inteiro (`default_texture_filter=0`).
-- Câmera do herói: zoom fixo 3x (`ZOOM_CAMERA`, provisório).
+- Câmera do herói: zoom fixo 2x (`ZOOM_CAMERA`, decisão do Allan na etapa 2). Direção reta com folga de 25% na diagonal (`Direcoes.reta_de`); o herói só conta como andando se saiu do lugar (empurrando contra a água fica parado).
 - Zoom da câmera da torre: cada clique da **rodinha do mouse** vai direto para o próximo zoom inteiro (1x ↔ 2x), em volta do ponteiro, como as teclas + e −. Na **pinça**, durante o gesto pode ter valor quebrado, mas ao soltar **encaixa em 1 ou 2** (`ZOOM_MIN`, `ZOOM_MAX`; começa em `ZOOM_INICIAL` = 1). Nunca deixe zoom quebrado parado.
 - Tela base 1280 x 720, stretch `canvas_items` com aspecto `expand`; orientação `sensor_landscape` (paisagem para os dois lados).
 - HUD afastado do recorte da câmera do celular pela área segura (`DisplayServer.get_display_safe_area`), refeito ao girar.

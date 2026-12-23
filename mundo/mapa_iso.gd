@@ -1,5 +1,6 @@
 extends Node2D
-## Parte comum dos mapas isometricos (base e rua): conversao casa <-> mundo, grade de
+## Parte comum dos mapas (base e rua; casas quadradas de 32x32 desde o lote 3 da etapa 2,
+## o nome do arquivo ficou do tempo do isometrico): conversao casa <-> mundo, grade de
 ## ocupacao, quem pode andar onde, ponte sobre a agua, objetos (arvore, pedra), o heroi
 ## e a saida pela ponte. Cada mapa herda daqui e define so o que e dele (o chao, o que
 ## bloqueia, onde o heroi nasce, para onde a ponte leva).
@@ -32,6 +33,21 @@ var destino_saida := ""
 var _rng := RandomNumberGenerator.new()
 var _saindo := false
 var _na_frente: Array = []  ## objetos deixados transparentes por cobrirem o heroi
+var _variacoes := {}        ## fonte do TileSet -> quantos tiles (variacoes) ela tem
+
+
+## Pinta a casa com o chao da fonte (o tipo), numa variacao escolhida pela casa (sempre a
+## mesma para a mesma casa, sem sorteio).
+func pintar_chao(casa: Vector2i, fonte: int) -> void:
+	if not _variacoes.has(fonte):
+		var src := chao.tile_set.get_source(fonte) as TileSetAtlasSource
+		_variacoes[fonte] = src.get_tiles_count() if src else 1
+	chao.set_cell(casa, fonte, Vector2i(variacao(casa, _variacoes[fonte]), 0))
+
+
+## Variacao (0 a n - 1) da casa: espalhada, sem padrao de linha.
+static func variacao(casa: Vector2i, n: int) -> int:
+	return posmod(casa.x * 7 + casa.y * 13 + (casa.x * casa.y) % 5, maxi(n, 1))
 
 
 # ---------------------------------------------------------------- cada mapa define
@@ -134,16 +150,24 @@ func objeto_na_posicao(pos_mundo: Vector2) -> Sprite2D:
 	return null
 
 
-## Casa que um toque nesse ponto seleciona: a do objeto desenhado ali, se houver;
-## senao a casa do chao.
+## Casa que um toque nesse ponto seleciona. Vale a dona da casa tocada (construcao,
+## arvore ou pedra que ocupa a casa), mesmo com outro desenho por cima (ex.: a torre
+## cobrindo a casa de tras). Numa casa sem dona vale o objeto desenhado ali (a sobra do
+## desenho, para cima e para os lados); senao a casa do chao. Ajuste do QA, etapa 2.
 func casa_tocada(pos_mundo: Vector2) -> Vector2i:
 	var chao_casa := casa_da_posicao(pos_mundo)
-	var obj := objeto_na_posicao(pos_mundo)
-	if obj == null:
+	var dono: Node = ocupacao.get(chao_casa)
+	return casa_do_toque(chao_casa, dono, null if dono else objeto_na_posicao(pos_mundo))
+
+
+## Regra do toque, sem cena: com dona, a casa do chao; sem dona, a do objeto desenhado
+## ali (desenhado: null se nao houver); sem os dois, a casa do chao.
+static func casa_do_toque(chao_casa: Vector2i, dono: Node, desenhado: Node) -> Vector2i:
+	if dono != null:
 		return chao_casa
-	if ocupacao.get(chao_casa) == obj:
-		return chao_casa  # ex.: castelo 2x2, tocou numa das casas dele
-	return obj.get_meta("casa")
+	if desenhado == null:
+		return chao_casa
+	return desenhado.get_meta("casa")
 
 
 # ---------------------------------------------------------------- montagem
@@ -199,12 +223,8 @@ func _casas_do_mundo() -> Rect2i:
 func _area_do_mundo() -> Rect2:
 	var r := _casas_do_mundo().grow(2)
 	var meio_tile := Vector2(chao.tile_set.tile_size) / 2.0
-	var topo := chao.map_to_local(r.position)
-	var direita := chao.map_to_local(Vector2i(r.end.x - 1, r.position.y))
-	var esquerda := chao.map_to_local(Vector2i(r.position.x, r.end.y - 1))
-	var baixo := chao.map_to_local(r.end - Vector2i.ONE)
-	var a := Rect2(chao.to_global(Vector2(esquerda.x - meio_tile.x, topo.y - meio_tile.y)), Vector2.ZERO)
-	return a.expand(chao.to_global(Vector2(direita.x + meio_tile.x, baixo.y + meio_tile.y)))
+	var a := Rect2(chao.to_global(chao.map_to_local(r.position) - meio_tile), Vector2.ZERO)
+	return a.expand(chao.to_global(chao.map_to_local(r.end - Vector2i.ONE) + meio_tile))
 
 
 # ---------------------------------------------------------------- saida pela ponte

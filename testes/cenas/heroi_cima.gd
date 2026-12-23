@@ -16,7 +16,6 @@ const RAIO := 0.3              ## meia largura do corpo, em casas (provisorio)
 ## Folga para trocar de direcao na diagonal: so troca quando um eixo passa o outro por
 ## mais de 25% (uns 51 graus contra 39). Assim o joystick perto dos 45 graus nao fica
 ## trocando de animacao a cada quadro. Provisorio.
-const FOLGA_DIRECAO := 0.25
 
 var mapa: Node2D
 var pos_mapa := Vector2.ZERO   ## posicao em casas (fracionada)
@@ -56,17 +55,7 @@ func casa_de(p: Vector2) -> Vector2i:
 ## diagonal, sem um eixo passar o outro com folga, fica a atual (se ela ainda aponta para
 ## o lado da entrada).
 static func direcao_de(v: Vector2, atual: String) -> String:
-	if v == Vector2.ZERO:
-		return atual
-	var horizontal := "direita" if v.x > 0.0 else "esquerda"
-	var vertical := "baixo" if v.y > 0.0 else "cima"
-	if absf(v.x) > absf(v.y) * (1.0 + FOLGA_DIRECAO):
-		return horizontal
-	if absf(v.y) > absf(v.x) * (1.0 + FOLGA_DIRECAO):
-		return vertical
-	if atual == horizontal or atual == vertical:
-		return atual
-	return horizontal if absf(v.x) >= absf(v.y) else vertical
+	return preload("res://heroi/direcoes.gd").reta_de(v, atual)
 
 
 ## Anda com a entrada (tamanho ate 1) por dt segundos, com colisao: se bater, escorrega

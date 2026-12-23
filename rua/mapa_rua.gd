@@ -314,7 +314,7 @@ func _montar_linha(p: Vector2i) -> void:
 			fonte = AGUA[n]
 		elif tipo == Dados.CAMINHO:
 			fonte = CAMINHO[n]
-		chao.set_cell(casa, fonte, Vector2i.ZERO)
+		pintar_chao(casa, fonte)
 		var o: int = mundo.objeto_em(casa)
 		if o != Dados.NADA:
 			lista.append(_por_objeto(o, casa, n))

@@ -197,7 +197,7 @@ func morrer() -> void:
 func _olhar(ponto: Vector2) -> void:
 	var tela: Vector2 = mapa.mundo_de(ponto) - mapa.mundo_de(pos_mapa)
 	if tela.length() > 0.01:
-		direcao = Tropa.direcao_de(tela)
+		direcao = Tropa.direcao_de(tela, direcao)
 
 
 ## Troca a animacao (no quadro 0). reiniciar: volta a mesma animacao para o quadro 0 sem
