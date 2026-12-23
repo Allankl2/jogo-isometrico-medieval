@@ -2,6 +2,7 @@ extends RefCounted
 ## Testes do lote R3: gesto, area de cada golpe, espada (quadros, luz, recarga,
 ## rastro, impacto), vida do heroi e bolinha de ataque. Roda com a rua aberta.
 
+const Direcoes := preload("res://heroi/direcoes.gd")
 const Golpes := preload("res://combate/golpes.gd")
 const Alvo := preload("res://testes/alvo_treino.gd")
 
@@ -50,10 +51,10 @@ func _gesto() -> void:
 		erros.is_empty(), str(erros))
 
 	# 4 sentidos x 4 direcoes: o golpe sai para o lado do dedo
-	var direita := {"sudeste": "horizontal", "nordeste": "horizontal",
-		"sudoeste": "horizontal_invertido", "noroeste": "horizontal_invertido"}
-	var esquerda := {"sudeste": "horizontal_invertido", "nordeste": "horizontal_invertido",
-		"sudoeste": "horizontal", "noroeste": "horizontal"}
+	var direita := {"direita": "horizontal", "cima": "horizontal",
+		"baixo": "horizontal_invertido", "esquerda": "horizontal_invertido"}
+	var esquerda := {"direita": "horizontal_invertido", "cima": "horizontal_invertido",
+		"baixo": "horizontal", "esquerda": "horizontal"}
 	erros.clear()
 	for d in Golpes.FRENTE:
 		var pedido := {
@@ -66,7 +67,7 @@ func _gesto() -> void:
 			"baixo": "vertical", "cima": "vertical_subindo"}
 		if pedido != certo:
 			erros.append([d, pedido])
-	r.checar("gesto: 4 sentidos x 4 direcoes (espelhado em sudoeste/noroeste)", erros.is_empty(), str(erros))
+	r.checar("gesto: 4 sentidos x 4 direcoes (espelhado em baixo e esquerda, a arte sudoeste e noroeste)", erros.is_empty(), str(erros))
 
 	# os golpes novos copiam os numeros do original; a arte existe nas 4 direcoes
 	var pares := [[Golpes.HORIZONTAL_INVERTIDO, Golpes.HORIZONTAL], [Golpes.VERTICAL_SUBINDO, Golpes.VERTICAL]]
@@ -75,14 +76,31 @@ func _gesto() -> void:
 		for k in ["dano", "alcance", "meio_angulo", "max_alvos", "recarga", "quadros_dano"]:
 			if Golpes.GOLPES[p[0]][k] != Golpes.GOLPES[p[1]][k]:
 				erros.append([p[0], k])
+	r.checar("golpes invertido/subindo: mesmos numeros", erros.is_empty(), str(erros))
+	var espada_fonte := FileAccess.get_file_as_string("res://heroi/espada.gd")
+	r.checar("os 5 golpes nas 4 direcoes retas acham a animacao e o arquivo do rastro (pela arte da direcao)",
+		_golpes_sem_arte(espada_fonte).is_empty(), str(_golpes_sem_arte(espada_fonte)))
+	var velha := espada_fonte.replace("% [tipo, Direcoes.arte(d)]", "% [tipo, d]")
+	r.checar("copia quebrada (espada montando o rastro com o nome da direcao, nao o da arte): o teste REPROVA",
+		velha != espada_fonte and not _golpes_sem_arte(velha).is_empty())
+
+
+## Golpes x direcoes sem animacao ou sem arquivo de rastro, com a espada da fonte dada.
+func _golpes_sem_arte(fonte: String) -> Array:
+	var s := GDScript.new()
+	s.source_code = fonte
+	if s.reload() != OK:
+		return ["nao compila"]
+	var faltando := []
+	for nome in Golpes.GOLPES:
+		var g: Dictionary = Golpes.GOLPES[nome]
 		for d in Golpes.FRENTE:
-			var g: Dictionary = Golpes.GOLPES[p[0]]
-			if not heroi.sprite.sprite_frames.has_animation("%s_%s" % [g.animacao, d]):
-				erros.append("animacao %s_%s" % [g.animacao, d])
-			if not ResourceLoader.exists("res://assets/efeitos/rastro_%s_%s.png" % [g.rastro, d]):
-				erros.append("rastro %s_%s" % [g.rastro, d])
-	r.checar("golpes invertido/subindo: mesmos numeros, animacao e rastro nas 4 direcoes",
-		erros.is_empty(), str(erros))
+			var anim := "%s_%s" % [g.animacao, Direcoes.arte(d)]
+			if not heroi.sprite.sprite_frames.has_animation(anim):
+				faltando.append("animacao " + anim)
+			if g.rastro != "" and not ResourceLoader.exists(s.caminho_rastro(g.rastro, d)):
+				faltando.append("rastro %s %s" % [g.rastro, d])
+	return faltando
 
 
 func _areas() -> void:
@@ -114,7 +132,7 @@ func _areas() -> void:
 		and is_equal_approx(Golpes.GOLPES.vertical.recarga, 0.8))
 
 
-## Poe o heroi numa casa com espaco livre em volta, olhando para sudeste.
+## Poe o heroi numa casa com espaco livre em volta, olhando para a direita (arte sudeste).
 func _colocar_heroi() -> void:
 	var achou := Vector2i(-1, -1)
 	for y in range(4, rua.TAMANHO - 4):
@@ -131,7 +149,7 @@ func _colocar_heroi() -> void:
 	r.checar("achei area livre na rua para o combate (teste valido)", achou.x >= 0)
 	heroi.pos_mapa = Vector2(achou)
 	heroi.position = heroi.mundo_de(heroi.pos_mapa)
-	heroi.direcao = "sudeste"
+	heroi.direcao = "direita"
 	heroi.andando = false
 
 
@@ -155,7 +173,7 @@ func _limpar() -> void:
 func _zerar_espada() -> void:
 	espada.cancelar()
 	espada.pronto_em = 0.0
-	heroi.direcao = "sudeste"
+	heroi.direcao = "direita"
 	Engine.time_scale = 1.0
 
 
@@ -223,7 +241,7 @@ func _espada() -> void:
 	var p0: Vector2 = heroi.pos_mapa
 	heroi.passo(Vector2(-1, 0.5).normalized(), 0.1)
 	r.checar("durante o golpe anda a 30% e nao vira", is_equal_approx(heroi.pos_mapa.distance_to(p0),
-		heroi.velocidade * 0.1 * espada.FRACAO_VELOCIDADE) and heroi.direcao == "sudeste",
+		heroi.velocidade * 0.1 * espada.FRACAO_VELOCIDADE) and heroi.direcao == "direita",
 		"%s %s" % [heroi.pos_mapa.distance_to(p0), heroi.direcao])
 	heroi.pos_mapa = p0
 	heroi.position = heroi.mundo_de(p0)
@@ -238,14 +256,14 @@ func _espada() -> void:
 		"comecou %s, perto %s, longe %s" % [comecou, v2.golpes, v1.golpes])
 	_zerar_espada()
 	_limpar()
-	heroi.direcao = "nordeste"
+	heroi.direcao = "cima"
 	heroi.atacar("vertical")
 	espada.processar_quadro(1)
-	r.checar("de costas (nordeste) o rastro fica atras do heroi", rastro.get_index() < heroi.sprite.get_index()
+	r.checar("de costas (cima, arte nordeste) o rastro fica atras do heroi", rastro.get_index() < heroi.sprite.get_index()
 		and rastro.texture.resource_path.ends_with("rastro_vertical_nordeste.png"))
 	_zerar_espada()
 	_limpar()
-	heroi.direcao = "sudoeste"
+	heroi.direcao = "baixo"
 	var s1 := _alvo(Vector2(0, 1.0))
 	heroi.atacar("vertical_subindo")
 	espada.processar_quadro(1)
@@ -255,7 +273,7 @@ func _espada() -> void:
 		"%s %s" % [heroi.sprite.animation, s1.golpes])
 	_zerar_espada()
 	_limpar()
-	heroi.direcao = "noroeste"
+	heroi.direcao = "esquerda"
 	var s2 := _alvo(Vector2(-1.0, 0))
 	heroi.atacar("horizontal_invertido")
 	espada.processar_quadro(1)
@@ -333,7 +351,7 @@ func _bolinha() -> void:
 	r._dedo(0, Vector2(200, 500), false)
 	pedidos.clear()
 	var dir_antes: String = heroi.direcao
-	heroi.direcao = "sudoeste"  # espelhada: arrastar para a esquerda = horizontal
+	heroi.direcao = "baixo"  # espelhada (arte sudoeste): arrastar para a esquerda = horizontal
 	for caso in [[Vector2(-50, 8), "horizontal"], [Vector2(-6, -45), "vertical_subindo"],
 			[Vector2(4, 45), "vertical"]]:
 		r._dedo(2, c, true)
@@ -343,7 +361,7 @@ func _bolinha() -> void:
 		r.root.push_input(ev, true)
 		r._dedo(2, c + caso[0], false)
 	heroi.direcao = dir_antes
-	r.checar("bolinha usa a direcao do heroi: esquerda (sudoeste) = horizontal; cima = subindo; baixo = vertical",
+	r.checar("bolinha usa a direcao do heroi: olhando para baixo (arte sudoeste), arrastar para a esquerda = horizontal; cima = subindo; baixo = vertical",
 		pedidos == ["horizontal", "vertical_subindo", "vertical"], str(pedidos))
 	pedidos.clear()
 	r._dedo(3, c + Vector2(80, -80), true)

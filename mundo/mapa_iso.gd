@@ -62,7 +62,7 @@ func casa_inicial_heroi() -> Vector2i:
 
 
 func direcao_inicial_heroi() -> String:
-	return "sudeste"
+	return "direita"
 
 
 # ---------------------------------------------------------------- casas

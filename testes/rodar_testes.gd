@@ -947,7 +947,7 @@ func _testes_ponte() -> void:
 		str(dados.get("cena_atual") if dados is Dictionary else dados))
 	checar("Jogo.cena_atual = rua e a tela de carregando sumiu", jogo.cena_atual == "rua" and not telas._tela.visible)
 	checar("na rua o heroi nasce depois da ponte, de costas para ela",
-		rua.heroi.casa_de(rua.heroi.pos_mapa) == rua.CASA_CHEGADA_PONTE and rua.heroi.direcao == "sudeste"
+		rua.heroi.casa_de(rua.heroi.pos_mapa) == rua.CASA_CHEGADA_PONTE and rua.heroi.direcao == "direita"
 		and not rua.CASA_CHEGADA_PONTE in rua.CASAS_PONTE, "%s %s" % [rua.heroi.pos_mapa, rua.heroi.direcao])
 	checar("na rua: camera do heroi ativa, modo chao, sem Subir/Tropas/Atacar",
 		rua.heroi.camera.is_current() and jogo.modo_camera == "chao" and not rua.hud.get_node("Raiz/Subir").visible
@@ -982,7 +982,7 @@ func _testes_ponte() -> void:
 	checar("ao entrar na base o saque vira ouro e zera", jogo.recursos.ouro == ouro_antes + 7
 		and jogo.saque_saida == 0, "ouro %d -> %d, saque %d" % [ouro_antes, jogo.recursos.ouro, jogo.saque_saida])
 	checar("na base o heroi chega na divisa, de costas para a ponte",
-		base.heroi.casa_de(base.heroi.pos_mapa) == base.CASA_CHEGADA_PONTE and base.heroi.direcao == "noroeste",
+		base.heroi.casa_de(base.heroi.pos_mapa) == base.CASA_CHEGADA_PONTE and base.heroi.direcao == "esquerda",
 		"%s %s" % [base.heroi.pos_mapa, base.heroi.direcao])
 	checar("a posicao da rua ficou guardada para a proxima vez", not jogo.posicao_heroi("rua").is_empty())
 
@@ -996,7 +996,16 @@ func _testes_ponte() -> void:
 	for i in dados_rua.objeto.size():
 		if dados_rua.objeto[i] == 1 and arvore.x < 0 and i % 48 > 10:
 			arvore = Vector2i(i % 48, i / 48)
-	jogo.guardar_posicao_heroi("rua", arvore, "norte")
+	# save antigo (v7, direcoes isometricas) gravado no disco e aberto pelo Save de verdade
+	jogo.guardar_posicao_heroi("rua", arvore, "sudoeste")
+	jogo.guardar_posicao_heroi("base", base.CASA_CHEGADA_PONTE, "noroeste")
+	var v7: Dictionary = jogo.exportar_estado()
+	v7["versao"] = 7
+	var arq := FileAccess.open(save.caminho, FileAccess.WRITE)
+	arq.store_string(JSON.stringify(v7))
+	arq.close()
+	checar("save v7 da rua carrega pelo Save (vira v8)", save.carregar() and jogo.cena_atual == "rua"
+		and jogo.posicao_heroi("base").get("direcao") == "esquerda", str(jogo.heroi))
 	ok = telas.abrir_cena_salva("base")
 	checar("partida salva na rua: ao abrir a base, pede a rua", ok)
 	if ok:
@@ -1008,6 +1017,8 @@ func _testes_ponte() -> void:
 			checar("o heroi salvo em cima de uma arvore (%s) nasce numa casa livre ao lado" % arvore,
 				arvore.x > 0 and current_scene.ocupacao.get(arvore) != null and h.pode_ficar(h.pos_mapa)
 				and casa != arvore and Vector2(casa).distance_to(Vector2(arvore)) < 2.0, "%s" % casa)
+			checar("save antigo reabre na rua de verdade: sudoeste virou baixo, com a arte parado_sudoeste",
+				h.direcao == "baixo" and h.sprite.animation == "parado_sudoeste", "%s %s" % [h.direcao, h.sprite.animation])
 	checar("abrir_cena_salva so vale uma vez (depois nao troca mais)", not telas.abrir_cena_salva("base"))
 
 	if current_scene.nome_cena() == "rua":
@@ -1333,7 +1344,7 @@ func _testes_casa_ocupada() -> void:
 		return
 	var casa: Vector2i = base.CASA_INICIAL_HEROI
 	var c: Dictionary = jogo.adicionar_construcao("torre_arqueiros", casa, true)
-	jogo.heroi.posicoes["base"] = {"casa": [casa.x, casa.y], "direcao": "sudeste"}
+	jogo.heroi.posicoes["base"] = {"casa": [casa.x, casa.y], "direcao": "direita"}
 	jogo.cena_atual = "base"
 	for entrada in ["salvo", "desmaio"]:
 		var antes: Node = current_scene

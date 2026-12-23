@@ -12,7 +12,7 @@ const VERTICAL_SUBINDO := "vertical_subindo"          ## espada sobe
 
 ## Direcoes em que a arte do "horizontal" corta para a esquerda da tela (espelhadas):
 ## nelas o sentido do arrasto de lado se inverte.
-const DIRECOES_ESPELHADAS := ["sudoeste", "noroeste"]
+const DIRECOES_ESPELHADAS := ["baixo", "esquerda"]  ## arte sudoeste e noroeste
 
 ## Gesto na bolinha de ataque
 const GESTO_TOQUE_PX := 20.0     ## arrasto menor que isso...
@@ -41,8 +41,8 @@ const GOLPES := {
 
 ## Frente de cada direcao da arte, no mapa (casas).
 const FRENTE := {
-	"sudeste": Vector2(1, 0), "sudoeste": Vector2(0, 1),
-	"noroeste": Vector2(-1, 0), "nordeste": Vector2(0, -1),
+	"direita": Vector2(1, 0), "baixo": Vector2(0, 1),
+	"esquerda": Vector2(-1, 0), "cima": Vector2(0, -1),
 }
 
 
@@ -50,7 +50,7 @@ const FRENTE := {
 ## direcao: para onde o heroi olha. O golpe sai para o lado em que o dedo foi:
 ## de lado = horizontal (sentido trocado nas DIRECOES_ESPELHADAS);
 ## para baixo = vertical, para cima = vertical_subindo (em qualquer direcao).
-static func classificar_gesto(arrasto: Vector2, duracao_ms: int, direcao := "sudeste") -> String:
+static func classificar_gesto(arrasto: Vector2, duracao_ms: int, direcao := "direita") -> String:
 	if arrasto.length() < GESTO_TOQUE_PX and duracao_ms < GESTO_TOQUE_MS:
 		return ESTOCADA
 	if absf(arrasto.x) > absf(arrasto.y):

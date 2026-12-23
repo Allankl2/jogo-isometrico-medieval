@@ -41,7 +41,7 @@ const CASAS_SAIDA_PONTE: Array[Vector2i] = [Vector2i(0, LINHA_PONTE), Vector2i(0
 const CASA_SAIDA_PONTE := Vector2i(0, LINHA_PONTE)
 ## Onde o heroi aparece ao sair da base: logo depois da ponte, virado para longe dela.
 const CASA_CHEGADA_PONTE := Vector2i(LARGURA_FOSSO, LINHA_PONTE)
-const DIRECAO_CHEGADA_PONTE := "sudeste"
+const DIRECAO_CHEGADA_PONTE := "direita"
 ## A corrupcao e medida a partir da ponta da ponte do lado da rua.
 const ORIGEM_CORRUPCAO := Vector2i(LARGURA_FOSSO - 1, LINHA_PONTE)
 const LIVRE_PERTO_DA_PONTE := Gerador.LIVRE_PERTO_DA_PONTE  ## casas sem objeto em volta da chegada

@@ -23,11 +23,13 @@ const PISCA_APANHOU := 0.15   ## s do piscar vermelho
 @onready var camera: Camera2D = $Camera
 @onready var espada: Node = $Espada  ## heroi/espada.gd: golpes e dano
 
+const Direcoes := preload("res://heroi/direcoes.gd")
+
 var mapa: Node2D            ## base/mapa_base.gd (casas, ocupacao)
 var joystick: Control       ## ui/joystick.gd (vetor de 0 a 1); pode ser null
 var ativo := true           ## false no modo "torre": nao le joystick nem teclado
 var pos_mapa := Vector2.ZERO  ## posicao em casas (fracionada); a casa e o arredondamento
-var direcao := "sudeste"
+var direcao := "direita"  ## reta: direita, baixo, cima ou esquerda (heroi/direcoes.gd)
 var andando := false
 var desmaiado := false      ## vida 0: nao anda, nao ataca, nao leva mais dano
 
@@ -50,8 +52,7 @@ func configurar(m: Node2D, j: Control) -> void:
 		casa = Vector2i(salva.casa[0], salva.casa[1])
 		direcao = salva.direcao
 	pos_mapa = Vector2(casa_livre_perto(casa))
-	if not direcao in preload("res://tropas/tropa.gd").DIRECOES:
-		direcao = "sudeste"
+	direcao = Direcoes.de_nome(direcao)
 	position = mundo_de(pos_mapa)
 	camera.zoom = Vector2.ONE * ZOOM_CAMERA
 	_animar()
@@ -152,7 +153,7 @@ func passo(entrada: Vector2, dt: float) -> void:
 	andando = m != Vector2.ZERO
 	if andando:
 		if not espada.golpeando:
-			direcao = preload("res://tropas/tropa.gd").direcao_de(_eixos.basis_xform(m))
+			direcao = Direcoes.DE_ISO[preload("res://tropas/tropa.gd").direcao_de(_eixos.basis_xform(m))]
 		pos_mapa = mapa.deslizar(pos_mapa, m, RAIO_PE)
 		position = mundo_de(pos_mapa)
 	_animar()
@@ -163,7 +164,7 @@ func passo(entrada: Vector2, dt: float) -> void:
 func _animar() -> void:
 	if espada.golpeando or desmaiado:
 		return  # a animacao do golpe vai ate o fim
-	var nome := "%s_%s" % ["andar" if andando else "parado", direcao]
+	var nome := "%s_%s" % ["andar" if andando else "parado", Direcoes.arte(direcao)]
 	if sprite.animation != nome or not sprite.is_playing():
 		sprite.play(nome)
 
@@ -204,7 +205,7 @@ func desmaiar() -> void:
 	desmaiado = true
 	andando = false
 	sprite.modulate = Color.WHITE
-	sprite.play("morrer_" + direcao)
+	sprite.play("morrer_" + Direcoes.arte(direcao))
 	desmaiou.emit()
 
 

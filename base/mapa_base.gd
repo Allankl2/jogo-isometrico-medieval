@@ -50,7 +50,7 @@ const CASAS_SAIDA_PONTE: Array[Vector2i] = [Vector2i(ULTIMA_CASA, LINHA_PONTE), 
 const CASA_SAIDA_PONTE := Vector2i(ULTIMA_CASA, LINHA_PONTE)
 ## Onde o heroi aparece ao voltar da rua: na divisa, na ponta da ponte, virado para dentro.
 const CASA_CHEGADA_PONTE := Vector2i(INICIO_BASE + TAMANHO_BASE, LINHA_PONTE)
-const DIRECAO_CHEGADA_PONTE := "noroeste"
+const DIRECAO_CHEGADA_PONTE := "esquerda"
 const TEX_ARVORE := preload("res://assets/natureza/arvore/arvore.png")
 const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png")
 const Posicionador := preload("res://construir/posicionador.gd")

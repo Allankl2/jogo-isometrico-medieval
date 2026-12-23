@@ -11,7 +11,8 @@ extends Node
 
 ## Formato do arquivo; suba ao mudar campos e converta o antigo em _converter().
 ## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
-const VERSAO := 7
+const Direcoes := preload("res://heroi/direcoes.gd")
+const VERSAO := 8
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -195,7 +196,7 @@ func _validar(d):
 		if not (cena in Jogo.CENAS) or not (p is Dictionary) or not _casa(p.get("casa")) \
 				or not (p.get("direcao") is String):
 			return null
-		posicoes[cena] = {"casa": [int(p.casa[0]), int(p.casa[1])], "direcao": p.direcao}
+		posicoes[cena] = {"casa": [int(p.casa[0]), int(p.casa[1])], "direcao": p.direcao if p.direcao in Direcoes.DIRECOES else Direcoes.PADRAO}
 	if not (d.get("modo_camera") in ["chao", "torre"]) or not (d.get("cena_atual") in Jogo.CENAS):
 		return null
 	for campo in ["batalhas_desde_ataque", "proximo_id", "hora_maxima", "saque_saida"]:
@@ -314,6 +315,16 @@ func _converter(d: Dictionary) -> Dictionary:
 		# o heroi que estava numa casa que virou arvore ou agua vai para a casa livre mais perto.
 		d["semente_rua"] = str(Jogo.SEMENTE_ANTIGA_RUA)
 		d["versao"] = 7
+	if int(d.versao) == 7:
+		# v7 -> v8: o heroi olha para as 4 direcoes retas da tela (etapa 2): cada nome antigo
+		# (sudeste...) vira a reta do mesmo eixo do mapa; desconhecido vira "baixo".
+		var h = d.get("heroi")
+		if h is Dictionary and h.get("posicoes") is Dictionary:
+			for cena in h.posicoes:
+				var p = h.posicoes[cena]
+				if p is Dictionary and p.get("direcao") is String:
+					p["direcao"] = Direcoes.de_nome(p.direcao)
+		d["versao"] = 8
 	return d
 
 

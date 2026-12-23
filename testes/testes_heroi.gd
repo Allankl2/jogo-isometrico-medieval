@@ -208,15 +208,17 @@ func _colisao() -> void:
 
 
 func _animacao(livre: Vector2i) -> void:
-	for caso in [[Vector2(1, 0), "sudeste"], [Vector2(-1, 0), "noroeste"],
-			[Vector2(0, 1), "sudoeste"], [Vector2(0, -1), "nordeste"]]:
+	# direcao reta (etapa 2) e a arte isometrica do mesmo eixo do mapa (ate o heroi novo)
+	for caso in [[Vector2(1, 0), "direita", "sudeste"], [Vector2(-1, 0), "esquerda", "noroeste"],
+			[Vector2(0, 1), "baixo", "sudoeste"], [Vector2(0, -1), "cima", "nordeste"]]:
 		_colocar(Vector2(livre))
 		heroi.passo(_tela_de(caso[0]), 0.05)
-		var nome: String = "andar_" + caso[1]
-		r.checar("andando no mapa %s: animacao %s" % [caso[0], nome],
-			heroi.sprite.animation == nome and heroi.sprite.is_playing(), str(heroi.sprite.animation))
+		var nome: String = "andar_" + caso[2]
+		r.checar("andando no mapa %s: direcao %s, animacao %s" % [caso[0], caso[1], nome],
+			heroi.direcao == caso[1] and heroi.sprite.animation == nome and heroi.sprite.is_playing(),
+			"%s %s" % [heroi.direcao, heroi.sprite.animation])
 		heroi.passo(Vector2.ZERO, 0.05)
-		r.checar("parou: animacao parado_" + caso[1], heroi.sprite.animation == "parado_" + caso[1],
+		r.checar("parou: animacao parado_" + caso[2], heroi.sprite.animation == "parado_" + caso[2],
 			str(heroi.sprite.animation))
 
 
@@ -234,7 +236,7 @@ func _estado(livre: Vector2i) -> void:
 		"pendente %s, gravacoes %d -> %d" % [save.tem_mudanca(), gravacoes, save.gravacoes])
 	heroi.passo(_tela_de(Vector2(0, 1)), 0.01)
 	heroi.passo(Vector2.ZERO, 0.01)
-	r.checar("ao parar guarda a direcao", jogo.posicao_heroi("base").direcao == "sudoeste", str(jogo.heroi))
+	r.checar("ao parar guarda a direcao", jogo.posicao_heroi("base").direcao == "baixo", str(jogo.heroi))
 	save.salvar()
 	var antes: int = save.gravacoes
 	for i in 20:

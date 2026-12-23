@@ -81,6 +81,7 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 - **Casa → mundo:** `mapa.centro_da_casa(casa)` devolve o **centro do losango**.
 - Nunca faça a conta isométrica à mão; use sempre essas funções.
 - Direções das tropas seguem os eixos do mapa: direita-baixo = sudeste, esquerda-baixo = sudoeste, direita-cima = nordeste, esquerda-cima = noroeste.
+- Direções do herói (desde o lote 2 da etapa 2, `heroi/direcoes.gd`): as 4 retas `direita`, `baixo`, `cima` e `esquerda`. Até o herói novo (lote 4), cada uma mostra a arte isométrica do mesmo eixo do mapa (`Direcoes.arte`): direita = sudeste (+x), baixo = sudoeste (+y), cima = nordeste (−y), esquerda = noroeste (−x).
 
 ## Ponto de apoio, offset e y_sort
 
@@ -99,7 +100,7 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 | --- | --- | --- |
 | `recursos` | `{"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50}` | os 4 recursos |
 | `construcoes` | `[{"id_unico": 1, "tipo": "castelo", "casa": [31, 31], "fim_obra": 1765990000, "ultima_coleta": 1765990000}]` | `casa` = canto de menor x e y; tempos em segundos Unix inteiros |
-| `heroi` | `{"vida": 100, "posicoes": {"base": {"casa": [35, 33], "direcao": "sudeste"}, "rua": {...}}}` | vida (0 a 100) e a última posição em cada cena; `Jogo.posicao_heroi(cena)` / `guardar_posicao_heroi()` |
+| `heroi` | `{"vida": 100, "posicoes": {"base": {"casa": [35, 33], "direcao": "direita"}, "rua": {...}}}` | vida (0 a 100) e a última posição em cada cena; `Jogo.posicao_heroi(cena)` / `guardar_posicao_heroi()` |
 | `cena_atual` | `"base"` ou `"rua"` | onde a partida está; o jogo abre nela |
 | `saque_saida` | `0` | ouro juntado na rua; vira ouro de verdade ao entrar na base pela ponte |
 | `modo_camera` | `"chao"` ou `"torre"` | |
@@ -125,7 +126,7 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 		{"id_unico": 1, "tipo": "castelo", "casa": [31, 31], "fim_obra": 1765990000, "ultima_coleta": 1765990000},
 		{"id_unico": 2, "tipo": "torre_comando", "casa": [35, 32], "fim_obra": 1765990000, "ultima_coleta": 1765990000}
 	],
-	"heroi": {"vida": 100, "posicoes": {"base": {"casa": [35, 33], "direcao": "sudeste"}}},
+	"heroi": {"vida": 100, "posicoes": {"base": {"casa": [35, 33], "direcao": "direita"}}},
 	"cena_atual": "base",
 	"saque_saida": 0,
 	"modo_camera": "chao",
@@ -153,7 +154,7 @@ O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do heró
 
 **Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro, status fora de 1 a 6): guarda uma cópia com data e hora no nome (`save.corrompido-AAAA-MM-DD_HH-MM-SS.json`; um segundo arquivo recusado não apaga a cópia do primeiro), começa um jogo novo só na memória, registra um aviso e **bloqueia a gravação** (`Save.bloqueado`): nada é escrito por cima do `save.json` até o jogador escolher Novo jogo na tela inicial. `Save.estado_carga` diz como foi: "sem_save", "ok" ou "recusado".
 
-**Versão:** `Save.VERSAO` (hoje 7). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
+**Versão:** `Save.VERSAO` (hoje 8; a v8 troca as direções do herói pelos nomes retos, e direção desconhecida vira `baixo`). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
 
 - **1 → 2** (lote R1): o herói `{casa, direcao}` vira `posicoes.base` (se a casa ainda existe no mapa novo; senão ele nasce ao lado da torre), vida cheia, `cena_atual` = base, saque 0.
 - **2 → 3** (19/12/2026): a torre de comando muda de (34, 32) para (35, 32); se o herói estava parado na casa nova, vai para a casa ao lado dela.
@@ -213,7 +214,7 @@ A base e a rua são **cenas separadas**; só uma fica carregada. A ponte é o ú
 | Constante | Base | Rua |
 | --- | --- | --- |
 | `CASAS_SAIDA_PONTE` (levam para a outra cena) | (46, 31) e (46, 32) | (0, 24) e (0, 25) |
-| `CASA_CHEGADA_PONTE` (onde o herói aparece) | (44, 31), virado para noroeste | (2, 24), virado para sudeste |
+| `CASA_CHEGADA_PONTE` (onde o herói aparece) | (44, 31), virado para a esquerda | (2, 24), virado para a direita |
 
 **Regra:** nunca use `get_tree().change_scene_*` direto; peça ao `Telas`.
 
@@ -246,7 +247,7 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 
 ## Combate do herói
 
-**Bolinha de ataque** (`ui/bolinha_ataque.gd`, 120 px, embaixo à direita, a 100 px da borda direita e 80 px da de baixo, longe do canto curvo do celular, só na rua): segue só o dedo que começou nela (`index`), então funciona junto com o joystick. O golpe é decidido **ao soltar**, por `Golpes.classificar_gesto(arrasto, ms, direcao)`: arrasto < 20 px e < 250 ms = estocada; senão o golpe **sai para o lado em que o dedo foi**. Mais de lado: virado para sudeste/nordeste, direita = horizontal e esquerda = horizontal_invertido; em sudoeste/noroeste (`DIRECOES_ESPELHADAS`) é o contrário. Mais para cima/baixo: baixo = vertical, cima = vertical_subindo, em qualquer direção. A bolinha lê a direção do `heroi` que a rua entrega a ela. O mouse funciona no PC (o mouse "de mentira" que a Godot cria do toque é ignorado). Sinal `golpe_pedido` → `heroi.atacar()`.
+**Bolinha de ataque** (`ui/bolinha_ataque.gd`, 120 px, embaixo à direita, a 100 px da borda direita e 80 px da de baixo, longe do canto curvo do celular, só na rua): segue só o dedo que começou nela (`index`), então funciona junto com o joystick. O golpe é decidido **ao soltar**, por `Golpes.classificar_gesto(arrasto, ms, direcao)`: arrasto < 20 px e < 250 ms = estocada; senão o golpe **sai para o lado em que o dedo foi**. Mais de lado: virado para a direita ou para cima, direita = horizontal e esquerda = horizontal_invertido; para baixo ou para a esquerda (`DIRECOES_ESPELHADAS`, a arte sudoeste e noroeste) é o contrário. Mais para cima/baixo: baixo = vertical, cima = vertical_subindo, em qualquer direção. A bolinha lê a direção do `heroi` que a rua entrega a ela. O mouse funciona no PC (o mouse "de mentira" que a Godot cria do toque é ignorado). Sinal `golpe_pedido` → `heroi.atacar()`.
 
 **Golpes** (`combate/golpes.gd`, constantes provisórias):
 
@@ -264,7 +265,7 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 - Impacto: número de dano subindo, pausa de 50 ms (`Engine.time_scale` 0,05, com timer que ignora o time_scale), tremida da câmera só nos verticais (descendo e subindo). O piscar branco é do inimigo (R4).
 - Durante o golpe o herói anda a 30% e não vira. A recarga conta do começo do golpe, pelo relógio da espada (tempo de jogo, não hora do sistema: é coisa de fração de segundo).
 - A animação `atacar_*` repete (`loop`): a espada encerra o golpe na primeira volta (`animation_looped`); as outras acabam em `animation_finished`.
-- O rastro é filho do herói: **na frente** nas direções de frente (sudeste, sudoeste) e **atrás** nas de costas (nordeste, noroeste), mudando a ordem dos filhos.
+- O rastro é filho do herói: **na frente** nas direções de frente (direita e baixo, arte sudeste e sudoeste) e **atrás** nas de costas (cima e esquerda, arte nordeste e noroeste); o arquivo vem de `Espada.caminho_rastro(tipo, direcao)`, mudando a ordem dos filhos.
 
 **Inimigo** (regra para quem a espada acerta): nó no grupo `"inimigos"` com `pos_mapa` (casas), `esta_vivo()` e `receber_golpe(dano, empurrao)` (empurrão em casas; o inimigo respeita a própria colisão).
 
