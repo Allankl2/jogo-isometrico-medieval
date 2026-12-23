@@ -12,6 +12,17 @@ Prévias (só no PC, fora do git): `assets/_preview/lote1.png`, `assets/_preview
 | arvore | natureza/arvore/arvore.png | single leafy green oak tree with brown trunk, round chibi cartoon shape, isometric view, medieval fantasy, warm saturated colors, light from top-left, shadow to bottom-right (high top-down, contorno 1 cor) | 64x64 | 2026-12-16 | aprovado |
 | pedra_grande | natureza/pedra_grande/pedra_grande.png | single large grey boulder rock with a few cracks and small moss spots, minable stone, isometric view, medieval fantasy, light from top-left, shadow to bottom-right (high top-down, contorno 1 cor) | 64x64 | 2026-12-16 | aprovado |
 
+
+### Tiles de cor lisa (PROVISÓRIOS, só da cena de teste da visão de cima)
+
+Liberados pelo Allan em 23/12/2026 só para a cena de teste `testes/cenas/teste_cima.tscn` (lote T1). O jogo de verdade não pode usar: um teste confere que nenhum arquivo fora de `testes/`, `tools/` e `assets/_preview/` aponta para eles. Script: `python tools/tiles_lisos.py`. Cor lisa com borda de 1 pixel um pouco mais escura, para ver a grade.
+
+| Nome | Arquivo | Tamanho | Data | Situação |
+|---|---|---|---|---|
+| grama lisa | tiles/lisos/grama.png | 32x32 | 2026-12-23 | provisório (só teste) |
+| terra lisa | tiles/lisos/terra.png | 32x32 | 2026-12-23 | provisório (só teste) |
+| água lisa | tiles/lisos/agua.png | 32x32 | 2026-12-23 | provisório (só teste) |
+
 ## Personagens (desenhados em código, sem IA, sem custo)
 
 ### Soldado grande (antigo)

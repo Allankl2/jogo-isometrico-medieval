@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://testes/cenas/teste_cima.gd" id="1_cima"]
+[ext_resource type="TileSet" path="res://testes/cenas/chao_cima.tres" id="2_chao"]
+
+[node name="TesteCima" type="Node2D"]
+script = ExtResource("1_cima")
+
+[node name="Chao" type="TileMapLayer" parent="."]
+texture_filter = 1
+tile_set = ExtResource("2_chao")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(384, 384)

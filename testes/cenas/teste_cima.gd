@@ -1,0 +1,70 @@
+extends Node2D
+## Cena de teste da visao de cima (lote T1): grade quadrada de casas de 32x32 pixels, com
+## tiles de cor lisa provisorios (testes/cenas/chao_cima.tres). As casas sao as mesmas do
+## jogo isometrico, so que +x vai para a direita na tela e +y para baixo. O jogo de
+## verdade nao usa esta cena.
+
+const LADO := 24           ## casas de lado do mapa de teste
+const TAMANHO_CASA := 32   ## pixels de lado de cada casa
+const GRAMA := 0
+const TERRA := 1
+const AGUA := 2
+## Chao que nao deixa andar.
+const BLOQUEIA := [AGUA]
+
+# G grama, T terra, A agua (24x24)
+const MAPA := [
+	"GGGGGGGGGGGGGGGGGGGGGGGG",
+	"GGGGGGGGGGGGGGGGGGGGGGGG",
+	"GGTTTTTTTTTTTTTTTTTTTTGG",
+	"GGTGGGGGGGGGGGGGGGGGGTGG",
+	"GGTGGGGGGGGGGGGGGGGGGTGG",
+	"GGTGGGAAAAGGGGGGGGGGGTGG",
+	"GGTGGGAAAAGGGGGGGGGGGTGG",
+	"GGTGGGAAAAGGGGGGGGGGGTGG",
+	"GGTGGGGGGGGGGGGGGGGGGTGG",
+	"GGTGGGGGGGGGGGGGGGGGGTGG",
+	"GGTGGGGGGGGGGTTTTTTTTTGG",
+	"GGTGGGGGGGGGGTGGGGGGGGGG",
+	"GGTGGGGGGGGGGTGGGGGGGGGG",
+	"GGTTTTTTTTTTTTGGGGGGGGGG",
+	"GGGGGGGGGGGGGGGGGGAAAAAA",
+	"GGGGGGGGGGGGGGGGGGAAAAAA",
+	"GGGGGGGGGGGGGGGGGGGGGGGG",
+	"GGGGGGGGGGGGGGGGGGGGGGGG",
+	"AAAAGGGGGGGGGGGGGGGGGGGG",
+	"AAAAGGGGGGGGGGGGGGGGGGGG",
+	"GGGGGGGGGGGGGGGGGGGGGGGG",
+	"GGGGGGGGGGGGGGGGGGGGGGGG",
+	"GGGGGGGGGGGGGGGGGGGGGGGG",
+	"GGGGGGGGGGGGGGGGGGGGGGGG",
+]
+const FONTE := {"G": GRAMA, "T": TERRA, "A": AGUA}
+
+@onready var chao: TileMapLayer = $Chao
+
+
+func _ready() -> void:
+	for y in LADO:
+		for x in LADO:
+			chao.set_cell(Vector2i(x, y), FONTE[MAPA[y][x]], Vector2i.ZERO)
+
+
+## true se a casa esta dentro do mapa de teste.
+func dentro_do_mapa(casa: Vector2i) -> bool:
+	return casa.x >= 0 and casa.y >= 0 and casa.x < LADO and casa.y < LADO
+
+
+## Casa que contem esse ponto do mundo (pixels).
+func casa_da_posicao(pos_mundo: Vector2) -> Vector2i:
+	return chao.local_to_map(chao.to_local(pos_mundo))
+
+
+## Centro da casa no mundo (pixels).
+func centro_da_casa(casa: Vector2i) -> Vector2:
+	return chao.to_global(chao.map_to_local(casa))
+
+
+## true se da para pisar na casa: dentro do mapa e chao que deixa passar (agua nao).
+func pode_andar(casa: Vector2i) -> bool:
+	return dentro_do_mapa(casa) and not chao.get_cell_source_id(casa) in BLOQUEIA
