@@ -11,6 +11,8 @@ extends CanvasLayer
 ##   Para nao encher o celular: cada registro para em LIMITE_BYTES (anota "# limite" no
 ##   fim) e, ao abrir, so os REGISTROS_GUARDADOS mais novos ficam (os outros sao apagados).
 ## - Botao "Passeio" (so na rua): o heroi anda sozinho o percurso fixo (passeio.gd).
+## - Botao "Cena de cima" (so na tela inicial, lote T3): abre pelo Telas a cena de teste da
+##   visao de cima, que so este APK leva; nela o heroi anda com o dedo e o botao vira "Sair".
 ## Tempo medido com o relogio do sistema em microssegundos (Time.get_ticks_usec).
 
 const Estatistica := preload("res://medidor/estatistica.gd")
@@ -31,6 +33,10 @@ const REGISTROS_GUARDADOS := 5     ## registros lag_*.csv que ficam no celular (
 const MUNDOS_DE_PROVA := [[3, false], [12, true]]
 const SEMENTE_DE_PROVA := 2027
 ## montar_us: tempo que a rua gastou montando e desmontando pedacos no quadro (M4).
+## Cena de teste da visao de cima (T3): so o export "Android medidor" leva esta cena.
+const CENA_CIMA := "res://testes/cenas/teste_cima.tscn"
+const NOME_CIMA := "cima"            ## nome da cena no Telas.cenas_extras
+const NOME_INICIO := "TelaInicial"   ## no da tela inicial (de onde o botao abre a cena)
 const CABECALHO := "t_ms,quadro_ms,cpu_ms,fps,cena,casa_x,casa_y,pedaco_x,pedaco_y,nos,objetos,desenhos,mem_mb,montar_us,evento"
 
 var pasta := PASTA                 ## os testes trocam por uma pasta propria
@@ -44,6 +50,7 @@ var cena_de_teste: Node            ## os testes trocam a cena olhada (null = a c
 var gerar_mundos := true           ## os testes desligam (geram os mundos por conta propria)
 var painel: Label
 var botao: Button
+var botao_cima: Button
 var passeio: Node
 
 var _arquivo: FileAccess
@@ -79,6 +86,17 @@ func _ready() -> void:
 	botao.visible = false
 	botao.pressed.connect(_ao_tocar_passeio)
 	add_child(botao)
+	botao_cima = Button.new()
+	botao_cima.name = "CenaCima"
+	botao_cima.text = "Cena de cima"
+	botao_cima.custom_minimum_size = Vector2(240, ALTURA_BOTAO)
+	botao_cima.position = Vector2(760, 70)
+	botao_cima.visible = false
+	botao_cima.pressed.connect(_ao_tocar_cima)
+	add_child(botao_cima)
+	var telas := get_node_or_null("/root/Telas")
+	if telas != null and ResourceLoader.exists(CENA_CIMA):
+		telas.cenas_extras[NOME_CIMA] = CENA_CIMA
 	passeio = Passeio.new()
 	passeio.name = "PasseioAutomatico"
 	passeio.terminou.connect(_ao_terminar_passeio)
@@ -146,6 +164,10 @@ func _notification(what: int) -> void:
 		gravar()
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
 		evento("foco:dentro")
+	if what == NOTIFICATION_EXIT_TREE:
+		var telas := get_node_or_null("/root/Telas")
+		if telas != null:
+			telas.cenas_extras.erase(NOME_CIMA)
 
 
 # ---------------------------------------------------------------- registro
@@ -230,6 +252,9 @@ func _ver_cena_e_pedaco() -> void:
 		if passeio.rodando:
 			passeio.parar("parado")
 	botao.visible = is_instance_valid(_cena) and _cena.has_method("nome_cena") and _cena.nome_cena() == "rua"
+	var na_cima := _nome_da_cena() == NOME_CIMA
+	botao_cima.visible = na_cima or _nome_da_cena() == NOME_INICIO
+	botao_cima.text = "Sair" if na_cima else "Cena de cima"
 	if not is_instance_valid(_cena):
 		return
 	var h = heroi_da_cena(_cena)
@@ -270,6 +295,25 @@ func _atualizar_painel() -> void:
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, _pedaco.x, _pedaco.y,
 		" | PASSEIO %d/%d" % [passeio.indice, passeio.rota.size()] if passeio.rodando else ""]
+
+
+# ---------------------------------------------------------------- cena de cima
+
+func _nome_da_cena() -> String:
+	if not is_instance_valid(_cena):
+		return ""
+	return _cena.nome_cena() if _cena.has_method("nome_cena") else String(_cena.name)
+
+
+## Na tela inicial abre a cena de teste de cima; nela, volta para a tela inicial.
+func _ao_tocar_cima() -> void:
+	var telas := get_node_or_null("/root/Telas")
+	if telas == null:
+		return
+	if _nome_da_cena() == NOME_CIMA:
+		telas.ir_para("inicio", "salvo")
+	elif _nome_da_cena() == NOME_INICIO:
+		telas.ir_para(NOME_CIMA, "salvo")
 
 
 # ---------------------------------------------------------------- passeio

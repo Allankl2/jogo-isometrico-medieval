@@ -7,6 +7,7 @@ O medidor existe só no **APK de teste** ("Hollowstone medidor"). O APK normal n
 - **Painel no alto da tela:** FPS, tempo do quadro (médio e pior dos últimos 2 s), engasgos (quadros acima de 33 ms e acima de 50 ms), nós, objetos e desenhos do quadro, memória e o pedaço de 16x16 casas onde o herói está.
 - **Registro:** cada quadro vira uma linha de um arquivo `lag_<data>_<hora>.csv` no celular, com cena, casa e pedaço do herói. Os eventos também entram: troca de cena e de pedaço, saída e volta do app, passeio e o resumo da rua. O arquivo é gravado em blocos de 120 linhas, nunca a cada quadro, para a própria medição não dar lag. Para não encher o celular, cada registro para em **20 MB** (uns 70 min a 60 FPS) e anota `# limite` no fim. Ao abrir o app, só os **5 registros mais novos** ficam; os mais velhos são apagados. Puxe o registro para o PC antes de abrir o app mais vezes.
 - **Botão "Passeio" (só na rua):** o herói anda sozinho um percurso fixo de cerca de 1 min 30 s. Ele segue o caminho até a outra borda, atravessa 10 vezes cada emenda de pedaço (x = 16 e x = 32) e volta para perto da ponte. Goblin perto: para e dá estocada. Tocar de novo ("Parar") interrompe.
+- **Botão "Cena de cima" (só na tela inicial):** abre a cena de teste da visão de cima (mapa 24x24 com o chão e o herói novos). Nela o herói anda com o dedo: o joystick aparece onde o dedo encosta na metade esquerda da tela, e um toque rápido na metade direita dá o golpe. O botão vira **"Sair"** e volta para a tela inicial. Só este APK leva essa cena; o APK do jogo continua sem nada de `testes/`.
 
 ## 1. Gerar o APK de teste
 
@@ -30,7 +31,8 @@ Ele entra como **outro app** ("Hollowstone medidor", pacote `com.allan.jogomedie
 1. Celular carregado, outros apps fechados, brilho como de costume.
 2. Na rua, tocar em **Passeio** e esperar terminar. Fazer isso **3 vezes**.
 3. Depois, **10 minutos jogando à mão** (andar, lutar, ir e voltar pela ponte), para ver se o celular esquenta e fica mais lento.
-4. Fechar o app pelo botão Voltar (o registro é gravado ao sair, pausar ou perder o foco).
+4. Visão de cima: na tela inicial, tocar em **Cena de cima** e andar com o dedo por **2 minutos** (as 4 direções, a diagonal, encostar na água e dar golpes). Depois tocar em **Sair**.
+5. Fechar o app pelo botão Voltar (o registro é gravado ao sair, pausar ou perder o foco).
 
 ## 4. Puxar o registro para o PC
 

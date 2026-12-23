@@ -2,7 +2,9 @@ extends Node2D
 ## Cena de teste da visao de cima (lote T1): grade quadrada de casas de 32x32 pixels, com
 ## o chao novo de cima (assets/tiles/topdown/, arte recebida pronta; testes/cenas/chao_cima.tres). As casas sao as mesmas do
 ## jogo isometrico, so que +x vai para a direita na tela e +y para baixo. O heroi novo
-## (lote T2) anda nela com o teclado (setas/WASD). O jogo de verdade nao usa esta cena.
+## (lote T2) anda nela com o teclado (setas/WASD) e, no APK medidor (lote T3), com o dedo:
+## joystick na metade esquerda da tela e toque rapido fora dele para o golpe. O jogo de
+## verdade nao usa esta cena.
 
 const LADO := 24           ## casas de lado do mapa de teste
 const TAMANHO_CASA := 32   ## pixels de lado de cada casa
@@ -44,19 +46,31 @@ const FONTE := {"G": GRAMA, "T": TERRA, "A": AGUA}
 const CASA_INICIAL_HEROI := Vector2i(11, 16)
 
 @onready var chao: TileMapLayer = $Chao
+var heroi: Node2D
 
 
 func _ready() -> void:
 	for y in LADO:
 		for x in LADO:
 			chao.set_cell(Vector2i(x, y), variacao(FONTE[MAPA[y][x]], Vector2i(x, y)), Vector2i.ZERO)
-	var heroi := get_node_or_null("Heroi")
+	heroi = get_node_or_null("Heroi")
 	if heroi != null:
 		heroi.configurar(self, CASA_INICIAL_HEROI)
+		heroi.joystick = get_node_or_null("Toque/Joystick")
+
+
+## Nome da cena para o medidor e o Telas.
+func nome_cena() -> String:
+	return "cima"
+
+
+## Toque que o joystick nao pegou (fora dele): golpe.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and event.pressed and heroi != null:
+		heroi.atacar()
 
 
 func _process(_delta: float) -> void:
-	var heroi := get_node_or_null("Heroi")
 	var camera := get_node_or_null("Camera2D")
 	if heroi != null and camera != null:
 		camera.position = heroi.position

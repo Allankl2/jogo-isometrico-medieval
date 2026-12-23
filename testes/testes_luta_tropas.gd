@@ -420,6 +420,8 @@ func _quem_abre_arena(arquivos: Dictionary, cenas: Dictionary) -> Array:
 		for linha in String(arquivos[caminho]).split("\n"):
 			if linha.strip_edges().begins_with("#"):
 				continue  # comentario que cita a arena nao abre nada
+			if caminho == "res://export_presets.cfg" and linha.begins_with("exclude_filter="):
+				continue  # o filtro do export que TIRA a arena do APK medidor nao abre nada
 			if "arena_tropas" in linha or "alvo_treino" in linha:
 				achados.append(caminho)
 				break
@@ -432,7 +434,8 @@ func _quem_abre_arena(arquivos: Dictionary, cenas: Dictionary) -> Array:
 func _arquivos_do_jogo(pasta: String, saida: Dictionary) -> void:
 	for sub in DirAccess.get_directories_at(pasta):
 		var caminho := pasta.path_join(sub)
-		if caminho in ["res://testes", "res://assets/_preview", "res://.godot", "res://builds"]:
+		# medidor/ so vai no APK de teste (testes_medidor.gd confere): pode abrir a cena de cima
+		if caminho in ["res://testes", "res://medidor", "res://assets/_preview", "res://.godot", "res://builds"]:
 			continue
 		_arquivos_do_jogo(caminho, saida)
 	for arq in DirAccess.get_files_at(pasta):
@@ -475,8 +478,10 @@ func _filtro_tira_do_apk(presets: String, arquivos: Dictionary) -> Array:
 	for linha in presets.split("\n"):
 		if not linha.begins_with("exclude_filter="):
 			continue
-		filtros += 1  # cada export (o normal e o de teste do medidor) tira as tres pastas
-		for pasta in ["builds/*", "testes/*", "assets/_preview/*"]:
+		filtros += 1  # cada export tira as tres pastas; o do medidor (T3) leva so a cena de
+		# teste da visao de cima de testes/ (testes_visao_cima.gd confere arquivo por arquivo)
+		var medidor := "testes/testes_*" in linha and not "testes/*" in linha
+		for pasta in ["builds/*", "assets/_preview/*"] + ([] if medidor else ["testes/*"]):
 			if not pasta in linha:
 				problemas.append("filtro %d sem %s" % [filtros, pasta])
 	if filtros == 0:

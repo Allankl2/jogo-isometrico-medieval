@@ -1,7 +1,8 @@
 extends Node2D
 ## Heroi da visao de cima na cena de teste (lote T2): anda em casas na grade quadrada,
 ## com as 4 direcoes retas da arte nova (baixo, cima, direita, esquerda). Direita no
-## teclado/joystick = direita na tela = +x no mapa. O jogo de verdade nao usa este script.
+## teclado/joystick = direita na tela = +x no mapa. No APK medidor (lote T3) anda com o
+## dedo, pelo joystick da tela. O jogo de verdade nao usa este script.
 
 const DIRECOES := ["baixo", "cima", "direita", "esquerda"]
 const PE := Vector2(32, 55)    ## ponto de apoio (pe) no quadro 64x64 (arte recebida pronta)
@@ -17,6 +18,7 @@ var pos_mapa := Vector2.ZERO   ## posicao em casas (fracionada)
 var direcao := "baixo"
 var atacando := false
 var sprite: AnimatedSprite2D
+var joystick: Control         ## joystick da tela (null = so o teclado)
 
 
 ## Liga o heroi ao mapa e poe na casa.
@@ -31,8 +33,17 @@ func configurar(m: Node2D, casa: Vector2i) -> void:
 
 
 func _process(delta: float) -> void:
-	if mapa != null:
-		passo(Input.get_vector("heroi_esquerda", "heroi_direita", "heroi_cima", "heroi_baixo"), delta)
+	if mapa == null:
+		return
+	var entrada := Input.get_vector("heroi_esquerda", "heroi_direita", "heroi_cima", "heroi_baixo")
+	if joystick != null and joystick.vetor != Vector2.ZERO:
+		entrada = joystick.vetor
+	passo(entrada, delta)
+
+
+## Casa em que esta a posicao p (o medidor usa para anotar a casa do heroi).
+func casa_de(p: Vector2) -> Vector2i:
+	return Vector2i(roundi(p.x), roundi(p.y))
 
 
 ## Direcao da animacao para a entrada v (tela = mapa), partindo da direcao atual. Na

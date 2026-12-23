@@ -20,6 +20,9 @@ const CAMINHO_MEDIDOR := "res://medidor/medidor.gd"
 const GeradorMundo := preload("res://mundo/gerador_mundo.gd")
 
 var trocando := false  ## true do pedido ate a cena nova entrar
+## Cenas a mais, {nome: caminho}, que so o APK de teste registra (o medidor poe a cena de
+## teste da visao de cima, lote T3). No jogo normal fica vazio.
+var cenas_extras := {}
 
 var _nome := ""
 var _caminho := ""
@@ -93,7 +96,7 @@ func ligar_medidor(pai: Node = null) -> Node:
 ## entrada = "salvo": so abre a cena da partida salva. Devolve false se ja estiver
 ## trocando ou se a cena nao existir.
 func ir_para(nome: String, entrada := "ponte") -> bool:
-	if trocando or not CENAS.has(nome):
+	if trocando or not (CENAS.has(nome) or cenas_extras.has(nome)):
 		return false
 	trocando = true
 	if entrada == "ponte":
@@ -103,7 +106,7 @@ func ir_para(nome: String, entrada := "ponte") -> bool:
 		Jogo.voltar_desmaiado()
 		Save.salvar_agora()
 	_nome = nome
-	_caminho = CENAS[nome]
+	_caminho = CENAS.get(nome, cenas_extras.get(nome, ""))
 	_tela.show()
 	if nome == "rua":
 		preparar_mundo(Jogo.semente_rua, Jogo.MapaRua.lado_pedacos())

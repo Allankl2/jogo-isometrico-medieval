@@ -6,7 +6,8 @@ const CENA := "res://testes/cenas/teste_cima.tscn"
 const SCRIPT_CENA := "res://testes/cenas/teste_cima.gd"
 const PASTA_LISOS := "res://assets/tiles/lisos/"
 ## Pastas que podem usar os tiles lisos (o resto e o jogo de verdade).
-const PASTAS_DE_TESTE := ["res://testes/", "res://tools/", "res://assets/_preview/"]
+## Pastas fora do jogo de verdade (medidor/ so vai no APK de teste: testes_medidor.gd confere).
+const PASTAS_DE_TESTE := ["res://testes/", "res://tools/", "res://assets/_preview/", "res://medidor/"]
 const EXTENSOES := ["gd", "tscn", "tres", "cfg", "godot"]
 
 var r
@@ -307,3 +308,154 @@ func _oscilando(s: GDScript) -> int:
 	if fim != atual:
 		trocas += 1
 	return trocas
+
+
+# ================================================================ lote T3: APK medidor
+
+const PRESETS := "res://export_presets.cfg"
+## Arquivos de testes/ que o APK medidor leva (a cena de cima e o que ela usa); nenhum outro.
+const LEVA_NO_MEDIDOR := ["testes/cenas/chao_cima.tres", "testes/cenas/heroi_cima.gd",
+	"testes/cenas/heroi_cima.gd.uid", "testes/cenas/heroi_cima_frames.tres",
+	"testes/cenas/teste_cima.gd", "testes/cenas/teste_cima.gd.uid", "testes/cenas/teste_cima.tscn"]
+const Medidor := preload("res://medidor/medidor.gd")
+
+
+func rodar_apk(executor) -> void:
+	r = executor
+	var presets := FileAccess.get_file_as_string(PRESETS)
+	var arquivos := _arquivos_em("res://testes/")
+	var normal := _levados(presets, "Android", arquivos)
+	var medidor := _levados(presets, "Android medidor", arquivos)
+	r.checar("APK do jogo de verdade (export \"Android\"): nao leva nenhum arquivo de testes/ (%d conferidos), nem a cena de cima" % arquivos.size(),
+		arquivos.size() > 40 and normal.is_empty(), str(normal))
+	r.checar("APK medidor: de testes/ leva so a cena de cima e o que ela usa (%d arquivos), nenhum teste" % medidor.size(),
+		medidor == LEVA_NO_MEDIDOR, str(medidor))
+	var normal_quebrado := presets.replace('exclude_filter="builds/*, testes/*,', 'exclude_filter="builds/*,')
+	r.checar("copia quebrada (export normal sem tirar testes/): o teste do APK do jogo REPROVA",
+		normal_quebrado != presets and not _levados(normal_quebrado, "Android", arquivos).is_empty())
+	var medidor_quebrado := presets.replace("testes/testes_*, ", "")
+	r.checar("copia quebrada (APK medidor levando os testes): o teste do APK medidor REPROVA",
+		medidor_quebrado != presets and _levados(medidor_quebrado, "Android medidor", arquivos) != LEVA_NO_MEDIDOR)
+	var sem_cena := presets.replace("testes/testes_*,", "testes/*,")
+	r.checar("copia quebrada (APK medidor sem a cena de cima): o teste do APK medidor REPROVA",
+		sem_cena != presets and _levados(sem_cena, "Android medidor", arquivos) != LEVA_NO_MEDIDOR)
+
+	# o jogo de verdade nao abre a cena de cima: so o medidor registra, e sai ao fechar
+	var telas: Node = r.root.get_node("Telas")
+	var sem_registro: bool = not telas.cenas_extras.has("cima") and not telas.CENAS.has("cima")
+	var med: CanvasLayer = Medidor.new()
+	med.pasta = "user://teste_t3_medidor"
+	med.gerar_mundos = false
+	r.root.add_child(med)
+	var registrou: bool = telas.cenas_extras.get("cima", "") == CENA
+	var m := _abrir_na_arvore()
+	med.cena_de_teste = m
+	med._ver_cena_e_pedaco()
+	var na_cima: bool = med.botao_cima.visible and med.botao_cima.text == "Sair" \
+		and med.botao_cima.custom_minimum_size.y >= 80.0
+	var inicio := Control.new()
+	inicio.name = "TelaInicial"
+	med.cena_de_teste = inicio
+	med._ver_cena_e_pedaco()
+	var no_inicio: bool = med.botao_cima.visible and med.botao_cima.text == "Cena de cima"
+	var outra := Node2D.new()
+	outra.name = "Base"
+	med.cena_de_teste = outra
+	med._ver_cena_e_pedaco()
+	var some: bool = not med.botao_cima.visible
+	med.cena_de_teste = null
+	med.queue_free()
+	await r.process_frame
+	r.checar("so o medidor registra a cena de cima no Telas (o jogo nao tem); o botao (80 px) aparece na tela inicial, vira \"Sair\" na cena de cima, some nas outras; ao fechar o medidor o registro sai",
+		sem_registro and registrou and na_cima and no_inicio and some and not telas.cenas_extras.has("cima"),
+		"%s %s %s %s %s" % [sem_registro, registrou, na_cima, no_inicio, some])
+	inicio.free()
+	outra.free()
+	for f in DirAccess.get_files_at("user://teste_t3_medidor"):
+		DirAccess.remove_absolute("user://teste_t3_medidor/" + f)
+	DirAccess.remove_absolute("user://teste_t3_medidor")
+
+	# andar com o dedo: o joystick da tela leva o heroi; toque fora dele e o golpe
+	var h: Node2D = m.get_node("Heroi")
+	h.set_process(true)
+	var p := _dedo(m)
+	r.checar("cena de cima com o dedo: joystick para a direita anda para a direita com 'correndo_direita'; soltar para; toque fora do joystick da o golpe",
+		p.is_empty(), str(p))
+	m.free()
+	var fonte := FileAccess.get_file_as_string(SCRIPT_HEROI)
+	var g := GDScript.new()
+	g.source_code = fonte.replace("		entrada = joystick.vetor\n", "		pass\n")
+	var m2 := _abrir_na_arvore()
+	var ok_copia := g.source_code != fonte and g.reload() == OK
+	if ok_copia:
+		var h2: Node2D = m2.get_node("Heroi")
+		h2.set_script(g)
+		h2.configurar(m2, m2.CASA_INICIAL_HEROI)
+		h2.joystick = m2.get_node("Toque/Joystick")
+	r.checar("copia quebrada (heroi ignorando o joystick): o teste do dedo REPROVA",
+		ok_copia and not _dedo(m2).is_empty())
+	m2.free()
+
+
+## Problemas ao andar com o joystick e tocar fora dele na cena m (aberta na arvore).
+func _dedo(m: Node2D) -> Array:
+	var p := []
+	var h: Node2D = m.get_node("Heroi")
+	var s: AnimatedSprite2D = h.get_node("Sprite")
+	var joy: Control = m.get_node("Toque/Joystick")
+	var antes: Vector2 = h.pos_mapa
+	joy.vetor = Vector2.RIGHT
+	for i in 15:
+		h._process(DT)
+	if not (h.pos_mapa.x > antes.x + 1.0 and is_equal_approx(h.pos_mapa.y, antes.y)):
+		p.append("andou de %s para %s" % [antes, h.pos_mapa])
+	if s.animation != "correndo_direita":
+		p.append("animacao " + s.animation)
+	joy.vetor = Vector2.ZERO
+	var parou: Vector2 = h.pos_mapa
+	h._process(DT)
+	if h.pos_mapa != parou or s.animation != "parado_direita":
+		p.append("nao parou (%s)" % s.animation)
+	var toque := InputEventScreenTouch.new()
+	toque.pressed = true
+	toque.position = Vector2(1000, 300)
+	m._unhandled_input(toque)
+	if s.animation != "ataque_direita":
+		p.append("toque sem golpe (%s)" % s.animation)
+	return p
+
+
+## Arquivos (caminho sem res://) dentro da pasta, de todas as subpastas.
+func _arquivos_em(pasta: String) -> Array:
+	var lista := []
+	for f in DirAccess.get_files_at(pasta):
+		lista.append(pasta.trim_prefix("res://") + f)
+	for sub in DirAccess.get_directories_at(pasta):
+		lista.append_array(_arquivos_em(pasta + sub + "/"))
+	return lista
+
+
+## Quais desses arquivos o export "nome" leva, pelo exclude_filter dele (a Godot compara
+## cada filtro com o caminho, com e sem res://, e "*" pega qualquer coisa, barras tambem).
+func _levados(presets: String, nome: String, arquivos: Array) -> Array:
+	var filtros := []
+	var atual := ""
+	for linha in presets.split("\n"):
+		if linha.begins_with("[preset.") and not "options" in linha:
+			atual = ""
+		elif linha.begins_with("name="):
+			atual = linha.trim_prefix("name=").trim_prefix("\"").trim_suffix("\"")
+		elif atual == nome and linha.begins_with("exclude_filter="):
+			for f in linha.trim_prefix("exclude_filter=").trim_prefix("\"").trim_suffix("\"").split(","):
+				if f.strip_edges() != "":
+					filtros.append(f.strip_edges())
+	var levados := []
+	for a in arquivos:
+		var tirado := false
+		for f in filtros:
+			if (a as String).matchn(f) or ("res://" + a).matchn(f):
+				tirado = true
+		if not tirado:
+			levados.append(a)
+	levados.sort()
+	return levados

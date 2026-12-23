@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- T3 (visão de cima): o APK medidor ganhou o botão "Cena de cima" na tela inicial, que abre a cena de teste com o herói andando com o dedo (joystick na metade esquerda, toque na direita para o golpe) e "Sair" para voltar. Só o APK medidor leva a cena; o APK do jogo continua sem nada de `testes/`, com teste. O jogo de verdade não mudou (1248 testes).
 - Visão de cima (pedido do QA): o teste do chão novo também confere que as 5 variações de terra aparecem, além das de água e grama (1240 testes).
 - Visão de cima: a cena de teste trocou os tiles lisos pelo chão novo de cima (grama, terra e água, arte recebida pronta, com variações). A água continua bloqueando. O jogo de verdade não mudou (1240 testes).
 - T2 (visão de cima): o herói novo (arte recebida pronta, 64x64) anda na cena de teste nas 4 direções retas, com folga na diagonal para não ficar trocando de animação, colisão com a água e golpe. O jogo de verdade não mudou (1238 testes).

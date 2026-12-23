@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://testes/cenas/teste_cima.gd" id="1_cima"]
 [ext_resource type="TileSet" path="res://testes/cenas/chao_cima.tres" id="2_chao"]
 [ext_resource type="Script" path="res://testes/cenas/heroi_cima.gd" id="3_heroi"]
 [ext_resource type="SpriteFrames" path="res://testes/cenas/heroi_cima_frames.tres" id="4_frames"]
+[ext_resource type="PackedScene" path="res://ui/joystick.tscn" id="5_joy"]
 
 [node name="TesteCima" type="Node2D"]
 texture_filter = 1
@@ -26,3 +27,7 @@ offset = Vector2(-32, -55)
 
 [node name="Camera2D" type="Camera2D" parent="."]
 zoom = Vector2(2, 2)
+
+[node name="Toque" type="CanvasLayer" parent="."]
+
+[node name="Joystick" parent="Toque" instance=ExtResource("5_joy")]
