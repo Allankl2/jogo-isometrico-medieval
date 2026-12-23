@@ -244,6 +244,9 @@ func rodar_heroi(executor) -> void:
 		h.passo(Vector2.DOWN, DT)  # lago nas casas x 0..3, y 18..19
 	r.checar("o heroi novo nao entra na agua: descendo para o lago para na margem (y = %.2f)" % h.pos_mapa.y,
 		h.pos_mapa.y > 17.0 and h.pos_mapa.y < 17.5)
+	p = _contra_agua(m)
+	r.checar("empurrando reto contra a agua (para baixo e para a direita): nao sai do lugar e fica em 'parado_<direcao>' em todos os passos, sem piscar para andando",
+		p.is_empty(), str(p))
 	p = _ritmo(m)
 	r.checar("andando na cena: 1,5 casa (48 px) em 1 s; 12 quadros por segundo; com meio joystick, meia velocidade e meio ritmo (4 px de chao por quadro); escorregando na parede, o ritmo do chao andado; ao virar andando, o mesmo numero de quadro",
 		p.is_empty(), str(p))
@@ -269,6 +272,10 @@ func rodar_heroi(executor) -> void:
 		'var horizontal := "baixo" if v.x > 0.0 else "esquerda"')
 	r.checar("copia quebrada (direita mostrando baixo): o teste das 4 direcoes REPROVA",
 		q.source_code != fonte and q.reload() == OK and not _retas_com(q).is_empty())
+	var na_agua := GDScript.new()
+	na_agua.source_code = fonte.replace("	_animar(andou_px > 0.0, andou_px)", "	_animar(entrada != Vector2.ZERO, andou_px)")
+	r.checar("copia quebrada (andando no lugar contra a agua): o teste da agua REPROVA",
+		na_agua.source_code != fonte and na_agua.reload() == OK and not _contra_agua_com(na_agua).is_empty())
 	for quebra in [["velocidade 1,25", "const VELOCIDADE := 1.5", "const VELOCIDADE := 1.25"],
 			["quadro pelo tempo, nao pelo chao", "	_resto_px += px\n", "	_resto_px += PX_POR_QUADRO\n"],
 			["volta ao quadro 0 ao virar", 'var quadro := sprite.frame if String(sprite.animation).begins_with("andando_") else 0',
@@ -401,6 +408,38 @@ func _ritmo(m: Node2D) -> Array:
 	h.passo(Vector2.DOWN, 0.001)
 	if sp.animation != &"andando_baixo" or sp.frame != q or q == 0:
 		p.append("virou: %s quadro %d (antes %d)" % [sp.animation, sp.frame, q])
+	return p
+
+
+## Problemas empurrando reto contra a agua: encosta (descendo no lago x 0..3, y 18..19, e
+## indo para a direita no lago x 6..9, y 5..7) e empurra mais 30 passos.
+func _contra_agua(m: Node2D) -> Array:
+	var p := []
+	var h: Node2D = m.get_node("Heroi")
+	var sp: AnimatedSprite2D = h.get_node("Sprite")
+	for caso in [[Vector2(2, 16), Vector2.DOWN, "baixo"], [Vector2(4, 6), Vector2.RIGHT, "direita"]]:
+		h.pos_mapa = caso[0]
+		h.passo(Vector2.ZERO, DT)
+		for i in 120:
+			h.passo(caso[1], DT)
+		var encostado: Vector2 = h.pos_mapa
+		var erros := 0
+		for i in 30:
+			h.passo(caso[1], DT)
+			if h.pos_mapa != encostado or sp.animation != StringName("parado_" + caso[2]) or not sp.is_playing():
+				erros += 1
+		if encostado.distance_to(caso[0]) < 0.5 or erros > 0:
+			p.append("%s: encostou em %s, %d passos errados (%s)" % [caso[2], encostado, erros, sp.animation])
+	return p
+
+
+func _contra_agua_com(s: GDScript) -> Array:
+	var m := _abrir_na_arvore()
+	var h: Node2D = m.get_node("Heroi")
+	h.set_script(s)
+	h.configurar(m, m.CASA_INICIAL_HEROI)
+	var p := _contra_agua(m)
+	m.free()
 	return p
 
 
