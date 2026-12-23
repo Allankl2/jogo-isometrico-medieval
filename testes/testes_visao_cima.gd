@@ -23,8 +23,22 @@ func rodar(executor) -> void:
 	r.checar("grade quadrada: casa -> centro -> mesma casa nas 576 casas do mapa (e em pontos ate 15 px do centro); a casa (1,0) fica 32 px a direita e a (0,1) 32 px abaixo",
 		p.is_empty(), str(p.slice(0, 3)))
 	p = _chao_novo(m)
-	r.checar("chao da cena de teste com os tiles novos de cima (grama 4, terra 5 e agua 3 variacoes, 32x32): cada casa com uma variacao do chao certo, e todas as variacoes de agua, grama e terra aparecem",
+	r.checar("chao da cena de teste com os tiles novos de cima (grama 4, terra 5 e agua 3 variacoes, 32x32, numa fonte so): cada casa com uma variacao do chao certo, e todas as variacoes de agua, grama e terra aparecem",
 		p.is_empty(), str(p.slice(0, 3)))
+	var ts: TileSet = m.chao.tile_set
+	var folha: Image = (ts.get_source(m.FONTE_CHAO) as TileSetAtlasSource).texture.get_image()
+	p = _folha(m, folha.duplicate(), ts)
+	r.checar("chao numa folha so (folha_chao.png, uma textura): cada um dos 12 tiles igual, pixel a pixel, ao PNG recebido; TileSet com folga entre os tiles",
+		p.is_empty(), str(p))
+	var mexida: Image = folha.duplicate()
+	mexida.convert(Image.FORMAT_RGBA8)
+	mexida.set_pixel(32 + 5, 32 + 7, Color(1, 0, 1))  # um pixel da terra_2
+	r.checar("copia quebrada (um pixel da folha diferente do PNG): o teste da folha REPROVA",
+		_folha(m, mexida, ts).size() == 1)
+	var sem_folga: TileSet = ts.duplicate(true)
+	(sem_folga.get_source(m.FONTE_CHAO) as TileSetAtlasSource).use_texture_padding = false
+	r.checar("copia quebrada (TileSet sem folga entre os tiles): o teste da folha REPROVA",
+		not _folha(m, folha.duplicate(), sem_folga).is_empty())
 	p = _agua(m)
 	r.checar("na cena de teste a agua bloqueia o passo; grama e terra deixam; fora do mapa bloqueia",
 		p.is_empty(), str(p))
@@ -41,7 +55,7 @@ func rodar(executor) -> void:
 
 	var fonte := FileAccess.get_file_as_string(SCRIPT_CENA)
 	var s := GDScript.new()
-	s.source_code = fonte.replace("not chao.get_cell_source_id(casa) in BLOQUEIA", "true")
+	s.source_code = fonte.replace("not chao.get_cell_atlas_coords(casa) in BLOQUEIA", "true")
 	var quebrada: Node2D = null
 	if s.source_code != fonte and s.reload() == OK:
 		quebrada = _abrir()
@@ -101,24 +115,51 @@ func _grade(m: Node2D) -> Array:
 	return p
 
 
-## Problemas no chao novo: tile de 32x32 da pasta topdown do chao que o MAPA pede.
+## Problemas no chao novo: cada casa com um tile da folha do chao que o MAPA pede, tudo
+## numa fonte so (uma textura) e todas as variacoes aparecendo.
 func _chao_novo(m: Node2D) -> Array:
 	var p := []
 	var usadas := {}
-	var pasta := {"G": "grama", "T": "terra", "A": "agua"}
+	var ts: TileSet = m.chao.tile_set
+	if ts.get_source_count() != 1 or not ts.has_source(m.FONTE_CHAO) \
+			or (ts.get_source(m.FONTE_CHAO) as TileSetAtlasSource).texture.resource_path != FOLHA:
+		p.append("o chao nao esta numa fonte so com a folha (%d fontes)" % ts.get_source_count())
 	for y in m.LADO:
 		for x in m.LADO:
 			var c := Vector2i(x, y)
 			var letra: String = m.MAPA[y][x]
-			var f: int = m.chao.get_cell_source_id(c)
-			usadas[f] = true
-			var src := m.chao.tile_set.get_source(f) as TileSetAtlasSource if m.chao.tile_set.has_source(f) else null
-			if not f in m.FONTE[letra] or src == null or not src.texture.resource_path.begins_with(
-					"res://assets/tiles/topdown/%s/" % pasta[letra]) or src.texture.get_size() != Vector2(32, 32):
-				p.append("casa %s (%s): fonte %d" % [c, letra, f])
-	for f in m.AGUA + m.GRAMA + m.TERRA:
-		if not usadas.has(f):
-			p.append("variacao %d nao aparece" % f)
+			var t: Vector2i = m.chao.get_cell_atlas_coords(c)
+			usadas[t] = true
+			if m.chao.get_cell_source_id(c) != m.FONTE_CHAO or not t in m.FONTE[letra]:
+				p.append("casa %s (%s): tile %s" % [c, letra, t])
+	for t in m.AGUA + m.GRAMA + m.TERRA:
+		if not usadas.has(t):
+			p.append("variacao %s nao aparece" % t)
+	return p
+
+
+const FOLHA := "res://assets/tiles/topdown/folha_chao.png"
+
+
+## Problemas na folha do chao: cada tile (32x32) igual, pixel a pixel, ao PNG recebido; o
+## TileSet com a folga da Godot entre os tiles (sem risco na emenda).
+func _folha(m: Node2D, folha: Image, ts: TileSet) -> Array:
+	var p := []
+	if not (ts.get_source(m.FONTE_CHAO) as TileSetAtlasSource).use_texture_padding:
+		p.append("TileSet sem a folga entre os tiles")
+	folha.convert(Image.FORMAT_RGBA8)
+	for par in [[m.GRAMA, "grama"], [m.TERRA, "terra"], [m.AGUA, "agua"]]:
+		for i in (par[0] as Array).size():
+			var t: Vector2i = par[0][i]
+			var original: Image = (load("res://assets/tiles/topdown/%s/%s_%d.png" % [par[1], par[1], i + 1]) as Texture2D).get_image()
+			original.convert(Image.FORMAT_RGBA8)
+			var diferentes := 0
+			for y in 32:
+				for x in 32:
+					if folha.get_pixel(t.x * 32 + x, t.y * 32 + y) != original.get_pixel(x, y):
+						diferentes += 1
+			if original.get_size() != Vector2i(32, 32) or diferentes > 0:
+				p.append("%s_%d: %d pixels diferentes" % [par[1], i + 1, diferentes])
 	return p
 
 
