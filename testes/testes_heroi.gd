@@ -129,11 +129,11 @@ func _conversao() -> void:
 	var ex := _tela_de(Vector2(1, 0))
 	r.checar("joystick no sentido do eixo x do mapa anda so no eixo x",
 		_perto(heroi.direcao_mapa(ex), Vector2(1, 0)), str(heroi.direcao_mapa(ex)))
-	var d := Vector2(0.70711, -0.70711)
-	r.checar("joystick para a direita da tela anda na diagonal do mapa (x+, y-)",
-		_perto(heroi.direcao_mapa(Vector2(1, 0)), d, 0.001), str(heroi.direcao_mapa(Vector2(1, 0))))
-	r.checar("joystick para cima da tela anda (x-, y-) no mapa",
-		_perto(heroi.direcao_mapa(Vector2(0, -1)), Vector2(-0.70711, -0.70711), 0.001),
+	# grade quadrada (lote 3 da etapa 2): a tela e o mapa andam juntos
+	r.checar("joystick para a direita da tela anda reto no mapa (x+)",
+		_perto(heroi.direcao_mapa(Vector2(1, 0)), Vector2(1, 0), 0.001), str(heroi.direcao_mapa(Vector2(1, 0))))
+	r.checar("joystick para cima da tela anda reto no mapa (y-)",
+		_perto(heroi.direcao_mapa(Vector2(0, -1)), Vector2(0, -1), 0.001),
 		str(heroi.direcao_mapa(Vector2(0, -1))))
 	r.checar("meio joystick = meia forca", is_equal_approx(heroi.direcao_mapa(Vector2(0.5, 0)).length(), 0.5))
 	r.checar("entrada maior que 1 fica em 1", is_equal_approx(heroi.direcao_mapa(Vector2(3, 4)).length(), 1.0))
@@ -248,7 +248,7 @@ func _cameras() -> void:
 	var cam: Camera2D = mapa.camera
 	var hc: Camera2D = heroi.camera
 	r.checar("modo chao: camera do heroi e a atual", hc.is_current() and not cam.is_current())
-	r.checar("camera do heroi com zoom 3", hc.zoom == Vector2(3, 3), str(hc.zoom))
+	r.checar("camera do heroi com zoom 2 (decisao do Allan, etapa 2)", hc.zoom == Vector2(2, 2), str(hc.zoom))
 	r.checar("camera do heroi suaviza o movimento", hc.position_smoothing_enabled)
 	r.checar("camera da torre presa no modo chao", not cam.livre)
 	hc.reset_smoothing()
@@ -437,9 +437,10 @@ func _na_frente() -> void:
 	for n in mapa.objetos.get_children():
 		if n is Sprite2D and n.get_meta("nome", "") == "Árvore":
 			var c: Vector2i = n.get_meta("casa")
-			if mapa.pode_andar(c - Vector2i.ONE) and mapa.pode_andar(c + Vector2i.ONE):
+			# grade quadrada: atras = a casa logo acima na tela, na frente = logo abaixo
+			if mapa.pode_andar(c + Vector2i.UP) and mapa.pode_andar(c + Vector2i.DOWN):
 				arvore = n
-				atras = c - Vector2i.ONE
+				atras = c + Vector2i.UP
 				break
 	r.checar("achei uma arvore com casa livre atras e na frente (teste valido)", arvore != null)
 	if arvore == null:
@@ -457,7 +458,7 @@ func _na_frente() -> void:
 		is_equal_approx(arvore.modulate.a, alfa) and arvore in mapa.objetos_na_frente_do_heroi(), str(arvore.modulate))
 	await r.process_frame
 	r.checar("a cada quadro continua transparente enquanto o heroi esta atras", is_equal_approx(arvore.modulate.a, alfa))
-	_colocar(Vector2(arvore.get_meta("casa") + Vector2i.ONE))
+	_colocar(Vector2(arvore.get_meta("casa") + Vector2i.DOWN))
 	mapa.atualizar_na_frente()
 	r.checar("heroi na frente da arvore: a arvore volta ao normal", is_equal_approx(arvore.modulate.a, 1.0))
 	_colocar(Vector2(atras))
@@ -472,7 +473,7 @@ func _na_frente() -> void:
 	# construcao: castelo, com o heroi na casa logo atras do canto dele
 	var castelo: Sprite2D = mapa.castelo
 	var canto := Vector2i(castelo.dados.casa[0], castelo.dados.casa[1])
-	var atras_castelo := canto - Vector2i.ONE
+	var atras_castelo := canto + Vector2i.UP
 	if mapa.pode_andar(atras_castelo):
 		_colocar(Vector2(atras_castelo))
 		mapa.atualizar_na_frente()
@@ -507,5 +508,5 @@ func _na_frente() -> void:
 		and mapa.pode_andar(mapa.casa_inicial_heroi()),
 		str(na_frente.map(func(o): return "%s %s" % [o.get_meta("nome", o.name), o.get_meta("casa")])))
 
-	_colocar(Vector2(arvore.get_meta("casa") + Vector2i.ONE))
+	_colocar(Vector2(arvore.get_meta("casa") + Vector2i.DOWN))
 	mapa.atualizar_na_frente()

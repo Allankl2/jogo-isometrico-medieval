@@ -227,7 +227,7 @@ func _andar(t: AnimatedSprite2D, dt: float) -> void:
 		var alvo := Vector2(r[i])
 		var d := pos.distance_to(alvo)
 		if d > 0.001:
-			t.direcao = Tropa.direcao_de(mapa.mundo_de(alvo) - mapa.mundo_de(pos))
+			t.direcao = Tropa.direcao_de(mapa.mundo_de(alvo) - mapa.mundo_de(pos), t.direcao)
 		if d <= falta:
 			pos = alvo
 			falta -= d

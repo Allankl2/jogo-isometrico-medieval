@@ -6,6 +6,9 @@ extends RefCounted
 
 const DIRECOES := ["direita", "baixo", "cima", "esquerda"]
 const PADRAO := "baixo"  ## direcao desconhecida (save estragado ou de fora)
+## Folga na diagonal: so troca de direcao quando um eixo passa o outro em mais de 25%
+## (perto dos 45 graus fica a direcao que ja era, sem ficar trocando). Provisorio.
+const FOLGA := 0.25
 
 ## Nome da arte isometrica de cada direcao reta.
 const ARTE := {"direita": "sudeste", "baixo": "sudoeste", "cima": "nordeste", "esquerda": "noroeste"}
@@ -24,3 +27,19 @@ static func de_nome(nome: String) -> String:
 	if nome in DIRECOES:
 		return nome
 	return DE_ISO.get(nome, PADRAO)
+
+
+## Direcao reta de um movimento v na tela (pixels), com a folga na diagonal: perto dos 45
+## graus fica a atual, se ela for um dos dois lados possiveis. v zero: fica a atual.
+static func reta_de(v: Vector2, atual: String) -> String:
+	if v == Vector2.ZERO:
+		return de_nome(atual)
+	var horizontal := "direita" if v.x > 0.0 else "esquerda"
+	var vertical := "baixo" if v.y > 0.0 else "cima"
+	if absf(v.x) > absf(v.y) * (1.0 + FOLGA):
+		return horizontal
+	if absf(v.y) > absf(v.x) * (1.0 + FOLGA):
+		return vertical
+	if atual == horizontal or atual == vertical:
+		return atual
+	return horizontal if absf(v.x) >= absf(v.y) else vertical

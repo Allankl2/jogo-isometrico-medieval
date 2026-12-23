@@ -555,7 +555,7 @@ func _gerar_chao() -> void:
 			# lagoa no canto de baixo/esquerda da base
 			elif dentro_da_base(casa) and pow(bx - 5.0, 2) / 9.0 + pow(by - 18.5, 2) / 6.0 <= 1.0:
 				tipo = AGUA
-			chao.set_cell(casa, tipo, Vector2i.ZERO)
+			pintar_chao(casa, tipo)
 
 
 ## Cria os nos das construcoes de Jogo.construcoes. fixas = true: so as que nao se

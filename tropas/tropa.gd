@@ -4,6 +4,7 @@ extends AnimatedSprite2D
 ## (nomes "<animacao>_<direcao>"). O no fica no pe da tropa:
 ## centered = false e offset = -(pe do quadro), entao o y_sort funciona.
 
+const Direcoes := preload("res://heroi/direcoes.gd")
 const DIRECOES := ["sudeste", "sudoeste", "nordeste", "noroeste"]
 
 @export_enum("parado", "andar", "atacar", "morrer") var estado := "parado"
@@ -19,15 +20,17 @@ func _ready() -> void:
 	tocar()
 
 
-static func direcao_de(v: Vector2) -> String:
-	# eixos do mapa isometrico: direita-baixo = sudeste, esquerda-baixo = sudoeste...
-	if v.y >= 0.0:
-		return "sudeste" if v.x >= 0.0 else "sudoeste"
-	return "nordeste" if v.x >= 0.0 else "noroeste"
+## Arte (diagonal isometrica) para um movimento v na tela. Na grade quadrada (etapa 2) a
+## tropa anda reto: a direcao reta, com a folga na diagonal (heroi/direcoes.gd), mostra a
+## diagonal do mesmo eixo do mapa (direita = sudeste, baixo = sudoeste, cima = nordeste,
+## esquerda = noroeste). atual: a arte de agora (perto dos 45 graus ela fica).
+static func direcao_de(v: Vector2, atual := "") -> String:
+	var reta: String = Direcoes.reta_de(v, Direcoes.DE_ISO.get(atual, ""))
+	return Direcoes.arte(reta)
 
 
 func olhar_para(ponto: Vector2) -> void:
-	direcao = direcao_de(ponto - position)
+	direcao = direcao_de(ponto - position, direcao)
 	tocar()
 
 
@@ -56,7 +59,7 @@ func posicionar() -> void:
 		var trecho := a.distance_to(b)
 		if d <= trecho:
 			position = a.lerp(b, d / trecho)
-			direcao = direcao_de(b - a)
+			direcao = direcao_de(b - a, direcao)
 			tocar()
 			return
 		d -= trecho

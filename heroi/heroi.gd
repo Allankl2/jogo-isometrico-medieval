@@ -14,7 +14,7 @@ signal desmaiou
 ## Meia largura do pe do heroi, em casas: os 4 cantos precisam estar em casas livres.
 const RAIO_PE := 0.25
 const RAIO_CASA_LIVRE := 5  ## casas: ate onde procura uma casa livre ao nascer (como antes)
-const ZOOM_CAMERA := 3.0  ## so inteiro (pixel art nitida); provisorio
+const ZOOM_CAMERA := 2.0  ## so inteiro (pixel art nitida); decisao do Allan (etapa 2)
 const INVENCIBILIDADE := 0.5  ## s sem levar dano depois de apanhar (provisorio)
 const COR_APANHOU := Color(1.0, 0.35, 0.35)
 const PISCA_APANHOU := 0.15   ## s do piscar vermelho
@@ -149,15 +149,18 @@ func passo(entrada: Vector2, dt: float) -> void:
 	var m := direcao_mapa(entrada) * velocidade_atual() * dt
 	if espada.golpeando:
 		m *= espada.FRACAO_VELOCIDADE  # durante o golpe anda devagar e nao vira
-	var parou := andando and m == Vector2.ZERO
-	andando = m != Vector2.ZERO
-	if andando:
+	var antes := pos_mapa
+	var dir_antes := direcao
+	if m != Vector2.ZERO:
 		if not espada.golpeando:
-			direcao = Direcoes.DE_ISO[preload("res://tropas/tropa.gd").direcao_de(_eixos.basis_xform(m))]
+			direcao = Direcoes.reta_de(_eixos.basis_xform(m), direcao)
 		pos_mapa = mapa.deslizar(pos_mapa, m, RAIO_PE)
 		position = mundo_de(pos_mapa)
+	# andando = saiu do lugar de verdade: empurrando contra a agua fica parado, sem piscar
+	var parou := andando and pos_mapa == antes
+	andando = pos_mapa != antes
 	_animar()
-	if andando or parou:
+	if andando or parou or direcao != dir_antes:
 		_guardar()
 
 

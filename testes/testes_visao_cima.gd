@@ -268,8 +268,8 @@ func rodar_heroi(executor) -> void:
 
 	var fonte := FileAccess.get_file_as_string(SCRIPT_HEROI)
 	var q := GDScript.new()
-	q.source_code = fonte.replace('var horizontal := "direita" if v.x > 0.0 else "esquerda"',
-		'var horizontal := "baixo" if v.x > 0.0 else "esquerda"')
+	q.source_code = fonte.replace('	return preload("res://heroi/direcoes.gd").reta_de(v, atual)',
+		'	var d: String = preload("res://heroi/direcoes.gd").reta_de(v, atual)\n	return "baixo" if d == "direita" else d')
 	r.checar("copia quebrada (direita mostrando baixo): o teste das 4 direcoes REPROVA",
 		q.source_code != fonte and q.reload() == OK and not _retas_com(q).is_empty())
 	var na_agua := GDScript.new()
@@ -285,18 +285,20 @@ func rodar_heroi(executor) -> void:
 		g.source_code = fonte.replace(quebra[1], quebra[2])
 		r.checar("copia quebrada (%s): o teste da corrida REPROVA" % quebra[0],
 			g.source_code != fonte and g.reload() == OK and not _ritmo_com(g).is_empty())
+	# a folga mora em heroi/direcoes.gd desde o lote 3 da etapa 2 (heroi do jogo, goblin e tropas)
+	var fonte_dir := FileAccess.get_file_as_string("res://heroi/direcoes.gd")
 	var f := GDScript.new()
-	f.source_code = fonte.replace("const FOLGA_DIRECAO := 0.25", "const FOLGA_DIRECAO := 0.0")
+	f.source_code = fonte_dir.replace("const FOLGA := 0.25", "const FOLGA := 0.0")
 	r.checar("copia quebrada (sem folga na diagonal): o teste do joystick oscilando REPROVA",
-		f.source_code != fonte and f.reload() == OK and _oscilando(f) > 1)
+		f.source_code != fonte_dir and f.reload() == OK and _oscilando(f, "reta_de") > 1)
 
 	var arquivos := _arquivos_do_jogo("res://")
 	var usam := []
 	for c in arquivos:
-		for marca in ["heroi_cima.gd", "heroi_cima_frames", "heroi_topdown/", "teste_cima.", "tiles/topdown/", "chao_cima"]:
+		for marca in ["heroi_cima.gd", "heroi_cima_frames", "heroi_topdown/", "teste_cima.", "chao_cima", "folha_chao.png"]:
 			if (arquivos[c] as String).contains(marca):
 				usam.append(c)
-	r.checar("o jogo de verdade ainda nao usa o heroi novo, o chao novo de cima nem a cena de teste", usam.is_empty(), str(usam))
+	r.checar("o jogo de verdade ainda nao usa o heroi novo nem a cena de teste (o chao de cima ele usa desde o lote 3 da etapa 2, nas folhas proprias)", usam.is_empty(), str(usam))
 
 
 ## SpriteFrames: 12 animacoes (parado 4, andando 6, ataque 3 sem repetir), quadros 64x64
@@ -470,16 +472,16 @@ func _retas_com(s: GDScript) -> Array:
 
 ## Trocas de direcao com o joystick oscilando entre 40 e 50 graus (abaixo-direita),
 ## partindo de "direita", e depois indo para 60 graus.
-func _oscilando(s: GDScript) -> int:
+func _oscilando(s: GDScript, metodo := "direcao_de") -> int:
 	var atual := "direita"
 	var trocas := 0
 	for i in 120:
 		var ang := deg_to_rad(45.0 + (5.0 if i % 2 == 0 else -5.0))
-		var novo: String = s.direcao_de(Vector2.from_angle(ang), atual)
+		var novo: String = s.call(metodo, Vector2.from_angle(ang), atual)
 		if novo != atual:
 			trocas += 1
 			atual = novo
-	var fim: String = s.direcao_de(Vector2.from_angle(deg_to_rad(60.0)), atual)
+	var fim: String = s.call(metodo, Vector2.from_angle(deg_to_rad(60.0)), atual)
 	if fim != atual:
 		trocas += 1
 	return trocas

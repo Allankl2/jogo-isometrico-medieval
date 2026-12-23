@@ -198,7 +198,7 @@ func _heroi_de_pe() -> bool:
 func _olhar(ponto: Vector2) -> void:
 	var tela: Vector2 = mapa.mundo_de(ponto) - mapa.mundo_de(pos_mapa)
 	if tela.length() > 0.01:
-		direcao = preload("res://tropas/tropa.gd").direcao_de(tela)
+		direcao = preload("res://tropas/tropa.gd").direcao_de(tela, direcao)
 
 
 func _animar(nome: String, reiniciar := false) -> void:

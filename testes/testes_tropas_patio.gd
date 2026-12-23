@@ -406,9 +406,14 @@ func _heroi_passa() -> void:
 
 ## Ponto do mundo em cima de um pixel desenhado de alguma tropa que tambem esta em cima do
 ## desenho do quartel (a tropa da frente cobrindo o quartel); Vector2.INF se nao houver.
+## Na grade quadrada (etapa 2) o patio fica todo abaixo do desenho do quartel: a primeira
+## tropa e posta logo na frente do pe do quartel, cobrindo a parte de baixo do desenho.
 func _ponto_tropa_sobre_quartel() -> Vector2:
 	_chegar()
-	for t: AnimatedSprite2D in _tropas():
+	var lista := _tropas()
+	if not lista.is_empty():
+		lista[0].global_position = nq.global_position + Vector2(0, 4)
+	for t: AnimatedSprite2D in lista:
 		var tex: Texture2D = t.sprite_frames.get_frame_texture(t.animation, t.frame)
 		var img := tex.get_image()
 		for py in range(0, img.get_height(), 2):
