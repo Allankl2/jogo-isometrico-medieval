@@ -16,8 +16,8 @@ var casa_livre := Vector2i(-1, -1)
 func nascimento(executor, j: Node, mapa_rua: Node) -> void:
 	_ligar(executor, j, mapa_rua)
 	var g: Array = bando.vivos()
-	r.checar("ficha do goblin: vida 30, velocidade 36 (dano 6, intervalo 0,8)",
-		Goblin.FICHA.vida == 30 and is_equal_approx(Goblin.FICHA.velocidade, 36.0)
+	r.checar("ficha do goblin: vida 30, velocidade 2,0125 casas/s (os 36 px/s de antes; dano 6, intervalo 0,8)",
+		Goblin.FICHA.vida == 30 and is_equal_approx(Goblin.FICHA.velocidade, 2.0125)
 		and Goblin.FICHA.dano == 6 and is_equal_approx(Goblin.FICHA.intervalo_ataque, 0.8))
 	r.checar("a rua abre com 3 a 5 goblins", g.size() >= 3 and g.size() <= 5, str(g.size()))
 	var erros := []

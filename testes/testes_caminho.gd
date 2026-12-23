@@ -638,7 +638,7 @@ func _cenario_alt_tab(tp: Node, perto: Vector2i, longe: Vector2i) -> bool:
 	var teleportes: int = tp.teleportes
 	tp.passar(5.0)  # o quadro de quem voltou do Alt+Tab
 	var depois := TropasPatio.pos_de(t)
-	var vel: float = jogo.ficha_tropa("soldado").velocidade / (mapa.centro_da_casa(Vector2i(1, 0)) - mapa.centro_da_casa(Vector2i.ZERO)).length()
+	var vel: float = jogo.ficha_tropa("soldado").velocidade  # casas/s
 	var nao_pulou := antes.distance_to(depois) <= vel * TropasPatio.PASSO_MAXIMO + 0.01
 	var ok: bool = fazenda != null and nao_pulou and mapa.pode_andar(Vector2i(depois.round())) \
 		and _andar_ate_parar() and _chegaram() and tp.teleportes == teleportes

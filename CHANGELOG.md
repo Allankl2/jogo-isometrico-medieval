@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Etapa 2, lote 1: a velocidade nas fichas do goblin e das tropas passa a ser em casas por segundo (goblin 2,0125, soldado, arqueiro e esqueleto 1,6771, mago 1,3975, ogro 1,118: os mesmos px/s de antes na casa isométrica). Assim ela não muda sozinha quando a casa passar a ter 32 px. O jogo não muda (1264 testes).
 - Visão de cima (pedido do Allan): na cena de cima o herói corre com a corrida nova do desenho-do-game (commit 4a0db12, 6 quadros, espada erguida), a 1,7 casa por segundo e 10 quadros por segundo (5,44 px de chão por quadro). O teste de empurrar contra a água cobre as 4 direções. O jogo de verdade não mudou (1261 testes).
 - T3 (pedido do Allan): na cena de cima o herói anda a 1,7 casa por segundo (54,4 px/s), com as pernas a 13,6 quadros por segundo (ainda 4 px de chão por quadro). O jogo de verdade continua a 2,5 (1260 testes).
 - T3 (pedido do QA): teste de que, empurrando reto contra a água, o herói da cena de cima não sai do lugar e fica parado, sem piscar para andando (1260 testes).

@@ -14,6 +14,7 @@ func rodar(r, jogo: Node) -> void:
 	_estrutura_tropas(r)
 	_valores_do_gdd(r)
 	_so_leitura(r, jogo)
+	_velocidade_em_casas(r)
 
 
 func _estrutura_construcoes(r) -> void:
@@ -125,3 +126,62 @@ func _so_leitura(r, jogo: Node) -> void:
 			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and usada.get(p.name) != do_disco.get(p.name):
 				mudaram.append("%s.%s" % [caminho.get_file(), p.name])
 	r.checar("fichas continuam iguais ao disco depois das operacoes", mudaram.is_empty(), str(mudaram))
+
+
+## Mapa de mentira so com o que goblin e tropa usam ao ligar: casa (x, y) -> pixels.
+## lado 0: losango de 32x16 (o isometrico de hoje); lado 32: casa quadrada de 32x32.
+const MAPA_FALSO := """extends Node2D
+var lado := 0.0
+func mundo_de(p: Vector2) -> Vector2:
+	if lado == 0.0:
+		return p.x * Vector2(16, 8) + p.y * Vector2(-16, 8)
+	return p * lado
+func centro_da_casa(c: Vector2i) -> Vector2:
+	return mundo_de(Vector2(c) + Vector2(0.5, 0.5))
+"""
+
+
+## Velocidade da ficha em casas por segundo: o goblin e a tropa que luta andam o mesmo numero
+## de casas no mapa isometrico e no de casas de 32 px (lote 1 da etapa 2).
+func _velocidade_em_casas(r) -> void:
+	var goblin := FileAccess.get_file_as_string("res://inimigos/goblin.gd")
+	var luta := FileAccess.get_file_as_string("res://tropas/tropa_luta.gd")
+	r.checar("velocidade em casas por segundo: goblin e soldado andam o mesmo numero de casas no mapa isometrico e no de 32 px (igual a ficha)",
+		_problemas_velocidade(goblin, luta).is_empty(), str(_problemas_velocidade(goblin, luta)))
+	var g_velho := goblin.replace("	velocidade = FICHA.velocidade\n",
+		"	var passo_px: float = (m.centro_da_casa(Vector2i(1, 0)) - m.centro_da_casa(Vector2i.ZERO)).length()\n	velocidade = FICHA.velocidade / passo_px\n")
+	var l_velho := luta.replace("	_velocidade = f.velocidade\n",
+		"	var passo_px: float = (m.mundo_de(Vector2(1, 0)) - m.mundo_de(Vector2.ZERO)).length()\n	_velocidade = f.velocidade / passo_px\n")
+	r.checar("copia quebrada (goblin dividindo pelo tamanho da casa): o teste da velocidade REPROVA",
+		g_velho != goblin and not _problemas_velocidade(g_velho, luta).is_empty())
+	r.checar("copia quebrada (tropa dividindo pelo tamanho da casa): o teste da velocidade REPROVA",
+		l_velho != luta and not _problemas_velocidade(goblin, l_velho).is_empty())
+
+
+func _problemas_velocidade(fonte_goblin: String, fonte_luta: String) -> Array:
+	var problemas := []
+	var sg := GDScript.new()
+	sg.source_code = fonte_goblin
+	var sl := GDScript.new()
+	sl.source_code = fonte_luta
+	var sm := GDScript.new()
+	sm.source_code = MAPA_FALSO
+	if sg.reload() != OK or sl.reload() != OK or sm.reload() != OK:
+		return ["copia nao compila"]
+	var soldado: DadosTropa = load(PASTA_TROPAS + "soldado.tres")
+	var goblin: DadosTropa = load(PASTA_TROPAS + "goblin.tres")
+	for lado in [0.0, 32.0]:
+		var m: Node2D = sm.new()
+		m.lado = lado
+		var g: Node2D = sg.new()
+		g.configurar(m, null, null, Vector2i(3, 3), 0.0)
+		var t: Node2D = sl.new()
+		t.configurar(m, soldado, Vector2(3, 3))
+		if not is_equal_approx(g.velocidade, goblin.velocidade):
+			problemas.append("goblin %.3f casas/s com casa de %d px (ficha %.3f)" % [g.velocidade, lado, goblin.velocidade])
+		if not is_equal_approx(t._velocidade, soldado.velocidade):
+			problemas.append("soldado %.3f casas/s com casa de %d px (ficha %.3f)" % [t._velocidade, lado, soldado.velocidade])
+		g.free()
+		t.free()
+		m.free()
+	return problemas
