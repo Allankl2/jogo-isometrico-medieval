@@ -154,7 +154,10 @@ func _process(delta: float) -> void:
 func _criar(tipo: String, casa: Vector2i, i: int) -> AnimatedSprite2D:
 	var t: AnimatedSprite2D = Tropa.new()
 	t.name = "Tropa%d_%d" % [i, Time.get_ticks_usec()]
-	t.sprite_frames = Jogo.ficha_tropa(tipo).animacoes
+	var f: Resource = Jogo.ficha_tropa(tipo)
+	t.sprite_frames = f.animacoes
+	t.escala_andar = Tropa.ritmo_andar(tipo, f.velocidade, mapa.mundo_de(Vector2.RIGHT).distance_to(mapa.mundo_de(Vector2.ZERO)),
+		f.animacoes.get_animation_speed("andar_sudeste"))
 	t.offset = -PE
 	t.estado = "parado"
 	t.direcao = _frente()

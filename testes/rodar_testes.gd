@@ -1021,8 +1021,8 @@ func _testes_ponte() -> void:
 			checar("o heroi salvo em cima de uma arvore (%s) nasce numa casa livre ao lado" % arvore,
 				arvore.x > 0 and current_scene.ocupacao.get(arvore) != null and h.pode_ficar(h.pos_mapa)
 				and casa != arvore and Vector2(casa).distance_to(Vector2(arvore)) < 2.0, "%s" % casa)
-			checar("save antigo reabre na rua de verdade: sudoeste virou baixo, com a arte parado_sudoeste",
-				h.direcao == "baixo" and h.sprite.animation == "parado_sudoeste", "%s %s" % [h.direcao, h.sprite.animation])
+			checar("save antigo reabre na rua de verdade: sudoeste virou baixo, com a arte de cima parado_baixo",
+				h.direcao == "baixo" and h.sprite.animation == "parado_baixo", "%s %s" % [h.direcao, h.sprite.animation])
 	checar("abrir_cena_salva so vale uma vez (depois nao troca mais)", not telas.abrir_cena_salva("base"))
 
 	if current_scene.nome_cena() == "rua":

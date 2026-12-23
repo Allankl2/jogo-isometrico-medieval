@@ -214,7 +214,11 @@ func _animar(nome: String, reiniciar := false) -> void:
 
 ## A animacao anda pelo tempo do passar() (quadros por segundo da propria animacao).
 func _avancar_animacao(passo: float) -> void:
-	_tempo_quadro += passo * sprite.sprite_frames.get_animation_speed(sprite.animation)
+	var escala := 1.0
+	if String(sprite.animation).begins_with("andar_"):
+		escala = Tropa.ritmo_andar(ficha.id, _velocidade, mapa.mundo_de(Vector2.RIGHT).distance_to(mapa.mundo_de(Vector2.ZERO)),
+			sprite.sprite_frames.get_animation_speed(sprite.animation))
+	_tempo_quadro += passo * sprite.sprite_frames.get_animation_speed(sprite.animation) * escala
 	while _tempo_quadro >= 1.0:
 		_tempo_quadro -= 1.0
 		var anim := sprite.animation

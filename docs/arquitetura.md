@@ -81,8 +81,8 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 - **Mundo → casa:** `mapa.casa_da_posicao(pos_mundo)`.
 - **Casa → mundo:** `mapa.centro_da_casa(casa)` devolve o **centro da casa**.
 - Nunca faça a conta da casa à mão; use sempre essas funções.
-- Direções das tropas e do goblin: a arte ainda é isométrica (sudeste, sudoeste, nordeste, noroeste). Na grade quadrada, `Tropa.direcao_de(v, atual)` escolhe a direção reta do movimento na tela, com a folga na diagonal, e mostra a arte do mesmo eixo do mapa (direita = sudeste, baixo = sudoeste, cima = nordeste, esquerda = noroeste).
-- Direções do herói (desde o lote 2 da etapa 2, `heroi/direcoes.gd`): as 4 retas `direita`, `baixo`, `cima` e `esquerda`. Até o herói novo (lote 4), cada uma mostra a arte isométrica do mesmo eixo do mapa (`Direcoes.arte`): direita = sudeste (+x), baixo = sudoeste (+y), cima = nordeste (−y), esquerda = noroeste (−x).
+- Direções das tropas e do goblin: a arte ainda é isométrica (sudeste, sudoeste, nordeste, noroeste). Na grade quadrada, `Tropa.direcao_de(v, atual)` escolhe a direção reta do movimento na tela, com a folga na diagonal, e mostra a arte do mesmo eixo do mapa (direita = sudeste, baixo = sudoeste, cima = nordeste, esquerda = noroeste). O ritmo do "andar" segue a velocidade (`Tropa.ritmo_andar`, pedido do QA na etapa 2): cada tropa anda no chão os mesmos px por quadro de antes (`PX_POR_QUADRO_ANDAR`: soldado, arqueiro e esqueleto 3,75; mago 3,125; ogro 2,5; goblin 4,5; provisório até medir o passo na arte), então o pé não escorrega com a casa de 32 px; o goblin vagando, na metade da velocidade, anda na metade do ritmo.
+- Direções do herói (desde o lote 2 da etapa 2, `heroi/direcoes.gd`): as 4 retas `direita`, `baixo`, `cima` e `esquerda`. Desde o lote 4 o herói usa a arte de cima com o mesmo nome da direção (`parado_direita`, `correndo_baixo`, `ataque_cima`, `morrer_esquerda`; `heroi/heroi_cima.tres`, quadros 64x64, pé em 32,55). `Direcoes.arte` (direita = sudeste, baixo = sudoeste, cima = nordeste, esquerda = noroeste) ficou para o goblin, as tropas e os rastros guardados, que ainda são isométricos.
 
 ## Ponto de apoio, offset e y_sort
 
@@ -248,7 +248,7 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 
 ## Combate do herói
 
-**Bolinha de ataque** (`ui/bolinha_ataque.gd`, 120 px, embaixo à direita, a 100 px da borda direita e 80 px da de baixo, longe do canto curvo do celular, só na rua): segue só o dedo que começou nela (`index`), então funciona junto com o joystick. O golpe é decidido **ao soltar**, por `Golpes.classificar_gesto(arrasto, ms, direcao)`: arrasto < 20 px e < 250 ms = estocada; senão o golpe **sai para o lado em que o dedo foi**. Mais de lado: virado para a direita ou para cima, direita = horizontal e esquerda = horizontal_invertido; para baixo ou para a esquerda (`DIRECOES_ESPELHADAS`, a arte sudoeste e noroeste) é o contrário. Mais para cima/baixo: baixo = vertical, cima = vertical_subindo, em qualquer direção. A bolinha lê a direção do `heroi` que a rua entrega a ela. O mouse funciona no PC (o mouse "de mentira" que a Godot cria do toque é ignorado). Sinal `golpe_pedido` → `heroi.atacar()`.
+**Bolinha de ataque** (`ui/bolinha_ataque.gd`, 120 px, embaixo à direita, a 100 px da borda direita e 80 px da de baixo, longe do canto curvo do celular, só na rua): segue só o dedo que começou nela (`index`), então funciona junto com o joystick. O golpe é decidido **ao soltar**, por `Golpes.classificar_gesto(arrasto, ms, direcao)`: arrasto < 20 px e < 250 ms = estocada; senão o golpe **sai para o lado em que o dedo foi**. Mais de lado: direita = horizontal e esquerda = horizontal_invertido, olhando para onde for (desde o lote 4 da etapa 2 não há direção espelhada). Mais para cima/baixo: baixo = vertical, cima = vertical_subindo, em qualquer direção. A bolinha lê a direção do `heroi` que a rua entrega a ela. O mouse funciona no PC (o mouse "de mentira" que a Godot cria do toque é ignorado). Sinal `golpe_pedido` → `heroi.atacar()`.
 
 **Golpes** (`combate/golpes.gd`, constantes provisórias):
 
@@ -261,12 +261,13 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 | Vertical subindo | `golpe_vertical_subindo_*` | igual ao vertical (também treme a tela) | | | | sim |
 
 - Distâncias medidas no mapa (casas); o corpo do alvo conta com `RAIO_ALVO` = 0,3 casa. A frente é a direção da arte (`heroi.direcao`).
-- **Dano num quadro da animação**, nunca por tempo solto: estocada no quadro 2; horizontal e vertical nos quadros 2 a 4.
-- **A luz da espada protege:** enquanto o rastro está na tela (quadros 2 a 4), todo inimigo que está ou **entra** na área leva o golpe (uma vez por golpe, até o máximo de alvos) e é empurrado 0,3 casa para longe do herói.
+- **Visão de cima (lote 4 da etapa 2):** os 5 golpes tocam a mesma tira `ataque_<direção>` (3 quadros, `Espada.animacao_de`) até ter a arte de cada um (provisório, decisão do Allan); os números de cada golpe não mudaram. A luz da espada fica escondida (`Espada.RASTRO_LIGADO = false`): a arte dela é isométrica.
+- **Dano num quadro da animação**, nunca por tempo solto: estocada no quadro 2; horizontal e vertical nos quadros 2 e 3 (a tira tem 3 quadros; antes 2 a 4).
+- **A luz da espada protege:** nos quadros de dano, todo inimigo que está ou **entra** na área leva o golpe (uma vez por golpe, até o máximo de alvos) e é empurrado 0,3 casa para longe do herói. Vale mesmo com o rastro escondido.
 - Impacto: número de dano subindo, pausa de 50 ms (`Engine.time_scale` 0,05, com timer que ignora o time_scale), tremida da câmera só nos verticais (descendo e subindo). O piscar branco é do inimigo (R4).
 - Durante o golpe o herói anda a 30% e não vira. A recarga conta do começo do golpe, pelo relógio da espada (tempo de jogo, não hora do sistema: é coisa de fração de segundo).
-- A animação `atacar_*` repete (`loop`): a espada encerra o golpe na primeira volta (`animation_looped`); as outras acabam em `animation_finished`.
-- O rastro é filho do herói: **na frente** nas direções de frente (direita e baixo, arte sudeste e sudoeste) e **atrás** nas de costas (cima e esquerda, arte nordeste e noroeste); o arquivo vem de `Espada.caminho_rastro(tipo, direcao)`, mudando a ordem dos filhos.
+- O golpe acaba em `animation_finished` (a tira `ataque_*` não repete; se repetisse, a espada encerraria na primeira volta, `animation_looped`).
+- O rastro (quando voltar a ter arte) é filho do herói: **na frente**, menos olhando para **cima** (de costas), quando fica atrás; o arquivo vem de `Espada.caminho_rastro(tipo, direcao)`.
 
 **Inimigo** (regra para quem a espada acerta): nó no grupo `"inimigos"` com `pos_mapa` (casas), `esta_vivo()` e `receber_golpe(dano, empurrao)` (empurrão em casas; o inimigo respeita a própria colisão).
 
@@ -444,7 +445,7 @@ O jogo tem dois modos, guardados em `Jogo.modo_camera` e trocados só por `Jogo.
 **Movimento do herói** (`heroi/heroi.gd`):
 
 - Posição guardada em **casas fracionadas** (`pos_mapa`); a casa é o arredondamento. Mundo = `_eixos * pos_mapa`, com os eixos lidos do próprio mapa (`centro_da_casa`), sem número solto.
-- A direção da tela (joystick ou teclado) vira direção no mapa com o inverso dos eixos (`direcao_mapa`) e é normalizada **no mapa**: a velocidade (`velocidade`, 2.5 casas/s, provisória) é a mesma andando para a direita ou para cima na tela.
+- A direção da tela (joystick ou teclado) vira direção no mapa com o inverso dos eixos (`direcao_mapa`) e é normalizada **no mapa**: a velocidade (`velocidade`, 1,7 casa/s, decisão do Allan na etapa 2; até 2,04 com a Agilidade) é a mesma andando para a direita ou para cima na tela. A corrida passa um quadro a cada 5,44 px de chão andado (`PX_POR_QUADRO`): 10 quadros por segundo a 1,7 e 12 com a Agilidade cheia.
 - Colisão por casa: os 4 cantos do pé (`RAIO_PE` = 0,25 casa) precisam estar em casas onde `mapa.pode_andar()` (dentro do mapa, sem objeto, sem água, ou na ponte). Se bater, tenta andar só no eixo x do mapa, depois só no y (escorrega pela parede).
 - Animação `andar_<direção>` / `parado_<direção>`: a arte tem 4 diagonais; a direção vem de `tropa.gd` (`direcao_de`).
 - `Jogo.heroi` só muda quando o herói troca de casa ou para virado para outro lado, e chama `Jogo.marcar_mudanca()`. **Nunca** `salvar_agora()`.
@@ -467,6 +468,7 @@ Painel novo do HUD que deve bloquear o toque no mapa: adicione ao grupo `hud_blo
 
 - Filtro **Nearest** no projeto inteiro (`default_texture_filter=0`).
 - Câmera do herói: zoom fixo 2x (`ZOOM_CAMERA`, decisão do Allan na etapa 2). Direção reta com folga de 25% na diagonal (`Direcoes.reta_de`); o herói só conta como andando se saiu do lugar (empurrando contra a água fica parado).
+- Árvore, pedra ou construção desenhada na frente do herói e cobrindo o **corpo** dele fica meio transparente (`mapa_iso.gd`: `atualizar_na_frente`, `ALFA_NA_FRENTE` 0,5). Só conta a parte pintada do quadro (`pontos_do_corpo`, `parte_pintada`, guardada por textura): o quadro de 64x64 do herói de cima é quase todo vazio (ajuste do QA, lote 4 da etapa 2).
 - Zoom da câmera da torre: cada clique da **rodinha do mouse** vai direto para o próximo zoom inteiro (1x ↔ 2x), em volta do ponteiro, como as teclas + e −. Na **pinça**, durante o gesto pode ter valor quebrado, mas ao soltar **encaixa em 1 ou 2** (`ZOOM_MIN`, `ZOOM_MAX`; começa em `ZOOM_INICIAL` = 1). Nunca deixe zoom quebrado parado.
 - Tela base 1280 x 720, stretch `canvas_items` com aspecto `expand`; orientação `sensor_landscape` (paisagem para os dois lados).
 - HUD afastado do recorte da câmera do celular pela área segura (`DisplayServer.get_display_safe_area`), refeito ao girar.

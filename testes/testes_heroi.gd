@@ -99,15 +99,15 @@ func _cena() -> void:
 	r.checar("heroi comeca na casa na diagonal da torre de comando", mapa.casa_da_posicao(heroi.position) == inicio,
 		"esta em %s" % mapa.casa_da_posicao(heroi.position))
 	var sp: AnimatedSprite2D = heroi.sprite
-	r.checar("sprite do heroi pisa no tile (centered = false, offset = -pe 11,21)",
-		not sp.centered and sp.offset == Vector2(-11, -21), "offset %s" % sp.offset)
-	var anims := ["parado", "andar"]
+	r.checar("sprite do heroi pisa no tile (centered = false, offset = -pe 32,55 do quadro 64x64)",
+		not sp.centered and sp.offset == Vector2(-32, -55), "offset %s" % sp.offset)
+	var anims := ["parado", "correndo", "ataque", "morrer"]
 	var faltando := []
 	for a in anims:
-		for d in ["sudeste", "sudoeste", "nordeste", "noroeste"]:
+		for d in ["direita", "baixo", "cima", "esquerda"]:
 			if not sp.sprite_frames.has_animation("%s_%s" % [a, d]):
 				faltando.append("%s_%s" % [a, d])
-	r.checar("animacoes parado_ e andar_ nas 4 direcoes", faltando.is_empty(), str(faltando))
+	r.checar("animacoes parado_, correndo_, ataque_ e morrer_ nas 4 direcoes retas", faltando.is_empty(), str(faltando))
 	var erros := []
 	for p in [Vector2(10, 20), Vector2(10.3, 20.4), Vector2(33.6, 31.2), Vector2(0.2, 63.4)]:
 		if mapa.casa_da_posicao(heroi.mundo_de(p)) != heroi.casa_de(p):
@@ -142,7 +142,7 @@ func _conversao() -> void:
 
 func _velocidade(livre: Vector2i) -> void:
 	var v: float = heroi.velocidade
-	r.checar("velocidade padrao 2.5 casas/s (provisoria)", is_equal_approx(v, 2.5), str(v))
+	r.checar("velocidade padrao 1,7 casa/s (decisao do Allan, etapa 2)", is_equal_approx(v, 1.7), str(v))
 	for caso in [["eixo do mapa", _tela_de(Vector2(1, 0))], ["direita da tela", Vector2(1, 0)],
 			["cima da tela", Vector2(0, -1)]]:
 		_colocar(Vector2(livre))
@@ -208,14 +208,15 @@ func _colisao() -> void:
 
 
 func _animacao(livre: Vector2i) -> void:
-	# direcao reta (etapa 2) e a arte isometrica do mesmo eixo do mapa (ate o heroi novo)
-	for caso in [[Vector2(1, 0), "direita", "sudeste"], [Vector2(-1, 0), "esquerda", "noroeste"],
-			[Vector2(0, 1), "baixo", "sudoeste"], [Vector2(0, -1), "cima", "nordeste"]]:
+	# direcao reta (etapa 2) com a arte de cima da mesma direcao (lote 4); a corrida passa os
+	# quadros pelo chao andado (o sprite fica pausado e o heroi troca o quadro)
+	for caso in [[Vector2(1, 0), "direita", "direita"], [Vector2(-1, 0), "esquerda", "esquerda"],
+			[Vector2(0, 1), "baixo", "baixo"], [Vector2(0, -1), "cima", "cima"]]:
 		_colocar(Vector2(livre))
 		heroi.passo(_tela_de(caso[0]), 0.05)
-		var nome: String = "andar_" + caso[2]
+		var nome: String = "correndo_" + caso[2]
 		r.checar("andando no mapa %s: direcao %s, animacao %s" % [caso[0], caso[1], nome],
-			heroi.direcao == caso[1] and heroi.sprite.animation == nome and heroi.sprite.is_playing(),
+			heroi.direcao == caso[1] and heroi.sprite.animation == nome,
 			"%s %s" % [heroi.direcao, heroi.sprite.animation])
 		heroi.passo(Vector2.ZERO, 0.05)
 		r.checar("parou: animacao parado_" + caso[2], heroi.sprite.animation == "parado_" + caso[2],
@@ -335,7 +336,7 @@ func _joystick(livre: Vector2i) -> void:
 	r._arrastar_dedo(0, esq, esq + Vector2(56, 0))
 	await r._esperar(0.25)
 	r.checar("heroi anda com o joystick", heroi.pos_mapa.distance_to(Vector2(livre)) > 0.2
-		and heroi.sprite.animation.begins_with("andar_"), "pos %s" % heroi.pos_mapa)
+		and heroi.sprite.animation.begins_with("correndo_"), "pos %s" % heroi.pos_mapa)
 	r._dedo(0, esq + Vector2(56, 0), false)
 	await r.process_frame
 	await r.process_frame  # o _process do heroi roda depois do sinal process_frame
@@ -508,5 +509,65 @@ func _na_frente() -> void:
 		and mapa.pode_andar(mapa.casa_inicial_heroi()),
 		str(na_frente.map(func(o): return "%s %s" % [o.get_meta("nome", o.name), o.get_meta("casa")])))
 
+	await _so_o_corpo_conta()
 	_colocar(Vector2(arvore.get_meta("casa") + Vector2i.DOWN))
 	mapa.atualizar_na_frente()
+
+
+## QA (etapa 2, lote 4): o quadro do heroi de cima tem 64x64 e quase tudo e vazio. Para a
+## transparencia so conta o corpo pintado: algo na frente cobrindo so o vazio do quadro fica
+## normal; cobrindo o corpo fica transparente. Com o heroi parado olhando para a direita, o
+## corpo (quadro 0) vai de x -16 a 17 e y -38 a 1 a partir do pe.
+func _so_o_corpo_conta() -> void:
+	var casa: Array = jogo.novo_estado_heroi().posicoes.base.casa
+	_colocar(Vector2(casa[0], casa[1]))
+	heroi.direcao = "direita"
+	heroi.passo(Vector2.ZERO, 0.0)
+	heroi.sprite.play("parado_direita")
+	heroi.sprite.pause()
+	heroi.sprite.frame = 0
+	var vazio := _objeto_falso(Rect2(-30, -50, 16, 14))  # canto de cima e da esquerda do quadro
+	var corpo := _objeto_falso(Rect2(-6, -32, 12, 24))   # meio do corpo
+	var cobrem: Array = mapa.objetos_na_frente_do_heroi()
+	r.checar("QA: o que cobre so o vazio do quadro 64x64 fica normal; o que cobre o corpo fica transparente",
+		not vazio in cobrem and corpo in cobrem, "vazio %s, corpo %s" % [vazio in cobrem, corpo in cobrem])
+	r.checar("os pontos conferidos ficam todos no corpo pintado", _pontos_fora_do_corpo(mapa) == 0,
+		str(_pontos_fora_do_corpo(mapa)))
+	var fonte := FileAccess.get_file_as_string("res://mundo/mapa_iso.gd")
+	var quadro_todo := GDScript.new()
+	quadro_todo.source_code = fonte.replace("cache[tex] = parte_pintada(tex)", "cache[tex] = Rect2(Vector2.ZERO, tex.get_size())")
+	r.checar("copia quebrada (pontos no quadro inteiro de 64x64, vazio incluido): o teste REPROVA",
+		quadro_todo.source_code != fonte and quadro_todo.reload() == OK and _pontos_fora_do_corpo(quadro_todo) > 0)
+	for o in [vazio, corpo]:
+		mapa.objetos.remove_child(o)
+		o.free()
+	mapa.atualizar_na_frente()
+	heroi.sprite.play()
+
+
+## Objeto opaco na frente do heroi (mais abaixo na tela), cobrindo o retangulo dado (px a
+## partir do pe do heroi).
+func _objeto_falso(ret: Rect2) -> Sprite2D:
+	var img := Image.create(int(ret.size.x), int(ret.size.y), false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	var s := Sprite2D.new()
+	s.texture = ImageTexture.create_from_image(img)
+	s.centered = false
+	s.set_meta("casa", Vector2i(-50, -50))
+	s.set_meta("nome", "teste")
+	mapa.objetos.add_child(s)
+	s.global_position = heroi.global_position + Vector2(ret.position.x, 2)
+	s.offset = Vector2(0, ret.position.y - 2)
+	return s
+
+
+## Quantos pontos do corpo (pela funcao do script dado) caem fora da parte pintada do quadro.
+func _pontos_fora_do_corpo(script) -> int:
+	var sp: AnimatedSprite2D = heroi.sprite
+	var tex: Texture2D = sp.sprite_frames.get_frame_texture(sp.animation, sp.frame)
+	var pintado: Rect2 = mapa.parte_pintada(tex)
+	var fora := 0
+	for p in script.pontos_do_corpo(sp, {}):
+		if not pintado.grow(0.5).has_point(sp.to_local(p) - sp.offset):
+			fora += 1
+	return fora

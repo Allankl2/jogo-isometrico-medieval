@@ -1,0 +1,293 @@
+[gd_resource type="SpriteFrames" load_steps=85 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/parado_baixo.png" id="1_parado_baixo"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/parado_cima.png" id="2_parado_cima"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/parado_direita.png" id="3_parado_direita"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/parado_esquerda.png" id="4_parado_esquerda"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/correndo_baixo.png" id="5_correndo_baixo"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/correndo_cima.png" id="6_correndo_cima"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/correndo_direita.png" id="7_correndo_direita"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/correndo_esquerda.png" id="8_correndo_esquerda"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/ataque_baixo.png" id="9_ataque_baixo"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/ataque_cima.png" id="10_ataque_cima"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/ataque_direita.png" id="11_ataque_direita"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/ataque_esquerda.png" id="12_ataque_esquerda"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/morrer_baixo.png" id="13_morrer_baixo"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/morrer_cima.png" id="14_morrer_cima"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/morrer_direita.png" id="15_morrer_direita"]
+[ext_resource type="Texture2D" path="res://assets/tropas_mini/heroi_topdown/morrer_esquerda.png" id="16_morrer_esquerda"]
+
+[sub_resource type="AtlasTexture" id="parado_baixo_0"]
+atlas = ExtResource("1_parado_baixo")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_baixo_1"]
+atlas = ExtResource("1_parado_baixo")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_baixo_2"]
+atlas = ExtResource("1_parado_baixo")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_baixo_3"]
+atlas = ExtResource("1_parado_baixo")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_cima_0"]
+atlas = ExtResource("2_parado_cima")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_cima_1"]
+atlas = ExtResource("2_parado_cima")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_cima_2"]
+atlas = ExtResource("2_parado_cima")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_cima_3"]
+atlas = ExtResource("2_parado_cima")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_direita_0"]
+atlas = ExtResource("3_parado_direita")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_direita_1"]
+atlas = ExtResource("3_parado_direita")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_direita_2"]
+atlas = ExtResource("3_parado_direita")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_direita_3"]
+atlas = ExtResource("3_parado_direita")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_esquerda_0"]
+atlas = ExtResource("4_parado_esquerda")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_esquerda_1"]
+atlas = ExtResource("4_parado_esquerda")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_esquerda_2"]
+atlas = ExtResource("4_parado_esquerda")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="parado_esquerda_3"]
+atlas = ExtResource("4_parado_esquerda")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_baixo_0"]
+atlas = ExtResource("5_correndo_baixo")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_baixo_1"]
+atlas = ExtResource("5_correndo_baixo")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_baixo_2"]
+atlas = ExtResource("5_correndo_baixo")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_baixo_3"]
+atlas = ExtResource("5_correndo_baixo")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_baixo_4"]
+atlas = ExtResource("5_correndo_baixo")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_baixo_5"]
+atlas = ExtResource("5_correndo_baixo")
+region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_cima_0"]
+atlas = ExtResource("6_correndo_cima")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_cima_1"]
+atlas = ExtResource("6_correndo_cima")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_cima_2"]
+atlas = ExtResource("6_correndo_cima")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_cima_3"]
+atlas = ExtResource("6_correndo_cima")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_cima_4"]
+atlas = ExtResource("6_correndo_cima")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_cima_5"]
+atlas = ExtResource("6_correndo_cima")
+region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_direita_0"]
+atlas = ExtResource("7_correndo_direita")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_direita_1"]
+atlas = ExtResource("7_correndo_direita")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_direita_2"]
+atlas = ExtResource("7_correndo_direita")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_direita_3"]
+atlas = ExtResource("7_correndo_direita")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_direita_4"]
+atlas = ExtResource("7_correndo_direita")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_direita_5"]
+atlas = ExtResource("7_correndo_direita")
+region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_esquerda_0"]
+atlas = ExtResource("8_correndo_esquerda")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_esquerda_1"]
+atlas = ExtResource("8_correndo_esquerda")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_esquerda_2"]
+atlas = ExtResource("8_correndo_esquerda")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_esquerda_3"]
+atlas = ExtResource("8_correndo_esquerda")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_esquerda_4"]
+atlas = ExtResource("8_correndo_esquerda")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="correndo_esquerda_5"]
+atlas = ExtResource("8_correndo_esquerda")
+region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_baixo_0"]
+atlas = ExtResource("9_ataque_baixo")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_baixo_1"]
+atlas = ExtResource("9_ataque_baixo")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_baixo_2"]
+atlas = ExtResource("9_ataque_baixo")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_cima_0"]
+atlas = ExtResource("10_ataque_cima")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_cima_1"]
+atlas = ExtResource("10_ataque_cima")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_cima_2"]
+atlas = ExtResource("10_ataque_cima")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_direita_0"]
+atlas = ExtResource("11_ataque_direita")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_direita_1"]
+atlas = ExtResource("11_ataque_direita")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_direita_2"]
+atlas = ExtResource("11_ataque_direita")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_esquerda_0"]
+atlas = ExtResource("12_ataque_esquerda")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_esquerda_1"]
+atlas = ExtResource("12_ataque_esquerda")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="ataque_esquerda_2"]
+atlas = ExtResource("12_ataque_esquerda")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_baixo_0"]
+atlas = ExtResource("13_morrer_baixo")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_baixo_1"]
+atlas = ExtResource("13_morrer_baixo")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_baixo_2"]
+atlas = ExtResource("13_morrer_baixo")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_baixo_3"]
+atlas = ExtResource("13_morrer_baixo")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_cima_0"]
+atlas = ExtResource("14_morrer_cima")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_cima_1"]
+atlas = ExtResource("14_morrer_cima")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_cima_2"]
+atlas = ExtResource("14_morrer_cima")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_cima_3"]
+atlas = ExtResource("14_morrer_cima")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_direita_0"]
+atlas = ExtResource("15_morrer_direita")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_direita_1"]
+atlas = ExtResource("15_morrer_direita")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_direita_2"]
+atlas = ExtResource("15_morrer_direita")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_direita_3"]
+atlas = ExtResource("15_morrer_direita")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_esquerda_0"]
+atlas = ExtResource("16_morrer_esquerda")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_esquerda_1"]
+atlas = ExtResource("16_morrer_esquerda")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_esquerda_2"]
+atlas = ExtResource("16_morrer_esquerda")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="morrer_esquerda_3"]
+atlas = ExtResource("16_morrer_esquerda")
+region = Rect2(192, 0, 64, 64)
+
+[resource]
+animations = [{"frames": [{"duration": 1.0, "texture": SubResource("parado_baixo_0")}, {"duration": 1.0, "texture": SubResource("parado_baixo_1")}, {"duration": 1.0, "texture": SubResource("parado_baixo_2")}, {"duration": 1.0, "texture": SubResource("parado_baixo_3")}], "loop": true, "name": &"parado_baixo", "speed": 4.0}, {"frames": [{"duration": 1.0, "texture": SubResource("parado_cima_0")}, {"duration": 1.0, "texture": SubResource("parado_cima_1")}, {"duration": 1.0, "texture": SubResource("parado_cima_2")}, {"duration": 1.0, "texture": SubResource("parado_cima_3")}], "loop": true, "name": &"parado_cima", "speed": 4.0}, {"frames": [{"duration": 1.0, "texture": SubResource("parado_direita_0")}, {"duration": 1.0, "texture": SubResource("parado_direita_1")}, {"duration": 1.0, "texture": SubResource("parado_direita_2")}, {"duration": 1.0, "texture": SubResource("parado_direita_3")}], "loop": true, "name": &"parado_direita", "speed": 4.0}, {"frames": [{"duration": 1.0, "texture": SubResource("parado_esquerda_0")}, {"duration": 1.0, "texture": SubResource("parado_esquerda_1")}, {"duration": 1.0, "texture": SubResource("parado_esquerda_2")}, {"duration": 1.0, "texture": SubResource("parado_esquerda_3")}], "loop": true, "name": &"parado_esquerda", "speed": 4.0}, {"frames": [{"duration": 1.0, "texture": SubResource("correndo_baixo_0")}, {"duration": 1.0, "texture": SubResource("correndo_baixo_1")}, {"duration": 1.0, "texture": SubResource("correndo_baixo_2")}, {"duration": 1.0, "texture": SubResource("correndo_baixo_3")}, {"duration": 1.0, "texture": SubResource("correndo_baixo_4")}, {"duration": 1.0, "texture": SubResource("correndo_baixo_5")}], "loop": true, "name": &"correndo_baixo", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("correndo_cima_0")}, {"duration": 1.0, "texture": SubResource("correndo_cima_1")}, {"duration": 1.0, "texture": SubResource("correndo_cima_2")}, {"duration": 1.0, "texture": SubResource("correndo_cima_3")}, {"duration": 1.0, "texture": SubResource("correndo_cima_4")}, {"duration": 1.0, "texture": SubResource("correndo_cima_5")}], "loop": true, "name": &"correndo_cima", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("correndo_direita_0")}, {"duration": 1.0, "texture": SubResource("correndo_direita_1")}, {"duration": 1.0, "texture": SubResource("correndo_direita_2")}, {"duration": 1.0, "texture": SubResource("correndo_direita_3")}, {"duration": 1.0, "texture": SubResource("correndo_direita_4")}, {"duration": 1.0, "texture": SubResource("correndo_direita_5")}], "loop": true, "name": &"correndo_direita", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("correndo_esquerda_0")}, {"duration": 1.0, "texture": SubResource("correndo_esquerda_1")}, {"duration": 1.0, "texture": SubResource("correndo_esquerda_2")}, {"duration": 1.0, "texture": SubResource("correndo_esquerda_3")}, {"duration": 1.0, "texture": SubResource("correndo_esquerda_4")}, {"duration": 1.0, "texture": SubResource("correndo_esquerda_5")}], "loop": true, "name": &"correndo_esquerda", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("ataque_baixo_0")}, {"duration": 1.0, "texture": SubResource("ataque_baixo_1")}, {"duration": 1.0, "texture": SubResource("ataque_baixo_2")}], "loop": false, "name": &"ataque_baixo", "speed": 12.0}, {"frames": [{"duration": 1.0, "texture": SubResource("ataque_cima_0")}, {"duration": 1.0, "texture": SubResource("ataque_cima_1")}, {"duration": 1.0, "texture": SubResource("ataque_cima_2")}], "loop": false, "name": &"ataque_cima", "speed": 12.0}, {"frames": [{"duration": 1.0, "texture": SubResource("ataque_direita_0")}, {"duration": 1.0, "texture": SubResource("ataque_direita_1")}, {"duration": 1.0, "texture": SubResource("ataque_direita_2")}], "loop": false, "name": &"ataque_direita", "speed": 12.0}, {"frames": [{"duration": 1.0, "texture": SubResource("ataque_esquerda_0")}, {"duration": 1.0, "texture": SubResource("ataque_esquerda_1")}, {"duration": 1.0, "texture": SubResource("ataque_esquerda_2")}], "loop": false, "name": &"ataque_esquerda", "speed": 12.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_baixo_0")}, {"duration": 1.0, "texture": SubResource("morrer_baixo_1")}, {"duration": 1.0, "texture": SubResource("morrer_baixo_2")}, {"duration": 1.0, "texture": SubResource("morrer_baixo_3")}], "loop": false, "name": &"morrer_baixo", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_cima_0")}, {"duration": 1.0, "texture": SubResource("morrer_cima_1")}, {"duration": 1.0, "texture": SubResource("morrer_cima_2")}, {"duration": 1.0, "texture": SubResource("morrer_cima_3")}], "loop": false, "name": &"morrer_cima", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_direita_0")}, {"duration": 1.0, "texture": SubResource("morrer_direita_1")}, {"duration": 1.0, "texture": SubResource("morrer_direita_2")}, {"duration": 1.0, "texture": SubResource("morrer_direita_3")}], "loop": false, "name": &"morrer_direita", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("morrer_esquerda_0")}, {"duration": 1.0, "texture": SubResource("morrer_esquerda_1")}, {"duration": 1.0, "texture": SubResource("morrer_esquerda_2")}, {"duration": 1.0, "texture": SubResource("morrer_esquerda_3")}], "loop": false, "name": &"morrer_esquerda", "speed": 8.0}]

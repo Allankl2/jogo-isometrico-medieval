@@ -34,6 +34,7 @@ var _rng := RandomNumberGenerator.new()
 var _saindo := false
 var _na_frente: Array = []  ## objetos deixados transparentes por cobrirem o heroi
 var _variacoes := {}        ## fonte do TileSet -> quantos tiles (variacoes) ela tem
+var _corpos := {}           ## textura do quadro do heroi -> parte pintada (Rect2)
 
 
 ## Pinta a casa com o chao da fonte (o tipo), numa variacao escolhida pela casa (sempre a
@@ -270,22 +271,37 @@ func objetos_na_frente_do_heroi() -> Array:
 	return lista
 
 
-## Pontos (mundo) espalhados no desenho do quadro atual do heroi.
+## Pontos (mundo) espalhados no corpo do heroi.
 func _pontos_do_corpo() -> Array:
-	var spr: AnimatedSprite2D = heroi.sprite
+	return pontos_do_corpo(heroi.sprite, _corpos)
+
+
+## Pontos (mundo) espalhados no corpo do sprite: so na parte pintada do quadro atual (o
+## quadro de 64x64 da visao de cima e quase todo vazio; o vazio nao conta). cache guarda a
+## parte pintada de cada textura, para a imagem so ser lida uma vez.
+static func pontos_do_corpo(spr: AnimatedSprite2D, cache: Dictionary) -> Array:
 	var tex: Texture2D = null
 	if spr.sprite_frames:
 		tex = spr.sprite_frames.get_frame_texture(spr.animation, spr.frame)
 	if tex == null:
-		return [heroi.global_position]
-	var tam := tex.get_size()
-	var canto := spr.offset - (tam / 2.0 if spr.centered else Vector2.ZERO)
+		return [spr.global_position]
+	if not cache.has(tex):
+		cache[tex] = parte_pintada(tex)
+	var corpo: Rect2 = cache[tex]
+	var canto := spr.offset - (tex.get_size() / 2.0 if spr.centered else Vector2.ZERO) + corpo.position
 	var pontos := []
 	for iy in PONTOS_CORPO:
 		for ix in PONTOS_CORPO:
 			var f := Vector2(ix + 1.0, iy + 1.0) / (PONTOS_CORPO + 1.0)
-			pontos.append(spr.to_global(canto + tam * f))
+			pontos.append(spr.to_global(canto + corpo.size * f))
 	return pontos
+
+
+## Parte pintada (pixels nao transparentes) de um quadro, em px do quadro.
+static func parte_pintada(tex: Texture2D) -> Rect2:
+	var img := tex.get_image()
+	var usado := img.get_used_rect() if img else Rect2i()
+	return Rect2(usado) if usado.has_area() else Rect2(Vector2.ZERO, tex.get_size())
 
 
 ## O heroi pisou no fim da ponte: pede ao Telas a outra cena (uma vez so).

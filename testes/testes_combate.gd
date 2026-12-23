@@ -2,8 +2,8 @@ extends RefCounted
 ## Testes do lote R3: gesto, area de cada golpe, espada (quadros, luz, recarga,
 ## rastro, impacto), vida do heroi e bolinha de ataque. Roda com a rua aberta.
 
-const Direcoes := preload("res://heroi/direcoes.gd")
 const Golpes := preload("res://combate/golpes.gd")
+const Espada := preload("res://heroi/espada.gd")
 const Alvo := preload("res://testes/alvo_treino.gd")
 
 var r
@@ -50,24 +50,16 @@ func _gesto() -> void:
 	r.checar("gesto: toque curto = estocada; de lado = horizontal; cima/baixo = vertical",
 		erros.is_empty(), str(erros))
 
-	# 4 sentidos x 4 direcoes: o golpe sai para o lado do dedo
-	var direita := {"direita": "horizontal", "cima": "horizontal",
-		"baixo": "horizontal_invertido", "esquerda": "horizontal_invertido"}
-	var esquerda := {"direita": "horizontal_invertido", "cima": "horizontal_invertido",
-		"baixo": "horizontal", "esquerda": "horizontal"}
-	erros.clear()
-	for d in Golpes.FRENTE:
-		var pedido := {
-			"direita": Golpes.classificar_gesto(Vector2(50, 5), 200, d),
-			"esquerda": Golpes.classificar_gesto(Vector2(-50, 5), 200, d),
-			"baixo": Golpes.classificar_gesto(Vector2(5, 50), 200, d),
-			"cima": Golpes.classificar_gesto(Vector2(5, -50), 200, d),
-		}
-		var certo := {"direita": direita[d], "esquerda": esquerda[d],
-			"baixo": "vertical", "cima": "vertical_subindo"}
-		if pedido != certo:
-			erros.append([d, pedido])
-	r.checar("gesto: 4 sentidos x 4 direcoes (espelhado em baixo e esquerda, a arte sudoeste e noroeste)", erros.is_empty(), str(erros))
+	# 4 sentidos x 4 direcoes: o golpe sai para o lado do dedo na tela, olhando para onde for
+	# (visao de cima, lote 4 da etapa 2: nao ha mais direcao espelhada)
+	r.checar("gesto: 4 sentidos x 4 direcoes, sem espelhar (o lado da tela manda)",
+		_gestos_errados(Golpes).is_empty(), str(_gestos_errados(Golpes)))
+	var golpes_fonte := FileAccess.get_file_as_string("res://combate/golpes.gd")
+	var espelhada := GDScript.new()
+	espelhada.source_code = golpes_fonte.replace("return HORIZONTAL if arrasto.x > 0.0 else",
+		"return HORIZONTAL if (arrasto.x > 0.0) != (_direcao in [\"baixo\", \"esquerda\"]) else")
+	r.checar("copia quebrada (gesto ainda espelhado em baixo e esquerda, como na arte isometrica): o teste REPROVA",
+		espelhada.source_code != golpes_fonte and espelhada.reload() == OK and not _gestos_errados(espelhada).is_empty())
 
 	# os golpes novos copiam os numeros do original; a arte existe nas 4 direcoes
 	var pares := [[Golpes.HORIZONTAL_INVERTIDO, Golpes.HORIZONTAL], [Golpes.VERTICAL_SUBINDO, Golpes.VERTICAL]]
@@ -78,11 +70,28 @@ func _gesto() -> void:
 				erros.append([p[0], k])
 	r.checar("golpes invertido/subindo: mesmos numeros", erros.is_empty(), str(erros))
 	var espada_fonte := FileAccess.get_file_as_string("res://heroi/espada.gd")
-	r.checar("os 5 golpes nas 4 direcoes retas acham a animacao e o arquivo do rastro (pela arte da direcao)",
+	r.checar("os 5 golpes nas 4 direcoes retas acham a animacao ataque_<direcao> do heroi de cima (e o rastro guardado)",
 		_golpes_sem_arte(espada_fonte).is_empty(), str(_golpes_sem_arte(espada_fonte)))
-	var velha := espada_fonte.replace("% [tipo, Direcoes.arte(d)]", "% [tipo, d]")
-	r.checar("copia quebrada (espada montando o rastro com o nome da direcao, nao o da arte): o teste REPROVA",
+	var velha := espada_fonte.replace('% [Golpes.GOLPES[nome].animacao, d]', '% [Golpes.GOLPES[nome].animacao, Direcoes.arte(d)]')
+	r.checar("copia quebrada (espada pedindo a animacao pela arte isometrica, ataque_sudeste): o teste REPROVA",
 		velha != espada_fonte and not _golpes_sem_arte(velha).is_empty())
+	var tres := true
+	for nome in Golpes.GOLPES:
+		for q in Golpes.GOLPES[nome].quadros_dano:
+			if q >= heroi.sprite.sprite_frames.get_frame_count(Espada.animacao_de(nome, "baixo")):
+				tres = false
+	r.checar("os quadros de dano de cada golpe existem na tira de ataque (3 quadros)", tres)
+
+
+## Gestos que nao dao o golpe do lado do dedo na tela, nas 4 direcoes (golpes = o script).
+func _gestos_errados(golpes) -> Array:
+	var erros := []
+	for d in Golpes.FRENTE:
+		var pedido := [golpes.classificar_gesto(Vector2(50, 5), 200, d), golpes.classificar_gesto(Vector2(-50, 5), 200, d),
+			golpes.classificar_gesto(Vector2(5, 50), 200, d), golpes.classificar_gesto(Vector2(5, -50), 200, d)]
+		if pedido != ["horizontal", "horizontal_invertido", "vertical", "vertical_subindo"]:
+			erros.append([d, pedido])
+	return erros
 
 
 ## Golpes x direcoes sem animacao ou sem arquivo de rastro, com a espada da fonte dada.
@@ -95,7 +104,7 @@ func _golpes_sem_arte(fonte: String) -> Array:
 	for nome in Golpes.GOLPES:
 		var g: Dictionary = Golpes.GOLPES[nome]
 		for d in Golpes.FRENTE:
-			var anim := "%s_%s" % [g.animacao, Direcoes.arte(d)]
+			var anim: String = s.animacao_de(nome, d)
 			if not heroi.sprite.sprite_frames.has_animation(anim):
 				faltando.append("animacao " + anim)
 			if g.rastro != "" and not ResourceLoader.exists(s.caminho_rastro(g.rastro, d)):
@@ -184,7 +193,7 @@ func _espada() -> void:
 	var atras := _alvo(Vector2(-1.2, 0))
 	var longe := _alvo(Vector2(3, 0))
 	r.checar("horizontal comeca", heroi.atacar("horizontal") and espada.golpeando
-		and heroi.sprite.animation == "golpe_horizontal_sudeste")
+		and heroi.sprite.animation == "ataque_direita")
 	r.checar("durante o golpe nao comeca outro", not heroi.atacar("estocada"))
 	r.checar("quadro 1: ainda sem dano e sem rastro", frente.golpes.is_empty() and not heroi.get_node("Rastro").visible)
 	var antes: Vector2 = frente.pos_mapa
@@ -198,9 +207,8 @@ func _espada() -> void:
 	var numeros := rua.get_children().filter(func(n): return n is Label and n.text == "5")
 	r.checar("numero de dano aparece", numeros.size() >= 2, str(numeros.size()))
 	var rastro: Sprite2D = heroi.get_node("Rastro")
-	r.checar("rastro (luz da espada) aparece no quadro 2, na frente do heroi (sudeste)",
-		rastro.visible and rastro.frame == 0 and rastro.get_index() > heroi.sprite.get_index()
-		and rastro.texture.resource_path.ends_with("rastro_horizontal_sudeste.png"))
+	r.checar("luz da espada escondida na visao de cima (sem arte ainda): o rastro nao aparece, o dano vem igual",
+		not rastro.visible and not espada.RASTRO_LIGADO)
 	espada.processar_quadro(1)
 	r.checar("cada alvo leva o golpe uma vez so", frente.golpes == [5] and lado.golpes == [5])
 	# luz da espada: quem entra na area nos quadros 2 a 4 tambem leva (ate 3 no total)
@@ -212,11 +220,9 @@ func _espada() -> void:
 		[frente, lado, entrou, quarto].filter(func(a): return not a.golpes.is_empty()).size() == 3)
 	await r.create_timer(0.12, true, false, true).timeout
 	r.checar("depois de 50 ms o tempo volta ao normal", is_equal_approx(Engine.time_scale, 1.0))
-	espada.processar_quadro(3)
-	r.checar("rastro no quadro 4 mostra o ultimo pedaco", rastro.visible and rastro.frame == 2)
 	espada.cancelar()
-	r.checar("fim do golpe: rastro some e o heroi volta a ficar parado", not rastro.visible
-		and not espada.golpeando and heroi.sprite.animation == "parado_sudeste")
+	r.checar("fim do golpe: rastro escondido e o heroi volta a ficar parado", not rastro.visible
+		and not espada.golpeando and heroi.sprite.animation == "parado_direita")
 	r.checar("recarga do horizontal: 0,6 s contados do comeco do golpe",
 		espada.pronto_em - espada.relogio > 0.0 and espada.pronto_em - espada.relogio <= 0.6 + 0.001,
 		str(espada.pronto_em - espada.relogio))
@@ -259,17 +265,16 @@ func _espada() -> void:
 	heroi.direcao = "cima"
 	heroi.atacar("vertical")
 	espada.processar_quadro(1)
-	r.checar("de costas (cima, arte nordeste) o rastro fica atras do heroi", rastro.get_index() < heroi.sprite.get_index()
-		and rastro.texture.resource_path.ends_with("rastro_vertical_nordeste.png"))
+	r.checar("olhando para cima o golpe usa ataque_cima (e o rastro continua escondido)",
+		heroi.sprite.animation == "ataque_cima" and not rastro.visible, str(heroi.sprite.animation))
 	_zerar_espada()
 	_limpar()
 	heroi.direcao = "baixo"
 	var s1 := _alvo(Vector2(0, 1.0))
 	heroi.atacar("vertical_subindo")
 	espada.processar_quadro(1)
-	r.checar("vertical_subindo: animacao e rastro proprios, mesmo dano (12)",
-		heroi.sprite.animation == "golpe_vertical_subindo_sudoeste"
-		and rastro.texture.resource_path.ends_with("rastro_vertical_subindo_sudoeste.png") and s1.golpes == [12],
+	r.checar("vertical_subindo: ataque_baixo (provisorio: a tira de ataque serve para os 5 golpes), mesmo dano (12)",
+		heroi.sprite.animation == "ataque_baixo" and s1.golpes == [12],
 		"%s %s" % [heroi.sprite.animation, s1.golpes])
 	_zerar_espada()
 	_limpar()
@@ -277,9 +282,8 @@ func _espada() -> void:
 	var s2 := _alvo(Vector2(-1.0, 0))
 	heroi.atacar("horizontal_invertido")
 	espada.processar_quadro(1)
-	r.checar("horizontal_invertido: animacao e rastro proprios, mesmo dano (5)",
-		heroi.sprite.animation == "golpe_horizontal_invertido_noroeste"
-		and rastro.texture.resource_path.ends_with("rastro_horizontal_invertido_noroeste.png") and s2.golpes == [5],
+	r.checar("horizontal_invertido: ataque_esquerda, mesmo dano (5)",
+		heroi.sprite.animation == "ataque_esquerda" and s2.golpes == [5],
 		"%s %s" % [heroi.sprite.animation, s2.golpes])
 	_zerar_espada()
 	_limpar()
@@ -351,8 +355,8 @@ func _bolinha() -> void:
 	r._dedo(0, Vector2(200, 500), false)
 	pedidos.clear()
 	var dir_antes: String = heroi.direcao
-	heroi.direcao = "baixo"  # espelhada (arte sudoeste): arrastar para a esquerda = horizontal
-	for caso in [[Vector2(-50, 8), "horizontal"], [Vector2(-6, -45), "vertical_subindo"],
+	heroi.direcao = "baixo"  # visao de cima: arrastar para a esquerda = invertido, olhando para onde for
+	for caso in [[Vector2(-50, 8), "horizontal_invertido"], [Vector2(-6, -45), "vertical_subindo"],
 			[Vector2(4, 45), "vertical"]]:
 		r._dedo(2, c, true)
 		var ev := InputEventScreenDrag.new()
@@ -361,8 +365,8 @@ func _bolinha() -> void:
 		r.root.push_input(ev, true)
 		r._dedo(2, c + caso[0], false)
 	heroi.direcao = dir_antes
-	r.checar("bolinha usa a direcao do heroi: olhando para baixo (arte sudoeste), arrastar para a esquerda = horizontal; cima = subindo; baixo = vertical",
-		pedidos == ["horizontal", "vertical_subindo", "vertical"], str(pedidos))
+	r.checar("bolinha olhando para baixo: arrastar para a esquerda = horizontal_invertido; cima = subindo; baixo = vertical",
+		pedidos == ["horizontal_invertido", "vertical_subindo", "vertical"], str(pedidos))
 	pedidos.clear()
 	r._dedo(3, c + Vector2(80, -80), true)
 	r._dedo(3, c + Vector2(80, -80), false)

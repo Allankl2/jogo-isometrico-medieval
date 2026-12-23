@@ -16,8 +16,8 @@ var casa_livre := Vector2i(-1, -1)
 func nascimento(executor, j: Node, mapa_rua: Node) -> void:
 	_ligar(executor, j, mapa_rua)
 	var g: Array = bando.vivos()
-	r.checar("ficha do goblin: vida 30, velocidade 2,0125 casas/s (os 36 px/s de antes; dano 6, intervalo 0,8)",
-		Goblin.FICHA.vida == 30 and is_equal_approx(Goblin.FICHA.velocidade, 2.0125)
+	r.checar("ficha do goblin: vida 30, velocidade 1,35 casa/s (decisao do Allan na etapa 2; dano 6, intervalo 0,8)",
+		Goblin.FICHA.vida == 30 and is_equal_approx(Goblin.FICHA.velocidade, 1.35)
 		and Goblin.FICHA.dano == 6 and is_equal_approx(Goblin.FICHA.intervalo_ataque, 0.8))
 	r.checar("a rua abre com 3 a 5 goblins", g.size() >= 3 and g.size() <= 5, str(g.size()))
 	var erros := []
@@ -35,6 +35,23 @@ func nascimento(executor, j: Node, mapa_rua: Node) -> void:
 		buscas[snappedf(a._busca, 0.001)] = true
 	r.checar("goblins procuram o heroi em horarios alternados", buscas.size() == g.size(), str(buscas.keys()))
 	r.checar("goblins nao entram no save", not JSON.stringify(jogo.exportar_estado()).contains("oblin"))
+	# QA (etapa 2): o andar acompanha o chao. Perseguindo a 1,35 casa/s (43,2 px/s) passa um
+	# quadro a cada 4,5 px, como antes (36 px/s a 8 quadros/s): 9,6 quadros/s, escala 1,2;
+	# vagando (metade da velocidade) vai na metade do ritmo
+	var a0: Node = g[0]
+	var antes_estado = a0.estado
+	a0.estado = a0.Estado.PERSEGUIR
+	a0._animar("andar")
+	var perseguindo: float = a0.sprite.speed_scale
+	a0.estado = a0.Estado.VAGANDO
+	a0._animar("andar")
+	var vagando: float = a0.sprite.speed_scale
+	a0._animar("parado")
+	var parado: float = a0.sprite.speed_scale
+	a0.estado = antes_estado
+	r.checar("goblin: o andar acompanha a velocidade (perseguindo x1,2, vagando x0,6, parado x1)",
+		is_equal_approx(perseguindo, 1.2) and is_equal_approx(vagando, 0.6) and is_equal_approx(parado, 1.0),
+		"%s %s %s" % [perseguindo, vagando, parado])
 	bando.limpar()
 
 
@@ -302,7 +319,7 @@ func _status_na_luta() -> void:
 	bando.limpar()
 	heroi.pos_mapa = Vector2(casa_livre)
 	heroi.position = heroi.mundo_de(heroi.pos_mapa)
-	heroi.direcao = "sudeste"   # frente = x maior no mapa
+	heroi.direcao = "direita"   # frente = x maior no mapa
 	var st: Dictionary = Status.iniciais()
 	st.forca = 6
 	st.vigor = 6
