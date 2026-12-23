@@ -6,7 +6,12 @@ extends Node2D
 
 const DIRECOES := ["baixo", "cima", "direita", "esquerda"]
 const PE := Vector2(32, 55)    ## ponto de apoio (pe) no quadro 64x64 (arte recebida pronta)
-const VELOCIDADE := 2.5        ## casas por segundo (a mesma do heroi do jogo; provisorio)
+const VELOCIDADE := 1.25       ## casas por segundo, 40 px/s (so na cena de teste; provisorio)
+const CASA_PX := 32.0          ## pixels de lado da casa
+## Andando: 10 quadros por segundo na velocidade cheia, ou seja, um quadro a cada 4 px de
+## chao andado de verdade (meio joystick ou escorregando na parede: mais devagar). Provisorio.
+const QUADROS_POR_S_ANDANDO := 10.0
+const PX_POR_QUADRO := VELOCIDADE * CASA_PX / QUADROS_POR_S_ANDANDO
 const RAIO := 0.3              ## meia largura do corpo, em casas (provisorio)
 ## Folga para trocar de direcao na diagonal: so troca quando um eixo passa o outro por
 ## mais de 25% (uns 51 graus contra 39). Assim o joystick perto dos 45 graus nao fica
@@ -19,6 +24,7 @@ var direcao := "baixo"
 var atacando := false
 var sprite: AnimatedSprite2D
 var joystick: Control         ## joystick da tela (null = so o teclado)
+var _resto_px := 0.0          ## chao andado desde o ultimo quadro do andando
 
 
 ## Liga o heroi ao mapa e poe na casa.
@@ -70,12 +76,14 @@ func passo(entrada: Vector2, dt: float) -> void:
 		entrada = entrada.normalized()
 	direcao = direcao_de(entrada, direcao)
 	var m := entrada * VELOCIDADE * dt
+	var antes := pos_mapa
 	for tentativa in [m, Vector2(m.x, 0.0), Vector2(0.0, m.y)]:
 		if tentativa != Vector2.ZERO and cabe(pos_mapa + tentativa):
 			pos_mapa += tentativa
 			break
 	position = mapa.mundo_de(pos_mapa)
-	_animar(entrada != Vector2.ZERO)
+	var andou_px := (pos_mapa - antes).length() * CASA_PX
+	_animar(andou_px > 0.0, andou_px)
 
 
 ## true se o corpo cabe em p: os 4 cantos em casas onde se pode andar.
@@ -92,12 +100,27 @@ func atacar() -> void:
 	sprite.play("ataque_" + direcao)
 
 
-func _animar(andando: bool) -> void:
+## Parado toca sozinho; andando passa um quadro a cada PX_POR_QUADRO de chao andado (px)
+## e, ao virar andando, continua no mesmo numero de quadro.
+func _animar(andando: bool, px := 0.0) -> void:
 	if atacando:
 		return
-	var nome := ("correndo_" if andando else "parado_") + direcao
-	if sprite.animation != nome or not sprite.is_playing():
-		sprite.play(nome)
+	if not andando:
+		_resto_px = 0.0
+		var parado := "parado_" + direcao
+		if sprite.animation != parado or not sprite.is_playing():
+			sprite.play(parado)
+		return
+	var nome := "andando_" + direcao
+	var quadro := sprite.frame if String(sprite.animation).begins_with("andando_") else 0
+	_resto_px += px
+	while _resto_px >= PX_POR_QUADRO:
+		_resto_px -= PX_POR_QUADRO
+		quadro = (quadro + 1) % sprite.sprite_frames.get_frame_count(nome)
+	if sprite.animation != nome:
+		sprite.animation = nome
+	sprite.pause()
+	sprite.frame = quadro
 
 
 func _ao_terminar() -> void:

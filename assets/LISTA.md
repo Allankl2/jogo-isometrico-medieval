@@ -31,7 +31,7 @@ Liberados pelo Allan em 23/12/2026 só para a cena de teste `testes/cenas/teste_
 
 ### Herói da visão de cima (ARTE RECEBIDA PRONTA)
 
-Feito pelo desenho-do-game (branch `claude/project-thread-heroi-topdown-0j42lp`, commit 64cf010), aprovado pelo Allan. Só copiar: nunca gerar de novo nem redesenhar aqui. Pasta `tropas_mini/heroi_topdown/`: 12 tiras de quadros 64x64 (`parado_*` 4 quadros, `correndo_*` 4, `ataque_*` 3, nas direções baixo, cima, direita e esquerda) e `folha.png` (256x768, só para conferir). Pé em (32, 55): na Godot `centered = false` e `offset = (-32, -55)`, filtro Nearest. SpriteFrames: `python tools/heroi_cima_frames.py .` grava `testes/cenas/heroi_cima_frames.tres` (por enquanto só a cena de teste usa; lote T2). Falta a animação de morrer (o desenho-do-game vai recortar).
+Feito pelo desenho-do-game (branch `claude/project-thread-heroi-topdown-0j42lp`, commit 57b1da7, a pasta copiada inteira como está nesse commit em 23/12/2026; antes era a do 64cf010), aprovado pelo Allan. Só copiar: nunca gerar de novo nem redesenhar aqui. Pasta `tropas_mini/heroi_topdown/`: 16 tiras de quadros 64x64 (`parado_*` 4 quadros, `andando_*` 6 (384x64), `correndo_*` 4, `ataque_*` 3, nas direções baixo, cima, direita e esquerda) e `folha.png` (256x768, só para conferir). A cena de teste usa `andando_*` (1,25 casa por segundo, um quadro a cada 4 px de chão andado); as tiras `correndo_*` ficam sem uso. Pé em (32, 55): na Godot `centered = false` e `offset = (-32, -55)`, filtro Nearest. SpriteFrames: `python tools/heroi_cima_frames.py .` grava `testes/cenas/heroi_cima_frames.tres` (por enquanto só a cena de teste usa; lote T2). Falta a animação de morrer (o desenho-do-game vai recortar).
 
 
 ### Soldado grande (antigo)

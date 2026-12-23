@@ -208,7 +208,7 @@ func _usam_lisos(arquivos: Dictionary) -> Array:
 const SCRIPT_HEROI := "res://testes/cenas/heroi_cima.gd"
 const FRAMES := "res://testes/cenas/heroi_cima_frames.tres"
 const PASTA_HEROI := "res://assets/tropas_mini/heroi_topdown/"
-const QUADROS := {"parado": 4, "correndo": 4, "ataque": 3}
+const QUADROS := {"parado": 4, "andando": 6, "ataque": 3}
 const DT := 1.0 / 30.0
 ## Entrada (tela) de cada direcao e para onde o heroi tem que andar na tela.
 const RETAS := {"direita": Vector2.RIGHT, "esquerda": Vector2.LEFT, "baixo": Vector2.DOWN, "cima": Vector2.UP}
@@ -234,7 +234,7 @@ func rodar_heroi(executor) -> void:
 		and s.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST
 		and h.position.is_equal_approx(m.centro_da_casa(m.CASA_INICIAL_HEROI)) and s.animation == &"parado_baixo")
 	var p := _retas(m, h.get_script())
-	r.checar("as 4 direcoes: direita anda para a direita na tela com 'correndo_direita' (e baixo, cima, esquerda igual); ao soltar, 'parado' na mesma direcao",
+	r.checar("as 4 direcoes: direita anda para a direita na tela com 'andando_direita' (e baixo, cima, esquerda igual); ao soltar, 'parado' na mesma direcao",
 		p.is_empty(), str(p))
 	var oscila := _oscilando(h.get_script())
 	r.checar("joystick oscilando em volta dos 45 graus (de 40 a 50, 120 quadros): a animacao nao troca nenhuma vez; passando de 60 graus troca uma vez so (%d trocas)" % oscila,
@@ -244,6 +244,9 @@ func rodar_heroi(executor) -> void:
 		h.passo(Vector2.DOWN, DT)  # lago nas casas x 0..3, y 18..19
 	r.checar("o heroi novo nao entra na agua: descendo para o lago para na margem (y = %.2f)" % h.pos_mapa.y,
 		h.pos_mapa.y > 17.0 and h.pos_mapa.y < 17.5)
+	p = _ritmo(m)
+	r.checar("andando na cena: 1,25 casa (40 px) em 1 s; 10 quadros por segundo; com meio joystick, meia velocidade e meio ritmo (4 px de chao por quadro); escorregando na parede, o ritmo do chao andado; ao virar andando, o mesmo numero de quadro",
+		p.is_empty(), str(p))
 	h.pos_mapa = Vector2(11, 16)
 	h.direcao = "esquerda"
 	h.passo(Vector2.ZERO, DT)
@@ -266,6 +269,14 @@ func rodar_heroi(executor) -> void:
 		'var horizontal := "baixo" if v.x > 0.0 else "esquerda"')
 	r.checar("copia quebrada (direita mostrando baixo): o teste das 4 direcoes REPROVA",
 		q.source_code != fonte and q.reload() == OK and not _retas_com(q).is_empty())
+	for quebra in [["velocidade 2,5", "const VELOCIDADE := 1.25", "const VELOCIDADE := 2.5"],
+			["quadro pelo tempo, nao pelo chao", "	_resto_px += px\n", "	_resto_px += PX_POR_QUADRO\n"],
+			["volta ao quadro 0 ao virar", 'var quadro := sprite.frame if String(sprite.animation).begins_with("andando_") else 0',
+				'var quadro := sprite.frame if sprite.animation == nome else 0']]:
+		var g := GDScript.new()
+		g.source_code = fonte.replace(quebra[1], quebra[2])
+		r.checar("copia quebrada (%s): o teste do andando REPROVA" % quebra[0],
+			g.source_code != fonte and g.reload() == OK and not _ritmo_com(g).is_empty())
 	var f := GDScript.new()
 	f.source_code = fonte.replace("const FOLGA_DIRECAO := 0.25", "const FOLGA_DIRECAO := 0.0")
 	r.checar("copia quebrada (sem folga na diagonal): o teste do joystick oscilando REPROVA",
@@ -280,11 +291,23 @@ func rodar_heroi(executor) -> void:
 	r.checar("o jogo de verdade ainda nao usa o heroi novo, o chao novo de cima nem a cena de teste", usam.is_empty(), str(usam))
 
 
-## SpriteFrames: 12 animacoes (parado 4, correndo 4, ataque 3 sem repetir), quadros 64x64
+## SpriteFrames: 12 animacoes (parado 4, andando 6, ataque 3 sem repetir), quadros 64x64
 ## recortados em ordem das tiras recebidas.
 func _quadros() -> void:
 	var sf: SpriteFrames = load(FRAMES)
+	var p := _problemas_quadros(sf)
+	r.checar("SpriteFrames do heroi novo: parado (4), andando (6, tiras 384x64) e ataque (3) nas 4 direcoes, quadros 64x64 das tiras recebidas (ataque roda uma vez); sem correndo",
+		p.is_empty(), str(p))
+	var curto: SpriteFrames = sf.duplicate(true)
+	curto.remove_frame("andando_cima", 5)
+	r.checar("copia quebrada (andando_cima com 5 quadros): o teste dos quadros REPROVA",
+		not _problemas_quadros(curto).is_empty())
+
+
+func _problemas_quadros(sf: SpriteFrames) -> Array:
 	var p := []
+	if sf.get_animation_names().size() != 12:
+		p.append("%d animacoes" % sf.get_animation_names().size())
 	for a in QUADROS:
 		for d in RETAS:
 			var nome := "%s_%s" % [a, d]
@@ -300,8 +323,7 @@ func _quadros() -> void:
 				var t: AtlasTexture = sf.get_frame_texture(nome, i)
 				if t.atlas != tira or t.region != Rect2(i * 64, 0, 64, 64):
 					p.append("%s quadro %d" % [nome, i])
-	r.checar("SpriteFrames do heroi novo: parado, correndo e ataque nas 4 direcoes, quadros 64x64 das tiras recebidas (ataque roda uma vez)",
-		p.is_empty() and sf.get_animation_names().size() == 12, str(p))
+	return p
 
 
 func _retas(m: Node2D, s: GDScript) -> Array:
@@ -315,11 +337,81 @@ func _retas(m: Node2D, s: GDScript) -> Array:
 		for i in 10:
 			h.passo(RETAS[d], DT)
 		var andou: Vector2 = h.position - antes
-		if andou.normalized().distance_to(RETAS[d]) > 0.01 or sp.animation != StringName("correndo_" + d) or h.direcao != d:
+		if andou.normalized().distance_to(RETAS[d]) > 0.01 or sp.animation != StringName("andando_" + d) or h.direcao != d:
 			p.append("%s: andou %s, animacao %s" % [d, andou, sp.animation])
 		h.passo(Vector2.ZERO, DT)
 		if sp.animation != StringName("parado_" + d):
 			p.append("%s parado: %s" % [d, sp.animation])
+	return p
+
+
+## Problemas no andar e no ritmo do andando (heroi da cena m, sem ler o teclado).
+func _ritmo(m: Node2D) -> Array:
+	var p := []
+	var h: Node2D = m.get_node("Heroi")
+	var sp: AnimatedSprite2D = h.get_node("Sprite")
+	# velocidade cheia, 1 s: 1,25 casa e 10 quadros
+	h.pos_mapa = Vector2(5, 16)
+	h.passo(Vector2.ZERO, DT)
+	var quadros := 0
+	var ultimo := -1
+	for i in 30:
+		h.passo(Vector2.RIGHT, DT)
+		if sp.frame != ultimo:
+			quadros += 1
+			ultimo = sp.frame
+	if absf(h.pos_mapa.x - 6.25) > 0.01:
+		p.append("em 1 s andou %.3f casa" % (h.pos_mapa.x - 5.0))
+	if absi(quadros - 10) > 1 or sp.animation != &"andando_direita" or sp.is_playing():
+		p.append("velocidade cheia: %d quadros em 1 s (%s)" % [quadros, sp.animation])
+	# meio joystick: meia velocidade, 5 quadros em 1 s
+	h.pos_mapa = Vector2(5, 16)
+	h.passo(Vector2.ZERO, DT)
+	quadros = 0
+	ultimo = -1
+	for i in 30:
+		h.passo(Vector2(0.5, 0.0), DT)
+		if sp.frame != ultimo:
+			quadros += 1
+			ultimo = sp.frame
+	if absf(h.pos_mapa.x - 5.625) > 0.01 or absi(quadros - 5) > 1:
+		p.append("meio joystick: %.3f casa, %d quadros" % [h.pos_mapa.x - 5.0, quadros])
+	# escorregando na agua (lago x 6..9, y 5..7): encostado na margem (o corpo vai ate y 7,8),
+	# na diagonal so anda em x, no ritmo do chao andado
+	h.pos_mapa = Vector2(6.5, 7.81)
+	h.passo(Vector2.ZERO, DT)
+	var px := 0.0
+	quadros = 0
+	ultimo = -1
+	for i in 30:
+		var antes: Vector2 = h.pos_mapa
+		h.passo(Vector2(1, -1).normalized(), DT)
+		px += (h.pos_mapa - antes).length() * 32.0
+		if sp.frame != ultimo:
+			quadros += 1
+			ultimo = sp.frame
+	if absf(h.pos_mapa.y - 7.81) > 0.001 or px < 20.0 or absi(quadros - roundi(px / 4.0)) > 1:
+		p.append("parede: %.1f px, %d quadros, y %.2f" % [px, quadros, h.pos_mapa.y])
+	# virar andando: mesmo quadro
+	h.pos_mapa = Vector2(5, 16)
+	h.passo(Vector2.ZERO, DT)
+	for i in 11:
+		h.passo(Vector2.RIGHT, DT)
+	var q: int = sp.frame
+	h.passo(Vector2.DOWN, 0.001)
+	if sp.animation != &"andando_baixo" or sp.frame != q or q == 0:
+		p.append("virou: %s quadro %d (antes %d)" % [sp.animation, sp.frame, q])
+	return p
+
+
+## _ritmo com uma copia do script do heroi.
+func _ritmo_com(s: GDScript) -> Array:
+	var m := _abrir_na_arvore()
+	var h: Node2D = m.get_node("Heroi")
+	h.set_script(s)
+	h.configurar(m, m.CASA_INICIAL_HEROI)
+	var p := _ritmo(m)
+	m.free()
 	return p
 
 
@@ -420,7 +512,7 @@ func rodar_apk(executor) -> void:
 	var h: Node2D = m.get_node("Heroi")
 	h.set_process(true)
 	var p := _dedo(m)
-	r.checar("cena de cima com o dedo: joystick para a direita anda para a direita com 'correndo_direita'; soltar para; toque fora do joystick da o golpe",
+	r.checar("cena de cima com o dedo: joystick para a direita anda para a direita com 'andando_direita'; soltar para; toque fora do joystick da o golpe",
 		p.is_empty(), str(p))
 	m.free()
 	var fonte := FileAccess.get_file_as_string(SCRIPT_HEROI)
@@ -505,9 +597,9 @@ func _dedo(m: Node2D) -> Array:
 	joy.vetor = Vector2.RIGHT
 	for i in 15:
 		h._process(DT)
-	if not (h.pos_mapa.x > antes.x + 1.0 and is_equal_approx(h.pos_mapa.y, antes.y)):
+	if not (h.pos_mapa.x > antes.x + 0.5 and is_equal_approx(h.pos_mapa.y, antes.y)):
 		p.append("andou de %s para %s" % [antes, h.pos_mapa])
-	if s.animation != "correndo_direita":
+	if s.animation != "andando_direita":
 		p.append("animacao " + s.animation)
 	joy.vetor = Vector2.ZERO
 	var parou: Vector2 = h.pos_mapa
