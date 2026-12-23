@@ -397,6 +397,63 @@ func rodar_apk(executor) -> void:
 	m2.free()
 
 
+## O botao de verdade: tela inicial -> "Cena de cima" -> cena de cima -> "Sair" -> tela
+## inicial, trocando de cena pelo Telas. Chamado com a base aberta (no fim da rodada, com os
+## outros testes que trocam de cena); volta para a base.
+func botao_cima(executor) -> void:
+	r = executor
+	var pb := await _botao_de_verdade(Medidor)
+	r.checar("botao do medidor de verdade: na tela inicial, \"Cena de cima\" abre a cena de cima pelo Telas; nela \"Sair\" volta para a tela inicial",
+		pb.is_empty(), str(pb))
+	var fonte_med := FileAccess.get_file_as_string("res://medidor/medidor.gd")
+	var gm := GDScript.new()
+	gm.source_code = fonte_med.replace('		telas.ir_para(NOME_CIMA, "salvo")\n', '		pass\n')
+	var ok_med := gm.source_code != fonte_med and gm.reload() == OK
+	r.checar("copia quebrada (botao \"Cena de cima\" sem abrir a cena): o teste do botao REPROVA",
+		ok_med and not (await _botao_de_verdade(gm)).is_empty())
+
+
+## Toca no botao do medidor (script s) pelo sinal do botao, como o dedo: da tela inicial
+## para a cena de cima e de volta. Comeca e termina na cena que estava aberta (a base).
+func _botao_de_verdade(s: GDScript) -> Array:
+	var p := []
+	var telas: Node = r.root.get_node("Telas")
+	var antes: Node = r.current_scene
+	var nome_antes: String = antes.nome_cena() if antes.has_method("nome_cena") else ""
+	if not (telas.ir_para("inicio", "salvo") and await r._esperar_troca(antes)):
+		return ["nao abriu a tela inicial"]
+	var med: CanvasLayer = s.new()
+	med.pasta = "user://teste_t3_botao"
+	med.gerar_mundos = false
+	r.root.add_child(med)
+	await r.process_frame
+	med._ver_cena_e_pedaco()
+	if not (med.botao_cima.visible and med.botao_cima.text == "Cena de cima"):
+		p.append("sem o botao na tela inicial")
+	var inicio: Node = r.current_scene
+	med.botao_cima.pressed.emit()
+	if not await r._esperar_troca(inicio) or not r.current_scene.has_method("nome_cena") \
+			or r.current_scene.nome_cena() != "cima":
+		p.append("o botao nao abriu a cena de cima (%s)" % r.current_scene.name)
+	else:
+		med._ver_cena_e_pedaco()
+		if not (med.botao_cima.visible and med.botao_cima.text == "Sair"):
+			p.append("sem o Sair na cena de cima")
+		var cima: Node = r.current_scene
+		med.botao_cima.pressed.emit()
+		if not await r._esperar_troca(cima) or r.current_scene.name != Medidor.NOME_INICIO:
+			p.append("o Sair nao voltou para a tela inicial (%s)" % r.current_scene.name)
+	med.queue_free()
+	await r.process_frame
+	for f in DirAccess.get_files_at("user://teste_t3_botao"):
+		DirAccess.remove_absolute("user://teste_t3_botao/" + f)
+	DirAccess.remove_absolute("user://teste_t3_botao")
+	var agora: Node = r.current_scene
+	if nome_antes != "" and not (telas.ir_para(nome_antes, "salvo") and await r._esperar_troca(agora)):
+		p.append("nao voltou para %s" % nome_antes)
+	return p
+
+
 ## Problemas ao andar com o joystick e tocar fora dele na cena m (aberta na arvore).
 func _dedo(m: Node2D) -> Array:
 	var p := []

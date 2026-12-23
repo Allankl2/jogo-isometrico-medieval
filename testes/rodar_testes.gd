@@ -1019,6 +1019,9 @@ func _testes_ponte() -> void:
 		if current_scene.has_method("nome_cena") and current_scene.nome_cena() == "base":
 			_titulo("TROCA DE TELA SO COM O MUNDO PRONTO (lote M4)")
 			await _script_de_teste("testes_rua_andando").new().troca_so_com_mundo(self, jogo)
+		if current_scene.has_method("nome_cena") and current_scene.nome_cena() == "base":
+			_titulo("BOTAO DA CENA DE CIMA NO APK MEDIDOR (T3 da visao de cima)")
+			await _script_de_teste("testes_visao_cima").new().botao_cima(self)
 
 
 # ================================================= NOVO JOGO > APAGAR > VOLTAR
