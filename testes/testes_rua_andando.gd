@@ -370,11 +370,15 @@ func _telas_segurando(sem_espera: bool) -> GDScript:
 	var a := "func _gerar_na_thread(semente: int, lado_pedacos: int) -> void:\n"
 	s.source_code = fonte.replace(a, "static var segurar := true\n\n\n" + a
 		+ "	while segurar:\n		OS.delay_msec(2)\n")
+	# geracao presa numa thread propria: com poucos nucleos ela nao pode ocupar a vaga de
+	# tarefas em segundo plano que o carregamento da cena usa
+	s.source_code = s.source_code.replace('_gerar_na_thread.bind(semente, lado_pedacos), false, "mundo")',
+		'_gerar_na_thread.bind(semente, lado_pedacos), true, "mundo")')
 	if sem_espera:
 		s.source_code = s.source_code.replace(
 			"	if estado == ResourceLoader.THREAD_LOAD_IN_PROGRESS or not mundo_pronto():\n",
 			"	if estado == ResourceLoader.THREAD_LOAD_IN_PROGRESS:\n")
-	if s.source_code.count("while segurar") != 1 or (sem_espera and s.source_code.contains("or not mundo_pronto()")):
+	if s.source_code.count("while segurar") != 1 or not s.source_code.contains('lado_pedacos), true, "mundo")') or (sem_espera and s.source_code.contains("or not mundo_pronto()")):
 		return null
 	return s if s.reload() == OK else null
 
