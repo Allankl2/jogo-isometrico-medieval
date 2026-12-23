@@ -16,6 +16,7 @@ func rodar(r, jogo: Node) -> void:
 	_so_leitura(r, jogo)
 	_velocidade_em_casas(r)
 	_velocidades_etapa_2(r)
+	_ritmo_do_andar(r)
 
 
 func _estrutura_construcoes(r) -> void:
@@ -209,3 +210,31 @@ func _velocidades_etapa_2(r) -> void:
 		heroi > v.goblin and v.goblin > v.soldado and v.soldado > v.mago and v.mago > v.ogro)
 	r.checar("tropas a 0,68 da velocidade de antes da etapa 2 (1,6771 / 1,3975 / 1,118)",
 		absf(v.soldado - 1.6771 * 0.68) < 0.005 and absf(v.mago - 1.3975 * 0.68) < 0.005 and absf(v.ogro - 1.118 * 0.68) < 0.005)
+
+
+## QA (etapa 2): com a casa de 32 px e as velocidades novas, o "andar" (8 quadros/s na arte)
+## faria o pe escorregar. Tropa.ritmo_andar liga o ritmo a velocidade: cada tropa anda no
+## chao os mesmos px por quadro de antes da etapa 2 (velocidade antiga no isometrico / 8).
+func _ritmo_do_andar(r) -> void:
+	var fonte := FileAccess.get_file_as_string("res://tropas/tropa.gd")
+	r.checar("o andar acompanha o chao: px por quadro iguais aos de antes da etapa 2 (soldado 3,75, goblin 4,5, mago 3,125, ogro 2,5)",
+		_px_por_quadro_errados(load("res://tropas/tropa.gd")).is_empty(), str(_px_por_quadro_errados(load("res://tropas/tropa.gd"))))
+	var fixo := GDScript.new()
+	fixo.source_code = fonte.replace("	return vel_casas * casa_px / PX_POR_QUADRO_ANDAR.get(id, 3.75) / quadros_por_s", "	return 1.0")
+	r.checar("copia quebrada (andar no ritmo fixo de 8 quadros/s): o teste REPROVA",
+		fixo.source_code != fonte and fixo.reload() == OK and not _px_por_quadro_errados(fixo).is_empty())
+
+
+## Tropas cujo andar, na velocidade da ficha e na casa de 32 px, nao passa um quadro a cada
+## (px/s de antes da etapa 2) / 8 px. tropa = o script com ritmo_andar.
+func _px_por_quadro_errados(tropa) -> Array:
+	var antes := {"soldado": 1.6771, "arqueiro": 1.6771, "esqueleto": 1.6771, "mago": 1.3975, "ogro": 1.118, "goblin": 2.0125}
+	var erros := []
+	for t in antes:
+		var f: Resource = load("res://tropas/fichas/%s.tres" % t)
+		var fps: float = f.animacoes.get_animation_speed("andar_sudeste") * tropa.ritmo_andar(t, f.velocidade, 32.0, f.animacoes.get_animation_speed("andar_sudeste"))
+		var px: float = f.velocidade * 32.0 / fps
+		var era: float = antes[t] * 17.8885 / 8.0
+		if absf(px - era) > 0.01:
+			erros.append("%s %.2f px (era %.2f)" % [t, px, era])
+	return erros

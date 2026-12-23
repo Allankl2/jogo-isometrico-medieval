@@ -10,6 +10,15 @@ const DIRECOES := ["sudeste", "sudoeste", "nordeste", "noroeste"]
 @export_enum("parado", "andar", "atacar", "morrer") var estado := "parado"
 @export_enum("sudeste", "sudoeste", "nordeste", "noroeste") var direcao := "sudeste"
 @export var velocidade := 30.0  ## pixels por segundo, quando segue um caminho
+## Escala do andar (speed_scale so na animacao "andar"): ritmo_andar() da tropa.
+var escala_andar := 1.0
+
+## Px de chao por quadro do "andar" de cada tropa: o ritmo da arte aprovada antes da etapa 2
+## (a velocidade em px/s no isometrico dividida pelos 8 quadros por segundo do andar). Com a
+## casa de 32 px e as velocidades novas, o andar acompanha o chao (pedido do QA, etapa 2),
+## em vez do pe escorregar. Provisorio: ate medir o passo na arte.
+const PX_POR_QUADRO_ANDAR := {"soldado": 3.75, "arqueiro": 3.75, "esqueleto": 3.75, "mago": 3.125,
+	"ogro": 2.5, "goblin": 4.5}
 
 var caminho: Array[Vector2] = []  ## pontos de um circuito fechado (definidos pela cena)
 var progresso := 0.0              ## distancia percorrida ao longo do circuito, em pixels
@@ -29,6 +38,14 @@ static func direcao_de(v: Vector2, atual := "") -> String:
 	return Direcoes.arte(reta)
 
 
+## Escala do ritmo do andar (speed_scale) para a tropa id andando a vel_casas casas/s, com
+## casas de casa_px px e o andar a quadros_por_s: um quadro a cada PX_POR_QUADRO_ANDAR px.
+static func ritmo_andar(id: String, vel_casas: float, casa_px: float, quadros_por_s: float) -> float:
+	if quadros_por_s <= 0.0:
+		return 1.0
+	return vel_casas * casa_px / PX_POR_QUADRO_ANDAR.get(id, 3.75) / quadros_por_s
+
+
 func olhar_para(ponto: Vector2) -> void:
 	direcao = direcao_de(ponto - position, direcao)
 	tocar()
@@ -36,6 +53,7 @@ func olhar_para(ponto: Vector2) -> void:
 
 func tocar() -> void:
 	var nome := "%s_%s" % [estado, direcao]
+	speed_scale = escala_andar if estado == "andar" else 1.0
 	if animation != nome or not is_playing():
 		play(nome)
 

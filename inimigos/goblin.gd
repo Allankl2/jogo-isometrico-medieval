@@ -12,6 +12,7 @@ signal morreu(goblin: Node2D)
 enum Estado { PARADO, VAGANDO, PERSEGUIR, ATACAR, VOLTAR, MORRER }
 
 const FICHA := preload("res://tropas/fichas/goblin.tres")
+const Tropa := preload("res://tropas/tropa.gd")
 const DISTANCIA_VER := 5.0       ## casas: comeca a perseguir
 const DISTANCIA_DESISTIR := 9.0  ## casas: volta para casa
 const DISTANCIA_ESPERA := 1.8    ## sem vez de atacar, espera em volta a essa distancia
@@ -203,6 +204,11 @@ func _olhar(ponto: Vector2) -> void:
 
 func _animar(nome: String, reiniciar := false) -> void:
 	var anim := "%s_%s" % [nome, direcao]
+	sprite.speed_scale = 1.0
+	if nome == "andar":
+		var vel: float = velocidade * (FRACAO_VAGAR if estado == Estado.VAGANDO else 1.0)
+		sprite.speed_scale = Tropa.ritmo_andar("goblin", vel, mapa.mundo_de(Vector2.RIGHT).distance_to(mapa.mundo_de(Vector2.ZERO)),
+			sprite.sprite_frames.get_animation_speed(anim))
 	if reiniciar or sprite.animation != anim or not sprite.is_playing():
 		sprite.play(anim)
 		if reiniciar:
