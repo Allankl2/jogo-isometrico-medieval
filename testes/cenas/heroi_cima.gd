@@ -6,11 +6,11 @@ extends Node2D
 
 const DIRECOES := ["baixo", "cima", "direita", "esquerda"]
 const PE := Vector2(32, 55)    ## ponto de apoio (pe) no quadro 64x64 (arte recebida pronta)
-const VELOCIDADE := 1.25       ## casas por segundo, 40 px/s (so na cena de teste; provisorio)
+const VELOCIDADE := 1.5        ## casas por segundo, 48 px/s (so na cena de teste; provisorio)
 const CASA_PX := 32.0          ## pixels de lado da casa
-## Andando: 10 quadros por segundo na velocidade cheia, ou seja, um quadro a cada 4 px de
+## Andando: 12 quadros por segundo na velocidade cheia, ou seja, um quadro a cada 4 px de
 ## chao andado de verdade (meio joystick ou escorregando na parede: mais devagar). Provisorio.
-const QUADROS_POR_S_ANDANDO := 10.0
+const QUADROS_POR_S_ANDANDO := 12.0
 const PX_POR_QUADRO := VELOCIDADE * CASA_PX / QUADROS_POR_S_ANDANDO
 const RAIO := 0.3              ## meia largura do corpo, em casas (provisorio)
 ## Folga para trocar de direcao na diagonal: so troca quando um eixo passa o outro por
