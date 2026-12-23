@@ -1,14 +1,28 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://testes/cenas/teste_cima.gd" id="1_cima"]
 [ext_resource type="TileSet" path="res://testes/cenas/chao_cima.tres" id="2_chao"]
+[ext_resource type="Script" path="res://testes/cenas/heroi_cima.gd" id="3_heroi"]
+[ext_resource type="SpriteFrames" path="res://testes/cenas/heroi_cima_frames.tres" id="4_frames"]
 
 [node name="TesteCima" type="Node2D"]
+texture_filter = 1
 script = ExtResource("1_cima")
 
 [node name="Chao" type="TileMapLayer" parent="."]
 texture_filter = 1
 tile_set = ExtResource("2_chao")
 
+[node name="Heroi" type="Node2D" parent="."]
+texture_filter = 1
+script = ExtResource("3_heroi")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="Heroi"]
+texture_filter = 1
+sprite_frames = ExtResource("4_frames")
+animation = &"parado_baixo"
+centered = false
+offset = Vector2(-32, -55)
+
 [node name="Camera2D" type="Camera2D" parent="."]
-position = Vector2(384, 384)
+zoom = Vector2(2, 2)

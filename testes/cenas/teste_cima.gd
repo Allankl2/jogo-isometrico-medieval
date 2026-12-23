@@ -1,8 +1,8 @@
 extends Node2D
 ## Cena de teste da visao de cima (lote T1): grade quadrada de casas de 32x32 pixels, com
 ## tiles de cor lisa provisorios (testes/cenas/chao_cima.tres). As casas sao as mesmas do
-## jogo isometrico, so que +x vai para a direita na tela e +y para baixo. O jogo de
-## verdade nao usa esta cena.
+## jogo isometrico, so que +x vai para a direita na tela e +y para baixo. O heroi novo
+## (lote T2) anda nela com o teclado (setas/WASD). O jogo de verdade nao usa esta cena.
 
 const LADO := 24           ## casas de lado do mapa de teste
 const TAMANHO_CASA := 32   ## pixels de lado de cada casa
@@ -40,6 +40,7 @@ const MAPA := [
 	"GGGGGGGGGGGGGGGGGGGGGGGG",
 ]
 const FONTE := {"G": GRAMA, "T": TERRA, "A": AGUA}
+const CASA_INICIAL_HEROI := Vector2i(11, 16)
 
 @onready var chao: TileMapLayer = $Chao
 
@@ -48,6 +49,21 @@ func _ready() -> void:
 	for y in LADO:
 		for x in LADO:
 			chao.set_cell(Vector2i(x, y), FONTE[MAPA[y][x]], Vector2i.ZERO)
+	var heroi := get_node_or_null("Heroi")
+	if heroi != null:
+		heroi.configurar(self, CASA_INICIAL_HEROI)
+
+
+func _process(_delta: float) -> void:
+	var heroi := get_node_or_null("Heroi")
+	var camera := get_node_or_null("Camera2D")
+	if heroi != null and camera != null:
+		camera.position = heroi.position
+
+
+## Posicao no mundo (pixels) de uma posicao em casas (fracionada).
+func mundo_de(p: Vector2) -> Vector2:
+	return centro_da_casa(Vector2i.ZERO) + p * TAMANHO_CASA
 
 
 ## true se a casa esta dentro do mapa de teste.
