@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Teste da troca de tela só com o mundo pronto: agora segura a geração do mundo até a cena carregar, então a cópia sem a espera reprova em qualquer máquina, rápida ou lenta (pedido do QA; 1221 testes).
 - M4 (pedidos do QA): a área da base reservada no gerador agora fica de fora de todas as etapas (mar, caminho, lagoas, árvores, pedras e conferência), com teste. Teste de que a tela só troca para a rua com o mundo pronto (1221 testes).
 - M4c (pedido do QA): teste de que fechar o jogo no meio da montagem de um pedaço não estraga o save. Nada é gravado e o save de antes abre igual (1214 testes).
 - M4b (mapa novo): só no APK de teste a rua tem 8x8 pedaços (128x128 casas), para medir no Redmi o montar e desmontar andando. O registro do medidor ganhou a coluna `montar_us` e o relatório mostra quanto a montagem gasta por quadro. Teste da rua maior aberta de verdade, com o herói atravessando ela. Os goblins só nascem na parte montada (1212 testes).
