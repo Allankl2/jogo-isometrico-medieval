@@ -8,13 +8,16 @@ extends Node2D
 ## Vida chegou a 0 (na rua): o mapa mostra o desmaio e leva de volta para a base.
 signal desmaiou
 
-## Casas por segundo, medidas no chao: andar na diagonal da tela ou reto da a mesma
-## velocidade no mapa. Valor provisorio (o GDD nao define).
-@export var velocidade := 2.5
+## Casas por segundo, medidas no chao (a Agilidade soma ate +20%: 2,04). Decisao do Allan
+## na etapa 2 (antes 2,5).
+@export var velocidade := 1.7
 ## Meia largura do pe do heroi, em casas: os 4 cantos precisam estar em casas livres.
 const RAIO_PE := 0.25
 const RAIO_CASA_LIVRE := 5  ## casas: ate onde procura uma casa livre ao nascer (como antes)
 const ZOOM_CAMERA := 2.0  ## so inteiro (pixel art nitida); decisao do Allan (etapa 2)
+## Correndo: um quadro da animacao a cada 5,44 px de chao andado (o ritmo informado por
+## quem desenhou: 10 quadros por segundo a 1,7 casa/s; com a Agilidade cheia, 12).
+const PX_POR_QUADRO := 5.44
 const INVENCIBILIDADE := 0.5  ## s sem levar dano depois de apanhar (provisorio)
 const COR_APANHOU := Color(1.0, 0.35, 0.35)
 const PISCA_APANHOU := 0.15   ## s do piscar vermelho
@@ -34,6 +37,7 @@ var andando := false
 var desmaiado := false      ## vida 0: nao anda, nao ataca, nao leva mais dano
 
 var _eixos := Transform2D()  ## mapa (casas) -> mundo (pixels)
+var _resto_px := 0.0       ## chao andado desde o ultimo quadro da corrida
 var _invencivel := 0.0      ## s que faltam sem levar dano
 
 
@@ -159,17 +163,33 @@ func passo(entrada: Vector2, dt: float) -> void:
 	# andando = saiu do lugar de verdade: empurrando contra a agua fica parado, sem piscar
 	var parou := andando and pos_mapa == antes
 	andando = pos_mapa != antes
-	_animar()
+	_animar((mundo_de(pos_mapa) - mundo_de(antes)).length())
 	if andando or parou or direcao != dir_antes:
 		_guardar()
 
 
-func _animar() -> void:
+## Parado toca sozinho; correndo passa um quadro a cada PX_POR_QUADRO de chao andado (px),
+## entao o passo acompanha a velocidade (e a Agilidade). Ao virar correndo, continua no
+## mesmo numero de quadro.
+func _animar(px := 0.0) -> void:
 	if espada.golpeando or desmaiado:
 		return  # a animacao do golpe vai ate o fim
-	var nome := "%s_%s" % ["andar" if andando else "parado", Direcoes.arte(direcao)]
-	if sprite.animation != nome or not sprite.is_playing():
-		sprite.play(nome)
+	if not andando:
+		_resto_px = 0.0
+		var parado := "parado_" + direcao
+		if sprite.animation != parado or not sprite.is_playing():
+			sprite.play(parado)
+		return
+	var nome := "correndo_" + direcao
+	var quadro := sprite.frame if String(sprite.animation).begins_with("correndo_") else 0
+	_resto_px += px
+	while _resto_px >= PX_POR_QUADRO:
+		_resto_px -= PX_POR_QUADRO
+		quadro = (quadro + 1) % sprite.sprite_frames.get_frame_count(nome)
+	if sprite.animation != nome:
+		sprite.animation = nome
+	sprite.pause()
+	sprite.frame = quadro
 
 
 # ---------------------------------------------------------------- combate
@@ -208,7 +228,7 @@ func desmaiar() -> void:
 	desmaiado = true
 	andando = false
 	sprite.modulate = Color.WHITE
-	sprite.play("morrer_" + Direcoes.arte(direcao))
+	sprite.play("morrer_" + direcao)
 	desmaiou.emit()
 
 

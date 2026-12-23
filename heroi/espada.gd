@@ -23,6 +23,9 @@ const ESCALA_PAUSA := 0.05        ## Engine.time_scale durante a pausa
 const TREMIDA_PX := 2.0           ## tremida da camera no golpe vertical (px do mundo)
 const TREMIDA_S := 0.12
 const PE_RASTRO := Vector2(24, 40)  ## pe do heroi no quadro do rastro (assets/LISTA.md)
+## A luz da espada (rastro) ainda nao tem arte de cima: fica escondida (decisao do Allan,
+## etapa 2). O dano nao muda: ele sai da area do golpe nos quadros de dano.
+const RASTRO_LIGADO := false
 
 @onready var heroi: Node2D = get_parent()
 @onready var sprite: AnimatedSprite2D = $"../Sprite"
@@ -81,7 +84,7 @@ func atacar(nome: String) -> bool:
 	_frente = Golpes.FRENTE.get(heroi.direcao, Vector2.RIGHT)
 	_atingidos.clear()
 	_quadro = -1
-	sprite.play("%s_%s" % [g.animacao, Direcoes.arte(heroi.direcao)])
+	sprite.play(animacao_de(nome, heroi.direcao))
 	sprite.frame = 0
 	_preparar_rastro(g.rastro)
 	processar_quadro(0)
@@ -96,7 +99,7 @@ func processar_quadro(quadro: int) -> void:
 		return
 	_quadro = quadro
 	var g: Dictionary = Golpes.GOLPES[golpe]
-	if g.rastro != "":
+	if g.rastro != "" and RASTRO_LIGADO:
 		rastro.visible = quadro >= 1 and quadro <= 3
 		if rastro.visible:
 			rastro.frame = quadro - 1
@@ -129,6 +132,11 @@ func _terminar() -> void:
 	heroi.voltar_a_andar()
 
 
+## Animacao do golpe na direcao reta d: a tira "ataque_<direcao>" do heroi de cima.
+static func animacao_de(nome: String, d: String) -> String:
+	return "%s_%s" % [Golpes.GOLPES[nome].animacao, d]
+
+
 ## Arquivo do rastro (luz da espada) do golpe tipo, com o heroi olhando para a direcao reta d.
 static func caminho_rastro(tipo: String, d: String) -> String:
 	return "res://assets/efeitos/rastro_%s_%s.png" % [tipo, Direcoes.arte(d)]
@@ -136,14 +144,14 @@ static func caminho_rastro(tipo: String, d: String) -> String:
 
 func _preparar_rastro(tipo: String) -> void:
 	rastro.hide()
-	if tipo == "":
+	if tipo == "" or not RASTRO_LIGADO:
 		return
 	var caminho := caminho_rastro(tipo, heroi.direcao)
 	if not _texturas_rastro.has(caminho):
 		_texturas_rastro[caminho] = load(caminho)
 	rastro.texture = _texturas_rastro[caminho]
-	# de costas (arte nordeste e noroeste: cima e esquerda) o rastro fica atras do heroi
-	var atras: bool = heroi.direcao in ["cima", "esquerda"]
+	# de costas (olhando para cima) o rastro fica atras do heroi
+	var atras: bool = heroi.direcao == "cima"
 	heroi.move_child(rastro, 0 if atras else heroi.get_child_count() - 1)
 
 

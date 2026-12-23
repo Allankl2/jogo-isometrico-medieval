@@ -59,9 +59,9 @@ func _novo_igual_a_antes() -> void:
 	r.checar("personagem novo: os 6 status em 1, sem nome, criacao por fazer",
 		jogo.personagem.status == {"forca": 1, "vigor": 1, "agilidade": 1, "inteligencia": 1, "percepcao": 1,
 		"labia": 1} and jogo.personagem.nome == "" and not jogo.personagem.criado)
-	r.checar("tudo em 1: o heroi fica como era (dano 6/5/12, vida 100, andar 2,5, recarga 0,35/0,6/0,8)",
+	r.checar("tudo em 1: o heroi fica como era (dano 6/5/12, vida 100, andar 1,7, recarga 0,35/0,6/0,8)",
 		espada.dano_de("estocada") == 6 and espada.dano_de("horizontal") == 5 and espada.dano_de("vertical") == 12
-		and jogo.vida_maxima_heroi() == 100 and is_equal_approx(mapa.heroi.velocidade_atual(), 2.5)
+		and jogo.vida_maxima_heroi() == 100 and is_equal_approx(mapa.heroi.velocidade_atual(), 1.7)
 		and is_equal_approx(espada.recarga_de("estocada"), 0.35) and is_equal_approx(espada.recarga_de("horizontal"), 0.6)
 		and is_equal_approx(espada.recarga_de("vertical"), 0.8))
 
@@ -93,8 +93,8 @@ func _efeitos_maximos() -> void:
 		espada.dano_de("vertical")])
 	r.checar("Vigor 6 (5 brasas): vida maxima 130", jogo.vida_maxima_heroi() == 130)
 	jogo.definir_status(_com({"agilidade": 5, "forca": 5, "vigor": 2}))
-	r.checar("Agilidade 6 (5 brasas): andar x1,20 (3 casas/s) e recarga x0,80 (0,28/0,48/0,64)",
-		is_equal_approx(jogo.multiplicador_velocidade(), 1.20) and is_equal_approx(mapa.heroi.velocidade_atual(), 3.0)
+	r.checar("Agilidade 6 (5 brasas): andar x1,20 (2,04 casas/s) e recarga x0,80 (0,28/0,48/0,64)",
+		is_equal_approx(jogo.multiplicador_velocidade(), 1.20) and is_equal_approx(mapa.heroi.velocidade_atual(), 2.04)
 		and is_equal_approx(jogo.multiplicador_recarga(), 0.80) and is_equal_approx(espada.recarga_de("estocada"), 0.28)
 		and is_equal_approx(espada.recarga_de("horizontal"), 0.48) and is_equal_approx(espada.recarga_de("vertical"), 0.64))
 	var erros := []
@@ -239,6 +239,7 @@ func _andar_de_verdade() -> void:
 				inicio = Vector2i(x, y)
 	var entrada: Vector2 = (mapa.centro_da_casa(Vector2i(1, 0)) - mapa.centro_da_casa(Vector2i.ZERO)).normalized()
 	var resultados := {}
+	var quadros := {}
 	for ag in [1, 6]:
 		var st := Status.iniciais()
 		st.agilidade = ag
@@ -250,11 +251,19 @@ func _andar_de_verdade() -> void:
 		r.checar("(teste valido) status com Agilidade %d aceitos" % ag, aceitou)
 		heroi.pos_mapa = Vector2(inicio)
 		heroi.position = heroi.mundo_de(heroi.pos_mapa)
+		heroi.passo(Vector2.ZERO, 0.0)
+		quadros[ag] = 0
+		var antes := -1
 		for i in 20:
 			heroi.passo(entrada, 0.05)
+			if antes >= 0 and heroi.sprite.frame != antes:
+				quadros[ag] += 1
+			antes = heroi.sprite.frame
 		resultados[ag] = (heroi.pos_mapa - Vector2(inicio)).length()
-	r.checar("QA: andando 1 s de verdade: Agilidade 1 = 2,5 casas, Agilidade 6 = 3 casas", inicio.x >= 0
-		and absf(resultados[1] - 2.5) < 0.01 and absf(resultados[6] - 3.0) < 0.01, str(resultados))
+	r.checar("QA: andando 1 s de verdade: Agilidade 1 = 1,7 casa, Agilidade 6 = 2,04 casas", inicio.x >= 0
+		and absf(resultados[1] - 1.7) < 0.01 and absf(resultados[6] - 2.04) < 0.01, str(resultados))
+	r.checar("Agilidade acelera o passo junto: 1 s correndo = uns 10 quadros (Agilidade 1) e 12 (Agilidade 6)",
+		absi(quadros[1] - 10) <= 1 and absi(quadros[6] - 12) <= 1 and quadros[6] > quadros[1], str(quadros))
 	heroi.pos_mapa = guardado_pos
 	heroi.position = heroi.mundo_de(guardado_pos)
 	heroi.andando = false

@@ -295,10 +295,10 @@ func rodar_heroi(executor) -> void:
 	var arquivos := _arquivos_do_jogo("res://")
 	var usam := []
 	for c in arquivos:
-		for marca in ["heroi_cima.gd", "heroi_cima_frames", "heroi_topdown/", "teste_cima.", "chao_cima", "folha_chao.png"]:
+		for marca in ["heroi_cima.gd", "heroi_cima_frames", "teste_cima.", "chao_cima", "folha_chao.png"]:
 			if (arquivos[c] as String).contains(marca):
 				usam.append(c)
-	r.checar("o jogo de verdade ainda nao usa o heroi novo nem a cena de teste (o chao de cima ele usa desde o lote 3 da etapa 2, nas folhas proprias)", usam.is_empty(), str(usam))
+	r.checar("o jogo de verdade nao usa a cena de teste (o chao de cima ele usa desde o lote 3 da etapa 2, nas folhas proprias; o heroi de cima desde o lote 4, por heroi/heroi_cima.tres)", usam.is_empty(), str(usam))
 
 
 ## SpriteFrames: 12 animacoes (parado 4, andando 6, ataque 3 sem repetir), quadros 64x64

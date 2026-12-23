@@ -15,6 +15,7 @@ func rodar(r, jogo: Node) -> void:
 	_valores_do_gdd(r)
 	_so_leitura(r, jogo)
 	_velocidade_em_casas(r)
+	_velocidades_etapa_2(r)
 
 
 func _estrutura_construcoes(r) -> void:
@@ -185,3 +186,26 @@ func _problemas_velocidade(fonte_goblin: String, fonte_luta: String) -> Array:
 		t.free()
 		m.free()
 	return problemas
+
+
+## Velocidades da etapa 2 (decisao do Allan, lote 4), em casas por segundo: heroi 1,7 (ate
+## 2,04 com a Agilidade), goblin 1,35 e as tropas a 0,68 do que eram. O heroi corre mais que
+## o goblin (pode fugir) e o goblin mais que as tropas.
+func _velocidades_etapa_2(r) -> void:
+	var h: Node = load("res://heroi/heroi.gd").new()
+	var heroi: float = h.velocidade
+	h.free()
+	var v := {}
+	for t in ["goblin", "soldado", "arqueiro", "esqueleto", "mago", "ogro"]:
+		v[t] = (load("res://tropas/fichas/%s.tres" % t) as Resource).velocidade
+	var certo := {"goblin": 1.35, "soldado": 1.14, "arqueiro": 1.14, "esqueleto": 1.14, "mago": 0.95, "ogro": 0.76}
+	var erros := []
+	for t in certo:
+		if not is_equal_approx(v[t], certo[t]):
+			erros.append("%s %s" % [t, v[t]])
+	r.checar("velocidades da etapa 2: heroi 1,7, goblin 1,35, soldado/arqueiro/esqueleto 1,14, mago 0,95, ogro 0,76",
+		is_equal_approx(heroi, 1.7) and erros.is_empty(), "heroi %s %s" % [heroi, erros])
+	r.checar("o heroi corre mais que o goblin, e o goblin mais que qualquer tropa (mago e ogro os mais lentos)",
+		heroi > v.goblin and v.goblin > v.soldado and v.soldado > v.mago and v.mago > v.ogro)
+	r.checar("tropas a 0,68 da velocidade de antes da etapa 2 (1,6771 / 1,3975 / 1,118)",
+		absf(v.soldado - 1.6771 * 0.68) < 0.005 and absf(v.mago - 1.3975 * 0.68) < 0.005 and absf(v.ogro - 1.118 * 0.68) < 0.005)
