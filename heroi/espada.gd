@@ -12,6 +12,7 @@ extends Node
 signal golpe_comecou(golpe: String)
 signal acertou(alvo: Node, dano: int)
 
+const Direcoes := preload("res://heroi/direcoes.gd")
 const Golpes := preload("res://combate/golpes.gd")
 const NumeroDano := preload("res://combate/numero_dano.gd")
 
@@ -80,7 +81,7 @@ func atacar(nome: String) -> bool:
 	_frente = Golpes.FRENTE.get(heroi.direcao, Vector2.RIGHT)
 	_atingidos.clear()
 	_quadro = -1
-	sprite.play("%s_%s" % [g.animacao, heroi.direcao])
+	sprite.play("%s_%s" % [g.animacao, Direcoes.arte(heroi.direcao)])
 	sprite.frame = 0
 	_preparar_rastro(g.rastro)
 	processar_quadro(0)
@@ -128,16 +129,21 @@ func _terminar() -> void:
 	heroi.voltar_a_andar()
 
 
+## Arquivo do rastro (luz da espada) do golpe tipo, com o heroi olhando para a direcao reta d.
+static func caminho_rastro(tipo: String, d: String) -> String:
+	return "res://assets/efeitos/rastro_%s_%s.png" % [tipo, Direcoes.arte(d)]
+
+
 func _preparar_rastro(tipo: String) -> void:
 	rastro.hide()
 	if tipo == "":
 		return
-	var caminho := "res://assets/efeitos/rastro_%s_%s.png" % [tipo, heroi.direcao]
+	var caminho := caminho_rastro(tipo, heroi.direcao)
 	if not _texturas_rastro.has(caminho):
 		_texturas_rastro[caminho] = load(caminho)
 	rastro.texture = _texturas_rastro[caminho]
-	# de costas (nordeste, noroeste) o rastro fica atras do heroi; de frente, na frente
-	var atras: bool = heroi.direcao in ["nordeste", "noroeste"]
+	# de costas (arte nordeste e noroeste: cima e esquerda) o rastro fica atras do heroi
+	var atras: bool = heroi.direcao in ["cima", "esquerda"]
 	heroi.move_child(rastro, 0 if atras else heroi.get_child_count() - 1)
 
 

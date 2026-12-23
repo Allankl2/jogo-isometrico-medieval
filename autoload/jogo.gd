@@ -72,7 +72,7 @@ func _ready() -> void:
 ## nascer (Mapa.CASA_INICIAL_HEROI, perto da torre e sem nada cobrindo ele).
 func novo_estado_heroi() -> Dictionary:
 	var c: Vector2i = Mapa.CASA_INICIAL_HEROI
-	return {"vida": VIDA_BASE_HEROI, "posicoes": {"base": {"casa": [c.x, c.y], "direcao": "sudeste"}}}
+	return {"vida": VIDA_BASE_HEROI, "posicoes": {"base": {"casa": [c.x, c.y], "direcao": "direita"}}}
 
 
 ## Comeca uma partida do zero: recursos iniciais, castelo e torre de comando prontos.
@@ -568,7 +568,7 @@ func voltar_desmaiado() -> void:
 	saque_saida = 0
 	heroi["vida"] = vida_maxima_heroi()
 	var casa: Vector2i = Mapa.CASA_INICIAL_HEROI  # perto da torre, sem nada cobrindo
-	heroi.posicoes["base"] = {"casa": [casa.x, casa.y], "direcao": "sudeste"}
+	heroi.posicoes["base"] = {"casa": [casa.x, casa.y], "direcao": "direita"}
 	cena_atual = "base"
 	modo_camera = "chao"
 	estado_mudou.emit()

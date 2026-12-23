@@ -13,6 +13,7 @@ func rodar(r, jogo: Node, save: Node) -> void:
 	_conversao_v3(r, jogo, save)
 	_semente_rua(r, jogo, save)
 	_conversao_v6(r, jogo, save)
+	_conversao_v7(r, jogo, save)
 	jogo.relogio_teste = -1
 	jogo.aplicar_estado(guardado)
 
@@ -22,8 +23,8 @@ func _ida_e_volta(r, jogo: Node, save: Node) -> void:
 	jogo.novo_jogo()
 	jogo.recursos = {"ouro": 123, "madeira": 45, "pedra": 6, "comida": 789}
 	jogo.adicionar_construcao("serraria", Vector2i(24, 24))
-	jogo.heroi = {"vida": 80, "posicoes": {"base": {"casa": [40, 21], "direcao": "noroeste"},
-		"rua": {"casa": [10, 12], "direcao": "sudoeste"}}}
+	jogo.heroi = {"vida": 80, "posicoes": {"base": {"casa": [40, 21], "direcao": "esquerda"},
+		"rua": {"casa": [10, 12], "direcao": "baixo"}}}
 	jogo.cena_atual = "rua"
 	jogo.saque_saida = 7
 	jogo.modo_camera = "torre"
@@ -99,7 +100,7 @@ func _gravacao_agrupada(r, jogo: Node, save: Node) -> void:
 	save._a_cada_segundo()
 	r.checar("sem mudanca nao grava", save.gravacoes == antes)
 
-	jogo.guardar_posicao_heroi("base", Vector2i(33, 40), "sudeste")  # o heroi andou
+	jogo.guardar_posicao_heroi("base", Vector2i(33, 40), "direita")  # o heroi andou
 	r.checar("heroi andando marca mudanca mas nao grava na hora",
 		save.tem_mudanca() and save.gravacoes == antes)
 	r.checar("salvar_agora grava na hora (subir/descer da torre)",
@@ -139,8 +140,8 @@ func _conversao_v1(r, jogo: Node, save: Node) -> void:
 			r.checar("save da versao 1 carrega: recursos mantidos, cena base, sem saque, vida cheia",
 				ok and jogo.recursos.ouro == 321 and jogo.cena_atual == "base" and jogo.saque_saida == 0
 				and jogo.heroi.vida == jogo.vida_maxima_heroi(), str(jogo.exportar_estado()))
-			r.checar("versao 1: heroi dentro da base continua no mesmo lugar",
-				pos.get("casa") == [36, 25] and pos.get("direcao") == "noroeste", str(pos))
+			r.checar("versao 1: heroi dentro da base continua no mesmo lugar (noroeste vira esquerda na v8)",
+				pos.get("casa") == [36, 25] and pos.get("direcao") == "esquerda", str(pos))
 		else:
 			r.checar("versao 1: heroi no terreno de fora (que nao existe mais) nasce no lugar inicial",
 				ok and pos.is_empty(), str(pos))
@@ -282,7 +283,7 @@ func _conversao_v6(r, jogo: Node, save: Node) -> void:
 	jogo.exercito = {"soldado": 2}
 	jogo.personagem = {"nome": "Teo", "status": jogo.Status.iniciais(), "criado": false}
 	jogo.heroi = {"vida": 90, "posicoes": {"base": {"casa": [40, 21], "direcao": "noroeste"},
-		"rua": {"casa": [30, 10], "direcao": "sudoeste"}}}
+		"rua": {"casa": [30, 10], "direcao": "sudoeste"}}}  # nomes antigos, como num save v6
 	jogo.cena_atual = "rua"
 	var v6: Dictionary = jogo.exportar_estado()
 	v6.erase("semente_rua")
@@ -294,13 +295,17 @@ func _conversao_v6(r, jogo: Node, save: Node) -> void:
 	var ok: bool = save.carregar()
 	var depois: Dictionary = jogo.exportar_estado()
 	var base_igual := true
+	# v6 -> v7 -> v8: a semente entra (v7) e as direcoes viram retas (v8)
+	var esperado: Dictionary = v6.duplicate(true)
+	esperado.heroi.posicoes.base.direcao = "esquerda"
+	esperado.heroi.posicoes.rua.direcao = "baixo"
 	for campo in v6:
-		if campo != "versao" and campo != "hora_maxima" and depois.get(campo) != v6[campo]:
+		if campo != "versao" and campo != "hora_maxima" and depois.get(campo) != esperado[campo]:
 			base_igual = false
-	r.checar("save v6 abre na v7: semente da rua 2027 e todo o resto igual (base, recursos, exercito, heroi e posicoes)",
-		ok and jogo.semente_rua == 2027 and base_igual, "%s\n%s" % [v6, depois])
-	r.checar("depois de abrir o v6, grava na v7 com a semente como texto", save.salvar()
-		and int(JSON.parse_string(FileAccess.get_file_as_string(save.caminho)).versao) == 7
+	r.checar("save v6 abre na v8 (passando pela v7): semente da rua 2027, direcoes retas (noroeste = esquerda, sudoeste = baixo) e todo o resto igual",
+		ok and jogo.semente_rua == 2027 and base_igual, "%s\n%s" % [esperado, depois])
+	r.checar("depois de abrir o v6, grava na v8 com a semente como texto", save.salvar()
+		and int(JSON.parse_string(FileAccess.get_file_as_string(save.caminho)).versao) == 8
 		and JSON.parse_string(FileAccess.get_file_as_string(save.caminho)).semente_rua == "2027")
 	var fonte := FileAccess.get_file_as_string("res://autoload/save.gd")
 	var s := GDScript.new()
@@ -318,3 +323,73 @@ func _conversao_v6(r, jogo: Node, save: Node) -> void:
 		c.free()
 	r.checar("copia quebrada (a conversao esquece a semente): o teste do v6 REPROVA", quebrou)
 	jogo.novo_jogo()
+
+
+## Save v7 (direcoes isometricas) abre na v8 com as direcoes retas (lote 2 da etapa 2).
+func _conversao_v7(r, jogo: Node, save: Node) -> void:
+	jogo.relogio_teste = 1_800_000_000
+	jogo.novo_jogo()
+	jogo.recursos = {"ouro": 77, "madeira": 7, "pedra": 7, "comida": 7}
+	jogo.heroi = {"vida": 90, "posicoes": {"base": {"casa": [40, 21], "direcao": "noroeste"},
+		"rua": {"casa": [30, 10], "direcao": "sudoeste"}}}
+	var v7: Dictionary = jogo.exportar_estado()
+	v7["versao"] = 7
+	r.checar("save v7 abre na v8: noroeste vira esquerda, sudoeste vira baixo, e o resto igual",
+		_problemas_v7(save, jogo, v7, save).is_empty(), str(_problemas_v7(save, jogo, v7, save)))
+	# abrir de novo um save ja na v8 nao muda nada
+	save.salvar()
+	var texto := FileAccess.get_file_as_string(save.caminho)
+	var ok: bool = save.carregar() and save.salvar()
+	r.checar("abrir duas vezes um save ja na v8 nao muda nada", ok
+		and FileAccess.get_file_as_string(save.caminho) == texto)
+	# direcao desconhecida (no v7 e no v8) vira "baixo"
+	for versao in [7, 8]:
+		var ruim: Dictionary = v7.duplicate(true)
+		ruim["versao"] = versao
+		ruim.heroi.posicoes.base.direcao = "norte"
+		_gravar(save, ruim)
+		ok = save.carregar()
+		r.checar("direcao desconhecida no save v%d vira baixo" % versao,
+			ok and jogo.posicao_heroi("base").get("direcao") == "baixo", str(jogo.heroi))
+	var fonte := FileAccess.get_file_as_string("res://autoload/save.gd")
+	for quebra in [["sem trocar os nomes", '					p["direcao"] = Direcoes.de_nome(p.direcao)\n', "					pass\n"],
+			["v6 pulando direto para a v8", '		d["semente_rua"] = str(Jogo.SEMENTE_ANTIGA_RUA)\n		d["versao"] = 7\n',
+				'		d["semente_rua"] = str(Jogo.SEMENTE_ANTIGA_RUA)\n		d["versao"] = 8\n']]:
+		var s := GDScript.new()
+		s.source_code = fonte.replace(quebra[1], quebra[2])
+		var quebrou := false
+		if s.source_code != fonte and s.reload() == OK:
+			var c: Node = s.new()
+			c.caminho = save.caminho
+			var v6: Dictionary = v7.duplicate(true)
+			v6["versao"] = 6
+			v6.erase("semente_rua")
+			quebrou = not _problemas_v7(c, jogo, v7, save).is_empty() \
+				or not _problemas_v7(c, jogo, v6, save).is_empty()
+			c.free()
+		r.checar("copia quebrada (conversor %s): o teste do v7/v6 para a v8 REPROVA" % quebra[0], quebrou)
+	jogo.novo_jogo()
+
+
+func _gravar(save: Node, d: Dictionary) -> void:
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+
+
+## Grava o save antigo d, abre com o conversor c e diz o que nao bateu.
+func _problemas_v7(c: Node, jogo: Node, d: Dictionary, save: Node) -> Array:
+	_gravar(save, d)
+	jogo.novo_jogo()
+	if not c.carregar():
+		return ["nao abriu"]
+	var problemas := []
+	var base: Dictionary = jogo.posicao_heroi("base")
+	var rua: Dictionary = jogo.posicao_heroi("rua")
+	if base.get("direcao") != "esquerda" or base.get("casa") != [40, 21]:
+		problemas.append("base %s" % base)
+	if rua.get("direcao") != "baixo" or rua.get("casa") != [30, 10]:
+		problemas.append("rua %s" % rua)
+	if jogo.recursos.ouro != 77:
+		problemas.append("ouro %d" % jogo.recursos.ouro)
+	return problemas
