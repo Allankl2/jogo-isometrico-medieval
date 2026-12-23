@@ -12,7 +12,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 - **Construir:** loja, prévia, obra pela hora do sistema, produção e coleta, mover construção, limpar árvores e pedras, castelo com 4 níveis e área de construir que cresce com ele.
 - **Quartel e tropas:** treino de soldado, arqueiro e mago numa fila pela hora do sistema; as tropas prontas andam até o pátio do quartel.
 - **Criação do herói:** tela inicial (Hollowstone), tela de status com 6 status e 12 brasas, vídeo da abertura e tela de nome; herói novo com retrato.
-- **Rua gerada:** a rua sai de um gerador de mundo pela semente da partida, montada em pedaços enquanto o herói anda, com "Carregando…" sem travar.
+- **Rua gerada:** a rua sai de um gerador de mundo pela semente da partida, em 3x3 pedaços, com "Carregando…" sem travar.
 - **Combate:** golpe pelo sentido do arrasto; goblins na parte roxa.
 - **Save:** versão 7; saves antigos são convertidos sozinhos.
 - APK de teste 0.4.0 (código 4), 1260 testes automáticos passando.
