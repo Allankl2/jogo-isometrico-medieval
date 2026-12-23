@@ -49,6 +49,13 @@ func _comeco() -> void:
 		and tela.botao_faltam.visible and tela.botao_faltam.disabled and tela.botao_faltam.text == "Faltam 12 brasas")
 	r.checar("retrato do heroi novo aumentado 5x (240), sem filtro", tela.retrato.custom_minimum_size == Vector2(240, 240)
 		and tela.retrato.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
+	r.checar("QA: a tela de status usa o retrato do heroi de cima (heroi_topdown.png), como o HUD",
+		_retrato_de_cima(tela.get_script()), tela.retrato.texture.resource_path)
+	var fonte := FileAccess.get_file_as_string("res://personagem/tela_status.gd")
+	var velho := GDScript.new()
+	velho.source_code = fonte.replace("retratos/heroi_topdown.png", "retratos/heroi_novo.png")
+	r.checar("copia quebrada (tela de status com o retrato antigo): o teste REPROVA",
+		velho.source_code != fonte and velho.reload() == OK and not _retrato_de_cima(velho))
 	var l: Dictionary = tela.linhas["forca"]
 	r.checar("status em 1: - desligado, + ligado, 1 quadradinho aceso (a base)", l.menos.disabled and not l.mais.disabled
 		and l.pips[0].color == tela.COR_PIP_BASE and l.pips[1].color == tela.COR_PIP_VAZIO)
@@ -219,3 +226,10 @@ func _ajudante_acusa() -> void:
 	r.checar("o teste de tela acusa texto encostando na borda e texto cortado no botao", acusou_margem and acusou_corte,
 		str(p))
 	caixa.queue_free()
+
+
+## true se o script da tela de status usa o retrato do heroi de cima.
+func _retrato_de_cima(script: GDScript) -> bool:
+	var t: Texture2D = script.RETRATO
+	return t != null and t.resource_path == "res://assets/ui/retratos/heroi_topdown.png" \
+		and (tela.retrato.texture == t or script != tela.get_script())

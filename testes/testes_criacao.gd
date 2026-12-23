@@ -392,6 +392,34 @@ func _tela_de_nome() -> void:
 		t.heroi.custom_minimum_size == Vector2(256, 256) and t.heroi.texture != null
 		and t.heroi.texture == load("res://heroi/heroi_cima.tres").get_frame_texture("parado_baixo", 0)
 		and t.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR)
+	var tela_fonte := FileAccess.get_file_as_string("res://personagem/tela_nome.gd")
+	r.checar("QA: a placa fica a uns 14 px do cabelo do heroi (entre 10 e 18), como antes", absf(_espaco_ate_o_cabelo(t) - 14.0) <= 4.0,
+		str(_espaco_ate_o_cabelo(t)))
+	var longe := GDScript.new()
+	longe.source_code = tela_fonte.replace("const ESPACO_PLACA := -42", "const ESPACO_PLACA := 6")
+	if longe.source_code != tela_fonte and longe.reload() == OK:
+		var tl: Control = await _nova(NOME, longe)
+		r.checar("copia quebrada (placa a 62 px, o espaco de antes do ajuste): o teste REPROVA", absf(_espaco_ate_o_cabelo(tl) - 14.0) > 4.0,
+			str(_espaco_ate_o_cabelo(tl)))
+		tl.queue_free()
+	else:
+		r.checar("copia quebrada da placa compila (teste valido)", false)
+	var tamanho_antes: Vector2i = r.root.size
+	var cortes := []
+	for tam in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		r.root.size = tam
+		await r.process_frame
+		t._posicionar()
+		var tela_r := Rect2(Vector2.ZERO, t.get_viewport_rect().size)
+		for c in [t.placa.get_child(0), t.heroi, t.painel]:
+			if not tela_r.encloses((c as Control).get_global_rect()):
+				cortes.append("%s em %s" % [c.name, tam])
+	r.root.size = tamanho_antes
+	await r.process_frame
+	t._posicionar()
+	r.checar("tela de nome em 1280x720 e 1600x720: placa, heroi e painel inteiros na tela", cortes.is_empty(), str(cortes))
+	t.escrever("Allan")
+	r.checar("contador de letras: \"Allan\" mostra 5/12", t.contagem.text == "5/12", t.contagem.text)
 	t.escrever("   ")
 	r.checar("nome so de espacos: Confirmar continua desligado", t.botao.disabled)
 	t.apertar()
@@ -729,3 +757,11 @@ func _copia_quebrada_reprova() -> void:
 		Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_IN))
 	t.queue_free()
 	await r.process_frame
+
+
+## Px entre o fim da placa do nome e o primeiro pixel pintado do heroi (o cabelo).
+func _espaco_ate_o_cabelo(t: Control) -> float:
+	var caixa: Control = t.placa.get_child(0)
+	var img: Image = t.heroi.texture.get_image()
+	var cabelo: float = t.heroi.get_global_rect().position.y + img.get_used_rect().position.y * t.ESCALA_HEROI
+	return cabelo - caixa.get_global_rect().end.y

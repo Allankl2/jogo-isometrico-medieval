@@ -15,6 +15,9 @@ const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
 const FUNDO := preload("res://assets/ui/nome/clareira_noite.png")
 const ANIMACOES := preload("res://heroi/heroi_cima.tres")  ## heroi de cima (etapa 2, lote 5)
 const QUADRO_HEROI := "parado_baixo"
+## Espaco entre a placa e o quadro do heroi (px). Negativo porque o topo do quadro de 64x64
+## (aumentado 4x) e vazio: com -42 a placa fica uns 14 px acima do cabelo, como antes (QA).
+const ESPACO_PLACA := -42
 const ESCALA_HEROI := 4          ## quadro 64x64 -> 256x256 (zoom inteiro; o corpo fica do tamanho do 24x24 em 8x)
 const ALTURA_TOQUE := 80.0       ## area de toque minima de todo botao
 
@@ -194,7 +197,7 @@ func _montar() -> void:
 	placa = VBoxContainer.new()
 	placa.name = "Placa"
 	placa.alignment = BoxContainer.ALIGNMENT_CENTER
-	placa.add_theme_constant_override("separation", 6)
+	placa.add_theme_constant_override("separation", ESPACO_PLACA)
 	placa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(placa)
 	var caixa_placa := PanelContainer.new()
