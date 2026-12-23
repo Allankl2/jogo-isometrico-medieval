@@ -22,7 +22,7 @@ func rodar(executor) -> void:
 	r.checar("grade quadrada: casa -> centro -> mesma casa nas 576 casas do mapa (e em pontos ate 15 px do centro); a casa (1,0) fica 32 px a direita e a (0,1) 32 px abaixo",
 		p.is_empty(), str(p.slice(0, 3)))
 	p = _chao_novo(m)
-	r.checar("chao da cena de teste com os tiles novos de cima (grama 4, terra 5 e agua 3 variacoes, 32x32): cada casa com uma variacao do chao certo, as 3 variacoes de agua e as de grama aparecem",
+	r.checar("chao da cena de teste com os tiles novos de cima (grama 4, terra 5 e agua 3 variacoes, 32x32): cada casa com uma variacao do chao certo, e todas as variacoes de agua, grama e terra aparecem",
 		p.is_empty(), str(p.slice(0, 3)))
 	p = _agua(m)
 	r.checar("na cena de teste a agua bloqueia o passo; grama e terra deixam; fora do mapa bloqueia",
@@ -115,7 +115,7 @@ func _chao_novo(m: Node2D) -> Array:
 			if not f in m.FONTE[letra] or src == null or not src.texture.resource_path.begins_with(
 					"res://assets/tiles/topdown/%s/" % pasta[letra]) or src.texture.get_size() != Vector2(32, 32):
 				p.append("casa %s (%s): fonte %d" % [c, letra, f])
-	for f in m.AGUA + m.GRAMA:
+	for f in m.AGUA + m.GRAMA + m.TERRA:
 		if not usadas.has(f):
 			p.append("variacao %d nao aparece" % f)
 	return p
