@@ -52,8 +52,10 @@ func rodar(r, mapa: Node) -> void:
 	r.checar("desmaio nas 4 direcoes: toca morrer_<direcao> (direita, baixo, cima, esquerda)", erros_d.is_empty(), str(erros_d))
 
 	var retrato: TextureRect = mapa.hud.get_node("Raiz/Topo/Linha/Heroi/Retrato")
-	r.checar("HUD: retrato do heroi (48x48, sem aumentar quebrado)", retrato.texture != null
-		and retrato.custom_minimum_size == Vector2(48, 48))
+	r.checar("HUD: retrato do heroi de cima (heroi_topdown.png, 48x48, sem aumentar quebrado)", retrato.texture != null
+		and retrato.texture.resource_path == "res://assets/ui/retratos/heroi_topdown.png"
+		and retrato.texture.get_size() == Vector2(48, 48) and retrato.custom_minimum_size == Vector2(48, 48))
+	r.checar("retrato antigo (heroi_novo.png) continua guardado", ResourceLoader.exists("res://assets/ui/retratos/heroi_novo.png"))
 	r.checar("heroi antigo e o do P1 continuam guardados (so saem depois do ok do Allan)",
 		ResourceLoader.exists(ANIM_ANTIGO) and ResourceLoader.exists(ANIM_P1)
 		and ResourceLoader.exists("res://assets/tropas_mini/heroi/parado_sudeste.png"))

@@ -12,7 +12,7 @@ const Status := preload("res://personagem/status.gd")
 const BotaoVoltar := preload("res://ui/botao_voltar.gd")
 const MARGEM_BOTAO := 14.0   ## margem interna dos botoes: o texto nunca encosta na borda
 const ALTURA_TOQUE := 80.0   ## area de toque minima de todo botao (uns 8 mm no Redmi 13C)
-const RETRATO := preload("res://assets/ui/retratos/heroi_novo.png")
+const RETRATO := preload("res://assets/ui/retratos/heroi_topdown.png")
 const ESCALA_RETRATO := 5                      ## 48x48 -> 240x240 (zoom inteiro)
 const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
 

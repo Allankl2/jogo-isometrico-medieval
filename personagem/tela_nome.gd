@@ -13,9 +13,9 @@ const Nome := preload("res://personagem/nome.gd")
 const BotaoVoltar := preload("res://ui/botao_voltar.gd")
 const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
 const FUNDO := preload("res://assets/ui/nome/clareira_noite.png")
-const ANIMACOES := preload("res://tropas/animacoes/heroi_novo.tres")
-const QUADRO_HEROI := "parado_sudeste"
-const ESCALA_HEROI := 8          ## 24x24 -> 192x192 (zoom inteiro, como no canvas)
+const ANIMACOES := preload("res://heroi/heroi_cima.tres")  ## heroi de cima (etapa 2, lote 5)
+const QUADRO_HEROI := "parado_baixo"
+const ESCALA_HEROI := 4          ## quadro 64x64 -> 256x256 (zoom inteiro; o corpo fica do tamanho do 24x24 em 8x)
 const ALTURA_TOQUE := 80.0       ## area de toque minima de todo botao
 
 const TEXTO_TOPO := "VOCÊ ACORDOU"

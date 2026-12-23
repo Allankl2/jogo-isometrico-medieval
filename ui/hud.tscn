@@ -10,7 +10,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icones/tropas.png" id="8_tropas"]
 [ext_resource type="Texture2D" path="res://assets/ui/icones/atacar.png" id="9_atacar"]
 [ext_resource type="PackedScene" path="res://ui/joystick.tscn" id="10_joystick"]
-[ext_resource type="Texture2D" path="res://assets/ui/retratos/heroi_novo.png" id="11_heroi"]
+[ext_resource type="Texture2D" path="res://assets/ui/retratos/heroi_topdown.png" id="11_heroi"]
 [ext_resource type="Script" path="res://ui/desempenho.gd" id="12_desempenho"]
 [ext_resource type="Script" path="res://ui/bolinha_ataque.gd" id="13_bolinha"]
 

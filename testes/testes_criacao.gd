@@ -388,8 +388,9 @@ func _tela_de_nome() -> void:
 	r.checar("tela de nome: comeca vazia, placa \"???\", Confirmar desligado e dica de 2 letras",
 		t.campo.text == "" and t.placa_nome.text == "???" and t.botao.text == "Confirmar" and t.botao.disabled
 		and t.dica.text == t.TEXTO_FALTA and t.contagem.text == "0/12")
-	r.checar("herói da tela de nome: heroi novo aumentado 8x (192x192), sem filtro (pixel art)",
-		t.heroi.custom_minimum_size == Vector2(192, 192) and t.heroi.texture != null
+	r.checar("herói da tela de nome: o heroi de cima parado de frente (parado_baixo), aumentado 4x (256x256), sem filtro (pixel art)",
+		t.heroi.custom_minimum_size == Vector2(256, 256) and t.heroi.texture != null
+		and t.heroi.texture == load("res://heroi/heroi_cima.tres").get_frame_texture("parado_baixo", 0)
 		and t.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR)
 	t.escrever("   ")
 	r.checar("nome so de espacos: Confirmar continua desligado", t.botao.disabled)
