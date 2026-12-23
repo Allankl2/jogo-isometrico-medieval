@@ -257,6 +257,9 @@ func _espada() -> void:
 	var v1 := _alvo(Vector2(1.9, 0))
 	var v2 := _alvo(Vector2(1.0, 0.1))
 	var comecou: bool = heroi.atacar("vertical")
+	r.checar("vertical: no quadro 1 (o comeco do golpe) ainda nao machuca", comecou and v1.golpes.is_empty()
+		and v2.golpes.is_empty() and Golpes.GOLPES.vertical.quadros_dano == [1, 2],
+		str(Golpes.GOLPES.vertical.quadros_dano))
 	espada.processar_quadro(1)
 	r.checar("vertical: 12 de dano, so 1 alvo (o mais perto)", comecou and v2.golpes == [12] and v1.golpes.is_empty(),
 		"comecou %s, perto %s, longe %s" % [comecou, v2.golpes, v1.golpes])
