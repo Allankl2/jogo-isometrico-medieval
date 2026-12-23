@@ -248,7 +248,7 @@ func rodar_heroi(executor) -> void:
 	r.checar("empurrando reto contra a agua (para baixo e para a direita): nao sai do lugar e fica em 'parado_<direcao>' em todos os passos, sem piscar para andando",
 		p.is_empty(), str(p))
 	p = _ritmo(m)
-	r.checar("andando na cena: 1,5 casa (48 px) em 1 s; 12 quadros por segundo; com meio joystick, meia velocidade e meio ritmo (4 px de chao por quadro); escorregando na parede, o ritmo do chao andado; ao virar andando, o mesmo numero de quadro",
+	r.checar("andando na cena: 1,7 casa (54,4 px) em 1 s; 13,6 quadros por segundo; com meio joystick, meia velocidade e meio ritmo (4 px de chao por quadro); escorregando na parede, o ritmo do chao andado; ao virar andando, o mesmo numero de quadro",
 		p.is_empty(), str(p))
 	h.pos_mapa = Vector2(11, 16)
 	h.direcao = "esquerda"
@@ -276,7 +276,7 @@ func rodar_heroi(executor) -> void:
 	na_agua.source_code = fonte.replace("	_animar(andou_px > 0.0, andou_px)", "	_animar(entrada != Vector2.ZERO, andou_px)")
 	r.checar("copia quebrada (andando no lugar contra a agua): o teste da agua REPROVA",
 		na_agua.source_code != fonte and na_agua.reload() == OK and not _contra_agua_com(na_agua).is_empty())
-	for quebra in [["velocidade 1,25", "const VELOCIDADE := 1.5", "const VELOCIDADE := 1.25"],
+	for quebra in [["velocidade 1,5", "const VELOCIDADE := 1.7", "const VELOCIDADE := 1.5"],
 			["quadro pelo tempo, nao pelo chao", "	_resto_px += px\n", "	_resto_px += PX_POR_QUADRO\n"],
 			["volta ao quadro 0 ao virar", 'var quadro := sprite.frame if String(sprite.animation).begins_with("andando_") else 0',
 				'var quadro := sprite.frame if sprite.animation == nome else 0']]:
@@ -357,7 +357,7 @@ func _ritmo(m: Node2D) -> Array:
 	var p := []
 	var h: Node2D = m.get_node("Heroi")
 	var sp: AnimatedSprite2D = h.get_node("Sprite")
-	# velocidade cheia, 1 s: 1,5 casa e 12 quadros
+	# velocidade cheia, 1 s: 1,7 casa e 13,6 quadros
 	h.pos_mapa = Vector2(5, 16)
 	h.passo(Vector2.ZERO, DT)
 	var quadros := 0
@@ -367,11 +367,11 @@ func _ritmo(m: Node2D) -> Array:
 		if sp.frame != ultimo:
 			quadros += 1
 			ultimo = sp.frame
-	if absf(h.pos_mapa.x - 6.5) > 0.01:
+	if absf(h.pos_mapa.x - 6.7) > 0.01:
 		p.append("em 1 s andou %.3f casa" % (h.pos_mapa.x - 5.0))
-	if absi(quadros - 12) > 1 or sp.animation != &"andando_direita" or sp.is_playing():
+	if absi(quadros - 14) > 1 or sp.animation != &"andando_direita" or sp.is_playing():
 		p.append("velocidade cheia: %d quadros em 1 s (%s)" % [quadros, sp.animation])
-	# meio joystick: meia velocidade, 6 quadros em 1 s
+	# meio joystick: meia velocidade, 6,8 quadros em 1 s
 	h.pos_mapa = Vector2(5, 16)
 	h.passo(Vector2.ZERO, DT)
 	quadros = 0
@@ -381,7 +381,7 @@ func _ritmo(m: Node2D) -> Array:
 		if sp.frame != ultimo:
 			quadros += 1
 			ultimo = sp.frame
-	if absf(h.pos_mapa.x - 5.75) > 0.01 or absi(quadros - 6) > 1:
+	if absf(h.pos_mapa.x - 5.85) > 0.01 or absi(quadros - 7) > 1:
 		p.append("meio joystick: %.3f casa, %d quadros" % [h.pos_mapa.x - 5.0, quadros])
 	# escorregando na agua (lago x 6..9, y 5..7): encostado na margem (o corpo vai ate y 7,8),
 	# na diagonal so anda em x, no ritmo do chao andado
@@ -402,7 +402,7 @@ func _ritmo(m: Node2D) -> Array:
 	# virar andando: mesmo quadro
 	h.pos_mapa = Vector2(5, 16)
 	h.passo(Vector2.ZERO, DT)
-	for i in 11:
+	for i in 10:  # 18,1 px: quadro 4 e sobra 2,1 px (o passinho da virada nao completa os 4 px)
 		h.passo(Vector2.RIGHT, DT)
 	var q: int = sp.frame
 	h.passo(Vector2.DOWN, 0.001)

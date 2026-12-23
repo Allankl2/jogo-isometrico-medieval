@@ -3,7 +3,7 @@
 Os PNG em assets/tropas_mini/heroi_topdown/ sao ARTE RECEBIDA PRONTA (desenho-do-game,
 commit 57b1da7): aqui so se monta o SpriteFrames, nunca se mexe nos PNG.
 Quadros 64x64, pe em (32, 55). As tiras correndo_* ficam sem uso (a cena anda, nao corre).
-O "andando" a 12 quadros/s e o ritmo com o heroi na velocidade cheia; o heroi_cima.gd
+O "andando" a 13,6 quadros/s e o ritmo com o heroi na velocidade cheia; o heroi_cima.gd
 passa os quadros pelo chao andado de verdade (4 px por quadro). Uso: python tools/heroi_cima_frames.py .
 """
 import os, sys
@@ -11,7 +11,7 @@ import os, sys
 root = sys.argv[1] if len(sys.argv) > 1 else "."
 Q = 64
 # (animacao, quadros, quadros por segundo [provisorio], repete)
-ANIMS = [("parado", 4, 4.0, True), ("andando", 6, 12.0, True), ("ataque", 3, 12.0, False)]
+ANIMS = [("parado", 4, 4.0, True), ("andando", 6, 13.6, True), ("ataque", 3, 12.0, False)]
 DIRS = ["baixo", "cima", "direita", "esquerda"]
 SAIDA = os.path.join(root, "testes", "cenas", "heroi_cima_frames.tres")
 

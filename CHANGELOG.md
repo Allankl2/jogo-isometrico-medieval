@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- T3 (pedido do Allan): na cena de cima o herói anda a 1,7 casa por segundo (54,4 px/s), com as pernas a 13,6 quadros por segundo (ainda 4 px de chão por quadro). O jogo de verdade continua a 2,5 (1260 testes).
 - T3 (pedido do QA): teste de que, empurrando reto contra a água, o herói da cena de cima não sai do lugar e fica parado, sem piscar para andando (1260 testes).
 - T3 (pedido do QA): na cena de cima o herói anda a 1,5 casa por segundo (48 px/s) e as pernas acompanham: 12 quadros por segundo, ainda 4 px de chão por quadro. O jogo de verdade continua a 2,5 (1258 testes).
 - T3 (pedido do Allan): herói novo do desenho-do-game (commit 57b1da7, arte recebida pronta) na cena de cima: anda a 1,25 casa por segundo com "andando" (6 quadros). A animação segue o chão andado de verdade (4 px por quadro, também com meio joystick ou escorregando na parede) e mantém o quadro ao virar. A velocidade do jogo de verdade não mudou (1258 testes).
