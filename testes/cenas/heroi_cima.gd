@@ -8,10 +8,10 @@ const DIRECOES := ["baixo", "cima", "direita", "esquerda"]
 const PE := Vector2(32, 55)    ## ponto de apoio (pe) no quadro 64x64 (arte recebida pronta)
 const VELOCIDADE := 1.7        ## casas por segundo, 54,4 px/s (so na cena de teste; provisorio)
 const CASA_PX := 32.0          ## pixels de lado da casa
-## Andando: 13,6 quadros por segundo na velocidade cheia, ou seja, um quadro a cada 4 px de
+## Correndo: 10 quadros por segundo na velocidade cheia, ou seja, um quadro a cada 5,44 px de
 ## chao andado de verdade (meio joystick ou escorregando na parede: mais devagar). Provisorio.
-const QUADROS_POR_S_ANDANDO := 13.6
-const PX_POR_QUADRO := VELOCIDADE * CASA_PX / QUADROS_POR_S_ANDANDO
+const QUADROS_POR_S_CORRENDO := 10.0  ## o ritmo informado por quem desenhou a corrida
+const PX_POR_QUADRO := VELOCIDADE * CASA_PX / QUADROS_POR_S_CORRENDO
 const RAIO := 0.3              ## meia largura do corpo, em casas (provisorio)
 ## Folga para trocar de direcao na diagonal: so troca quando um eixo passa o outro por
 ## mais de 25% (uns 51 graus contra 39). Assim o joystick perto dos 45 graus nao fica
@@ -24,7 +24,7 @@ var direcao := "baixo"
 var atacando := false
 var sprite: AnimatedSprite2D
 var joystick: Control         ## joystick da tela (null = so o teclado)
-var _resto_px := 0.0          ## chao andado desde o ultimo quadro do andando
+var _resto_px := 0.0          ## chao andado desde o ultimo quadro da corrida
 
 
 ## Liga o heroi ao mapa e poe na casa.
@@ -100,8 +100,8 @@ func atacar() -> void:
 	sprite.play("ataque_" + direcao)
 
 
-## Parado toca sozinho; andando passa um quadro a cada PX_POR_QUADRO de chao andado (px)
-## e, ao virar andando, continua no mesmo numero de quadro.
+## Parado toca sozinho; correndo passa um quadro a cada PX_POR_QUADRO de chao andado (px)
+## e, ao virar correndo, continua no mesmo numero de quadro.
 func _animar(andando: bool, px := 0.0) -> void:
 	if atacando:
 		return
@@ -111,8 +111,8 @@ func _animar(andando: bool, px := 0.0) -> void:
 		if sprite.animation != parado or not sprite.is_playing():
 			sprite.play(parado)
 		return
-	var nome := "andando_" + direcao
-	var quadro := sprite.frame if String(sprite.animation).begins_with("andando_") else 0
+	var nome := "correndo_" + direcao
+	var quadro := sprite.frame if String(sprite.animation).begins_with("correndo_") else 0
 	_resto_px += px
 	while _resto_px >= PX_POR_QUADRO:
 		_resto_px -= PX_POR_QUADRO
