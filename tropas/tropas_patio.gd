@@ -36,7 +36,6 @@ var teleportes := 0           ## tropas que apareceram direto na casa por falta 
 var _assinatura := []         ## [[tipo, casa], ...] do arranjo pedido agora
 var _lista: Array = []        ## as tropas, na ordem do arranjo
 var _montado := false         ## false so na primeira montagem (abrir a base: sem andar)
-var _passo_px := 1.0          ## pixels de uma casa (a velocidade da ficha esta em px/s)
 
 
 ## Liga ao mapa da base e monta as tropas (ja nas casas delas). Depois o mapa chama
@@ -45,7 +44,6 @@ var _passo_px := 1.0          ## pixels de uma casa (a velocidade da ficha esta 
 func configurar(m: Node2D) -> void:
 	mapa = m
 	caminho = CaminhoBase.new(m)
-	_passo_px = (m.centro_da_casa(Vector2i(1, 0)) - m.centro_da_casa(Vector2i.ZERO)).length()
 	atualizar()
 	_montado = true
 
@@ -220,7 +218,7 @@ func _rota_saindo(de: Vector2i, casa: Vector2i, pos: Vector2) -> Array[Vector2i]
 
 
 func _andar(t: AnimatedSprite2D, dt: float) -> void:
-	var velocidade: float = Jogo.ficha_tropa(t.get_meta(META_TROPA)).velocidade / _passo_px  # casas/s
+	var velocidade: float = Jogo.ficha_tropa(t.get_meta(META_TROPA)).velocidade  # casas/s
 	var falta := velocidade * dt
 	var r: Array = t.get_meta("rota")
 	var i: int = t.get_meta("passo")

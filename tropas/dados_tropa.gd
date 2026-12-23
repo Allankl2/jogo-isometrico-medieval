@@ -13,7 +13,7 @@ extends Resource
 @export var vida := 0
 @export var dano := 0
 @export var alcance := 1.0                 ## em casas (1 = corpo a corpo)
-@export var velocidade := 30.0             ## pixels por segundo
+@export var velocidade := 1.0              ## casas por segundo (igual em qualquer grade)
 @export var intervalo_ataque := 1.0        ## segundos entre ataques
 
 @export_group("Visual")

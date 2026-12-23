@@ -34,7 +34,7 @@ var _proximo_ataque := 0.0
 var _atacando := false
 var _golpe_pendente := false   ## o golpe deste ataque ainda nao saiu
 var _tempo_quadro := 0.0       ## fracao do proximo quadro da animacao
-var _velocidade := 0.0         ## casas por segundo (a ficha esta em px/s)
+var _velocidade := 0.0         ## casas por segundo (da ficha)
 
 
 ## Liga ao mapa e poe na casa. A vida comeca igual a da ficha (copiada).
@@ -43,8 +43,7 @@ func configurar(m: Node2D, f: DadosTropa, casa: Vector2) -> void:
 	ficha = f
 	vida = f.vida
 	pos_mapa = casa
-	var passo_px: float = (m.mundo_de(Vector2(1, 0)) - m.mundo_de(Vector2.ZERO)).length()
-	_velocidade = f.velocidade / passo_px
+	_velocidade = f.velocidade
 	sprite = AnimatedSprite2D.new()
 	sprite.name = "Sprite"
 	sprite.centered = false
