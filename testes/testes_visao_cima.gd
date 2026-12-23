@@ -19,7 +19,7 @@ func rodar(executor) -> void:
 		m.chao.get_used_cells().size() == m.LADO * m.LADO and m.chao.tile_set.tile_size == Vector2i(32, 32)
 		and m.chao.tile_set.tile_shape == TileSet.TILE_SHAPE_SQUARE)
 	var p := _grade(m)
-	r.checar("grade quadrada: casa -> centro -> mesma casa em todo o mapa (e em pontos ate 15 px do centro); a casa (1,0) fica 32 px a direita e a (0,1) 32 px abaixo",
+	r.checar("grade quadrada: casa -> centro -> mesma casa nas 576 casas do mapa (e em pontos ate 15 px do centro); a casa (1,0) fica 32 px a direita e a (0,1) 32 px abaixo",
 		p.is_empty(), str(p.slice(0, 3)))
 	p = _agua(m)
 	r.checar("na cena de teste a agua bloqueia o passo; grama e terra deixam; fora do mapa bloqueia",
@@ -73,8 +73,8 @@ func _grade(m: Node2D) -> Array:
 		p.append("(1,0) - (0,0) = %s" % (m.centro_da_casa(Vector2i(1, 0)) - o))
 	if not (m.centro_da_casa(Vector2i(0, 1)) - o).is_equal_approx(Vector2(0, 32)):
 		p.append("(0,1) - (0,0) = %s" % (m.centro_da_casa(Vector2i(0, 1)) - o))
-	for y in range(0, m.LADO, 3):
-		for x in range(0, m.LADO, 3):
+	for y in m.LADO:
+		for x in m.LADO:
 			var c := Vector2i(x, y)
 			var centro: Vector2 = m.centro_da_casa(c)
 			for d in [Vector2.ZERO, Vector2(15, 15), Vector2(-15, 15), Vector2(15, -15), Vector2(-15, -15)]:
