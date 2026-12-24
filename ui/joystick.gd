@@ -3,6 +3,8 @@ extends Control
 ## da tela (fora dos paineis do HUD) e some ao soltar. "vetor" vai de 0 a 1 na direcao
 ## do arrasto, ja sem a zona morta. Toque rapido sem arrastar vira toque no mundo
 ## (sinal toque_rapido). Os toques que ele pega nao chegam na camera.
+## Perder o foco (outra janela, puxar a notificacao, app pausado) solta o dedo, como na
+## entrada de ataque: o sistema pode nunca mandar o "soltou", e o heroi andaria sozinho.
 
 signal toque_rapido(pos_tela: Vector2)
 
@@ -41,6 +43,12 @@ func definir_ativo(valor: bool) -> void:
 ## true enquanto um dedo controla o joystick.
 func em_uso() -> bool:
 	return _dedo != -1
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT,
+			NOTIFICATION_APPLICATION_PAUSED]:
+		_soltar()
 
 
 func _input(event: InputEvent) -> void:

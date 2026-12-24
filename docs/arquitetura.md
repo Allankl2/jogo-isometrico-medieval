@@ -57,7 +57,7 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 | Ponte | `mundo/ponte.gd` | Desenha as tábuas da ponte em código (provisório, até haver arte). |
 | Câmera | `base/camera_base.gd` | Câmera do modo torre: arrastar, zoom (pinça, rodinha, teclado), limites do mapa e decide se um gesto foi toque ou arrasto. No modo chão fica presa (`livre = false`), mas continua decidindo os toques. |
 | Herói | `heroi/heroi.gd` | Anda com o joystick ou WASD/setas, bate nos objetos, escolhe a animação e tem a câmera do modo chão. Avisa o `Jogo` quando muda de casa. |
-| Joystick | `ui/joystick.gd` | Joystick flutuante da metade esquerda da tela; toque rápido sem arrastar vira toque no mundo. |
+| Joystick | `ui/joystick.gd` | Joystick flutuante da metade esquerda da tela; toque rápido sem arrastar vira toque no mundo. Perder o foco (janela, aplicação, pausa) solta o dedo. |
 | HUD | `ui/hud.gd` | Mostra os recursos, o aviso de ataque e os botões de cada modo (Subir/Descer trocam o modo pelo `Jogo` e gravam na hora); respeita a área segura do celular. |
 | Tropa | `tropas/tropa.gd` | Animação e direção de uma tropa (as do pátio e a cena de teste). |
 | Tropas no pátio | `tropas/tropas_patio.gd` | Desenha o exército pronto parado no pátio do quartel (nó `TropasPatio` do mapa da base). |
