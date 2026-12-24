@@ -406,6 +406,16 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 
 **Na torre** (`construir/area_base.gd`): as casas travadas ficam escuras, a área liberada tem contorno dourado e os pátios aparecem (vermelhos quando não cabem). Quando a melhoria do castelo termina pelo relógio, o tique de 1 s redesenha a área e confere de novo o aviso "mova o quartel".
 
+### Muralha (lote C4 das construções)
+
+O muro é uma entrada comum de `Jogo.construcoes` (tipo `muro`, 1x1, 5 de pedra, `tempo_obra` 0): o formato do save não muda.
+
+- **Desenho:** `muralha/muro.gd`, um `Sprite2D` só, sem Timer nem filhos. `peca_por_vizinhos()` segue o `COMO_USAR.md`: esquerda e direita = horizontal; cima e baixo = vertical; o resto = poste, com a meia peça por baixo do lado para onde o muro segue. Poste e meia viram uma imagem só, montada uma vez por combinação e estágio.
+- **Quem atualiza:** `mapa_base.muros` (casa → nó). Ao pôr ou tirar um muro, só ele e os 4 do lado trocam de peça; `conferir_estagio_muros()` (tique de 1 s) troca todos só quando o nível do castelo muda.
+- **Não fechar a vila:** `fecharia_passagem(casa)` compara as casas alcançáveis a partir da entrada (`CASA_CHEGADA_PONTE`) antes e depois do muro. Herói, torre de comando, cada tropa e o pátio de cada quartel (basta uma casa) não podem perder o caminho. Só vale ao pôr muro, não ao pôr ou mover outra construção.
+- **Em sequência:** `em_sequencia` na ficha: a prévia continua depois de construir e para quando falta recurso ou no botão **Pronto**.
+- **Remover:** `removivel` na ficha: na torre, tocar no muro mostra "Remover (+5 pedra)"; `remover_construcao()` devolve o custo inteiro e grava na hora. O muro não se arrasta (`movivel` = false).
+
 ### Limpar terreno e melhorar o castelo (lote C4)
 
 Na torre, tocar numa árvore, numa pedra ou no castelo mostra o **balão de ação** (`construir/balao_acao.gd`, no HUD, segue o objeto): título, um botão dourado e o motivo quando o botão está desligado. O balão some no toque seguinte, ao descer da torre e ao escolher na loja. No chão, tocar na árvore só mostra o nome, como antes.
@@ -512,7 +522,7 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 | Construção | `construcoes/dados_construcao.gd` (`DadosConstrucao`) | `construcoes/fichas/<id>.tres`: castelo, torre_comando, serraria, fazenda, quartel, torre_arqueiros, pedreira, mina_de_ouro |
 | Tropa e monstro | `tropas/dados_tropa.gd` (`DadosTropa`) | `tropas/fichas/<id>.tres`: soldado, arqueiro, mago, goblin, esqueleto, ogro |
 
-**Campos de `DadosConstrucao`:** `id`, `nome`, `custo` (ex.: `{"ouro": 50}`), `tempo_obra` (s), `tamanho` (1x1 ou 2x2), `construivel`, `movivel`, `maximo_por_base` (0 = sem limite), `nivel_castelo` (nível que libera na loja); combate: `vida`, `dano`, `alcance` (casas), `intervalo_ataque` (s) — `dano` 0 = não ataca; produção: `producao_tipo`, `producao_por_minuto`, `capacidade`; visual: `textura`, `ponto_apoio`.
+**Campos de `DadosConstrucao`:** `id`, `nome`, `custo` (ex.: `{"ouro": 50}`), `tempo_obra` (s), `tamanho` (1x1 ou 2x2), `construivel`, `movivel`, `maximo_por_base` (0 = sem limite), `nivel_castelo` (nível que libera na loja), `removivel` e `em_sequencia` (só o muro); combate: `vida`, `dano`, `alcance` (casas), `intervalo_ataque` (s) — `dano` 0 = não ataca; produção: `producao_tipo`, `producao_por_minuto`, `capacidade`; visual: `textura`, `ponto_apoio`.
 
 **Campos de `DadosTropa`:** `id`, `nome`, `custo` (vazio nos monstros), `tempo_treino` (s), `vida`, `dano`, `alcance` (casas; 1 = corpo a corpo), `velocidade` (casas por segundo, igual em qualquer grade; desde o lote 1 da etapa 2), `intervalo_ataque` (s), `animacoes` (SpriteFrames de `tropas/animacoes/`).
 

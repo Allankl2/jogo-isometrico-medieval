@@ -61,7 +61,7 @@ func _ready() -> void:
 	Estilo.aplicar_ouro(fechar_botao)
 	topo.add_child(fechar_botao)
 	_grade = GridContainer.new()
-	_grade.columns = 3
+	_grade.columns = 4  # 7 cartoes (com o muro, lote C4) em 2 linhas: a loja nao cresce para baixo
 	_grade.add_theme_constant_override("h_separation", 12)
 	_grade.add_theme_constant_override("v_separation", 12)
 	coluna.add_child(_grade)

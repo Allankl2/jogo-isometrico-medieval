@@ -98,6 +98,17 @@ const TropasPatio := preload("res://tropas/tropas_patio.gd")
 const MOTIVO_MOVER_QUARTEL := "Sem espaço para o pátio: mova o quartel"
 ## o patio do nivel novo so esta bloqueado por arvore ou pedra (da para limpar)
 const MOTIVO_LIMPAR_QUARTEL := "Limpe a frente do quartel ou mova-o"
+## Muro (lote C4): construcao 1x1 de Jogo.construcoes, desenhada por muralha/muro.gd (a peca
+## sai dos muros vizinhos). Pronto na hora, remove devolvendo o custo, e nunca fecha a vila.
+const TIPO_MURO := "muro"
+const Muro := preload("res://muralha/muro.gd")
+## A construcao nova, movida ou guardada que volta (qualquer tipo, nao so o muro) tiraria o
+## ultimo caminho ate a entrada (o fim da ponte) do heroi, da torre de comando, de uma tropa ou
+## do patio de um quartel, ou o patio dela nasceria sem caminho: nao entra (a previa e o
+## movedor pintam de vermelho).
+const MOTIVO_FECHA_PASSAGEM := "Assim fecha a passagem"
+const TEXTO_REMOVER := "Remover (+%s)"
+const VIZINHOS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
 var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
@@ -120,6 +131,8 @@ var tropas_patio: Node  ## tropas/tropas_patio.gd: o exercito parado no patio do
 
 var _tween_balao: Tween
 var _perto_torre := false
+var muros := {}  ## casa -> no do muro (lote C4): para achar os vizinhos sem varrer o mapa
+var _estagio_muros := 0  ## estagio que os muros mostram (troca quando o castelo sobe de nivel)
 
 
 func _ready() -> void:
@@ -175,6 +188,8 @@ func _ready() -> void:
 	add_child(tropas_patio)
 	tropas_patio.configurar(self)
 	Jogo.estado_mudou.connect(atualizar_aviso_patio)
+	Jogo.segundo_passou.connect(conferir_estagio_muros)
+	conferir_estagio_muros()
 	atualizar_aviso_patio()
 	balao_acao = BalaoAcao.new()
 	balao_acao.name = "BalaoAcao"
@@ -341,7 +356,176 @@ func motivo_nao_cabe(tipo: String, canto: Vector2i, ignorar: Node = null, nivel 
 	for casa in casas_patio(tipo, canto, nivel):
 		if motivo_casa_patio(casa, ignorar) != "":
 			return MOTIVO_SEM_PATIO
+	if fecharia_passagem(tipo, canto, ignorar, nivel):
+		return MOTIVO_FECHA_PASSAGEM
 	return ""
+
+
+# ---------------------------------------------------------------- muro (lote C4)
+
+## Casas de onde se chega andando ate a entrada da base (a casa da divisa na ponta da ponte),
+## pelos 4 vizinhos e pela regra de andar do heroi (pode_andar). fechadas: casas da construcao
+## que ainda nao existe (casa -> true). ignorar: a que esta sendo movida (as casas dela abrem).
+## Casa -> true.
+func alcancaveis(fechadas := {}, ignorar: Node = null) -> Dictionary:
+	var vistos := {}
+	var inicio := CASA_CHEGADA_PONTE
+	if fechadas.has(inicio) or not _passa(inicio, ignorar):
+		return vistos
+	vistos[inicio] = true
+	var fila: Array[Vector2i] = [inicio]
+	var i := 0
+	while i < fila.size():
+		var atual := fila[i]
+		i += 1
+		for v in VIZINHOS:
+			var k := atual + v
+			if not vistos.has(k) and not fechadas.has(k) and _passa(k, ignorar):
+				vistos[k] = true
+				fila.append(k)
+	return vistos
+
+
+## pode_andar, mas as casas da construcao "ignorar" (a que esta sendo movida) contam como chao.
+func _passa(casa: Vector2i, ignorar: Node) -> bool:
+	if ignorar != null and ocupacao.get(casa) == ignorar:
+		return not _chao_bloqueia_passo(chao.get_cell_source_id(casa))
+	return pode_andar(casa)
+
+
+## Conta rapida: as casas de passar em volta da area se ligam entre si sem entrar nela? Entao
+## a area nao corta caminho nenhum, e nao precisa da busca no mapa todo.
+func _volta_ligada(fechadas: Dictionary, canto: Vector2i, tam: Vector2i, ignorar: Node) -> bool:
+	var volta := {}
+	for y in range(canto.y - 1, canto.y + tam.y + 1):
+		for x in range(canto.x - 1, canto.x + tam.x + 1):
+			var k := Vector2i(x, y)
+			if not fechadas.has(k) and _passa(k, ignorar):
+				volta[k] = true
+	if volta.is_empty():
+		return false
+	var fila: Array[Vector2i] = [volta.keys()[0]]
+	var vistos := {fila[0]: true}
+	while not fila.is_empty():
+		var atual: Vector2i = fila.pop_back()
+		for v in VIZINHOS:
+			var k := atual + v
+			if volta.has(k) and not vistos.has(k):
+				vistos[k] = true
+				fila.append(k)
+	return vistos.size() == volta.size()
+
+
+## O que precisa continuar com caminho ate a entrada, em grupos de casas (basta uma casa de
+## cada grupo): o heroi, a torre de comando (as 4 casas do lado, para subir), cada tropa do
+## patio e o patio de cada quartel (menos o de "ignorar", o quartel sendo movido).
+func alvos_da_passagem(ignorar: Node = null) -> Array:
+	var grupos := []
+	if heroi != null:
+		grupos.append([heroi.casa_de(heroi.pos_mapa)])
+	var torre := []
+	for v in VIZINHOS:
+		torre.append(CASA_TORRE_COMANDO + v)
+	grupos.append(torre)
+	if tropas_patio != null:
+		for t in tropas_patio.tropas():
+			grupos.append([casa_da_posicao(t.global_position)])
+	var por_quartel := {}
+	var p := patios(ignorar)
+	for k in p:
+		if not por_quartel.has(p[k]):
+			por_quartel[p[k]] = []
+		por_quartel[p[k]].append(k)
+	for n in por_quartel:
+		grupos.append(por_quartel[n])
+	return grupos
+
+
+## A regra de nao fechar a vila, sem cena: algum grupo que chegava na entrada (antes) deixa de
+## chegar (depois)? Grupo que ja estava sem caminho antes nao conta (o muro nao tirou nada).
+static func perde_passagem(antes: Dictionary, depois: Dictionary, grupos: Array) -> bool:
+	for g in grupos:
+		if g.any(func(k): return antes.has(k)) and not g.any(func(k): return depois.has(k)):
+			return true
+	return false
+
+
+## true se a construcao "tipo" com o canto em "canto" tiraria o ultimo caminho ate a entrada de
+## algum alvo, ou se o patio dela (quartel) nasceria sem caminho. Tropa embaixo dela nao conta
+## (ela sai para a casa livre mais perto). ignorar: a construcao sendo movida. nivel: o do patio.
+func fecharia_passagem(tipo: String, canto: Vector2i, ignorar: Node = null, nivel := 1) -> bool:
+	var tam: Vector2i = Jogo.ficha(tipo).tamanho
+	var fechadas := {}
+	for k in casas_da_area(canto, tam):
+		fechadas[k] = true
+	var patio := casas_patio(tipo, canto, nivel)
+	if patio.is_empty() and _volta_ligada(fechadas, canto, tam, ignorar):
+		return false
+	var depois := alcancaveis(fechadas, ignorar)
+	if not patio.is_empty() and not patio.any(func(k): return depois.has(k)):
+		return true
+	var grupos := []
+	for g in alvos_da_passagem(ignorar):
+		var fora: Array = g.filter(func(k): return not fechadas.has(k))
+		if not fora.is_empty():
+			grupos.append(fora)
+	grupos = grupos.filter(func(g): return not g.any(func(k): return depois.has(k)))
+	if grupos.is_empty():
+		return false  # todos continuam chegando: nem precisa da busca de antes
+	return perde_passagem(alcancaveis(), depois, grupos)
+
+
+## Remove uma construcao removivel (o muro, modo torre): devolve o custo inteiro, tira do
+## mapa, arruma os muros do lado, mostra "+5 pedra" e grava na hora. Devolve o total que voltou.
+func remover_construcao(n: Node2D) -> int:
+	if n == null or not is_instance_valid(n) or not ("dados" in n) or n.ficha == null or not n.ficha.removivel:
+		return 0
+	var casa: Vector2i = n.dados_casa()
+	var devolvido: Dictionary = Jogo.remover_construcao(n.dados)
+	if devolvido.is_empty():
+		return 0
+	if muros.get(casa) == n:
+		muros.erase(casa)
+	_tirar_objeto(n)
+	_atualizar_muros_perto(casa)
+	atualizar_aviso_patio()
+	_mostrar_ganho(centro_da_casa(casa) + Vector2(0, -20), "+" + _texto_custo(devolvido))
+	Save.salvar_agora()
+	var total := 0
+	for k in devolvido:
+		total += int(devolvido[k])
+	return total
+
+
+## "5 pedra" (ou "5 pedra, 2 madeira").
+static func _texto_custo(custo: Dictionary) -> String:
+	return ", ".join(custo.keys().map(func(k): return "%d %s" % [custo[k], k]))
+
+
+## Mostra de novo a peca dos muros na casa e nas 4 do lado (um muro entrou ou saiu ali).
+func _atualizar_muros_perto(casa: Vector2i) -> void:
+	_mostrar_muro_em(casa)
+	for v in VIZINHOS:
+		_mostrar_muro_em(casa + v)
+
+
+func _mostrar_muro_em(casa: Vector2i) -> void:
+	var n = muros.get(casa)
+	if n == null or not is_instance_valid(n):
+		return
+	n.mostrar(muros.has(casa + Vector2i.UP), muros.has(casa + Vector2i.DOWN),
+		muros.has(casa + Vector2i.LEFT), muros.has(casa + Vector2i.RIGHT), Jogo.estagio_desenho(n.dados))
+
+
+## Chamado no tique de 1 s: se o nivel do castelo mudou (a melhoria terminou, ate com o jogo
+## fechado), todos os muros trocam de estagio. Sem mudanca, nao mexe em nenhum.
+func conferir_estagio_muros() -> void:
+	var e := Jogo.estagio_desenho({}, TIPO_MURO)
+	if e == _estagio_muros:
+		return
+	_estagio_muros = e
+	for casa in muros:
+		_mostrar_muro_em(casa)
 
 
 ## Casas do patio de uma construcao (so o quartel tem): na frente da face da porta (y
@@ -709,13 +893,16 @@ func colocar_construcao(c: Dictionary) -> Node2D:
 			_tirar_objeto(o)
 	if casas.any(func(k): return ocupacao.has(k) or not dentro_do_mapa(k)):
 		push_warning("Construcao %s em %s sobre casa ocupada ou fora do mapa" % [c.tipo, c.casa])
-	var n: Node2D = CENA_CONSTRUCAO.instantiate()
+	var n: Node2D = Muro.new() if c.tipo == TIPO_MURO else CENA_CONSTRUCAO.instantiate()
 	n.configurar(c, f, self)
 	objetos.add_child(n)
 	for k in casas:
 		ocupacao[k] = n
 	if c.tipo == "castelo":
 		castelo = n
+	if c.tipo == TIPO_MURO:
+		muros[casas[0]] = n
+		_atualizar_muros_perto(casas[0])
 	return n
 
 
@@ -939,6 +1126,13 @@ func _ao_tocar(pos_mundo: Vector2) -> void:
 				limpar.bind(obj))
 		else:
 			_mostrar_balao(nome, obj.position + Vector2(0, -44))
+	elif obj and "ficha" in obj and obj.ficha != null and obj.ficha.removivel:
+		var ponto: Vector2 = obj.global_position + Vector2(0, obj.topo)
+		if na_torre:  # remover: so na torre, como construir
+			balao_acao.mostrar(obj.ficha.nome, TEXTO_REMOVER % _texto_custo(obj.ficha.custo), "", ponto,
+				remover_construcao.bind(obj))
+		else:
+			_mostrar_balao(obj.ficha.nome, ponto)
 	elif obj and obj == castelo and na_torre:
 		_mostrar_balao_castelo()
 	elif obj and "ficha" in obj and obj.ficha != null and obj.ficha.id == "quartel":

@@ -110,7 +110,7 @@ func novo_jogo() -> void:
 
 ## Construcoes da loja, na ordem dos cartoes (lista fixa: no APK a pasta das fichas
 ## nao pode ser listada com seguranca).
-const TIPOS_LOJA := ["serraria", "fazenda", "quartel", "pedreira", "mina_de_ouro", "torre_arqueiros"]
+const TIPOS_LOJA := ["serraria", "fazenda", "quartel", "pedreira", "mina_de_ouro", "torre_arqueiros", "muro"]
 ## Motivos de nao poder comprar (mostrados no cartao da loja).
 const MOTIVO_NIVEL := "Castelo nível %d"
 const MOTIVO_LIMITE := "Limite: %d"
@@ -545,6 +545,23 @@ func devolver_construcao(c: Dictionary, casa: Vector2i) -> bool:
 	c.erase("guardada_em")
 	estado_mudou.emit()
 	return true
+
+
+## Remove uma construcao removivel (ficha.removivel: o muro, lote C4) e devolve o custo
+## inteiro da ficha. Nao confere o mapa: quem chama (mapa_base.remover_construcao) tira o
+## no. Devolve o que voltou (recurso -> quantidade), ou {} se nao pode remover.
+func remover_construcao(c: Dictionary) -> Dictionary:
+	if not construcoes.has(c):
+		return {}
+	var f := ficha(c.tipo)
+	if f == null or not f.removivel:
+		return {}
+	construcoes.erase(c)
+	var devolvido: Dictionary = f.custo.duplicate()  # a ficha e so leitura
+	for tipo in devolvido:
+		adicionar(tipo, devolvido[tipo])
+	estado_mudou.emit()
+	return devolvido
 
 
 ## Ficha (so leitura) de um tipo de construcao. Guardada aqui para nao procurar o arquivo

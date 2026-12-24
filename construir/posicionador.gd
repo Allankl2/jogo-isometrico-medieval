@@ -8,6 +8,11 @@ extends Node2D
 ## Guardada (lote C1, comecar_guardada): a mesma previa para por de volta uma construcao
 ## guardada, de graca: confere o patio do nivel dela (quartel nivel 3 = 4x4) e emite
 ## "devolveu" com o id_unico em vez de "confirmou".
+## Em sequencia (ficha.em_sequencia, o muro do lote C4): depois de construir a previa
+## continua, para por o proximo sem reabrir a loja; o botao da esquerda vira "Pronto". Ela
+## para quando acaba o recurso. O segundo toque rapido no botao nao constroi outro na mesma
+## casa: ela ja esta ocupada (vermelho). Quando o mapa diz que o muro fecharia a passagem, a
+## casa fica vermelha e aparece um aviso curto em cima dos botoes.
 
 signal confirmou(tipo: String, canto: Vector2i)
 signal devolveu(id: int, canto: Vector2i)
@@ -24,6 +29,8 @@ const MARGEM_BAIXO := 24.0    ## px entre os botoes e a borda de baixo
 const TEXTO_CONFIRMAR := "Construir"
 const TEXTO_COLOCAR := "Colocar"  ## por de volta uma guardada (de graca)
 const TEXTO_CANCELAR := "Cancelar"
+const TEXTO_PRONTO := "Pronto"  ## em sequencia: o que ja foi construido fica
+const COR_AVISO := Color(1.0, 0.6, 0.5)
 const GRUPO_HUD := "hud_bloqueia"
 
 var ativo := false
@@ -39,6 +46,8 @@ var _camada: CanvasLayer
 var _botoes: HBoxContainer
 var confirmar: Button
 var cancelar_botao: Button
+var aviso: Label  ## motivo curto quando a casa parece livre mas nao pode (fecha a passagem)
+var _motivo := ""  ## motivo_nao_cabe de onde a previa esta (conferido a cada mudanca)
 
 
 ## Liga ao mapa da base (precisa de centro_da_casa, casas_da_area e motivo_nao_cabe).
@@ -69,6 +78,15 @@ func configurar(m: Node2D) -> void:
 	confirmar.pressed.connect(_ao_confirmar)
 	Estilo.aplicar_ouro(confirmar)
 	_botoes.add_child(confirmar)
+	aviso = Label.new()
+	aviso.name = "Aviso"
+	aviso.add_to_group(GRUPO_HUD)
+	aviso.theme = load("res://ui/tema.tres")
+	aviso.add_theme_color_override("font_color", COR_AVISO)
+	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	aviso.hide()
+	_camada.add_child(aviso)
 	get_viewport().size_changed.connect(_posicionar_botoes)
 	_parar()
 
@@ -92,6 +110,7 @@ func _comecar(t: String, id: int, n: int) -> void:
 	nivel = n
 	confirmar.text = TEXTO_COLOCAR if id >= 0 else TEXTO_CONFIRMAR
 	ficha = Jogo.ficha(t)
+	cancelar_botao.text = TEXTO_PRONTO if _em_sequencia() else TEXTO_CANCELAR
 	# o desenho pela mesma regra da construcao pronta (guardada: o estagio dela)
 	_previa.texture = ficha.textura_do_estagio(Jogo.estagio_desenho(Jogo.construcao_por_id(id), t))
 	_previa.offset = -ficha.ponto_apoio
@@ -134,7 +153,15 @@ func cores() -> Dictionary:
 		d[casa] = mapa.motivo_casa_nao_serve(casa) == ""
 	for casa in mapa.casas_patio(tipo, canto, nivel):
 		d[casa] = mapa.motivo_casa_patio(casa) == ""
+	if _motivo == mapa.MOTIVO_FECHA_PASSAGEM:  # cada casa serve, mas o conjunto fecha a vila
+		for casa in mapa.casas_da_area(canto, ficha.tamanho):
+			d[casa] = false
 	return d
+
+
+## true se esta previa continua depois de construir (o muro), e nao e por de volta uma guardada.
+func _em_sequencia() -> bool:
+	return ficha != null and ficha.em_sequencia and guardada_id < 0
 
 
 ## Desiste sem construir (botao Cancelar, ou o heroi desceu da torre).
@@ -151,6 +178,13 @@ func _ao_confirmar() -> void:
 	var t := tipo
 	var c := canto
 	var id := guardada_id
+	if _em_sequencia():
+		confirmou.emit(t, c)  # o mapa constroi na hora: a casa fica ocupada (vermelha)
+		if Jogo.motivo_nao_compra(t) != "":
+			_parar()  # acabou o recurso (ou outro motivo da loja): termina a sequencia
+		else:
+			_atualizar()
+		return
 	_parar()  # antes de emitir: um segundo toque ja nao encontra nada para confirmar
 	if id >= 0:
 		devolveu.emit(id, c)
@@ -161,6 +195,9 @@ func _ao_confirmar() -> void:
 func _parar() -> void:
 	ativo = false
 	visible = false
+	_motivo = ""
+	if aviso:
+		aviso.hide()
 	if _camada:
 		_camada.visible = false
 	if mapa != null and mapa.has_method("atualizar_na_frente"):
@@ -169,7 +206,11 @@ func _parar() -> void:
 
 
 func _atualizar() -> void:
-	confirmar.disabled = not pode()
+	_motivo = mapa.motivo_nao_cabe(tipo, canto, null, nivel) if ativo else ""
+	confirmar.disabled = not ativo or _motivo != ""
+	aviso.text = _motivo if _motivo == mapa.MOTIVO_FECHA_PASSAGEM else ""
+	aviso.visible = aviso.text != ""
+	_posicionar_botoes()
 	queue_redraw()
 
 
@@ -194,3 +235,6 @@ func _posicionar_botoes() -> void:
 	var tela := get_viewport().get_visible_rect().size
 	_botoes.reset_size()
 	_botoes.position = Vector2((tela.x - _botoes.size.x) / 2.0, tela.y - _botoes.size.y - MARGEM_BAIXO)
+	if aviso:
+		aviso.reset_size()
+		aviso.position = Vector2((tela.x - aviso.size.x) / 2.0, _botoes.position.y - aviso.size.y - 8.0)
