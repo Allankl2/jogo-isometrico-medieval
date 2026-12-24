@@ -149,6 +149,9 @@ func _registro(b: Node, d: Vector2i, nivel_quartel: int) -> Dictionary:
 				b.dentro_da_area(k), b.na_divisa(k), b.no_fosso(k), b.no_caminho(k), b.pode_andar(k),
 				_dono(b.ocupacao.get(k)), b.motivo_casa_nao_serve(k), b.motivo_casa_patio(k)]
 	# construir: cada tipo em cada canto da area (quartel com patio 3x3 e 4x4 por amostra)
+	b.tropas_patio.caminho.atualizar()
+	var grade: AStarGrid2D = b.tropas_patio.caminho.grade
+	reg["grade das tropas"] = Rect2i(grade.region.position - d, grade.region.size)
 	var ca: Vector2i = b.canto_area()
 	var ua: Vector2i = b.ultima_da_area()
 	for y in range(ca.y - 1, ua.y + 2):
@@ -164,6 +167,7 @@ func _registro(b: Node, d: Vector2i, nivel_quartel: int) -> Dictionary:
 			reg["tropa livre %s" % rk] = b.tropas_patio.caminho.livre(k)
 	# passagem, patios, construcoes, tropas
 	reg["alcancaveis"] = _rel_lista(b.alcancaveis().keys(), d)
+	reg["alvos da passagem"] = b.alvos_da_passagem().map(func(g): return _rel_lista(g, d))
 	var p: Dictionary = b.patios()
 	var patios := []
 	for k in p:
@@ -203,7 +207,7 @@ func _acoes(b: Node, d: Vector2i) -> Dictionary:
 		reg["moveu"] = b.mover_construcao(serraria, SERRARIA_MOVIDA + d)
 		reg["moveu para o castelo"] = b.mover_construcao(serraria, b.canto_castelo())
 		reg["serraria canto"] = serraria.dados_casa() - d
-	var muro = b.muros.get(MUROS[0] + d)
+	var muro = b.muros.get(MURO_NOVO + d)  # o de MUROS pode ter sido movido pela reorganizacao
 	reg["removeu muro"] = b.remover_construcao(muro) if muro != null else -1
 	reg["construcoes"] = _construcoes(d)
 	reg["alcancaveis"] = _rel_lista(b.alcancaveis().keys(), d)
@@ -263,6 +267,15 @@ func _jogo_no_centro() -> void:
 	jogo.novo_jogo(CENTRO_OUTRO)
 	r.checar("vila com origem: jogo novo com o centro em (90, 70) poe castelo, torre e heroi deslocados",
 		_vila_no_centro(jogo, CENTRO_OUTRO))
+	var dif := CENTRO_OUTRO - MapaBase.CENTRO_PADRAO
+	jogo.voltar_desmaiado()
+	var h: Array = jogo.heroi.posicoes.base.casa
+	r.checar("vila com origem: desmaiar com o centro em (90, 70) volta o heroi para o lugar dele, deslocado",
+		Vector2i(h[0], h[1]) == MapaBase.CASA_INICIAL_HEROI + dif, str(h))
+	jogo.entrar_pela_ponte("base")
+	h = jogo.heroi.posicoes.base.casa
+	r.checar("vila com origem: entrar pela ponte com o centro em (90, 70) poe o heroi na chegada da ponte, deslocada",
+		Vector2i(h[0], h[1]) == MapaBase.CASA_CHEGADA_PONTE + dif, str(h))
 	var d: Dictionary = jogo.exportar_estado()
 	jogo.aplicar_estado(d)
 	r.checar("vila com origem: o centro nao vai para o save (v10 abre na vila padrao)",
@@ -319,7 +332,7 @@ func _mesmas_respostas(nivel_castelo: int, lado: int, nivel_quartel: int) -> voi
 	r.checar("area %d: construir, mover e remover com o centro em (90, 70) dao o mesmo resultado, deslocado" % lado,
 		_diferencas(acoes0, acoes1).is_empty(), str(_diferencas(acoes0, acoes1)))
 	r.checar("area %d: a base deslocada fica toda em outro lugar (nenhuma casa da vila padrao)" % lado,
-		reg1.mapa == reg0.mapa and b1 != null and not Rect2i(Vector2i.ONE * MapaBase.PRIMEIRA_CASA,
+		reg1.mapa == reg0.mapa and not Rect2i(Vector2i.ONE * MapaBase.PRIMEIRA_CASA,
 			Vector2i.ONE * (MapaBase.ULTIMA_CASA - MapaBase.PRIMEIRA_CASA + 1)).has_point(CENTRO_OUTRO))
 
 

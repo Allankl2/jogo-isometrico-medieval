@@ -122,7 +122,17 @@ const VIZINHOS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT,
 
 ## Centro desta vila (lote M5a), lido de Jogo.centro_vila no comeco do _ready e fixo depois:
 ## cada mapa aberto fica com o proprio centro. Padrao: CENTRO_PADRAO.
-var centro_vila := CENTRO_PADRAO
+## Ao mudar, guarda prontas a primeira e a ultima casa do mapa e o inicio da base:
+## dentro_do_mapa() e dentro_da_base() rodam em cada casa e nao refazem a conta.
+var centro_vila := CENTRO_PADRAO:
+	set(c):
+		centro_vila = c
+		_primeira = no_centro_em(Vector2i.ONE * PRIMEIRA_CASA, c)
+		_ultima = no_centro_em(Vector2i.ONE * ULTIMA_CASA, c)
+		_inicio = no_centro_em(Vector2i.ONE * INICIO_BASE, c)
+var _primeira := Vector2i.ONE * PRIMEIRA_CASA  ## primeira_casa() desta vila
+var _ultima := Vector2i.ONE * ULTIMA_CASA      ## ultima_casa() desta vila
+var _inicio := Vector2i.ONE * INICIO_BASE      ## inicio_base() desta vila
 var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
 @onready var selecao_frente: Sprite2D = $SelecaoFrente  ## contorno por cima do objeto (50%)
@@ -272,16 +282,16 @@ func casa_torre_comando() -> Vector2i:
 
 ## Primeira casa (menor x e y) da base 24x24 desta vila.
 func inicio_base() -> Vector2i:
-	return no_centro(Vector2i(INICIO_BASE, INICIO_BASE))
+	return _inicio
 
 
 ## Primeira e ultima casa do mapa (a base mais a borda de divisa e fosso).
 func primeira_casa() -> Vector2i:
-	return no_centro(Vector2i(PRIMEIRA_CASA, PRIMEIRA_CASA))
+	return _primeira
 
 
 func ultima_casa() -> Vector2i:
-	return no_centro(Vector2i(ULTIMA_CASA, ULTIMA_CASA))
+	return _ultima
 
 
 ## Casas da ponte, as 2 da ponta (levam para a rua) e a chegada (onde o heroi aparece
@@ -308,9 +318,8 @@ func casa_chegada_ponte() -> Vector2i:
 
 ## true se a casa faz parte do mapa: a base mais a borda (divisa e fosso).
 func dentro_do_mapa(casa: Vector2i) -> bool:
-	var a := primeira_casa()
-	var b := ultima_casa()
-	return casa.x >= a.x and casa.y >= a.y and casa.x <= b.x and casa.y <= b.y
+	return casa.x >= _primeira.x and casa.y >= _primeira.y \
+		and casa.x <= _ultima.x and casa.y <= _ultima.y
 
 
 ## Lado da area da base agora (pelo nivel do castelo em uso).
@@ -349,9 +358,8 @@ func dentro_da_area(casa: Vector2i) -> bool:
 ## true se a casa esta na base do jogador (24x24, a maior area; o chao e os objetos sao
 ## gerados nela). Para construir vale dentro_da_area().
 func dentro_da_base(casa: Vector2i) -> bool:
-	var a := inicio_base()
-	return casa.x >= a.x and casa.y >= a.y \
-		and casa.x < a.x + TAMANHO_BASE and casa.y < a.y + TAMANHO_BASE
+	return casa.x >= _inicio.x and casa.y >= _inicio.y \
+		and casa.x < _inicio.x + TAMANHO_BASE and casa.y < _inicio.y + TAMANHO_BASE
 
 
 ## true se a casa e da divisa: o anel de terra logo fora da base.
