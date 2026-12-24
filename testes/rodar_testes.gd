@@ -141,6 +141,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_area").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("REORGANIZAR A BASE E CONSTRUCOES GUARDADAS (lote C1)")
 	await _script_de_teste("testes_reorganizar").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	_titulo("CONSTRUCOES C2 (arte nova, areas novas, pe na borda de baixo)")
+	await _script_de_teste("testes_c2").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("QUARTEL E TREINO (lote T1)")
 	await _script_de_teste("testes_quartel").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("TROPAS NO PATIO (lote T2)")
@@ -389,11 +391,11 @@ func _testes_mapa() -> void:
 		if mapa.ocupacao[c] == castelo:
 			casas_castelo.append(c)
 	var castelo_livre := casas_castelo.filter(func(c): return mapa.esta_livre(c))
-	checar("esta_livre falso nas 4 casas do castelo", casas_castelo.size() == 4 and castelo_livre.is_empty(),
+	checar("esta_livre falso nas 16 casas do castelo (4x4)", casas_castelo.size() == 16 and castelo_livre.is_empty(),
 		"casas do castelo=%s livres=%s" % [casas_castelo, castelo_livre])
 	casas_castelo.sort()
-	checar("castelo no centro da base (31..32 x 31..32)",
-		casas_castelo == [Vector2i(31, 31), Vector2i(31, 32), Vector2i(32, 31), Vector2i(32, 32)], str(casas_castelo))
+	checar("castelo 4x4 no centro da base (30..33 x 30..33)",
+		casas_castelo == mapa.casas_da_area(Vector2i(30, 30), Vector2i(4, 4)), str(casas_castelo))
 
 	# torre de comando 2 casas afastada da face de baixo a direita do castelo (issue #9)
 	var torre: Node = mapa.get_node_or_null("Objetos/TorreComando")
@@ -401,13 +403,13 @@ func _testes_mapa() -> void:
 	checar("torre de comando na casa (35, 32), ocupada e nao livre", torre != null and casa_torre == Vector2i(35, 32)
 		and mapa.ocupacao.get(casa_torre) == torre and not mapa.esta_livre(casa_torre),
 		"torre=%s casa=%s" % [torre, casa_torre])
-	checar("torre de comando separada do castelo por 2 casas livres, no piso",
-		mapa.esta_livre(casa_torre - Vector2i(1, 0)) and mapa.esta_livre(casa_torre - Vector2i(2, 0))
+	checar("torre de comando separada do castelo 4x4 por 1 casa livre, no piso",
+		mapa.esta_livre(casa_torre - Vector2i(1, 0))
 		and mapa.get_node("Chao").get_cell_source_id(casa_torre) == PISO
 		and mapa.get_node("Chao").get_cell_source_id(casa_torre - Vector2i(1, 0)) == PISO
-		and casas_castelo.has(casa_torre - Vector2i(3, 0)))
-	checar("torre de comando desenhada no centro da casa com o pe certo", torre != null
-		and torre.position.is_equal_approx(mapa.centro_da_casa(casa_torre)) and torre.offset == -Vector2(32, 84)
+		and casas_castelo.has(casa_torre - Vector2i(2, 0)))
+	checar("torre de comando desenhada no meio da borda de baixo da casa com o pe certo", torre != null
+		and torre.position.is_equal_approx(mapa.centro_da_casa(casa_torre) + Vector2(0, 16)) and torre.offset == -Vector2(32, 128)
 		and not torre.centered, "pos=%s offset=%s" % [torre.position if torre else null, torre.offset if torre else null])
 
 	# arvores e pedras

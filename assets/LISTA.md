@@ -90,7 +90,7 @@ Script: `tools/efeitos.py`. Rastro da espada do herói, tiras de 3 quadros de 48
 | rastro horizontal invertido | efeitos/rastro_horizontal_invertido_<direção>.png | 48x48 | x 24, y 40 | 2026-12-18 | aprovado (recebido pronto no zip golpes_novos; não está no `efeitos.py`) |
 | rastro vertical subindo | efeitos/rastro_vertical_subindo_<direção>.png | 48x48 | x 24, y 40 | 2026-12-18 | aprovado (recebido pronto no zip golpes_novos; não está no `efeitos.py`) |
 
-## Construções (desenhadas em código)
+## Construções isométricas (desenhadas em código; não usadas desde o lote C2)
 
 Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torre_arqueiros.py`. Na Godot: `centered = false` e offset = menos o ponto de apoio, para a construção pisar certinho no tile e o `y_sort` funcionar.
 
@@ -109,7 +109,20 @@ Scripts: `tools/construcoes.py` (castelo, quartel, serraria, muro) e `tools/torr
 | muro reto B | construcoes/muro/muro_reto_b.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
 | muro poste | construcoes/muro/muro_poste.png | 64x64 (1 tile) | x 32, y 48 | 2026-12-17 | aprovado |
 
-## Evolução das construções (4 estágios, recebida pronta, ainda não usada no jogo)
+## Construções de cima (4 estágios, recebida pronta, usada no jogo desde o lote C2)
+
+Arte recebida pronta no commit `922dee6` (48 PNG e o `COMO_USAR.md`), copiada sem mudar nenhum byte para `construcoes/topdown/<pasta>/<pasta>_estagio1.png` a 4. **Não gerar de novo nem editar** (um teste confere o sha256 de cada PNG). Estágios: 1 palha e estaca, 2 madeira, 3 pedra, 4 fortificado. O ponto de apoio é o meio da borda de baixo da área (não o centro). Qual estágio aparece: o nível do castelo em uso em todas, menos o quartel, que segue o nível dele (decisão do Allan; o 4º desenho do quartel fica sem uso). A torre de comando usa o desenho da torre de arqueiros.
+
+| Construção | Arquivos | Área | Tamanho do PNG | Ponto de apoio | Situação |
+|---|---|---|---|---|---|
+| castelo | construcoes/topdown/castelo/castelo_estagio1.png a 4 | 4x4 | 160x192 | x 80, y 184 | usado |
+| quartel, serraria, fazenda, pedreira, mina de ouro | construcoes/topdown/<pasta>/<pasta>_estagio1.png a 4 | 3x3 | 128x176 | x 64, y 168 | usado (quartel até o estágio 3) |
+| torre de arqueiros e torre de comando | construcoes/topdown/torre_arqueiros/torre_arqueiros_estagio1.png a 4 | 1x1 | 64x136 | x 32, y 128 | usado |
+| muralha (horizontal, vertical, poste, meias peças) | construcoes/topdown/muralha/*_estagio1.png a 4 | ver `COMO_USAR.md` | ver `COMO_USAR.md` | ver `COMO_USAR.md` | copiado, ainda não usado (lote C4) |
+
+As artes antigas (as duas seções abaixo) continuam no projeto até o ok do Allan no celular.
+
+## Evolução das construções (4 estágios, recebida pronta, isométrica, não usada no jogo)
 
 Arte dos 4 estágios do GDD (palha e estaca, madeira, pedra, fortificado), recebida pronta nos branches `claude/project-thread-0zs14u` (castelo e quartel), `claude/project-thread-2p4zxt` (muralha, madeira estilo viking) e `claude/project-thread-lonn5q` (serraria, fazenda, pedreira e mina), juntados em 21/12/2026. **Ainda não é usada no jogo**: o jogo continua com as imagens de cima. Não gerar de novo nem editar. Os pontos de apoio são os mesmos das imagens de hoje do mesmo tamanho, a conferir no chão quando os estágios entrarem no jogo.
 

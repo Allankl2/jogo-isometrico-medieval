@@ -68,6 +68,18 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] Se alguma construção ficou **guardada**, o cartão dela na loja aparece aceso com "Guardada, grátis"; pôr de volta não cobra nada e a produção que ela juntou dá para coletar.
 - [ ] A loja com guardadas cabe na tela do Redmi.
 
+## Construções novas (lote C2)
+- [ ] **Save que já existe** (do C1) abre: castelo 4x4 no meio, nada em cima de nada, nenhuma construção sumiu (contar), o herói anda até a torre e os soldados estão no pátio.
+- [ ] **Aviso de reorganizada**: ao abrir o save antigo aparece uma vez "Sua base foi reorganizada para as construções novas", sem cobrir a barra, e some sozinho; ao abrir de novo não aparece.
+- [ ] **Pátio do quartel** no save antigo: sem árvore nem pedra dentro e sem o aviso de mover.
+- [ ] **Desenho**: todas no estágio do castelo e o quartel no dele; melhorar o castelo e esperar a obra: todas trocam juntas, e a barra e o ícone ficam em cima do desenho novo.
+- [ ] **Fechar durante a obra do castelo** e abrir depois que ela terminou: já abre com o desenho novo.
+- [ ] **Pé**: andar com o herói na frente e atrás de cada construção: ele some atrás e aparece na frente no lugar certo.
+- [ ] **Torre**: a área do castelo nível 2 aparece inteira na tela ao subir.
+- [ ] **Mover** uma construção na torre: segurar e soltar parado não muda a casa; a prévia de construir fica no mesmo ponto da construção pronta.
+- [ ] **Nível 1**: cabem o quartel com o pátio e mais 10 construções 3x3?
+- [ ] **Sensação**: as construções novas ficam boas no Redmi? Anotar: ______
+
 ## Ponte e rua (lote R1)
 - [ ] **Fosso em volta da base**: não dá para sair andando pela água, só pela ponte (perto da torre, embaixo à direita).
 - [ ] **Atravessar a ponte**: aparece "Carregando…" rapidinho e o herói surge na rua logo depois da ponte, de costas para ela.

@@ -36,6 +36,13 @@ var personagem := {}
 ## Casas [x, y] das arvores e pedras da base que o jogador limpou (a base gera sempre os
 ## mesmos objetos pela semente; estes nao voltam).
 var removidos: Array = []
+## true quando um save de antes da v10 foi convertido e a base ainda nao abriu: ao abrir,
+## a base tira as arvores e pedras dos patios dos quarteis (com o quartel 3x3 o patio desceu
+## e podia pegar natureza) e volta para false. Fora da conversao, natureza no patio avisa.
+var limpar_patios := false
+## true quando a base mudou construcoes de lugar (ou guardou) e o jogador ainda nao viu o aviso
+## "Sua base foi reorganizada...": volta para false so depois de o aviso aparecer inteiro.
+var avisar_reorganizada := false
 ## Fila de treino do quartel: [{id, tipo, inicio, fim}] em ordem; um treina por vez, pela
 ## hora do sistema (o proximo comeca quando o anterior termina). Pronto vai para o exercito.
 var fila: Array = []
@@ -87,11 +94,13 @@ func novo_jogo() -> void:
 	batalhas_desde_ataque = 0
 	proximo_id = 1
 	removidos = []
+	limpar_patios = false
+	avisar_reorganizada = false
 	fila = []
 	exercito = {}
 	hora_maxima = agora()
 	semente_rua = sortear_semente()
-	adicionar_construcao("castelo", Vector2i(Mapa.CENTRO_BASE - 1, Mapa.CENTRO_BASE - 1), true)
+	adicionar_construcao("castelo", Mapa.CANTO_CASTELO, true)
 	adicionar_construcao("torre_comando", Mapa.CASA_TORRE_COMANDO, true)
 	recursos_mudaram.emit()
 	estado_mudou.emit()
@@ -306,6 +315,21 @@ func quartel() -> Dictionary:
 		if c.tipo == "quartel":
 			return c
 	return {}
+
+
+## Estagio do desenho de uma construcao (1 palha, 2 madeira, 3 pedra, 4 fortificado), pela
+## hora (decisao do Allan, lote C2): o quartel segue o nivel dele em uso (o 4o desenho fica
+## sem uso); todas as outras, o nivel do castelo em uso. Durante a melhoria vale o nivel de
+## antes; quando a obra termina, o desenho troca (mesmo com o jogo fechado).
+## c vazio = construcao nova (loja, previa): estagio do castelo, ou 1 no quartel.
+func estagio_desenho(c: Dictionary, tipo := "") -> int:
+	var t: String = c.get("tipo", tipo)
+	if t == "quartel":
+		if c.is_empty():
+			return 1
+		var n := int(c.get("nivel", 1))
+		return n if obra_pronta(c) else maxi(1, n - 1)
+	return nivel_castelo()
 
 
 ## Nivel do quartel em uso (durante a melhoria vale o de antes, como no castelo); 0 sem quartel.
@@ -551,7 +575,8 @@ func exportar_estado() -> Dictionary:
 		"heroi": heroi.duplicate(true), "modo_camera": modo_camera,
 		"cena_atual": cena_atual, "saque_saida": saque_saida,
 		"batalhas_desde_ataque": batalhas_desde_ataque, "proximo_id": proximo_id,
-		"hora_maxima": hora_maxima, "removidos": removidos.duplicate(true),
+		"hora_maxima": hora_maxima, "removidos": removidos.duplicate(true), "limpar_patios": limpar_patios,
+		"avisar_reorganizada": avisar_reorganizada,
 		"fila": fila.duplicate(true), "exercito": exercito.duplicate(),
 		"personagem": personagem.duplicate(true), "semente_rua": str(semente_rua),
 	}
@@ -570,6 +595,8 @@ func aplicar_estado(d: Dictionary) -> void:
 	proximo_id = d.proximo_id
 	hora_maxima = d.hora_maxima
 	removidos = d.get("removidos", [])
+	limpar_patios = bool(d.get("limpar_patios", false))
+	avisar_reorganizada = bool(d.get("avisar_reorganizada", false))
 	fila = d.get("fila", [])
 	exercito = d.get("exercito", {})
 	personagem = d.get("personagem", {"nome": "", "status": Status.iniciais(), "criado": false})

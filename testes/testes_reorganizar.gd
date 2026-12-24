@@ -73,7 +73,7 @@ func _c(id: int, tipo: String, casa: Vector2i, extra := {}) -> Dictionary:
 
 ## Castelo e torre de comando nos lugares de sempre (ids 1 e 2).
 func _fixas() -> Array:
-	return [_c(1, "castelo", Vector2i(mapa.CENTRO_BASE - 1, mapa.CENTRO_BASE - 1)),
+	return [_c(1, "castelo", mapa.CANTO_CASTELO),
 		_c(2, "torre_comando", mapa.CASA_TORRE_COMANDO)]
 
 
@@ -90,21 +90,29 @@ func _canto_livre(tipo: String, depois := Vector2i(-1, -1), nivel := 1) -> Vecto
 # ---------------------------------------------------------------- regra (sem cena nova)
 
 func _so_sobreposicao() -> void:
-	# fora da area (castelo nivel 1) e quartel sem patio ficam onde estao
+	# lote C2 (ajuste 3 do qa): fora da area, no caminho, na agua e o quartel sem o patio do
+	# nivel dele tambem mudam de lugar (no C1 so a sobreposicao movia)
 	var fora := Vector2i(mapa.INICIO_BASE + 1, mapa.INICIO_BASE + 1)
-	var sem_patio := Vector2i(mapa.CENTRO_BASE + 1, mapa.CENTRO_BASE - 3)  # patio cai no caminho/castelo
-	var lista := _fixas() + [_c(10, "serraria", fora), _c(11, "quartel", sem_patio)]
+	var no_caminho := Vector2i(mapa.inicio_area(), mapa.CENTRO_BASE - 2)  # 3x3 pega a fileira 31
+	var agua := Vector2i(-1, -1)
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			if agua.x < 0 and mapa.chao_bloqueia(Vector2i(x, y)):
+				agua = Vector2i(x, y)
+	var sem_patio := Vector2i(mapa.CENTRO_BASE + 1, mapa.CENTRO_BASE - 5)  # patio cai no castelo
+	var lista := _fixas() + [_c(10, "serraria", fora), _c(11, "quartel", sem_patio),
+		_c(12, "fazenda", no_caminho), _c(13, "pedreira", agua)]
 	var plano := Reorganizar.planejar(mapa, lista)
-	r.checar("save com construcao fora da area e quartel sem patio: abre igual (so a sobreposicao muda de lugar)",
-		plano.is_empty() and not mapa.dentro_da_area(fora)
-		and mapa.motivo_nao_cabe("quartel", sem_patio) != "", str(plano))
-	# copia quebrada: usar a regra de construir (motivo_nao_cabe) para todas
-	var moveria := []
-	for c in lista:
-		if jogo.ficha(c.tipo).construivel and mapa.motivo_nao_cabe(c.tipo, Vector2i(c.casa[0], c.casa[1])) != "":
-			moveria.append(c.tipo)
-	r.checar("copia quebrada (motivo_nao_cabe para todas): mexeria nas duas, o teste REPROVA",
-		moveria.size() == 2, str(moveria))
+	r.checar("fora da area, no caminho, na agua e quartel sem patio: as 4 mudam de lugar (achei a agua: teste valido)",
+		agua.x >= 0 and [10, 11, 12, 13].all(func(id): return plano.has(id)) and not mapa.dentro_da_area(fora)
+		and mapa.motivo_nao_cabe("quartel", sem_patio) == mapa.MOTIVO_SEM_PATIO, str(plano))
+	# copia quebrada: so a sobreposicao move (a regra do C1)
+	var s2 := _copia_script("res://base/reorganizar_base.gd",
+		"if not serve(mapa, c.tipo, f.tamanho, nivel, canto, ocupadas, patios, chao_fica):",
+		"if mapa.casas_da_area(canto, f.tamanho).any(func(k): return ocupadas.has(k)):")
+	var pq: Dictionary = s2.planejar(mapa, lista) if s2 != null else {}
+	r.checar("copia quebrada (so a sobreposicao move, como no C1): as 4 ficariam, o teste REPROVA",
+		s2 != null and pq.is_empty(), str(pq))
 
 
 func _ordem_e_fixas() -> void:
@@ -121,7 +129,7 @@ func _ordem_e_fixas() -> void:
 	r.checar("quartel em cima de uma serraria de id menor: o quartel fica, a serraria muda",
 		plano.size() == 1 and plano.has(10), str(plano))
 	# em cima do castelo e da torre de comando: elas nunca saem do lugar
-	lista = _fixas() + [_c(10, "serraria", Vector2i(mapa.CENTRO_BASE - 1, mapa.CENTRO_BASE - 1)),
+	lista = _fixas() + [_c(10, "serraria", mapa.CANTO_CASTELO),
 		_c(11, "torre_arqueiros", mapa.CASA_TORRE_COMANDO)]
 	plano = Reorganizar.planejar(mapa, lista)
 	r.checar("em cima do castelo e da torre de comando: quem sai e a outra; castelo e torre ficam",
@@ -134,9 +142,11 @@ func _natureza_conta_livre() -> void:
 	for k in mapa.ocupacao:
 		var o: Node = mapa.ocupacao[k]
 		if o.get_meta("nome", "") in mapa.NATUREZA and mapa.dentro_da_area(k):
-			for canto in [k, k - Vector2i(1, 0), k - Vector2i(0, 1), k - Vector2i(1, 1)]:
-				if achou == Vector2i(-1, -1) and Reorganizar.serve(mapa, "serraria", Vector2i(2, 2), 1, canto, _casas_das(_fixas()), {}):
-					achou = canto
+			for dy in 3:
+				for dx in 3:
+					var canto: Vector2i = k - Vector2i(dx, dy)
+					if achou == Vector2i(-1, -1) and Reorganizar.serve(mapa, "serraria", Vector2i(3, 3), 1, canto, _casas_das(_fixas()), {}):
+						achou = canto
 	var regra_construir: String = mapa.motivo_nao_cabe("serraria", achou) if achou != Vector2i(-1, -1) else "?"
 	r.checar("reorganizar: arvore e pedra contam como casa livre (a regra de construir diz que nao cabe)",
 		achou != Vector2i(-1, -1) and regra_construir != "", "%s %s" % [achou, regra_construir])
@@ -161,9 +171,9 @@ func _base_cheia() -> Array:
 	for y in range(mapa.inicio_area(), mapa.fim_area()):
 		for x in range(mapa.inicio_area(), mapa.fim_area()):
 			var k := Vector2i(x, y)
-			if Reorganizar.serve(mapa, "serraria", Vector2i(2, 2), 1, k, ocupadas, {}):
+			if Reorganizar.serve(mapa, "serraria", Vector2i(3, 3), 1, k, ocupadas, {}):
 				lista.append(_c(id, "serraria", k))
-				for o in mapa.casas_da_area(k, Vector2i(2, 2)):
+				for o in mapa.casas_da_area(k, Vector2i(3, 3)):
 					ocupadas[o] = true
 				id += 1
 	return lista
@@ -210,7 +220,7 @@ func _guardada_no_save() -> void:
 	r.checar("guardada: fechar e abrir continua guardada, com nivel, obra e producao (save v9)",
 		jogo.esta_guardada(depois) and int(depois.guardada_em) == int(antes.guardada_em)
 		and int(depois.nivel) == 2 and int(depois.fim_obra) == int(antes.fim_obra)
-		and int(depois.ultima_coleta) == int(antes.ultima_coleta) and int(bruto.versao) == 9, str(depois))
+		and int(depois.ultima_coleta) == int(antes.ultima_coleta) and int(bruto.versao) == save.VERSAO, str(depois))
 	# copia quebrada: o _validar sem o campo novo (so copia os campos conhecidos)
 	var fonte := FileAccess.get_file_as_string("res://autoload/save.gd")
 	var s := GDScript.new()
@@ -268,7 +278,7 @@ func _v8_salvo_na_rua() -> void:
 		and Vector2i(jogo.construcao_por_id(ids[0]).casa[0], jogo.construcao_por_id(ids[0]).casa[1]) == ids[2]
 	_fechar_base(b)
 	r.checar("save v8 salvo na rua, regravado como v9, fechar, abrir e atravessar a ponte: a base reorganiza",
-		v_arquivo == 9 and mudou, "v%d %s" % [v_arquivo, s2.casa])
+		v_arquivo == save.VERSAO and mudou, "v%d %s" % [v_arquivo, s2.casa])
 	r.checar("copia quebrada (marca de reorganizar so na memoria / so no save v8): depois da gravacao v9 nada marcaria, e a sobreposicao continuava; o teste REPROVA",
 		v_arquivo == save.VERSAO and ainda_sobreposto)
 
@@ -619,7 +629,8 @@ func _base_empilhada() -> Array:
 	var lista := _fixas()
 	lista[0]["nivel"] = 3
 	var a := Vector2i(mapa.CENTRO_BASE + 2, mapa.CENTRO_BASE + 3)  # do lado do caminho e da praca
-	lista.append(_c(9, "quartel", a, {"nivel": 3}))
+	# o quartel 9 fica com o corpo num lugar bom e o patio em cima da torre de comando
+	lista.append(_c(9, "quartel", mapa.CASA_TORRE_COMANDO + Vector2i(-1, -5), {"nivel": 3}))
 	lista.append(_c(8, "quartel", a))
 	for i in 24:
 		lista.append(_c(10 + i, "serraria", a))
@@ -650,8 +661,8 @@ func _problemas_do_plano(lista: Array, plano: Dictionary) -> Array:
 		for k in mapa.casas_patio(f.c.tipo, f.canto, int(f.c.get("nivel", 1))):
 			patio[k] = patio.get(k, 0) + 1
 	for f in final:
-		if not f.moveu:
-			continue
+		if not jogo.ficha(f.c.tipo).construivel:
+			continue  # castelo e torre de comando nunca saem do lugar
 		var id: int = int(f.c.id_unico)
 		for k in mapa.casas_da_area(f.canto, jogo.ficha(f.c.tipo).tamanho):
 			if not mapa.dentro_da_area(k) or mapa.chao_bloqueia(k):
@@ -660,7 +671,7 @@ func _problemas_do_plano(lista: Array, plano: Dictionary) -> Array:
 				prob.append("%d em cima de outra" % id)
 			if mapa.no_caminho(k):
 				prob.append("%d no caminho" % id)
-			if k == mapa.casa_inicial_heroi():
+			if k == mapa.casa_inicial_heroi() and f.moveu:  # quem ja estava la fica (save antigo)
 				prob.append("%d no lugar do heroi" % id)
 			if patio.has(k):
 				prob.append("%d no patio de um quartel" % id)
@@ -677,9 +688,9 @@ func _lugar_novo_segue_as_regras() -> void:
 	r.checar("base empilhada perto do caminho: todo lugar novo segue a regra de construir (caminho, patios, heroi) e guardada nao entra no plano",
 		prob.is_empty() and plano.size() >= 20, "%s (%d no plano)" % [prob, plano.size()])
 	var quebras := {
-		"ignorar o caminho": ["or mapa.no_caminho(k) or k == mapa.casa_inicial_heroi()", "or k == mapa.casa_inicial_heroi()"],
-		"ignorar o patio dos outros": ["k == mapa.casa_inicial_heroi() or patios.has(k):", "k == mapa.casa_inicial_heroi():"],
-		"ignorar o patio do proprio quartel": ["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tif not mapa.dentro_da_area(k) or mapa.chao_bloqueia(k) or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""],
+		"ignorar o caminho": ["if mapa.no_caminho(k) or k == mapa.casa_inicial_heroi():", "if k == mapa.casa_inicial_heroi():"],
+		"ignorar o patio dos outros": ["!= SO_CORPO) or ocupadas.has(k) or patios.has(k):", "!= SO_CORPO) or ocupadas.has(k):"],
+		"ignorar o patio do proprio quartel": ["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tvar ch := _chao(mapa, chao, k)\n\t\tif ch == NADA or ch == SO_CORPO or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""],
 		"reorganizar tambem as guardadas": ["if bool(c.get(\"guardada\", false)):", "if false:"],
 	}
 	for nome in quebras:
@@ -708,6 +719,9 @@ func _abrir_base_com(s: GDScript) -> Node:
 func _gravar_heroi_no_bolso() -> Vector2i:
 	jogo.novo_jogo()
 	jogo.relogio_teste = T0
+	var cast: Dictionary = jogo.castelo()
+	cast["nivel"] = 3  # area grande: o cata-vento de 4 construcoes 3x3 precisa de 7x7 fora do caminho
+	cast.fim_obra = T0 - 1
 	var b0 := await _abrir_base()
 	var ocupadas := _casas_das(_fixas())
 	var bolso := Vector2i(-1, -1)
@@ -717,12 +731,13 @@ func _gravar_heroi_no_bolso() -> Vector2i:
 			var k := Vector2i(x, y)
 			if bolso.x >= 0 or not b0.pode_andar(k) or Vector2(k - b0.CASA_TORRE_COMANDO).length() < 3.0:
 				continue
-			var cs := [k + Vector2i(1, -1), k + Vector2i(-2, 0), k + Vector2i(-1, -2), k + Vector2i(0, 1)]
+			# cata-vento: direita, baixo, esquerda e cima, cada uma tapando um vizinho
+			var cs := [k + Vector2i(1, -2), k + Vector2i(0, 1), k + Vector2i(-3, 0), k + Vector2i(-2, -3)]
 			var oc := ocupadas.duplicate()
 			var ok := true
 			for c in cs:
-				ok = ok and Reorganizar.serve(b0, "serraria", Vector2i(2, 2), 1, c, oc, {})
-				for o in b0.casas_da_area(c, Vector2i(2, 2)):
+				ok = ok and Reorganizar.serve(b0, "serraria", Vector2i(3, 3), 1, c, oc, {})
+				for o in b0.casas_da_area(c, Vector2i(3, 3)):
 					oc[o] = true
 			if ok:
 				bolso = k
@@ -777,7 +792,7 @@ func _grava_depois_de_reorganizar() -> void:
 	jogo.cena_atual = "base"
 	save.salvar()
 	var s := _copia_script("res://base/mapa_base.gd",
-		"\tif reorganizou:\n\t\tSave.salvar_agora()", "\tif reorganizou:\n\t\tpass")
+		"\tif reorganizou or limpou_patios:\n\t\tSave.salvar_agora()", "\tif reorganizou or limpou_patios:\n\t\tpass")
 	var sobreposto := false
 	if s != null:
 		var bq := await _abrir_base_com(s)

@@ -112,7 +112,7 @@ func _canto_patio_com_arvore() -> Vector2i:
 		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
 			var c := Vector2i(x, y)
 			var area_ok := true
-			for k in mapa.casas_da_area(c, Vector2i(2, 2)):
+			for k in mapa.casas_da_area(c, jogo.ficha("quartel").tamanho):
 				if mapa.motivo_casa_nao_serve(k) != "":
 					area_ok = false
 			if not area_ok:
@@ -178,7 +178,9 @@ func _natureza_nao_nasce_em_construcao() -> void:
 	var arvore: Node2D = null
 	for k in mapa.ocupacao:
 		var o: Node = mapa.ocupacao[k]
-		if o.get_meta("nome", "") == "Árvore":
+		# dentro da area e fora do caminho (lote C2: fora da area a torre mudaria de lugar)
+		if o.get_meta("nome", "") == "Árvore" and mapa.dentro_da_area(k) and not mapa.no_caminho(k) \
+				and k != mapa.casa_inicial_heroi():
 			arvore = o
 	var casa_arvore: Vector2i = arvore.get_meta("casa")
 	# no Jogo, uma torre de arqueiros em cima de onde a semente poe a arvore
@@ -207,12 +209,12 @@ func _patio() -> void:
 	_nivel(3)  # area grande para achar lugares
 	_dar(1000, 1000, 1000)
 	var c := Vector2i(30, 25)
-	var esperado: Array = mapa.casas_da_area(Vector2i(30, 27), Vector2i(3, 3))
-	r.checar("patio do quartel nivel 1: 3x3 na frente da porta (y maior), com a casa que sobra a direita (x 30 a 32)",
+	var esperado: Array = mapa.casas_da_area(Vector2i(30, 28), Vector2i(3, 3))
+	r.checar("patio do quartel 3x3 nivel 1: 3x3 logo na frente da porta (y maior), da largura do quartel (x 30 a 32)",
 		mapa.casas_patio("quartel", c) == esperado, str(mapa.casas_patio("quartel", c)))
-	r.checar("patio do quartel nivel 3: 4x4, uma casa de cada lado (x 29 a 32)",
-		mapa.casas_patio("quartel", c, 3).size() == 16 and mapa.casas_patio("quartel", c, 3)[0] == Vector2i(29, 27)
-		and mapa.casas_patio("quartel", c, 3).back() == Vector2i(32, 30))
+	r.checar("patio do quartel nivel 3: 4x4, a casa que sobra a direita (x 30 a 33)",
+		mapa.casas_patio("quartel", c, 3).size() == 16 and mapa.casas_patio("quartel", c, 3)[0] == Vector2i(30, 28)
+		and mapa.casas_patio("quartel", c, 3).back() == Vector2i(33, 31))
 	r.checar("outras construcoes nao tem patio", mapa.casas_patio("serraria", c).is_empty())
 
 	# posicionar: o patio tambem precisa caber (arvore no patio = nao pode)
@@ -224,8 +226,8 @@ func _patio() -> void:
 	pos.comecar("quartel")
 	pos.mover_para(ruim)
 	var cores: Dictionary = pos.cores()
-	r.checar("previa do quartel mostra a area e o patio (4 + 9 losangos), com vermelho no patio",
-		cores.size() == 13 and cores.values().has(false) and not pos.pode(), str(cores.size()))
+	r.checar("previa do quartel mostra a area e o patio (9 + 9 quadrados), com vermelho no patio",
+		cores.size() == 18 and cores.values().has(false) and not pos.pode(), str(cores.size()))
 	pos.cancelar()
 
 	var bom := _canto_livre("quartel")
@@ -253,7 +255,7 @@ func _patio() -> void:
 			if k == bom or mapa.motivo_nao_cabe("quartel", k, nq) != "":
 				continue
 			var cobre_patio := false
-			for z in mapa.casas_da_area(k, Vector2i(2, 2)):
+			for z in mapa.casas_da_area(k, jogo.ficha("quartel").tamanho):
 				if z in patio:
 					cobre_patio = true
 			if not cobre_patio:
@@ -394,7 +396,7 @@ func _aviso_patio_com_area_crescendo() -> void:
 			if canto.x >= 0:
 				continue
 			var area_ok := true
-			for k in mapa.casas_da_area(c, Vector2i(2, 2)):
+			for k in mapa.casas_da_area(c, jogo.ficha("quartel").tamanho):
 				if mapa.motivo_casa_nao_serve(k) != "":
 					area_ok = false
 			if not area_ok:
@@ -490,18 +492,20 @@ func _patio_para_direita_save_antigo() -> void:
 			if canto.x >= 0:
 				continue
 			var area_ok := true
-			for k in mapa.casas_da_area(c, Vector2i(2, 2)):
+			var tq: Vector2i = jogo.ficha("quartel").tamanho
+			for k in mapa.casas_da_area(c, tq):
 				if mapa.motivo_casa_nao_serve(k) != "":
 					area_ok = false
 			if not area_ok:
 				continue
-			var antigo: Array = mapa.casas_da_area(c + Vector2i(-1, 2), Vector2i(3, 3))  # como era antes
+			# patio 4x4 do nivel 3 com a sobra a esquerda (como era antes)
+			var antigo: Array = mapa.casas_da_area(c + Vector2i(-1, tq.y), Vector2i(4, 4))
 			var antigo_ok := true
 			for k in antigo:
 				if mapa.motivo_casa_patio(k) != "":
 					antigo_ok = false
 			var novo_ok := true
-			for k in mapa.casas_patio("quartel", c):
+			for k in mapa.casas_patio("quartel", c, 3):
 				if mapa.motivo_casa_patio(k) != "":
 					novo_ok = false
 			if antigo_ok and not novo_ok:
@@ -509,6 +513,7 @@ func _patio_para_direita_save_antigo() -> void:
 	r.checar("QA patio: achei quartel cujo patio cabia a esquerda e nao cabe a direita (teste valido)",
 		canto.x >= 0)
 	var c: Dictionary = jogo.adicionar_construcao("quartel", canto, true)
+	c["nivel"] = 3
 	var n: Node2D = mapa.colocar_construcao(c)
 	mapa.atualizar_aviso_patio()
 	r.checar("QA patio: quartel de save antigo com o patio agora sem espaco: aviso aparece e nada some",
@@ -518,11 +523,11 @@ func _patio_para_direita_save_antigo() -> void:
 	pos.comecar("quartel")
 	pos.mover_para(canto + Vector2i(0, 0))
 	var direita := true
-	for k in mapa.casas_patio("quartel", canto):
+	for k in mapa.casas_patio("quartel", canto, 3):
 		if k.x < canto.x:
 			direita = false
 	r.checar("QA patio: a previa do quartel usa o patio com a sobra a direita", direita
-		and pos.cores().size() == 13)
+		and pos.cores().size() == 18)
 	pos.cancelar()
 	for k in mapa.ocupacao.keys():
 		if mapa.ocupacao[k] == n:

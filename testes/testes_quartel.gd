@@ -333,12 +333,12 @@ func _melhorar_quartel() -> void:
 	mapa.objetos.add_child(pedra)
 	mapa.ocupacao[extra] = pedra
 	var madeira_antes: int = jogo.recursos.madeira
-	r.checar("QA: nivel 3 com o patio 4x4 bloqueado: a melhoria fica bloqueada (nada cobrado, sem obra)",
-		mapa.motivo_patio_melhoria_quartel() == mapa.MOTIVO_MOVER_QUARTEL and not mapa.melhorar_quartel()
+	r.checar("QA: nivel 3 com o patio 4x4 bloqueado por pedra: a melhoria fica bloqueada (nada cobrado, sem obra)",
+		mapa.motivo_patio_melhoria_quartel() == mapa.MOTIVO_LIMPAR_QUARTEL and not mapa.melhorar_quartel()
 		and jogo.recursos.madeira == madeira_antes and jogo.obra_pronta(q) and jogo.nivel_quartel() == 2)
 	painel.abrir()
-	r.checar("QA: o painel mostra o aviso \"mova o quartel\" embaixo do Melhorar (desligado)", painel.melhorar_botao.disabled
-		and painel.melhorar_motivo.text == mapa.MOTIVO_MOVER_QUARTEL and "mova o quartel" in painel.melhorar_motivo.text
+	r.checar("QA C2: o painel mostra \"Limpe a frente do quartel ou mova-o\" embaixo do Melhorar (desligado)", painel.melhorar_botao.disabled
+		and painel.melhorar_motivo.text == "Limpe a frente do quartel ou mova-o"
 		and painel.melhorar_motivo.is_visible_in_tree())
 	painel.fechar()
 	mapa.ocupacao.erase(extra)
@@ -364,7 +364,7 @@ func _painel_e_toque() -> void:
 		await r.process_frame
 		# um ponto do desenho do quartel que nenhuma arvore na frente cobre
 		var ponto := Vector2.ZERO
-		for k in mapa.casas_da_area(Vector2i(q.casa[0], q.casa[1]), Vector2i(2, 2)):
+		for k in mapa.casas_da_area(Vector2i(q.casa[0], q.casa[1]), jogo.ficha("quartel").tamanho):
 			for dy in [0, -10, -20, -30, -40]:
 				var p: Vector2 = mapa.centro_da_casa(k) + Vector2(0, dy)
 				if ponto == Vector2.ZERO and mapa.ocupacao.get(mapa.casa_tocada(p)) == nq:

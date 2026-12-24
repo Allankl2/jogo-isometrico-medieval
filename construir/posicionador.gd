@@ -92,7 +92,8 @@ func _comecar(t: String, id: int, n: int) -> void:
 	nivel = n
 	confirmar.text = TEXTO_COLOCAR if id >= 0 else TEXTO_CONFIRMAR
 	ficha = Jogo.ficha(t)
-	_previa.texture = ficha.textura
+	# o desenho pela mesma regra da construcao pronta (guardada: o estagio dela)
+	_previa.texture = ficha.textura_do_estagio(Jogo.estagio_desenho(Jogo.construcao_por_id(id), t))
 	_previa.offset = -ficha.ponto_apoio
 	ativo = true
 	visible = true
@@ -108,7 +109,7 @@ func _comecar(t: String, id: int, n: int) -> void:
 func mover_para_ponto(pos_mundo: Vector2) -> void:
 	if not ativo:
 		return
-	var meio_area: Vector2 = (mapa.centro_da_casa(ficha.tamanho - Vector2i.ONE) - mapa.centro_da_casa(Vector2i.ZERO)) / 2.0
+	var meio_area: Vector2 = mapa.centro_da_area(Vector2i.ZERO, ficha.tamanho) - mapa.centro_da_casa(Vector2i.ZERO)
 	mover_para(mapa.casa_da_posicao(pos_mundo - meio_area))
 
 
@@ -117,8 +118,7 @@ func mover_para(casa: Vector2i) -> void:
 	if not ativo:
 		return
 	canto = casa
-	var frente := canto + ficha.tamanho - Vector2i.ONE
-	_previa.position = (mapa.centro_da_casa(canto) + mapa.centro_da_casa(frente)) / 2.0
+	_previa.position = mapa.pe_da_area(canto, ficha.tamanho)  # o mesmo ponto da construcao pronta
 	_atualizar()
 
 

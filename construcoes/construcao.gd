@@ -1,8 +1,12 @@
 extends Sprite2D
 ## Uma construcao no mapa (castelo, torre, serraria...). So mostra: os dados vem de
 ## Jogo.construcoes (estado que muda) e da ficha DadosConstrucao (so leitura).
-## O no fica no pe da construcao (centered = false, offset = -ponto de apoio) para o
-## y_sort funcionar. Ficha sem textura (arte que ainda nao existe) nao desenha nada.
+## O no fica no pe da construcao: o meio da borda de BAIXO da area (lote C2; centered =
+## false, offset = -ponto de apoio), para o y_sort ordenar pela borda de baixo. Ficha sem
+## textura (arte que ainda nao existe) nao desenha nada.
+## O desenho segue o estagio pela hora (Jogo.estagio_desenho): conferido no tique de 1 s,
+## entao a melhoria que termina (ate com o jogo fechado) troca o desenho, e a barra e o
+## icone sobem ou descem junto com a altura.
 
 const ALFA_EM_OBRA := 0.6  ## enquanto a obra nao termina, a construcao fica meio transparente
 const BarraObra := preload("res://construcoes/barra_obra.gd")
@@ -25,6 +29,7 @@ var ficha: DadosConstrucao
 var barra: Node2D  ## construcoes/barra_obra.gd: tempo que falta, em cima da arte, so na obra
 var icone_cheia: Sprite2D  ## icone do recurso em cima da arte quando a producao encheu
 var topo := 0.0   ## y (local) do topo do desenho: barra e icone ficam acima dele
+var estagio := 0  ## estagio do desenho mostrado agora (0 = ainda nenhum)
 
 
 ## Liga o no a uma construcao do estado e posiciona no mapa.
@@ -32,36 +37,49 @@ func configurar(c: Dictionary, f: DadosConstrucao, mapa: Node) -> void:
 	dados = c
 	ficha = f
 	name = f.id.to_pascal_case()
-	texture = f.textura
 	centered = false
 	offset = -f.ponto_apoio
 	set_meta("nome", f.nome)
 	posicionar(mapa)
 	set_meta("id_unico", c.id_unico)
-	topo = -f.ponto_apoio.y
-	if f.textura and f.textura.get_image():
-		topo += f.textura.get_image().get_used_rect().position.y
 	icone_cheia = Sprite2D.new()
 	icone_cheia.name = "IconeCheia"
 	icone_cheia.texture = ICONES.get(f.producao_tipo)
 	icone_cheia.z_as_relative = false
 	icone_cheia.z_index = CAMADA_ICONE
-	icone_cheia.position = Vector2(0, topo - FOLGA_ICONE - 8.0)
 	icone_cheia.hide()
 	add_child(icone_cheia)
 	barra = BarraObra.new()
 	barra.name = "BarraObra"
 	add_child(barra)
-	barra.configurar(c, f, topo)
+	_trocar_desenho()
 	_atualizar()
+
+
+## Poe o desenho do estagio de agora (e a barra e o icone em cima dele), se mudou.
+func _trocar_desenho() -> void:
+	var e := Jogo.estagio_desenho(dados)
+	if e == estagio:
+		return
+	estagio = e
+	texture = ficha.textura_do_estagio(e)
+	topo = -ficha.ponto_apoio.y
+	if texture and texture.get_image():
+		topo += texture.get_image().get_used_rect().position.y
+	icone_cheia.position = Vector2(0, topo - FOLGA_ICONE - 8.0)
+	barra.configurar(dados, ficha, topo)
+
+
+## Canto (menor x e y) da area, de dados.casa.
+func dados_casa() -> Vector2i:
+	return Vector2i(dados.casa[0], dados.casa[1])
 
 
 ## Poe o no no pe da area de dados.casa (chamado de novo quando a construcao muda de lugar).
 func posicionar(mapa: Node) -> void:
-	var canto := Vector2i(dados.casa[0], dados.casa[1])
-	var frente := canto + ficha.tamanho - Vector2i.ONE  # casa mais perto da tela
-	position = (mapa.centro_da_casa(canto) + mapa.centro_da_casa(frente)) / 2.0
-	set_meta("casa", frente)
+	var canto := dados_casa()
+	position = mapa.pe_da_area(canto, ficha.tamanho)
+	set_meta("casa", canto + ficha.tamanho - Vector2i.ONE)  # casa mais perto da tela
 
 
 func _ready() -> void:
@@ -70,6 +88,7 @@ func _ready() -> void:
 
 ## Chamado 1 vez por segundo pelo Timer unico do Jogo (nunca em _process).
 func _atualizar() -> void:
+	_trocar_desenho()
 	var pronta := Jogo.obra_pronta(dados)
 	self_modulate.a = 1.0 if pronta else ALFA_EM_OBRA  # self_: a barra nao fica transparente
 	barra.atualizar()

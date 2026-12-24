@@ -7,7 +7,11 @@ extends "res://mundo/mapa_iso.gd"
 const NOME_CENA := "base"
 const INICIO_BASE := 20     ## primeira casa (x e y) da base (mantida: saves antigos usam)
 const TAMANHO_BASE := 24    ## casas de lado da base
-const CENTRO_BASE := INICIO_BASE + TAMANHO_BASE / 2  ## 32: o castelo ocupa 31..32
+const CENTRO_BASE := INICIO_BASE + TAMANHO_BASE / 2  ## 32: o meio da base
+## Canto do castelo 4x4 (lote C2 das construcoes): ocupa 30..33, no meio do caminho em cruz.
+const CANTO_CASTELO := Vector2i(CENTRO_BASE - 2, CENTRO_BASE - 2)
+## Canto do castelo 2x2 de antes do save v10 (31..32).
+const CANTO_CASTELO_ANTIGO := Vector2i(CENTRO_BASE - 1, CENTRO_BASE - 1)
 const BORDA := 3            ## casas fora da base: 1 de divisa + 2 de fosso
 const LARGURA_FOSSO := 2
 const PRIMEIRA_CASA := INICIO_BASE - BORDA                      ## 17
@@ -80,10 +84,15 @@ const LADO_AREA_POR_NIVEL := {1: 14, 2: 18, 3: 24, 4: 24}
 const TIPOS_COM_PATIO := ["quartel"]
 const LADO_PATIO_POR_NIVEL := {1: 3, 2: 3, 3: 4}
 const TEXTO_AVISO_PATIO := "O quartel precisa de espaço livre na frente para o pátio: mova-o"
+const TEXTO_AVISO_REORGANIZADA := "Sua base foi reorganizada para as construções novas"
+## s que o aviso de base reorganizada fica na tela (provisorio: o GDD nao define)
+const TEMPO_AVISO_REORGANIZADA := 6.0
 const AreaBase := preload("res://construir/area_base.gd")
 const TropasPatio := preload("res://tropas/tropas_patio.gd")
 ## Melhoria do quartel sem espaco para o patio do nivel novo (4x4 no nivel 3): bloqueada.
 const MOTIVO_MOVER_QUARTEL := "Sem espaço para o pátio: mova o quartel"
+## o patio do nivel novo so esta bloqueado por arvore ou pedra (da para limpar)
+const MOTIVO_LIMPAR_QUARTEL := "Limpe a frente do quartel ou mova-o"
 
 var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
@@ -97,6 +106,10 @@ var movedor: Node2D  ## construir/movedor.gd: segurar e arrastar uma construcao 
 var balao_acao: PanelContainer  ## construir/balao_acao.gd: Limpar (arvore/pedra) e Melhorar (castelo)
 var area_base: Node2D  ## construir/area_base.gd: area travada escura e patios (modo torre)
 var aviso_patio: Label  ## "mova o quartel" quando um quartel nao tem espaco para o patio
+## "sua base foi reorganizada": uma vez, quando a abertura mudou construcoes de lugar (ou guardou)
+var aviso_reorganizada: Label
+var _tween_aviso: Tween
+var limpou_patios := false  ## esta abertura tirou a natureza dos patios (save convertido)
 var tropas_patio: Node  ## tropas/tropas_patio.gd: o exercito parado no patio do quartel (T2)
 
 var _tween_balao: Tween
@@ -121,7 +134,7 @@ func _ready() -> void:
 	selecao_frente.hide()
 	balao.hide()
 	camera.definir_area(_area_do_mundo())
-	camera.position = castelo.position
+	camera.position = _meio_do_castelo()
 	camera.toque_no_mundo.connect(_ao_tocar)
 
 	_criar_heroi()
@@ -150,6 +163,8 @@ func _ready() -> void:
 	aviso_patio.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	aviso_patio.position.y = 104  # embaixo da barra de cima e do aviso de ataque
 	hud.get_node("Raiz").add_child(aviso_patio)
+	if Jogo.avisar_reorganizada:
+		_mostrar_aviso_reorganizada()
 	tropas_patio = TropasPatio.new()
 	tropas_patio.name = "TropasPatio"
 	add_child(tropas_patio)
@@ -170,7 +185,7 @@ func _ready() -> void:
 	_perto_torre = perto_da_torre()
 	hud.mostrar_subir(_perto_torre)
 
-	if reorganizou:
+	if reorganizou or limpou_patios:
 		Save.salvar_agora()  # uma vez, depois de a base inteira estar montada
 
 	if "--demo" in OS.get_cmdline_user_args():
@@ -257,6 +272,30 @@ func casa_inicial_heroi() -> Vector2i:
 
 
 ## Casas que uma construcao de "tamanho" ocupa com o canto (menor x e y) em "canto".
+## Pe de uma construcao (lote C2): o meio da borda de BAIXO da area, em pixels do mundo.
+## O no da construcao, a previa e o mover ficam nele; o y_sort ordena por ele.
+func pe_da_area(canto: Vector2i, tamanho: Vector2i) -> Vector2:
+	return _ponto_da_area(canto, Vector2((tamanho.x - 1) / 2.0, tamanho.y - 0.5))
+
+
+## Meio da area, em pixels do mundo (a camera da torre olha para o meio do castelo).
+func centro_da_area(canto: Vector2i, tamanho: Vector2i) -> Vector2:
+	return _ponto_da_area(canto, Vector2(tamanho - Vector2i.ONE) / 2.0)
+
+
+## Canto (menor x e y) da area de tamanho "tamanho" cujo pe fica mais perto de "pe" (o
+## contrario de pe_da_area: segurar e soltar parado volta a mesma casa).
+func canto_pelo_pe(pe: Vector2, tamanho: Vector2i) -> Vector2i:
+	return casa_da_posicao(pe - (pe_da_area(Vector2i.ZERO, tamanho) - centro_da_casa(Vector2i.ZERO)))
+
+
+func _ponto_da_area(canto: Vector2i, casas: Vector2) -> Vector2:
+	var o := centro_da_casa(canto)
+	var ex := centro_da_casa(canto + Vector2i(1, 0)) - o
+	var ey := centro_da_casa(canto + Vector2i(0, 1)) - o
+	return o + ex * casas.x + ey * casas.y
+
+
 func casas_da_area(canto: Vector2i, tamanho: Vector2i) -> Array[Vector2i]:
 	var casas: Array[Vector2i] = []
 	for dx in tamanho.x:
@@ -444,6 +483,7 @@ func limpar(obj: Node2D) -> int:
 	if qtd <= 0:
 		return 0
 	_tirar_objeto(obj)
+	atualizar_aviso_patio()  # a pedra ou arvore da frente do quartel: o aviso some na hora
 	var recurso: String = Jogo.RENDE_LIMPAR[obj.get_meta("nome")][0]
 	_mostrar_ganho(centro_da_casa(casa) + Vector2(0, -20), "+%d %s" % [qtd, recurso])
 	Save.salvar_agora()
@@ -469,10 +509,16 @@ func motivo_patio_melhoria_quartel() -> String:
 	var proximo := Jogo.nivel_quartel() + 1
 	if proximo > Jogo.NIVEL_MAXIMO_QUARTEL:
 		return ""
+	var so_natureza := true
+	var bloqueado := false
 	for casa in casas_patio("quartel", Vector2i(q.casa[0], q.casa[1]), proximo):
 		if motivo_casa_patio(casa, n) != "":
-			return MOTIVO_MOVER_QUARTEL
-	return ""
+			bloqueado = true
+			var dono = ocupacao.get(casa)
+			so_natureza = so_natureza and dono != null and dono.get_meta("nome", "") in NATUREZA
+	if not bloqueado:
+		return ""
+	return MOTIVO_LIMPAR_QUARTEL if so_natureza else MOTIVO_MOVER_QUARTEL
 
 
 ## Melhorar o quartel (painel do quartel): confere o patio do nivel novo, cobra, o quartel
@@ -504,6 +550,51 @@ func _tirar_objeto(obj: Node2D) -> void:
 	if obj.get_parent():
 		obj.get_parent().remove_child(obj)
 	obj.queue_free()
+
+
+## Save convertido de antes da v10: tira as arvores e pedras dos patios dos quarteis (no
+## nivel de cada um, ja no lugar novo) como se o jogador as tivesse limpado (sem render), e
+## isso fica salvo (Jogo.removidos). So uma vez: Jogo.limpar_patios volta para false.
+func _limpar_patios() -> void:
+	var tirou := false
+	for c in Jogo.construcoes:
+		if c.tipo != "quartel" or Jogo.esta_guardada(c):
+			continue
+		for k in casas_patio(c.tipo, Vector2i(c.casa[0], c.casa[1]), nivel_do_patio(c)):
+			var obj = ocupacao.get(k)
+			if obj and obj.get_meta("nome", "") in NATUREZA:
+				if not tirou and not reorganizou:
+					Save.copiar_antes_de_reorganizar()  # so a natureza muda: a copia tambem
+				tirou = true
+				if not [k.x, k.y] in Jogo.removidos:
+					Jogo.removidos.append([k.x, k.y])
+				_tirar_objeto(obj)
+	Jogo.limpar_patios = false
+	limpou_patios = true
+
+
+## Aviso de uma vez embaixo dos outros avisos do topo; some sozinho depois de um tempo.
+func _mostrar_aviso_reorganizada() -> void:
+	aviso_reorganizada = Label.new()
+	aviso_reorganizada.name = "AvisoReorganizada"
+	aviso_reorganizada.text = TEXTO_AVISO_REORGANIZADA
+	aviso_reorganizada.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	aviso_reorganizada.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aviso_reorganizada.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	aviso_reorganizada.position.y = 140  # embaixo do aviso do patio (104)
+	hud.get_node("Raiz").add_child(aviso_reorganizada)
+	var t := aviso_reorganizada.create_tween()
+	t.tween_interval(TEMPO_AVISO_REORGANIZADA)
+	t.tween_property(aviso_reorganizada, "modulate:a", 0.0, 0.5)
+	t.tween_callback(_aviso_reorganizada_visto)
+	_tween_aviso = t
+
+
+## O aviso apareceu inteiro: some e nao volta (grava junto com a proxima gravacao).
+func _aviso_reorganizada_visto() -> void:
+	aviso_reorganizada.hide()
+	Jogo.avisar_reorganizada = false
+	Jogo.marcar_mudanca()
 
 
 ## Tira do mapa as arvores e pedras que o jogador ja limpou (Jogo.removidos).
@@ -646,6 +737,9 @@ func _montar_construcoes(fixas: bool) -> void:
 			Save.copiar_antes_de_reorganizar()
 			Reorganizar.aplicar(plano)
 			reorganizou = true
+			Jogo.avisar_reorganizada = true  # grava na mesma gravacao do fim do _ready
+		if Jogo.limpar_patios:
+			_limpar_patios()
 	for c in Jogo.construcoes:
 		var f: DadosConstrucao = Jogo.ficha(c.tipo)
 		if f == null or f.construivel == fixas or Jogo.esta_guardada(c):
@@ -689,8 +783,14 @@ func _aplicar_modo(modo: String) -> void:
 		heroi.camera.make_current()
 		heroi.camera.reset_smoothing()
 	else:
-		camera.recomecar(castelo.position)
+		camera.recomecar(_meio_do_castelo())
 		camera.make_current()
+
+
+## Meio da area do castelo: a camera da torre comeca olhando para ele (o no fica no pe,
+## na borda de baixo; olhar para o pe subiria a base meia altura do castelo na tela).
+func _meio_do_castelo() -> Vector2:
+	return centro_da_area(castelo.dados_casa(), castelo.ficha.tamanho)
 
 
 # ---------------------------------------------------------------- toque
