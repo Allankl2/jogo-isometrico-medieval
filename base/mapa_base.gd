@@ -812,6 +812,7 @@ func desenhos_cobertos() -> Array:
 func alfas_extras(alfas: Dictionary) -> void:
 	if movedor != null and movedor.movendo and is_instance_valid(movedor.alvo):
 		alfas[movedor.alvo] = minf(alfas.get(movedor.alvo, 1.0), movedor.ALFA_LEVANTADA)
+		_clareados.erase(movedor.alvo)  # levantada nao guarda memoria: solta, volta na hora
 
 
 ## Meio da area do castelo: a camera da torre comeca olhando para ele (o no fica no pe,

@@ -258,14 +258,17 @@ func _levantada_e_soltar() -> void:
 
 ## Correcao do piscar (qa): quem clareou por cobrir algo so volta ao normal quando o corpo
 ## sai do retangulo do desenho. A construcao levantada nao entra nessa memoria: levantada e
-## solta perto de uma tropa, sem cobrir, ela volta a 1,0 na hora.
+## solta perto de uma tropa, sem cobrir, ela volta a 1,0 na hora, mesmo depois de passar
+## por cima da tropa (cobrindo) no arrasto.
 func _levantada_perto_da_tropa() -> void:
 	var quebrada := _copia("res://base/mapa_base.gd", [["## Meio da area do castelo: a camera da torre",
 		"func atualizar_na_frente() -> void:\n\tsuper()\n\tfor n in _na_frente:\n\t\t_clareados[n] = true\n\n\n## Meio da area do castelo: a camera da torre"]])
+	var sem_erase := _copia("res://base/mapa_base.gd", [["		_clareados.erase(movedor.alvo)  # levantada nao guarda memoria: solta, volta na hora\n", ""]])
 	var alfas_soltar := []
+	var alfas_arrasto := []
 	for script in [null, quebrada]:
 		var ids := _cenario_tropas("torre")
-		var se_d: Dictionary = jogo.adicionar_construcao("serraria", Vector2i(25, 25), true)
+		var se_d: Dictionary = jogo.adicionar_construcao("serraria", Vector2i(23, 25), true)
 		var b := await _abrir_base(script)
 		var se := _no(b, int(se_d.id_unico))
 		var mov: Node2D = b.movedor
@@ -294,6 +297,29 @@ func _levantada_perto_da_tropa() -> void:
 	r.checar("C3 (piscar): soltar perto da tropa, sem cobrir: a serraria volta a 1,0 na hora", is_equal_approx(alfas_soltar[0], 1.0), str(alfas_soltar[0]))
 	r.checar("C3 (piscar): copia quebrada (a levantada entra na memoria): ficaria meio transparente depois de solta, o teste REPROVA",
 		quebrada != null and alfas_soltar.size() == 2 and not is_equal_approx(alfas_soltar[1], 1.0), str(alfas_soltar))
+	# arrastada por cima de uma tropa (cobrindo) e solta ao lado, no lugar dela (sem cobrir)
+	for script in [null, sem_erase]:
+		_cenario_tropas("torre")
+		var se_d: Dictionary = jogo.adicionar_construcao("serraria", Vector2i(23, 25), true)
+		var b := await _abrir_base(script)
+		var se := _no(b, int(se_d.id_unico))
+		var mov: Node2D = b.movedor
+		var t: Node2D = b.tropas_patio.tropas()[0]
+		_levantar(b, mov, se)
+		se.global_position = t.global_position + Vector2(0, 6)  # o arrasto passa por cima da tropa
+		var cobriu: bool = se in b.objetos_cobrindo([t])
+		b.atualizar_na_frente()
+		await r.process_frame
+		mov._soltar()  # volta para o lugar dela, ao lado da tropa
+		alfas_arrasto.append([cobriu, se.modulate.a])
+		_fechar_base(b)
+		jogo.aplicar_estado(_guardado)
+		jogo.construcoes = _originais
+	r.checar("C3 (piscar): arrastada por cima da tropa (cobrindo) e solta ao lado: volta a 1,0 na hora",
+		alfas_arrasto[0][0] and is_equal_approx(alfas_arrasto[0][1], 1.0), str(alfas_arrasto[0]))
+	r.checar("C3 (piscar): copia quebrada (sem tirar a levantada da memoria): ficaria meio transparente com a tropa ali, o teste REPROVA",
+		sem_erase != null and alfas_arrasto.size() == 2 and alfas_arrasto[1][0] and not is_equal_approx(alfas_arrasto[1][1], 1.0),
+		str(alfas_arrasto))
 
 
 # ---------------------------------------------------------------- toque

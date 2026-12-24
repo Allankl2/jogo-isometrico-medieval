@@ -49,6 +49,7 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	await _arte_e_lugares()
 	_variacao_da_rua()
 	await _copa_cobre()
+	await _memoria_limpa()
 	await _toque_na_copa()
 	await _tempo_por_nivel()
 	jogo.relogio_teste = _relogio_antes
@@ -256,6 +257,68 @@ func _copa_cobre() -> void:
 		cobre_q = a2 != null and a2 in b2.objetos_cobrindo([d2])
 		_fechar_base(b2)
 	r.checar("lote 3: copia quebrada (a arvore com o pe errado, descida 96 px): nao cobriria, o teste REPROVA", s != null and not cobre_q)
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+
+
+## A memoria de quem clareou e limpa: a arvore clareia com o heroi atras, ele sai do
+## retangulo do desenho, volta so na borda sem cobrir pixel pintado, e ela fica normal.
+## [validade, alfa depois de clarear, alfa ao sair, alfa na borda]
+func _ida_e_volta(b: Node) -> Array:
+	var arv := _arvore_com_espaco(b)
+	if arv == null:
+		return [false, 1.0, 1.0, 1.0]
+	var k: Vector2i = arv.get_meta("casa")
+	var h: Node2D = b.heroi
+	var por := func(p: Vector2) -> void:
+		h.pos_mapa = p
+		h.position = h.mundo_de(p)
+	por.call(Vector2(k - Vector2i(0, 2)))
+	b.atualizar_na_frente()
+	var a1: float = arv.modulate.a
+	por.call(Vector2(k + Vector2i(0, 4)))
+	b.atualizar_na_frente()
+	var a2: float = arv.modulate.a
+	# uma casa na borda: atras da arvore, dentro do retangulo, sem cobrir pixel pintado
+	var borda := Vector2(-99, -99)
+	for dy in [1.0, 1.5, 2.0, 2.5, 3.0]:
+		for dx in [-1.75, 1.75, -1.5, 1.5, -1.25, 1.25, -1.0, 1.0]:
+			if borda.x > -99:
+				break
+			por.call(Vector2(k) + Vector2(dx, -dy))
+			var dentro := false
+			for p in b.pontos_do_desenho(h.sprite, {}):
+				if arv.get_rect().has_point(arv.to_local(p)):
+					dentro = true
+			var guardados: Dictionary = b._clareados.duplicate()
+			b._clareados.clear()  # a procura olha so o pixel pintado, sem a memoria
+			var cobre: bool = arv in b.objetos_cobrindo([h.sprite])
+			b._clareados = guardados
+			if dentro and h.global_position.y < arv.global_position.y and not cobre:
+				borda = Vector2(k) + Vector2(dx, -dy)
+	if borda.x <= -99:
+		return [false, a1, a2, 1.0]
+	por.call(borda)
+	b.atualizar_na_frente()
+	return [true, a1, a2, arv.modulate.a]
+
+
+func _memoria_limpa() -> void:
+	var resultados := []
+	var sem_limpar := _copia("res://base/mapa_base.gd", [["## Meio da area do castelo: a camera da torre",
+		"func atualizar_na_frente() -> void:\n\tvar antigos := _clareados.duplicate()\n\tsuper()\n\tfor n in antigos:\n\t\t_clareados[n] = true\n\n\n## Meio da area do castelo: a camera da torre"]])
+	for s in [null, sem_limpar]:
+		_jogo_novo()
+		var b := await _abrir_base(s)
+		resultados.append(_ida_e_volta(b))
+		_fechar_base(b)
+	var c: Array = resultados[0]
+	r.checar("lote 4 (memoria): achei uma borda atras da arvore, dentro do desenho e sem cobrir pixel (teste valido)", c[0], str(c))
+	r.checar("lote 4 (memoria): heroi atras clareia, sai do desenho e volta ao normal, volta so na borda sem cobrir: fica normal",
+		is_equal_approx(c[1], mapa.ALFA_NA_FRENTE) and is_equal_approx(c[2], 1.0) and is_equal_approx(c[3], 1.0), str(c))
+	var q: Array = resultados[1] if resultados.size() > 1 else [false, 1.0, 1.0, 1.0]
+	r.checar("lote 4 (memoria): copia quebrada (a memoria nunca e limpa): a copa clarearia na borda, o teste REPROVA",
+		sem_limpar != null and q[0] and not is_equal_approx(q[3], 1.0), str(q))
 	jogo.aplicar_estado(_guardado)
 	jogo.construcoes = _originais
 
