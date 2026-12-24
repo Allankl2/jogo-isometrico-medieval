@@ -9,8 +9,9 @@ extends RefCounted
 ## nascimento do heroi (sorteado na faixa seca) > arvores e pedras garantidas perto dele.
 ##
 ## Garantias, por construcao:
-## - ate RAIO_LIMPO casas do centro e sempre terra limpa (nivel 0); de RAIO_FORTE em diante
-##   sempre corrupcao forte (nivel 2); no meio, transicao (nivel 1), com a borda irregular;
+## - ate RAIO_LIMPO casas do centro e sempre terra limpa (nivel 0); corrupcao forte (nivel 2)
+##   nunca antes de RAIO_FORTE e sempre depois de RAIO_FORTE + IRREGULAR_FORTE (70); no meio,
+##   transicao (nivel 1), com a borda irregular;
 ## - nenhuma lagoa a ate RAIO_SEM_LAGOA casas do centro (em x e em y): a fundacao no centro
 ##   (26x26) sempre serve, e o heroi, que nasce perto, sempre chega la andando;
 ## - o heroi nasce numa casa andavel da faixa seca, a ate RAIO_NASCIMENTO casas do centro;
@@ -26,7 +27,7 @@ const PEDACOS_DE_LADO := 12        ## 12 x 16 = 192 casas de lado
 const BORDA_MAR := 3               ## casas de mar em volta, nos 4 lados
 const DESVIO_CENTRO := 24          ## o centro seco cai ate 24 casas do meio do mundo (x e y)
 const RAIO_LIMPO := 20.0           ## ate aqui do centro: sempre terra limpa (nivel 0)
-const RAIO_FORTE := 64.0           ## daqui em diante: sempre corrupcao forte (nivel 2)
+const RAIO_FORTE := 64.0           ## antes daqui: nunca corrupcao forte (nivel 2)
 const IRREGULAR_LIMPO := 4.0       ## a borda do limpo vai de 20 a 24 casas, pelo ruido
 const IRREGULAR_FORTE := 6.0       ## a borda do forte vai de 64 a 70 casas, pelo ruido
 const FREQUENCIA_RUIDO := 0.08     ## manchas de umas 12 casas na borda da corrupcao
@@ -96,7 +97,7 @@ static func area_sem_lagoa(centro: Vector2i) -> Rect2i:
 
 
 ## Regra pura da corrupcao. distancia: casas ate o centro seco; ruido: 0 a 1 (so empurra as
-## bordas para fora, entao ate RAIO_LIMPO e sempre 0 e de RAIO_FORTE em diante sempre 2).
+## bordas para fora: ate RAIO_LIMPO e sempre 0, antes de RAIO_FORTE nunca e 2).
 static func nivel_corrupcao(distancia: float, ruido: float) -> int:
 	if distancia <= RAIO_LIMPO + ruido * IRREGULAR_LIMPO:
 		return 0

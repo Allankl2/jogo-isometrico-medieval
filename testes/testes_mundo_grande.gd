@@ -26,6 +26,22 @@ const SEMENTES_TABELA := [2027, -5, 31337]  ## onde a busca rapida e conferida c
 const PASSO_TABELA := 7
 ## Teto do tempo de gerar no PC (provisorio, o mesmo do mundo 12x12 do lote M1).
 const TETO_MS := 2500.0
+## Numeros decididos, escritos a mao (e nao lidos do gerador): trocar uma constante reprova.
+const MAR := 3
+const LIMPO := 20.0
+const FORTE := 64.0
+const FORTE_FIM := 70.0  ## a borda irregular do forte vai de 64 a 70
+const SEM_LAGOA := 30
+const NASCE_ATE := 14.0
+const PERTO := 12.0
+const ARVORES := 6
+const PEDRAS := 3
+## Retrato de duas sementes: [resumo, centro seco, nascimento]. Mudou sem querer = reprova.
+## Mudou de proposito = trocar aqui e dizer no CHANGELOG (depois do M5h, mundo salvo muda junto).
+const RETRATO := {
+	2027: ["de7aea4d48e0f2f8", Vector2i(96, 105), Vector2i(106, 104)],
+	5000000000: ["30ba2dd665dc70eb", Vector2i(73, 91), Vector2i(81, 97)],
+}
 const LADO_TESTE := 64  ## mundos feitos a mao para as regras de fundar
 
 var r
@@ -107,6 +123,17 @@ func _mesma_semente() -> void:
 		nascimentos[_mundo(s).nascimento] = true
 	r.checar("mundo grande: %d sementes diferentes dao %d mundos diferentes (inclusive negativas e acima de 2^32), com o heroi nascendo em lugares diferentes" % [SEMENTES.size(), SEMENTES.size()],
 		resumos.size() == SEMENTES.size() and nascimentos.size() > 1, "%d mundos, %d nascimentos" % [resumos.size(), nascimentos.size()])
+	for x in RETRATO:
+		var d: RefCounted = _mundo(x)
+		r.checar("mundo grande, semente %d: o mesmo mundo gravado no teste (nada mudou sem querer)" % x,
+			d.resumo() == RETRATO[x][0] and d.origem_corrupcao == RETRATO[x][1] and d.nascimento == RETRATO[x][2],
+			"%s %s %s" % [d.resumo(), d.origem_corrupcao, d.nascimento])
+	# o resumo leva o numero da semente junto: aqui compara so as casas (5000000000 e 705032704
+	# tem os mesmos 32 bits baixos)
+	var g: RefCounted = _mundo(5000000000)
+	var h: RefCounted = Grande.gerar(705032704)
+	r.checar("mundo grande: sementes com os mesmos 32 bits baixos dao mundos diferentes (chao, corrupcao e objetos)",
+		g.chao != h.chao and g.nivel != h.nivel and g.objeto != h.objeto)
 	var s := _copia("res://mundo/mundo_grande.gd", "	var rng := Gerador._sorteio(semente, ETAPA_CENTRO)\n",
 		"	var rng := RandomNumberGenerator.new()\n	rng.randomize()\n")
 	r.checar("copia quebrada (centro sorteado sem a semente): o teste do mesmo mundo REPROVA",
@@ -116,7 +143,7 @@ func _mesma_semente() -> void:
 # ---------------------------------------------------------------- corrupcao
 
 func _corrupcao_regra() -> void:
-	r.checar("corrupcao: ate %d casas do centro e sempre limpa, de %d em diante sempre forte, transicao no meio (qualquer ruido)" % [int(Grande.RAIO_LIMPO), int(Grande.RAIO_FORTE)],
+	r.checar("corrupcao: ate %d casas do centro e sempre limpa, antes de %d nunca forte, depois de %d sempre forte (qualquer ruido)" % [int(LIMPO), int(FORTE), int(FORTE_FIM)],
 		Grande.nivel_corrupcao(0.0, 0.0) == 0 and Grande.nivel_corrupcao(Grande.RAIO_LIMPO, 0.0) == 0
 		and Grande.nivel_corrupcao(Grande.RAIO_LIMPO, 1.0) == 0 and Grande.nivel_corrupcao(Grande.RAIO_LIMPO + 0.5, 0.0) == 1
 		and Grande.nivel_corrupcao(40.0, 0.5) == 1 and Grande.nivel_corrupcao(Grande.RAIO_FORTE - 0.1, 1.0) == 1
@@ -137,25 +164,28 @@ func _corrupcao_regra() -> void:
 ## Problemas de um mundo gerado (lista vazia = tudo certo), por regra.
 func _problemas(d: RefCounted) -> Dictionary:
 	var p := {"tamanho": [], "mar": [], "limpo": [], "forte": [], "nascimento": [], "recursos": [],
-		"redondo": [], "objetos": [], "lagoa": [], "fundar": [], "centro": []}
+		"redondo": [], "objetos": [], "lagoa": [], "fundar": [], "centro": [], "caminho": []}
 	var lado: int = d.tamanho
-	if lado != 192 or d.pedacos_de_lado() != 12 or not d.casas_ponte.is_empty() or d.borda_mar != Grande.BORDA_MAR:
+	if lado != 192 or d.pedacos_de_lado() != 12 or not d.casas_ponte.is_empty() or d.borda_mar != MAR:
 		p.tamanho.append([lado, d.pedacos_de_lado(), d.casas_ponte.size(), d.borda_mar])
 	var centro: Vector2i = d.origem_corrupcao
-	var sem_lagoa := Grande.area_sem_lagoa(centro)
+	var sem_lagoa := Rect2i(centro - Vector2i.ONE * SEM_LAGOA, Vector2i.ONE * (2 * SEM_LAGOA + 1))
+	var colunas := {}  # x com caminho
 	var vistas := Gerador.alcancaveis(d)  # a partir do centro (d.chegada)
 	for y in lado:
 		for x in lado:
 			var c := Vector2i(x, y)
 			var t: int = d.chao_em(c)
 			var dist := Vector2(c).distance_to(Vector2(centro))
-			if (Grande.no_mar(c, lado) and t != Dados.AGUA) or t == Dados.FOSSO:
+			if ((x < MAR or y < MAR or x >= lado - MAR or y >= lado - MAR) and t != Dados.AGUA) or t == Dados.FOSSO:
 				p.mar.append(c)
-			if dist <= Grande.RAIO_LIMPO and d.nivel_em(c) != 0:
+			if dist <= LIMPO and d.nivel_em(c) != 0:
 				p.limpo.append(c)
-			if (dist >= Grande.RAIO_FORTE + Grande.IRREGULAR_FORTE and d.nivel_em(c) != 2) \
-					or (dist < Grande.RAIO_FORTE and d.nivel_em(c) == 2):
+			if (dist >= FORTE_FIM and d.nivel_em(c) != 2) \
+					or (dist < FORTE and d.nivel_em(c) == 2):
 				p.forte.append(c)
+			if t == Dados.CAMINHO:
+				colunas[x] = true
 			if d.andavel(c) and not vistas.has(c):
 				p.redondo.append(c)
 			if sem_lagoa.has_point(c) and t == Dados.AGUA:
@@ -164,12 +194,19 @@ func _problemas(d: RefCounted) -> Dictionary:
 				if t != Dados.TERRA or Gerador._tem_vizinho(d, c):
 					p.objetos.append(c)
 	var n: Vector2i = d.nascimento
-	if not d.andavel(n) or d.nivel_em(n) != 0 or Vector2(n).distance_to(Vector2(centro)) > Grande.RAIO_NASCIMENTO \
-			or not vistas.has(n):
+	if not d.andavel(n) or d.nivel_em(n) != 0 or Vector2(n).distance_to(Vector2(centro)) > NASCE_ATE \
+			or not vistas.has(n) or Grande._objeto_perto(d, n, 1):
 		p.nascimento.append(n)
-	var arv := Grande.contar_perto(d, Dados.ARVORE)
-	var ped := Grande.contar_perto(d, Dados.PEDRA)
-	if arv < Grande.MIN_ARVORES_PERTO or ped < Grande.MIN_PEDRAS_PERTO:
+	if colunas.size() != lado - 2 * MAR:
+		p.caminho.append(colunas.size())
+	var arv := 0
+	var ped := 0
+	for y in range(n.y - int(PERTO), n.y + int(PERTO) + 1):
+		for x in range(n.x - int(PERTO), n.x + int(PERTO) + 1):
+			if Vector2(x, y).distance_to(Vector2(n)) <= PERTO:
+				arv += int(d.objeto_em(Vector2i(x, y)) == Dados.ARVORE)
+				ped += int(d.objeto_em(Vector2i(x, y)) == Dados.PEDRA)
+	if arv < ARVORES or ped < PEDRAS:
 		p.recursos.append([arv, ped])
 	var lugar := Fundacao.lugar_mais_perto(d, n)
 	if lugar == Fundacao.NENHUM or Fundacao.motivo_nao_funda(d, lugar) != "" or not vistas.has(lugar):
@@ -200,6 +237,7 @@ func _por_semente() -> void:
 		"lagoa": "nenhuma lagoa a ate %d casas do centro" % Grande.RAIO_SEM_LAGOA,
 		"fundar": "tem lugar de fundar que o heroi alcanca andando do nascimento",
 		"centro": "o centro seco sempre serve para fundar",
+		"caminho": "o caminho vai de mar a mar, sem buraco",
 	}
 	for regra in textos:
 		r.checar("mundo grande, %d sementes: %s" % [SEMENTES.size(), textos[regra]],

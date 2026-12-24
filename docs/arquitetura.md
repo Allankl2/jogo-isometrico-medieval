@@ -560,7 +560,7 @@ Ainda **não é usado pelo jogo**: só dados, sem cena. A chave `Jogo.MUNDO_GRAN
 
 - **`mundo/mundo_grande.gd`** (`gerar(semente)`) gera o mundo de 192x192 casas (12x12 pedaços de 16x16) nos mesmos dados do M1 (`dados_mundo.gd`). Não tem fosso nem ponte e tem 3 casas de mar nos 4 lados. Usa as etapas do gerador da rua (lagoas, árvores e pedras, "redondo"), mas o gerador da rua não muda. Mesma semente = mesmo mundo; cada etapa nova tem o próprio sorteio.
   - **Centro seco:** sorteado pela semente até 24 casas do meio do mundo (`d.origem_corrupcao`, também `d.chegada`, de onde sai o "redondo").
-  - **Corrupção** a partir do centro (`nivel_corrupcao`, regra pura): limpa até `RAIO_LIMPO` (20) casas, transição até `RAIO_FORTE` (64) e forte dali em diante. Um ruído só empurra as bordas para fora (até 4 e 6 casas), então os números valem sempre. Todos em constantes provisórias.
+  - **Corrupção** a partir do centro (`nivel_corrupcao`, regra pura): limpa até `RAIO_LIMPO` (20) casas, depois transição. A corrupção forte nunca aparece antes de `RAIO_FORTE` (64) casas e sempre aparece depois de 70: a borda dela é irregular entre 64 e 70. Um ruído só empurra as bordas para fora (até 4 casas no limpo e 6 no forte), então esses números valem sempre. Todos em constantes provisórias.
   - **Caminho:** de mar a mar (oeste para leste), em volta da linha do centro.
   - **Sem lagoa** a até 30 casas do centro (em x e em y). Por isso a vila com o centro no centro seco sempre serve, e lá dentro árvore e pedra sozinhas nunca fecham passagem.
   - **Nascimento do herói** (`d.nascimento`): sorteado pela semente numa casa andável da faixa seca, a até 14 casas do centro, sem objeto em volta. Depois o gerador garante 6 árvores e 3 pedras a até 12 casas dele (`garantir_perto`).
