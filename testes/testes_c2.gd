@@ -1541,13 +1541,26 @@ func _aviso_fora_de_foco() -> void:
 	if sem_leitura != null:
 		jogo.avisar_reorganizada = true
 		var b5 := await _abrir_com(sem_leitura)
-		var e5 := b5._tween_aviso.get_total_elapsed_time()
+		var e5: float = b5._tween_aviso.get_total_elapsed_time()
 		for i in 10:
 			await r.process_frame
 		gasta = b5._tween_aviso.get_total_elapsed_time() > e5
 		_fechar_base(b5)
 	r.checar("lote 3: copia quebrada (sem ler o foco ao abrir): o tempo andaria sem o jogador ver, o teste REPROVA",
 		sem_leitura != null and gasta)
+	# a regra do foco ao abrir (funcao pura): [celular, sem janela, tem foco, comeca parado]
+	var tabela := [[false, false, true, false], [false, false, false, true], [true, false, false, false],
+		[false, true, false, false], [false, true, true, false]]
+	var MapaBase: GDScript = load("res://base/mapa_base.gd")
+	var erros := tabela.filter(func(l): return MapaBase.sem_foco_ao_abrir(l[0], l[1], l[2]) != l[3])
+	r.checar("lote 3: foco ao abrir: PC com foco = anda, PC sem foco = parado, celular sem foco = anda, sem janela = anda",
+		erros.is_empty(), str(erros))
+	var regra_quebrada := _copia("res://base/mapa_base.gd", [["	if celular or sem_janela:\n		return false\n	return not tem_foco", "	return not tem_foco"]])
+	var erros_q := []
+	if regra_quebrada != null:
+		erros_q = tabela.filter(func(l): return regra_quebrada.sem_foco_ao_abrir(l[0], l[1], l[2]) != l[3])
+	r.checar("lote 3: copia quebrada (le o foco tambem no celular e sem janela): a tabela erra, o teste REPROVA",
+		regra_quebrada != null and not erros_q.is_empty(), str(erros_q))
 	jogo.avisar_reorganizada = false
 	jogo.aplicar_estado(_guardado)
 	jogo.construcoes = _originais

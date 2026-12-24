@@ -619,9 +619,16 @@ func _mostrar_aviso_reorganizada() -> void:
 ## true se a janela do PC esta sem foco agora. No celular e sem janela (testes) o foco so
 ## muda pelas notificacoes, entao comeca com foco.
 func _janela_sem_foco() -> bool:
-	if OS.has_feature("mobile") or DisplayServer.get_name() == "headless":
+	return sem_foco_ao_abrir(OS.has_feature("mobile"), DisplayServer.get_name() == "headless",
+		get_window().has_focus())
+
+
+## A regra do foco ao abrir, sem ler nada do sistema: so no PC com janela e sem foco o aviso
+## comeca parado.
+static func sem_foco_ao_abrir(celular: bool, sem_janela: bool, tem_foco: bool) -> bool:
+	if celular or sem_janela:
 		return false
-	return not get_window().has_focus()
+	return not tem_foco
 
 
 ## O aviso de reorganizada aparece so sem a loja e o painel do quartel abertos; escondido,
