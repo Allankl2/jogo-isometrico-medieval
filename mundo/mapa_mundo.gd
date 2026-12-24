@@ -6,8 +6,8 @@ extends "res://rua/mapa_rua.gd"
 ##
 ## Herda da rua tudo o que ja serve sem mudar: os pedacos de 16x16 que seguem o heroi (3x3
 ## montados, com reserva de nos), o chao e os objetos por nivel de corrupcao, a entrada de
-## ataque e o bando de goblins (que so nasce no nivel 2 da parte montada). A rua continua
-## igual. O que muda aqui:
+## ataque e o bando de goblins (que so nasce no nivel 2 da parte montada; aqui ele segue o
+## heroi: seguir_heroi). A rua continua igual. O que muda aqui:
 ## - sem ponte e sem fosso: o mar da borda e agua (o heroi nao pisa) e nao ha saida;
 ## - o heroi nasce no lugar sorteado pelo gerador na faixa seca (DadosMundo.nascimento); com
 ##   posicao salva no mundo, volta onde estava;
@@ -53,6 +53,7 @@ func _ready() -> void:
 	goblins = preload("res://inimigos/gerador_goblins.gd").new()
 	goblins.name = "Goblins"
 	add_child(goblins)
+	goblins.seguir_heroi = true  # o bando segue o heroi pelo mundo (antes do configurar)
 	goblins.configurar(self, heroi)
 
 

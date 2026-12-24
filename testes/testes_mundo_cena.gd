@@ -13,6 +13,11 @@ extends RefCounted
 ## - de verdade, pelo Telas: "Carregando..." segurando os toques, mundo sem vila (so andar,
 ##   bater e pegar moedas), saque guardado no save e o desmaio (mesmo lugar, vida cheia,
 ##   saque guardado, goblins a 8 casas ou mais).
+## Correcao do qa (lote M5d): o bando segue o heroi pelo mundo (sai quem fica fora da parte
+## montada, nasce o que falta a 14 casas ou mais, o vencido nao renasce no lugar); o saque
+## grava na hora; casa salva fora do mundo e modo torre; os 3 jeitos de golpear e o sinal do
+## golpe forte; o desmaio desliga o joystick e a entrada de ataque; os dois mundos do Telas;
+## o mundo salvo e aberto por outra cena; proximo_id do jogo novo.
 ## Cada parte desliga a chave no fim (rodar), para uma parte que parou nao deixar as seguintes
 ## com ela ligada. Roda por ultimo, com a base aberta, e volta para a base no fim.
 
@@ -39,6 +44,11 @@ const SEMENTE_PEDIR_COPIA := 4097
 const SEMENTE_FECHAR := 4243
 const SEMENTE_CARREGAR := 31337
 const T0 := 1_800_000_000
+const LUGARES_BANDO := [Vector2i(20, 30), Vector2i(160, 30)]  ## nivel 2 da semente 2027
+const DISTANCIA_SEGUINDO := 14.0             ## andando, o bando nasce a 14 casas ou mais
+const CASA_FORA := Vector2i(500, -3)         ## casa salva fora do mundo
+const LADO_RUA := 48                         ## mundo da rua com 3x3 pedacos de 16
+const ESPERA_BANDO := 3.0                    ## mais que os 2 s da conferida do bando
 
 var r
 var jogo: Node
@@ -56,10 +66,11 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var relogio: int = jogo.relogio_teste
 	jogo.relogio_teste = T0  # hora parada: gravar e abrir nao mexem na hora_maxima
 	var texto_save := FileAccess.get_file_as_string(save.caminho)
-	for parte in [_chave_desligada, _novo_jogo_no_mundo]:
+	for parte in [_chave_desligada, _novo_jogo_no_mundo, _dois_mundos, _cena_salva_no_mundo]:
 		parte.call()
 		jogo.mundo_grande = false
-	for parte in [_nascimento, _pedacos, _mar_e_camera, _sair_montando, _sem_travar, _fechar_no_meio]:
+	for parte in [_nascimento, _casa_fora_e_torre, _bando, _pedacos, _mar_e_camera, _sair_montando, _sem_travar,
+			_fechar_no_meio]:
 		await parte.call()
 		jogo.mundo_grande = false
 	await _de_verdade()
@@ -193,7 +204,7 @@ func _novo_jogo_no_mundo() -> void:
 	var sem_vila: bool = jogo.construcoes.is_empty() and jogo.castelo().is_empty() and jogo.vila == {} \
 		and not jogo.vila_fundada() and jogo.cena_atual == "mundo" and jogo.heroi.posicoes.is_empty() \
 		and jogo.modo_camera == "chao" and jogo.recursos == jogo.RECURSOS_INICIAIS \
-		and jogo.semente_mundo == jogo.semente_rua
+		and jogo.semente_mundo == jogo.semente_rua and jogo.proximo_id == 1
 	var antes: Dictionary = jogo.exportar_estado()
 	var gravou: bool = save.salvar()
 	var arq = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
@@ -202,7 +213,7 @@ func _novo_jogo_no_mundo() -> void:
 	r.checar("chave ligada: o Novo jogo nasce no mundo sem castelo, sem torre e sem vila; grava na v11 e volta igual",
 		sem_vila and gravou and abriu and jogo.exportar_estado() == antes and arq is Dictionary
 		and int(arq.versao) == 11 and arq.cena_atual == "mundo" and arq.vila == {},
-		"%s %s %s" % [jogo.cena_atual, jogo.construcoes.size(), jogo.vila])
+		"%s %s %s proximo_id %d" % [jogo.cena_atual, jogo.construcoes.size(), jogo.vila, jogo.proximo_id])
 	r.checar("chave ligada: o Novo jogo termina a criacao no mundo; o Continuar de um save antigo segue para onde ia",
 		telas.destino_da_criacao("base", true) == "mundo" and telas.destino_da_criacao("base", false) == "base"
 		and telas.destino_da_criacao("rua", false) == "rua")
@@ -216,6 +227,36 @@ func _novo_jogo_no_mundo() -> void:
 		c.free()
 		quebrou = not jogo.construcoes.is_empty() or jogo.cena_atual != "mundo"
 	r.checar("copia quebrada (o Novo jogo com a chave ainda faz castelo e torre): o teste do jogo novo no mundo REPROVA", quebrou)
+
+
+# ---------------------------------------------------------------- os dois mundos do Telas
+
+func _dois_mundos() -> void:
+	var rua: RefCounted = telas.mundo_da_rua(SEMENTE, 3)
+	var grande: RefCounted = telas.mundo_grande_de(SEMENTE)
+	r.checar("o Telas da o mundo da rua (3x3 pedacos: 48 casas) e depois o mundo grande da mesma semente (192 casas), sem trocar um pelo outro",
+		rua != null and grande != null and rua != grande and rua.tamanho == LADO_RUA and grande.tamanho == LADO,
+		"%s %s" % [rua.tamanho if rua else -1, grande.tamanho if grande else -1])
+
+
+# ---------------------------------------------------------------- mundo salvo, outra cena abrindo
+
+func _cena_salva_no_mundo() -> void:
+	_partida_no_mundo()
+	var s := GDScript.new()
+	s.source_code = 'extends "res://autoload/telas.gd"\nvar pedida := ""\n\nfunc ir_para(nome: String, _entrada := "ponte") -> bool:\n\tpedida = nome\n\treturn true\n'
+	var pediu := false
+	var pedida := ""
+	if s.reload() == OK:
+		var c: Node = s.new()
+		pediu = c.abrir_cena_salva("base")
+		pedida = c.pedida
+		c.free()
+	var fonte := FileAccess.get_file_as_string("res://inicio/tela_inicial.gd")
+	r.checar("save no mundo e a base abrindo primeiro: o Telas pede o mundo; o Continuar usa Telas.existe (que conhece o mundo com a chave)",
+		pediu and pedida == "mundo" and telas.existe("mundo")
+		and fonte.contains("var destino: String = Jogo.cena_atual if Telas.existe(Jogo.cena_atual) else \"base\""),
+		"%s %s" % [pediu, pedida])
 
 
 # ---------------------------------------------------------------- nascimento
@@ -253,6 +294,69 @@ func _nascimento() -> void:
 		quebrou = c != NASCIMENTO_2027 or m.nivel_em(c) != 0
 		_fechar(m)
 	r.checar("copia quebrada (nascimento fora da faixa seca): o teste do nascimento REPROVA", quebrou)
+
+
+# ---------------------------------------------------------------- casa salva fora e modo torre
+
+func _casa_fora_e_torre() -> void:
+	_partida_no_mundo(CASA_FORA)
+	jogo.modo_camera = "torre"
+	var m := _abrir()
+	var casa: Vector2i = m.heroi.casa_de(m.heroi.pos_mapa)
+	r.checar("mundo com casa salva fora do mundo %s e modo torre: o heroi nasce no sorteado %s, em modo chao, com a camera dele" % [CASA_FORA, NASCIMENTO_2027],
+		casa == NASCIMENTO_2027 and jogo.modo_camera == "chao" and m.heroi.camera.is_current() and m.heroi.ativo
+		and jogo.posicao_heroi("mundo").get("casa", []) != [CASA_FORA.x, CASA_FORA.y],
+		"%s %s" % [casa, jogo.modo_camera])
+	_fechar(m)
+
+
+# ---------------------------------------------------------------- bando seguindo o heroi
+
+## Abre o mundo (ou a copia "s") e leva o heroi pelos lugares de nivel 2 e de volta ao seco.
+## Devolve o que deu errado.
+func _bando_andando(s: GDScript) -> Array:
+	_partida_no_mundo()
+	var m := _abrir(s)
+	var bando: Node = m.goblins
+	var p := []
+	if bando.vivos().size() != 0:
+		p.append("nascimento: %d vivos" % bando.vivos().size())
+	for casa in LUGARES_BANDO:
+		_pisar(m, casa)
+		m.atualizar_pedacos(casa, -1)
+		bando._process(ESPERA_BANDO)
+		var area: Rect2i = m.area_montada()
+		var v: Array = bando.vivos()
+		var errados := v.filter(func(g):
+			var c := Vector2i(roundi(g.pos_mapa.x), roundi(g.pos_mapa.y))
+			return not area.has_point(c) or m.nivel_em(c) != 2 \
+				or g.pos_mapa.distance_to(m.heroi.pos_mapa) < DISTANCIA_SEGUINDO)
+		if v.size() < 3 or v.size() > 5 or v.size() != bando.tamanho_bando or not errados.is_empty():
+			p.append("%s: %d vivos (bando %d), %d fora da regra" % [casa, v.size(), bando.tamanho_bando, errados.size()])
+	var vencer: Array = bando.vivos()
+	if vencer.size() >= 2:
+		vencer[0].morrer()
+		vencer[1].morrer()
+	else:
+		p.append("sem 2 goblins para vencer")
+	_pisar(m, NASCIMENTO_2027)
+	m.atualizar_pedacos(NASCIMENTO_2027, -1)
+	bando._process(bando.TEMPO_RENASCER + 1.0)
+	if bando.vivos().size() != 0 or not bando.renascer_em.is_empty():
+		p.append("de volta ao seco: %d vivos, %d na lista" % [bando.vivos().size(), bando.renascer_em.size()])
+	_fechar(m)
+	return p
+
+
+func _bando() -> void:
+	var p := _bando_andando(null)
+	r.checar("o bando segue o heroi: 0 no nascimento; em (20, 30) e (160, 30) nascem 3 a 5, na parte montada, no nivel 2, a 14 casas ou mais; de volta ao seco com 2 vencidos, 0 vivos e lista vazia",
+		p.is_empty(), str(p))
+	var s := _copia(MUNDO, "goblins.seguir_heroi = true", "goblins.seguir_heroi = false")
+	var quebrou := false
+	if s:
+		quebrou = not _bando_andando(s).is_empty()
+	r.checar("copia quebrada (o bando do mundo nao segue o heroi): o teste do bando REPROVA", quebrou)
 
 
 # ---------------------------------------------------------------- pedacos ao andar
@@ -538,6 +642,23 @@ func _sem_vila(mundo: Node) -> void:
 	mundo.heroi.espada.cancelar()
 	var bateu: bool = mundo.golpear_no_mundo(Mira.ESTOCADA, mundo.heroi.global_position + Vector2(40, 0))
 	r.checar("no mundo o heroi bate (a estocada sai)", bateu)
+	var espada: Node = mundo.heroi.espada
+	var meio: Vector2 = mundo.get_viewport().get_visible_rect().get_center() + Vector2(40, 0)
+	espada.cancelar()
+	espada.pronto_em = espada.relogio
+	mundo.entrada_ataque.golpe_pedido.emit(Mira.ESTOCADA, meio)
+	var pela_entrada: bool = espada.golpeando
+	espada.cancelar()
+	espada.pronto_em = espada.relogio
+	mundo.joystick.toque_rapido.emit(meio)
+	var pelo_joystick: bool = espada.golpeando
+	espada.cancelar()
+	mundo.entrada_ataque.carga_mudou.emit(true)
+	var forte: bool = mundo.heroi.sinal_forte.visible
+	mundo.entrada_ataque.carga_mudou.emit(false)
+	r.checar("no mundo golpeia pela entrada de ataque e pelo toque rapido do joystick; o golpe forte carregado mostra o sinal",
+		pela_entrada and pelo_joystick and forte and not mundo.heroi.sinal_forte.visible,
+		"%s %s %s" % [pela_entrada, pelo_joystick, forte])
 
 
 ## O saque das moedas fica guardado no save do mundo (vira ouro ao fundar, no M5e).
@@ -550,11 +671,10 @@ func _saque(mundo: Node) -> void:
 	await r.process_frame
 	await r.process_frame
 	var pegou: int = jogo.saque_saida
-	save.salvar()
 	var arq = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
 	jogo.saque_saida = 0
 	var abriu: bool = save.carregar()
-	r.checar("pegar 3 moedas no mundo da 15 de saque, que fica guardado no save (abre de novo com 15, no mundo)",
+	r.checar("pegar 3 moedas no mundo da 15 de saque, que grava na hora (sem esperar) e abre de novo com 15, no mundo",
 		pegou == OURO_3_MOEDAS and arq is Dictionary and int(arq.saque_saida) == OURO_3_MOEDAS
 		and abriu and jogo.saque_saida == OURO_3_MOEDAS and jogo.cena_atual == "mundo",
 		"pegou %d, abriu %d" % [pegou, jogo.saque_saida])
@@ -597,8 +717,9 @@ func _desmaio(mundo: Node) -> Node:
 	var ouro: int = jogo.recursos.ouro
 	var desmaiou: bool = heroi.receber_dano(500) and heroi.desmaiado
 	await r.process_frame
-	r.checar("desmaio no mundo: a tela escurece com o aviso de acordar no mesmo lugar",
-		desmaiou and mundo.tela_desmaio != null and mundo.tela_desmaio.get_child(0).text == mundo.TEXTO_DESMAIO_MUNDO)
+	r.checar("desmaio no mundo: a tela escurece com o aviso de acordar no mesmo lugar; o joystick e a entrada de ataque desligam",
+		desmaiou and mundo.tela_desmaio != null and mundo.tela_desmaio.get_child(0).text == mundo.TEXTO_DESMAIO_MUNDO
+		and not mundo.joystick.ativo and not mundo.entrada_ataque.ativo)
 	var inicio := Time.get_ticks_msec()
 	while r.current_scene == mundo and Time.get_ticks_msec() - inicio < 8000:
 		await r.process_frame
