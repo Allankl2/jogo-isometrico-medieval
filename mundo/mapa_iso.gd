@@ -183,11 +183,24 @@ func _montar_ponte(casas: Array[Vector2i], saidas: Array[Vector2i], destino: Str
 		centro_da_casa(Vector2i(0, 1)) - centro_da_casa(Vector2i.ZERO))
 
 
-## Poe um objeto fixo (arvore, pedra) na casa e registra na ocupacao.
+## Pe (ponto de apoio) da arte nova de cima (assets/natureza/topdown, arte recebida pronta):
+## arvores 128x128, pedra e cristal 64x64. O pe fica no meio da casa (y_sort).
+const PE_ARVORE := Vector2(64, 120)
+const PE_PEDRA := Vector2(32, 56)
+
+
+## Qual variacao do desenho (0 a qtd - 1) vai na casa: sai da semente e da casa, sem gastar
+## sorteio (as arvores e pedras continuam nascendo nos mesmos lugares).
+static func variacao_objeto(semente: int, casa: Vector2i, qtd: int) -> int:
+	return posmod(hash([semente, casa.x, casa.y]), qtd)
+
+
+## Poe um objeto fixo (arvore, pedra) na casa e registra na ocupacao. offset: menos o pe.
 func _criar_objeto(tex: Texture2D, offset: Vector2, nome: String, casa: Vector2i, nome_no: String) -> Sprite2D:
 	var s := Sprite2D.new()
 	s.name = nome_no
 	s.texture = tex
+	s.centered = false
 	s.offset = offset
 	s.position = centro_da_casa(casa)
 	s.set_meta("nome", nome)

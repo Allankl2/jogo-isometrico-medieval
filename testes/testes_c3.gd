@@ -280,7 +280,7 @@ func _arvore_atras_do_castelo() -> void:
 					casa = k
 	var tirado = mapa.ocupacao.get(casa)
 	mapa.ocupacao.erase(casa)
-	var arv: Sprite2D = mapa._criar_objeto(tex, Vector2(0, -24), "Árvore", casa, "ArvoreTesteC3")
+	var arv: Sprite2D = mapa._criar_objeto(tex, -mapa.PE_ARVORE, "Árvore", casa, "ArvoreTesteC3")
 	r.checar("C3: arvore logo atras do castelo, com o desenho do castelo por cima do ponto tocado (teste valido)",
 		ponto != Vector2.ZERO)
 	r.checar("C3: o toque continua achando a dona da casa: a arvore escondida atras do castelo",

@@ -55,8 +55,10 @@ const CASA_SAIDA_PONTE := Vector2i(ULTIMA_CASA, LINHA_PONTE)
 ## Onde o heroi aparece ao voltar da rua: na divisa, na ponta da ponte, virado para dentro.
 const CASA_CHEGADA_PONTE := Vector2i(INICIO_BASE + TAMANHO_BASE, LINHA_PONTE)
 const DIRECAO_CHEGADA_PONTE := "esquerda"
-const TEX_ARVORE := preload("res://assets/natureza/arvore/arvore.png")
-const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png")
+## Arvores e pedras da base: 2 variacoes de cada (Mapa.variacao_objeto pela SEMENTE_BASE e a casa).
+const TEX_ARVORE: Array[Texture2D] = [preload("res://assets/natureza/topdown/arvore/arvore_1.png"), preload("res://assets/natureza/topdown/arvore/arvore_2.png")]
+const TEX_PEDRA: Array[Texture2D] = [preload("res://assets/natureza/topdown/pedra/pedra_1.png"), preload("res://assets/natureza/topdown/pedra/pedra_2.png")]
+const SEMENTE_BASE := 2026  ## mesma base toda vez
 const Posicionador := preload("res://construir/posicionador.gd")
 const Movedor := preload("res://construir/movedor.gd")
 const Reorganizar := preload("res://base/reorganizar_base.gd")
@@ -123,13 +125,13 @@ var _perto_torre := false
 func _ready() -> void:
 	if Telas.abrir_cena_salva(NOME_CENA):
 		return  # a partida salva esta em outra cena: o Telas troca
-	_rng.seed = 2026  # mesma base toda vez
+	_rng.seed = SEMENTE_BASE
 	_gerar_chao()
 	# ordem fixa para as arvores nascerem sempre nos mesmos lugares (semente fixa):
 	# construcoes fixas (castelo, torre de comando) -> arvores e pedras -> as demais
 	_montar_construcoes(true)
-	_espalhar(TEX_ARVORE, Vector2(0, -24), "Árvore", QTD_ARVORES)
-	_espalhar(TEX_PEDRA, Vector2(0, -18), "Pedra", QTD_PEDRAS)
+	_espalhar(TEX_ARVORE, -PE_ARVORE, "Árvore", QTD_ARVORES)
+	_espalhar(TEX_PEDRA, -PE_PEDRA, "Pedra", QTD_PEDRAS)
 	_tirar_removidos()  # antes das demais construcoes: elas podem estar onde havia arvore
 	_montar_construcoes(false)
 	_montar_ponte(CASAS_PONTE, CASAS_SAIDA_PONTE, "rua")
@@ -805,7 +807,7 @@ func _montar_construcoes(fixas: bool) -> void:
 
 
 ## Espalha objetos em grama livre da base, mais concentrados nas bordas dela.
-func _espalhar(tex: Texture2D, offset: Vector2, nome: String, qtd: int) -> void:
+func _espalhar(texs: Array[Texture2D], offset: Vector2, nome: String, qtd: int) -> void:
 	var meio := Vector2(TAMANHO_BASE - 1, TAMANHO_BASE - 1) / 2.0
 	var colocados := 0
 	var tentativas := 0
@@ -820,6 +822,7 @@ func _espalhar(tex: Texture2D, offset: Vector2, nome: String, qtd: int) -> void:
 		if d < 0.35 or _rng.randf() > d * d:
 			continue
 		colocados += 1
+		var tex: Texture2D = texs[variacao_objeto(SEMENTE_BASE, casa, texs.size())]
 		_criar_objeto(tex, offset, nome, casa, "%s%d" % [nome.replace("Á", "A"), colocados])
 
 

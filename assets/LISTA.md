@@ -17,6 +17,20 @@ Prévias (só no PC, fora do git): `assets/_preview/lote1.png`, `assets/_preview
 
 Feito pelo desenho-do-game (branch `claude/project-thread-blocos-topdown-xokgnz`, commit 274b1f8). Só copiar: nunca gerar de novo nem redesenhar aqui. Copiados para a main só os que a cena de teste usa (23/12/2026): `tiles/topdown/grama/grama_1..4.png`, `tiles/topdown/terra/terra_1..5.png` e `tiles/topdown/agua/agua_1..3.png`, todos 32x32, sem transparência. A cena de teste (`testes/cenas/chao_cima.tres`) usa os 12 juntos numa folha só, `tiles/topdown/folha_chao.png` (160x96; linha 0 grama 1–4, linha 1 terra 1–5, linha 2 água 1–3), para desenhar o chão com uma textura só (de ~460 para 10 desenhos por quadro). A folha só copia os pixels, sem mudar nenhum: é montada por `python tools/folha_chao_cima.py` (rode de novo se um PNG mudar) e um teste confere cada tile, pixel a pixel, com o PNG recebido. A folga entre os tiles fica com a Godot (`use_texture_padding`), para não aparecer risco na emenda. A cena escolhe a variação pela casa. O resto (natureza) fica no branch até ser preciso; o retrato veio no lote 5 da etapa 2. Ainda não existem as bordas entre chãos: hoje os chãos se encontram em corte reto. Desde o lote 3 da etapa 2 (23/12/2026) a base e a rua usam o chão de cima, em folhas próprias montadas pelo mesmo script: `tiles/topdown/folha_base.png` (160x160; linhas grama 1–4, terra 1–5, água 1–3, rocha 1–3, piso lajes 1 e 2 com musgo) e `tiles/topdown/folha_rua.png` (160x256; terra 1–5, terra roxa 1–4, grama roxa 1–3, estrada 1–3, estrada roxa 1–3, água 1–3, água escura 1–3, água roxa 1–3; o anel do meio usa a estrada normal até ter arte própria, decisão do Allan). Copiados nessa hora do 274b1f8, sem mudar: `tiles/topdown/rocha/` (rocha 1–3, cascalho 1–2), `tiles/topdown/piso_pedra/` (lajes 1, lajes 2 com musgo, seixos 1–2), `tiles/topdown/rua/` (todos os 23) e `tiles/topdown/grama/grama_fechada_1.png`; cascalho, seixos, grama fechada e as marcas da estrada ainda sem uso. Um teste confere cada tile das folhas, pixel a pixel. A seleção da casa (`ui/selecao.png`) virou um quadrado 32x32 (desenhado em `tools/ui_icones.py`).
 
+### Árvores e pedras da visão de cima (ARTE RECEBIDA PRONTA)
+
+Do mesmo commit 274b1f8 (branch `claude/project-thread-blocos-topdown-xokgnz`), copiadas sem mudar nenhum byte para `natureza/topdown/` em 24/12/2026 (lote 3). Só copiar: nunca gerar de novo nem redesenhar aqui. Duas variações de cada; qual vai em cada casa sai da semente e da casa (`mapa_iso.gd`, `variacao_objeto`; na base a semente fixa 2026, na rua a da partida), sem mudar onde elas nascem.
+
+| Arquivo | Tamanho | Ponto de apoio (pé) | Onde |
+|---|---|---|---|
+| natureza/topdown/arvore/arvore_1.png e _2 | 128x128 | (64, 120) | base |
+| natureza/topdown/pedra/pedra_1.png e _2 | 64x64 | (32, 56) | base; rua níveis 0 e 1 |
+| natureza/topdown/arvore_seca/arvore_seca_1.png e _2 | 128x128 | (64, 120) | rua níveis 0 e 1 |
+| natureza/topdown/arvore_roxa/arvore_roxa_1.png e _2 | 128x128 | (64, 120) | rua nível 2 |
+| natureza/topdown/cristal_roxo/cristal_roxo_1.png e _2 | 64x64 | (32, 56) | rua nível 2 |
+
+Na Godot: `centered = false` e `offset` = menos o pé, que fica no meio da casa. A árvore continua ocupando 1 casa; a copa (uns 92 px, quase 3 casas) fica meio transparente quando cobre o herói, uma tropa ou a prévia (regra do C3). A arte antiga de 64x64 (`natureza/arvore`, `arvore_seca`, `arvore_roxa`, `pedra_grande`, `pedra_roxa`) fica no projeto sem uso no jogo (só a cena de teste `testes/cenas/teste_mapa.tscn`), até o ok do Allan no celular.
+
 ### Tiles de cor lisa (PROVISÓRIOS, só da cena de teste da visão de cima)
 
 Liberados pelo Allan em 23/12/2026 só para a cena de teste `testes/cenas/teste_cima.tscn` (lote T1). Desde o lote seguinte ao T2 a cena usa o chão de cima de verdade e estes tiles ficaram sem uso (guardados até a troca terminar). O jogo de verdade não pode usar: um teste confere que nenhum arquivo fora de `testes/`, `tools/` e `assets/_preview/` aponta para eles. Script: `python tools/tiles_lisos.py`. Cor lisa com borda de 1 pixel um pouco mais escura, para ver a grade.
@@ -77,7 +91,7 @@ Na rua, cada casa tem um **nível** pela distância do portão, com ruído para 
 | 1 | tiles/rua/terra_roxa_meio.png | tiles/rua/estrada_meio.png | tiles/rua/agua_meio.png | natureza/arvore_seca/arvore_seca.png | natureza/pedra_grande/pedra_grande.png |
 | 2 | tiles/rua/grama_roxa.png | tiles/rua/estrada_roxa.png | tiles/rua/agua_roxa.png | natureza/arvore_roxa/arvore_roxa.png | natureza/pedra_roxa/pedra_roxa.png |
 
-Tamanhos e pontos de apoio iguais aos originais (tiles 32x32; árvore e pedra 64x64). Aprovado em 2026-12-17.
+Tamanhos e pontos de apoio iguais aos originais (tiles 32x32; árvore e pedra 64x64). Aprovado em 2026-12-17. Desde o lote 3 (24/12/2026) as árvores e pedras da rua usam a arte nova de cima (veja "Árvores e pedras da visão de cima"); as colunas Árvore e Pedra acima são da arte antiga.
 
 ### Efeitos
 
