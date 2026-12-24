@@ -87,6 +87,9 @@ const TIPOS_COM_PATIO := ["quartel"]
 const LADO_PATIO_POR_NIVEL := {1: 3, 2: 3, 3: 4}
 const TEXTO_AVISO_PATIO := "O quartel precisa de espaço livre na frente para o pátio: mova-o"
 const TEXTO_AVISO_REORGANIZADA := "Sua base foi reorganizada para as construções novas"
+const Y_AVISO_PATIO := 104.0  ## embaixo da barra de cima e do aviso de ataque
+const Y_AVISO_REORGANIZADA := 140.0  ## embaixo do aviso do patio
+const ALTURA_AVISO := 26.0
 ## s que o aviso de base reorganizada fica na tela (provisorio: o GDD nao define)
 const TEMPO_AVISO_REORGANIZADA := 6.0
 const AreaBase := preload("res://construir/area_base.gd")
@@ -111,6 +114,7 @@ var aviso_patio: Label  ## "mova o quartel" quando um quartel nao tem espaco par
 ## "sua base foi reorganizada": uma vez, quando a abertura mudou construcoes de lugar (ou guardou)
 var aviso_reorganizada: Label
 var _tween_aviso: Tween
+var _sem_foco := false  ## o jogo esta fora da janela/pausado: o tempo do aviso nao conta
 var limpou_patios := false  ## esta abertura tirou a natureza dos patios (save convertido)
 var tropas_patio: Node  ## tropas/tropas_patio.gd: o exercito parado no patio do quartel (T2)
 
@@ -162,8 +166,7 @@ func _ready() -> void:
 	aviso_patio.text = TEXTO_AVISO_PATIO
 	aviso_patio.add_theme_color_override("font_color", Color(1.0, 0.6, 0.5))
 	aviso_patio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	aviso_patio.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	aviso_patio.position.y = 104  # embaixo da barra de cima e do aviso de ataque
+	_faixa_no_topo(aviso_patio, Y_AVISO_PATIO)
 	hud.get_node("Raiz").add_child(aviso_patio)
 	if Jogo.avisar_reorganizada:
 		_mostrar_aviso_reorganizada()
@@ -405,7 +408,12 @@ func quarteis_sem_patio() -> Array:
 ## Mostra ou esconde o aviso "mova o quartel" e arruma as tropas do patio.
 func atualizar_aviso_patio() -> void:
 	if aviso_patio:
-		aviso_patio.visible = not quarteis_sem_patio().is_empty()
+		var sem := quarteis_sem_patio()
+		aviso_patio.visible = not sem.is_empty()
+		var so_natureza := true
+		for n in sem:
+			so_natureza = so_natureza and bloqueio_do_patio(n.ficha.id, Vector2i(n.dados.casa[0], n.dados.casa[1]), nivel_do_patio(n.dados), n) == "natureza"
+		aviso_patio.text = MOTIVO_LIMPAR_QUARTEL if not sem.is_empty() and so_natureza else TEXTO_AVISO_PATIO
 	if tropas_patio:
 		tropas_patio.atualizar()
 	if area_base:
@@ -511,16 +519,27 @@ func motivo_patio_melhoria_quartel() -> String:
 	var proximo := Jogo.nivel_quartel() + 1
 	if proximo > Jogo.NIVEL_MAXIMO_QUARTEL:
 		return ""
+	match bloqueio_do_patio("quartel", Vector2i(q.casa[0], q.casa[1]), proximo, n):
+		"natureza":
+			return MOTIVO_LIMPAR_QUARTEL
+		"outro":
+			return MOTIVO_MOVER_QUARTEL
+	return ""
+
+
+## O que bloqueia o patio (tipo, canto, nivel; o proprio quartel n nao conta): "" nada,
+## "natureza" so arvore ou pedra (da para limpar), "outro" construcao, agua, caminho, borda.
+func bloqueio_do_patio(tipo: String, canto: Vector2i, nivel: int, n: Node = null) -> String:
 	var so_natureza := true
 	var bloqueado := false
-	for casa in casas_patio("quartel", Vector2i(q.casa[0], q.casa[1]), proximo):
+	for casa in casas_patio(tipo, canto, nivel):
 		if motivo_casa_patio(casa, n) != "":
 			bloqueado = true
 			var dono = ocupacao.get(casa)
 			so_natureza = so_natureza and dono != null and dono.get_meta("nome", "") in NATUREZA
 	if not bloqueado:
 		return ""
-	return MOTIVO_LIMPAR_QUARTEL if so_natureza else MOTIVO_MOVER_QUARTEL
+	return "natureza" if so_natureza else "outro"
 
 
 ## Melhorar o quartel (painel do quartel): confere o patio do nivel novo, cobra, o quartel
@@ -582,14 +601,68 @@ func _mostrar_aviso_reorganizada() -> void:
 	aviso_reorganizada.text = TEXTO_AVISO_REORGANIZADA
 	aviso_reorganizada.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	aviso_reorganizada.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	aviso_reorganizada.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	aviso_reorganizada.position.y = 140  # embaixo do aviso do patio (104)
+	_faixa_no_topo(aviso_reorganizada, Y_AVISO_REORGANIZADA)
 	hud.get_node("Raiz").add_child(aviso_reorganizada)
+	# some enquanto a loja ou o painel do quartel esta aberto (o tempo para junto)
+	for p in [hud.loja, hud.painel_quartel]:
+		if p != null:
+			p.visibility_changed.connect(_atualizar_aviso_reorganizada)
 	var t := aviso_reorganizada.create_tween()
 	t.tween_interval(TEMPO_AVISO_REORGANIZADA)
 	t.tween_property(aviso_reorganizada, "modulate:a", 0.0, 0.5)
 	t.tween_callback(_aviso_reorganizada_visto)
 	_tween_aviso = t
+	_sem_foco = _janela_sem_foco()  # abriu ja fora da janela (Alt+Tab no Carregando)
+	_atualizar_aviso_reorganizada()
+
+
+## true se a janela do PC esta sem foco agora. No celular e sem janela (testes) o foco so
+## muda pelas notificacoes, entao comeca com foco.
+func _janela_sem_foco() -> bool:
+	return sem_foco_ao_abrir(OS.has_feature("mobile"), DisplayServer.get_name() == "headless",
+		get_window().has_focus())
+
+
+## A regra do foco ao abrir, sem ler nada do sistema: so no PC com janela e sem foco o aviso
+## comeca parado.
+static func sem_foco_ao_abrir(celular: bool, sem_janela: bool, tem_foco: bool) -> bool:
+	if celular or sem_janela:
+		return false
+	return not tem_foco
+
+
+## O aviso de reorganizada aparece so sem a loja e o painel do quartel abertos; escondido,
+## o tempo dele nao conta (o jogador ainda nao viu). Fora da janela (ou app pausado) ele
+## fica na tela, mas o tempo para e continua de onde estava quando o foco volta.
+func _atualizar_aviso_reorganizada() -> void:
+	if aviso_reorganizada == null or not Jogo.avisar_reorganizada:
+		return
+	var pode: bool = not hud.painel_aberto()
+	aviso_reorganizada.visible = pode
+	if _tween_aviso != null and _tween_aviso.is_valid():
+		if pode and not _sem_foco:
+			_tween_aviso.play()
+		else:
+			_tween_aviso.pause()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT,
+			NOTIFICATION_APPLICATION_PAUSED]:
+		_sem_foco = true
+		_atualizar_aviso_reorganizada()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN,
+			NOTIFICATION_APPLICATION_RESUMED]:
+		_sem_foco = false
+		_atualizar_aviso_reorganizada()
+
+
+## Faixa da largura da tela com o texto no meio, a y px do topo (fica centrada em qualquer
+## largura de tela).
+func _faixa_no_topo(l: Label, y: float) -> void:
+	l.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	l.offset_top = y
+	l.offset_bottom = y + ALTURA_AVISO
 
 
 ## O aviso apareceu inteiro: some e nao volta (grava junto com a proxima gravacao).
