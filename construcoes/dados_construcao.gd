@@ -18,6 +18,12 @@ extends Resource
 ## Fileiras da frente (as de baixo, onde fica o pe) que bloqueiam o passo; 0 = a area inteira.
 ## A area inteira continua ocupada para construir, mover e o toque; so o andar muda.
 @export var fileiras_bloqueiam_passo := 0
+## true = o jogador pode remover (modo torre, tocar nela), e ela devolve o custo inteiro.
+## So o muro (lote C4).
+@export var removivel := false
+## true = a previa continua depois de construir, para por varias em sequencia sem reabrir a
+## loja (o muro). Para quando acaba o recurso.
+@export var em_sequencia := false
 
 @export_group("Combate")
 @export var vida := 0

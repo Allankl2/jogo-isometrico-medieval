@@ -132,7 +132,7 @@ Arte recebida pronta no commit `922dee6` (48 PNG e o `COMO_USAR.md`), copiada se
 | castelo | construcoes/topdown/castelo/castelo_estagio1.png a 4 | 4x4 | 160x192 | x 80, y 184 | usado |
 | quartel, serraria, fazenda, pedreira, mina de ouro | construcoes/topdown/<pasta>/<pasta>_estagio1.png a 4 | 3x3 | 128x176 | x 64, y 168 | usado (quartel até o estágio 3) |
 | torre de arqueiros e torre de comando | construcoes/topdown/torre_arqueiros/torre_arqueiros_estagio1.png a 4 | 1x1 | 64x136 | x 32, y 128 | usado |
-| muralha (horizontal, vertical, poste, meias peças) | construcoes/topdown/muralha/*_estagio1.png a 4 | ver `COMO_USAR.md` | ver `COMO_USAR.md` | ver `COMO_USAR.md` | copiado, ainda não usado (lote C4) |
+| muralha (horizontal, vertical, poste, meias peças) | construcoes/topdown/muralha/*_estagio1.png a 4 | ver `COMO_USAR.md` | ver `COMO_USAR.md` | ver `COMO_USAR.md` | usado no jogo (lote C4): `muralha/muro.gd` escolhe a peça pelos vizinhos |
 
 As artes antigas (as duas seções abaixo) continuam no projeto até o ok do Allan no celular.
 
