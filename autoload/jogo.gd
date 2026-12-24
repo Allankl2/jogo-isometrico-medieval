@@ -91,7 +91,7 @@ func novo_jogo() -> void:
 	exercito = {}
 	hora_maxima = agora()
 	semente_rua = sortear_semente()
-	adicionar_construcao("castelo", Vector2i(Mapa.CENTRO_BASE - 1, Mapa.CENTRO_BASE - 1), true)
+	adicionar_construcao("castelo", Mapa.CANTO_CASTELO, true)
 	adicionar_construcao("torre_comando", Mapa.CASA_TORRE_COMANDO, true)
 	recursos_mudaram.emit()
 	estado_mudou.emit()
@@ -306,6 +306,21 @@ func quartel() -> Dictionary:
 		if c.tipo == "quartel":
 			return c
 	return {}
+
+
+## Estagio do desenho de uma construcao (1 palha, 2 madeira, 3 pedra, 4 fortificado), pela
+## hora (decisao do Allan, lote C2): o quartel segue o nivel dele em uso (o 4o desenho fica
+## sem uso); todas as outras, o nivel do castelo em uso. Durante a melhoria vale o nivel de
+## antes; quando a obra termina, o desenho troca (mesmo com o jogo fechado).
+## c vazio = construcao nova (loja, previa): estagio do castelo, ou 1 no quartel.
+func estagio_desenho(c: Dictionary, tipo := "") -> int:
+	var t: String = c.get("tipo", tipo)
+	if t == "quartel":
+		if c.is_empty():
+			return 1
+		var n := int(c.get("nivel", 1))
+		return n if obra_pronta(c) else maxi(1, n - 1)
+	return nivel_castelo()
 
 
 ## Nivel do quartel em uso (durante a melhoria vale o de antes, como no castelo); 0 sem quartel.

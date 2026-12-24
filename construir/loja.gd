@@ -35,6 +35,7 @@ const GRUPO_HUD := "hud_bloqueia"
 var cartoes := {}
 var _motivos := {}   ## tipo -> Label do motivo
 var _custos := {}    ## tipo -> linha do custo (some no cartao da guardada)
+var _artes := {}     ## tipo -> desenho do cartao (o estagio pela regra de Jogo.estagio_desenho)
 var _grade: GridContainer
 var fechar_botao: Button
 
@@ -89,7 +90,10 @@ func atualizar() -> void:
 	for tipo in cartoes:
 		var motivo := Jogo.motivo_nao_compra(tipo)
 		var b: Button = cartoes[tipo]
-		var n := Jogo.guardadas(tipo).size()
+		var g := Jogo.guardadas(tipo)
+		var n := g.size()
+		_artes[tipo].texture = Jogo.ficha(tipo).textura_do_estagio(
+			Jogo.estagio_desenho(g[0] if n > 0 else {}, tipo))
 		var l: Label = _motivos[tipo]
 		_custos[tipo].visible = n == 0
 		if n > 0:
@@ -121,6 +125,7 @@ func _criar_cartao(tipo: String) -> void:
 	b.add_child(caixa)
 	var arte := TextureRect.new()
 	arte.texture = f.textura
+	_artes[tipo] = arte
 	arte.custom_minimum_size = Vector2(LADO_ARTE, LADO_ARTE)
 	arte.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	arte.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

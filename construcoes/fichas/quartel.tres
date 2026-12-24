@@ -1,7 +1,10 @@
-[gd_resource type="Resource" script_class="DadosConstrucao" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="DadosConstrucao" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://construcoes/dados_construcao.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/construcoes/quartel/quartel.png" id="2_textura"]
+[ext_resource type="Texture2D" path="res://assets/construcoes/topdown/quartel/quartel_estagio1.png" id="2_estagio1"]
+[ext_resource type="Texture2D" path="res://assets/construcoes/topdown/quartel/quartel_estagio2.png" id="3_estagio2"]
+[ext_resource type="Texture2D" path="res://assets/construcoes/topdown/quartel/quartel_estagio3.png" id="4_estagio3"]
+[ext_resource type="Texture2D" path="res://assets/construcoes/topdown/quartel/quartel_estagio4.png" id="5_estagio4"]
 
 [resource]
 script = ExtResource("1_script")
@@ -9,7 +12,7 @@ id = "quartel"
 nome = "Quartel"
 custo = {"madeira": 60, "pedra": 40}
 tempo_obra = 20
-tamanho = Vector2i(2, 2)
+tamanho = Vector2i(3, 3)
 maximo_por_base = 1
 vida = 400
 dano = 0
@@ -18,6 +21,7 @@ intervalo_ataque = 0.0
 producao_tipo = ""
 producao_por_minuto = 0.0
 capacidade = 0
-textura = ExtResource("2_textura")
-ponto_apoio = Vector2(60, 104)
+textura = ExtResource("2_estagio1")
+texturas_estagio = Array[Texture2D]([ExtResource("2_estagio1"), ExtResource("3_estagio2"), ExtResource("4_estagio3"), ExtResource("5_estagio4")])
+ponto_apoio = Vector2(64, 168)
 provisorios = PackedStringArray("vida", "maximo_por_base")

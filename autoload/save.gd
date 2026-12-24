@@ -11,9 +11,9 @@ extends Node
 
 ## Formato do arquivo; suba ao mudar campos e converta o antigo em _converter().
 ## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
-## 9: construcao guardada (lote C1).
+## 9: construcao guardada (lote C1). 10: castelo 4x4 em (30, 30) e as areas novas (lote C2).
 const Direcoes := preload("res://heroi/direcoes.gd")
-const VERSAO := 9
+const VERSAO := 10
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -142,8 +142,10 @@ func apagar_e_recomecar() -> bool:
 
 
 ## Copia do save de antes da primeira reorganizacao da base (lote C1).
+## Um nome por versao do jogo (lote C2): a copia de uma versao nunca e apagada nem regravada
+## pela seguinte. A do C1 (v9) se chamava save.antes_reorganizar.json e continua la.
 func caminho_antes_reorganizar() -> String:
-	return caminho.get_basename() + ".antes_reorganizar.json"
+	return caminho.get_basename() + ".antes_reorganizar_v%d.json" % VERSAO
 
 
 ## Guarda uma copia do save.json como esta no disco antes de a base se reorganizar, so na
@@ -355,6 +357,17 @@ func _converter(d: Dictionary) -> Dictionary:
 		# quando a base se reorganizou (lote C1). Nada muda nos dados antigos: a base confere
 		# a regra toda vez que abre (sem marca no save) e reorganiza se precisar.
 		d["versao"] = 9
+	if int(d.versao) == 9:
+		# v9 -> v10: as construcoes crescem (castelo 4x4; quartel e producao 3x3) e o castelo
+		# vai para o canto novo (30, 30). As outras ficam com a casa (canto) que tinham: a
+		# base confere a regra ao abrir e muda de lugar (ou guarda) quem nao cabe mais.
+		var M = Jogo.Mapa
+		var cs = d.get("construcoes")
+		if cs is Array:
+			for c in cs:
+				if c is Dictionary and c.get("tipo") == "castelo":
+					c["casa"] = [M.CANTO_CASTELO.x, M.CANTO_CASTELO.y]
+		d["versao"] = 10
 	return d
 
 

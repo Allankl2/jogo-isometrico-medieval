@@ -30,7 +30,7 @@ func _jogo_novo(r, jogo: Node, mapa: Node) -> void:
 	var castelo: Dictionary = jogo.construcoes[0]
 	var torre: Dictionary = jogo.construcoes[1]
 	r.checar("jogo novo comeca com castelo e torre de comando", tipos == ["castelo", "torre_comando"], str(tipos))
-	r.checar("castelo e torre nas casas do mapa e prontos", castelo.casa == [31, 31]
+	r.checar("castelo e torre nas casas do mapa e prontos", castelo.casa == [mapa.CANTO_CASTELO.x, mapa.CANTO_CASTELO.y]
 		and torre.casa == [mapa.CASA_TORRE_COMANDO.x, mapa.CASA_TORRE_COMANDO.y]
 		and jogo.obra_pronta(castelo) and jogo.obra_pronta(torre), "%s / %s" % [castelo, torre])
 	r.checar("jogo novo: recursos iniciais, modo chao, contador zerado",
@@ -124,6 +124,7 @@ func _construcao_sem_arte(r, jogo: Node, mapa: Node) -> void:
 	# a fazenda ja tem arte: a copia sem textura faz o papel de uma ficha cuja arte ainda nao existe
 	var sem_arte: DadosConstrucao = jogo.ficha("fazenda").duplicate()
 	sem_arte.textura = null
+	sem_arte.texturas_estagio = []
 	var n: Node2D = mapa.CENA_CONSTRUCAO.instantiate()
 	n.configurar(c, sem_arte, mapa)
 	mapa.add_child(n)

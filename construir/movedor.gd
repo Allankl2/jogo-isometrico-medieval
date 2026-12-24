@@ -141,10 +141,8 @@ func _levantar() -> void:
 ## Leva a construcao levantada para a casa mais perto do ponto (posicao do pe dela).
 func _levar_para(pos_mundo: Vector2) -> void:
 	var tam: Vector2i = alvo.ficha.tamanho
-	var meio_area: Vector2 = (mapa.centro_da_casa(tam - Vector2i.ONE) - mapa.centro_da_casa(Vector2i.ZERO)) / 2.0
-	canto = mapa.casa_da_posicao(pos_mundo - meio_area)
-	var frente := canto + tam - Vector2i.ONE
-	alvo.position = (mapa.centro_da_casa(canto) + mapa.centro_da_casa(frente)) / 2.0
+	canto = mapa.canto_pelo_pe(pos_mundo, tam)
+	alvo.position = mapa.pe_da_area(canto, tam)
 	queue_redraw()
 
 

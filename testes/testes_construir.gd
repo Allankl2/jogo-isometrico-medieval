@@ -9,6 +9,7 @@ extends RefCounted
 const T0 := 1_900_000_000  ## hora simulada (Jogo.relogio_teste)
 
 var r
+var tam_s := Vector2i.ONE  ## area da serraria (3x3 desde o lote C2)
 var jogo: Node
 var mapa: Node
 var save: Node
@@ -20,6 +21,7 @@ var _ids_antes := []
 func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	r = executor
 	jogo = j
+	tam_s = j.ficha("serraria").tamanho
 	mapa = m
 	save = s
 	hud = mapa.hud
@@ -178,7 +180,7 @@ func _posicionador() -> void:
 	var livre := _canto_livre("serraria")
 	pos.mover_para(livre)
 	var cores: Dictionary = pos.cores()
-	r.checar("previa na area livre: 4 losangos verdes e Construir ligado", cores.size() == 4
+	r.checar("previa na area livre: 9 quadrados verdes (3x3) e Construir ligado", cores.size() == 9
 		and cores.values().all(func(v): return v) and not pos.confirmar.disabled and pos.pode())
 	var c := Vector2i(mapa.INICIO_BASE + 2, mapa.CENTRO_BASE - 2)  # embaixo dela: caminho
 	pos.mover_para(c)
@@ -190,9 +192,9 @@ func _posicionador() -> void:
 		and jogo.contar("serraria") == 0)
 	# tocar no mundo move a previa (o mapa manda o toque para o posicionador), com o MEIO
 	# da area embaixo do dedo
-	var meio_livre: Vector2 = (mapa.centro_da_casa(livre) + mapa.centro_da_casa(livre + Vector2i.ONE)) / 2.0
+	var meio_livre: Vector2 = mapa.centro_da_area(livre, tam_s)
 	mapa._ao_tocar(meio_livre)
-	r.checar("tocar no chao centraliza a previa 2x2 no dedo", pos.canto == livre, str(pos.canto))
+	r.checar("tocar no chao centraliza a previa 3x3 no dedo", pos.canto == livre, str(pos.canto))
 	var erros := []
 	for k in [Vector2(-10, 0), Vector2(10, 0), Vector2(0, -5), Vector2(0, 5)]:
 		mapa._ao_tocar(meio_livre + k)  # perto do meio: continua a mesma area
@@ -201,9 +203,9 @@ func _posicionador() -> void:
 	r.checar("toque perto do meio da area continua centrado nela", erros.is_empty(), str(erros))
 	mapa._ao_tocar(meio_livre)
 	var previa: Sprite2D = pos._previa
-	var esperado: Vector2 = (mapa.centro_da_casa(livre) + mapa.centro_da_casa(livre + Vector2i.ONE)) / 2.0
-	r.checar("previa meio transparente, no pe certo (como a construcao de verdade)",
-		previa.position.is_equal_approx(esperado) and previa.offset == -Vector2(64, 104)
+	var esperado: Vector2 = mapa.pe_da_area(livre, tam_s)
+	r.checar("previa meio transparente, no pe certo (meio da borda de baixo, como a construcao de verdade)",
+		previa.position.is_equal_approx(esperado) and previa.offset == -Vector2(64, 168)
 		and previa.modulate.a < 1.0)
 	pos.cancelar()
 
@@ -222,7 +224,7 @@ func _confirmar_uma_vez() -> void:
 	var c: Dictionary = jogo.construcoes.back()
 	var n := _no_de(c)
 	r.checar("a construcao entra no mapa na casa escolhida e ocupa as 4 casas", n != null
-		and c.casa == [livre.x, livre.y] and mapa.casas_da_area(livre, Vector2i(2, 2)).all(
+		and c.casa == [livre.x, livre.y] and mapa.casas_da_area(livre, tam_s).all(
 		func(k): return mapa.ocupacao.get(k) == n))
 	r.checar("construir grava na hora", save.gravacoes == gravacoes + 1 and not save.tem_mudanca(),
 		"gravacoes %d -> %d" % [gravacoes, save.gravacoes])
@@ -352,7 +354,7 @@ func _coleta() -> void:
 	var n := _no_de(c)
 	var ponto: Vector2 = mapa.centro_da_casa(canto + Vector2i.ONE)  # casa da frente: a arte cobre
 	r.checar("toque na serraria acha a serraria (teste valido)", mapa.casa_tocada(ponto) in
-		mapa.casas_da_area(canto, Vector2i(2, 2)) and mapa.ocupacao.get(mapa.casa_tocada(ponto)) == n)
+		mapa.casas_da_area(canto, tam_s) and mapa.ocupacao.get(mapa.casa_tocada(ponto)) == n)
 
 	# em obra: nao produz, nao coleta
 	mapa._ao_tocar(ponto)
@@ -470,7 +472,8 @@ func _canto_isolado(tipo: String, pular := []) -> Vector2i:
 			if c in pular or mapa.motivo_nao_cabe(tipo, c) != "":
 				continue
 			var vazio := true
-			for k in mapa.casas_da_area(c - Vector2i.ONE, tam + Vector2i(2, 2)):
+			# nada nas 2 fileiras da frente (uma arvore ali cobriria o toque de teste)
+			for k in mapa.casas_da_area(c + Vector2i(-1, tam.y), Vector2i(tam.x + 2, 2)):
 				if mapa.ocupacao.has(k):
 					vazio = false
 			if vazio:
@@ -478,12 +481,22 @@ func _canto_isolado(tipo: String, pular := []) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+## Cantos de uma serraria que pegariam alguma casa da serraria com canto em "canto".
+func _cantos_que_cruzam(canto: Vector2i) -> Array:
+	var l := []
+	for dy in range(-tam_s.y + 1, tam_s.y):
+		for dx in range(-tam_s.x + 1, tam_s.x):
+			l.append(canto + Vector2i(dx, dy))
+	return l
+
+
 ## Pe da construcao (posicao do no) se o canto fosse "canto".
 func _pe_em(canto: Vector2i, tam: Vector2i) -> Vector2:
-	return (mapa.centro_da_casa(canto) + mapa.centro_da_casa(canto + tam - Vector2i.ONE)) / 2.0
+	return mapa.pe_da_area(canto, tam)
 
 
 func _mover() -> void:
+	_limpar()  # 3x3 (lote C2): as serrarias dos testes de antes enchem a area do nivel 1
 	var mov: Node2D = mapa.movedor
 	var cam: Camera2D = mapa.camera
 	jogo.mudar_modo_camera("torre")
@@ -500,7 +513,8 @@ func _mover() -> void:
 	cam.position = n.position
 	await r.process_frame
 	var dedo_tela := _tela_de(mapa.centro_da_casa(origem + Vector2i.ONE))
-	r.checar("mover: o toque de teste cai na serraria (teste valido)", mov._construcao_em(dedo_tela) == n)
+	r.checar("mover: o toque de teste cai na serraria (teste valido)", mov._construcao_em(dedo_tela) == n,
+		"origem %s no %s tocou %s" % [origem, n, mov._construcao_em(dedo_tela)])
 
 	# toque rapido nao levanta (continua sendo toque)
 	r._dedo(0, dedo_tela, true)
@@ -530,41 +544,41 @@ func _mover() -> void:
 	# arrastar para o caminho: vermelho, e a camera nao se mexe
 	cam_antes = cam.position
 	var caminho := Vector2i(mapa.INICIO_BASE + 2, mapa.CENTRO_BASE - 1)
-	var dedo_caminho := _tela_de(_pe_em(caminho, Vector2i(2, 2)) - mov._pega)
+	var dedo_caminho := _tela_de(_pe_em(caminho, tam_s) - mov._pega)
 	r._arrastar_dedo(0, dedo_tela, dedo_caminho)
 	await r.process_frame
 	r.checar("arrastando: a camera nao se mexe", cam.position == cam_antes)
 	r.checar("arrastando para o caminho: segue o dedo e fica vermelho", mov.canto == caminho and not mov.pode()
-		and n.position.is_equal_approx(_pe_em(caminho, Vector2i(2, 2))), "canto %s" % mov.canto)
+		and n.position.is_equal_approx(_pe_em(caminho, tam_s)), "canto %s" % mov.canto)
 	var gravacoes: int = save.gravacoes
 	r._dedo(0, dedo_caminho, false)
 	await r.process_frame
 	r.checar("soltar no vermelho volta para onde estava (nada muda, nao grava)", not mov.movendo
-		and c.casa == [origem.x, origem.y] and n.position.is_equal_approx(_pe_em(origem, Vector2i(2, 2)))
+		and c.casa == [origem.x, origem.y] and n.position.is_equal_approx(_pe_em(origem, tam_s))
 		and mapa.ocupacao.get(origem) == n and save.gravacoes == gravacoes and is_equal_approx(n.modulate.a, 1.0))
 
 	# soltar no verde: muda de lugar e grava
 	var destino := _canto_isolado("serraria", [origem])
-	var antigas: Array = mapa.casas_da_area(origem, Vector2i(2, 2))
+	var antigas: Array = mapa.casas_da_area(origem, tam_s)
 	r._dedo(0, dedo_tela, true)
 	await _segurar(500)
-	var dedo_destino := _tela_de(_pe_em(destino, Vector2i(2, 2)) - mov._pega)
+	var dedo_destino := _tela_de(_pe_em(destino, tam_s) - mov._pega)
 	r._arrastar_dedo(0, dedo_tela, dedo_destino)
 	await r.process_frame
 	r.checar("arrastando para area livre: verde", mov.movendo and mov.canto == destino and mov.pode(),
 		"canto %s destino %s" % [mov.canto, destino])
 	r._dedo(0, dedo_destino, false)
 	await r.process_frame
-	var novas: Array = mapa.casas_da_area(destino, Vector2i(2, 2))
+	var novas: Array = mapa.casas_da_area(destino, tam_s)
 	r.checar("soltar no verde: muda de lugar no Jogo, na ocupacao e no desenho", c.casa == [destino.x, destino.y]
 		and novas.all(func(k): return mapa.ocupacao.get(k) == n)
 		and antigas.filter(func(k): return not k in novas).all(func(k): return not mapa.ocupacao.has(k))
-		and n.position.is_equal_approx(_pe_em(destino, Vector2i(2, 2))), str(c.casa))
+		and n.position.is_equal_approx(_pe_em(destino, tam_s)), str(c.casa))
 	r.checar("mover grava na hora e a obra continua igual", save.gravacoes == gravacoes + 1
 		and not save.tem_mudanca() and c.fim_obra == fim_obra)
 
 	# passo de 1 casa: a area nova pode cobrir a antiga (as casas dela mesma contam como livres)
-	var proprias: Array = mapa.casas_da_area(destino, Vector2i(2, 2))
+	var proprias: Array = mapa.casas_da_area(destino, tam_s)
 	var ok_proprias := true
 	for k in proprias:
 		if mapa.motivo_casa_nao_serve(k) != mapa.MOTIVO_OCUPADA or mapa.motivo_casa_nao_serve(k, n) != "":
@@ -594,9 +608,9 @@ func _mover() -> void:
 	r._dedo(0, dedo_n + Vector2(60, 30), false)
 	await r.process_frame
 	r.checar("descer da torre com a construcao levantada: ela volta, nada muda", levantou and not mov.movendo
-		and c.casa == [destino.x, destino.y] and n.position.is_equal_approx(_pe_em(destino, Vector2i(2, 2))),
+		and c.casa == [destino.x, destino.y] and n.position.is_equal_approx(_pe_em(destino, tam_s)),
 		"levantou %s, movendo %s, casa %s, no certo %s" % [levantou, mov.movendo, c.casa,
-		n.position.is_equal_approx(_pe_em(destino, Vector2i(2, 2)))])
+		n.position.is_equal_approx(_pe_em(destino, tam_s))])
 
 	# no chao nao se move
 	await r.process_frame
@@ -632,6 +646,7 @@ func _entrada(id_unico: int) -> Dictionary:
 
 ## Os 5 casos que o QA pediu para o mover (lote C3).
 func _mover_casos_do_qa() -> void:
+	_limpar()  # 3x3 (lote C2): as serrarias dos testes de antes enchem a area do nivel 1
 	var mov: Node2D = mapa.movedor
 	var cam: Camera2D = mapa.camera
 	jogo.mudar_modo_camera("torre")
@@ -673,11 +688,11 @@ func _mover_casos_do_qa() -> void:
 	r._dedo(0, dedo, true)
 	await _segurar(500)
 	var parecido := d2 + Vector2i(1, 0)
-	var dedo_parecido := _tela_de(_pe_em(parecido, Vector2i(2, 2)) - mov._pega)
+	var dedo_parecido := _tela_de(_pe_em(parecido, tam_s) - mov._pega)
 	r._arrastar_dedo(0, dedo, dedo_parecido)
 	await r.process_frame
 	var verde: bool = mov.movendo and mov.canto == parecido and mov.pode() \
-		and mov.alvo != null and mapa.casas_da_area(parecido, Vector2i(2, 2)).all(
+		and mov.alvo != null and mapa.casas_da_area(parecido, tam_s).all(
 			func(k): return mapa.motivo_casa_nao_serve(k, n_obra) == "")
 	var gravacoes: int = save.gravacoes
 	r._dedo(0, dedo_parecido, false)
@@ -704,13 +719,13 @@ func _mover_casos_do_qa() -> void:
 	var levantou: bool = mov.movendo
 	r._arrastar_dedo(0, dedo, dedo + Vector2(-80, 40))
 	await r.process_frame
-	var andou: bool = not n_obra.position.is_equal_approx(_pe_em(parecido, Vector2i(2, 2)))
+	var andou: bool = not n_obra.position.is_equal_approx(_pe_em(parecido, tam_s))
 	jogo.mudar_modo_camera("chao")
 	r._dedo(0, dedo + Vector2(-80, 40), false)
 	await r.process_frame
 	r.checar("QA C3: descer da torre no meio do arrasto: a construcao volta para onde estava", levantou
 		and andou and not mov.movendo and lida.casa == [parecido.x, parecido.y]
-		and n_obra.position.is_equal_approx(_pe_em(parecido, Vector2i(2, 2)))
+		and n_obra.position.is_equal_approx(_pe_em(parecido, tam_s))
 		and mapa.ocupacao.get(parecido) == n_obra, "levantou %s andou %s" % [levantou, andou])
 	jogo.mudar_modo_camera("torre")
 	await r.process_frame
@@ -932,6 +947,7 @@ func _melhorar_castelo() -> void:
 ## Toque cortado pelo sistema (barra de notificacoes) ou perder o foco no meio do
 ## arrasto de mover: cancela, a construcao volta e nada grava.
 func _toque_cortado() -> void:
+	_limpar()  # 3x3 (lote C2): as serrarias dos testes de antes enchem a area do nivel 1
 	var mov: Node2D = mapa.movedor
 	var cam: Camera2D = mapa.camera
 	jogo.mudar_modo_camera("torre")
@@ -941,7 +957,7 @@ func _toque_cortado() -> void:
 	mapa.construir("serraria", origem)
 	var c: Dictionary = jogo.construcoes.back()
 	var n := _no_de(c)
-	var pe: Vector2 = _pe_em(origem, Vector2i(2, 2))
+	var pe: Vector2 = _pe_em(origem, tam_s)
 	for caso in ["toque cortado pelo sistema", "app perdeu o foco"]:
 		cam.position = n.position
 		await r.process_frame
@@ -949,7 +965,7 @@ func _toque_cortado() -> void:
 		r._dedo(0, dedo, true)
 		await _segurar(500)
 		var destino := _canto_isolado("serraria", [origem])
-		var dedo_destino := _tela_de(_pe_em(destino, Vector2i(2, 2)) - mov._pega)
+		var dedo_destino := _tela_de(_pe_em(destino, tam_s) - mov._pega)
 		r._arrastar_dedo(0, dedo, dedo_destino)
 		await r.process_frame
 		var verde: bool = mov.movendo and mov.pode()
@@ -979,6 +995,7 @@ func _toque_cortado() -> void:
 ## mover, as casas antigas ficam livres (outra construcao cabe, o heroi anda), tambem
 ## depois de salvar e carregar.
 func _painel_segundo_dedo_e_casas_livres() -> void:
+	_limpar()  # 3x3 (lote C2): as serrarias dos testes de antes enchem a area do nivel 1
 	var mov: Node2D = mapa.movedor
 	var cam: Camera2D = mapa.camera
 	jogo.mudar_modo_camera("torre")
@@ -1037,12 +1054,12 @@ func _painel_segundo_dedo_e_casas_livres() -> void:
 	await r.process_frame
 	r.checar("construcao levantada + segundo dedo: o mapa nao anda nem muda o zoom",
 		cam.position == cam_antes and cam.zoom == zoom_antes, "%s -> %s, zoom %s" % [cam_antes, cam.position, cam.zoom])
-	var destino := _canto_isolado("serraria", [canto])
-	var dedo_destino := _tela_de(_pe_em(destino, Vector2i(2, 2)) - mov._pega)
+	var destino := _canto_isolado("serraria", _cantos_que_cruzam(canto))
+	var dedo_destino := _tela_de(_pe_em(destino, tam_s) - mov._pega)
 	r._arrastar_dedo(0, dedo, dedo_destino)
 	await r.process_frame
 	r.checar("com o segundo dedo na tela, a construcao segue o primeiro dedo", mov.movendo and mov.canto == destino
-		and n.position.is_equal_approx(_pe_em(destino, Vector2i(2, 2))), "canto %s destino %s" % [mov.canto, destino])
+		and n.position.is_equal_approx(_pe_em(destino, tam_s)), "canto %s destino %s" % [mov.canto, destino])
 	r._dedo(1, outro + Vector2(120, 60), false)
 	await r.process_frame
 	r.checar("soltar o segundo dedo nao solta a construcao", mov.movendo and mov.canto == destino)
@@ -1059,9 +1076,9 @@ func _painel_segundo_dedo_e_casas_livres() -> void:
 	r.checar("depois de soltar, arrastar com um dedo volta a mexer o mapa", cam.position != cam_antes)
 
 	# (6) casas antigas livres
-	var novas: Array = mapa.casas_da_area(destino, Vector2i(2, 2))
-	var antigas: Array = mapa.casas_da_area(canto, Vector2i(2, 2)).filter(func(k): return not k in novas)
-	r.checar("depois de mover: outra construcao cabe nas casas antigas", antigas.size() == 4
+	var novas: Array = mapa.casas_da_area(destino, tam_s)
+	var antigas: Array = mapa.casas_da_area(canto, tam_s).filter(func(k): return not k in novas)
+	r.checar("depois de mover: outra construcao cabe nas casas antigas", antigas.size() == tam_s.x * tam_s.y
 		and mapa.motivo_nao_cabe("serraria", canto) == "" and antigas.all(func(k): return not mapa.ocupacao.has(k)),
 		mapa.motivo_nao_cabe("serraria", canto))
 	r.checar("depois de mover: o heroi anda nas casas antigas", antigas.all(func(k): return mapa.pode_andar(k)))

@@ -106,9 +106,9 @@ func _subir_descer() -> void:
 	r.checar("subir grava na hora", save.gravacoes == gravacoes + 1 and not save.tem_mudanca(),
 		"gravacoes %d -> %d" % [gravacoes, save.gravacoes])
 	r.checar("modo torre: heroi escondido, joystick desligado", not heroi.visible and not mapa.joystick.ativo)
-	r.checar("modo torre: camera da torre no centro da base com zoom 1", cam.is_current()
-		and cam.zoom == Vector2.ONE and cam.position.distance_to(mapa.castelo.position) < 0.5,
-		"zoom %s pos %s (castelo %s)" % [cam.zoom, cam.position, mapa.castelo.position])
+	r.checar("modo torre: camera da torre no meio do castelo (e da base) com zoom 1", cam.is_current()
+		and cam.zoom == Vector2.ONE and cam.position.distance_to(mapa._meio_do_castelo()) < 0.5,
+		"zoom %s pos %s (meio do castelo %s)" % [cam.zoom, cam.position, mapa._meio_do_castelo()])
 	r.checar("modo torre: selo, Construir e Descer a mostra; sem heroi, Tropas, Atacar e Subir",
 		hud.selo.visible and hud.selo.text == "Torre de comando" and hud.construir.visible
 		and not hud.construir.disabled and hud.descer.visible and not hud.heroi_info.visible

@@ -114,10 +114,16 @@ func _tirar_construcao(n: Node2D) -> void:
 
 
 ## Canto livre para uma fazenda (2x2, vale no castelo 1) na area, o primeiro de uma lista.
+## Canto de uma fazenda que cabe e cobre alguma casa da lista (a 3x3 pode cobrir a casa
+## por qualquer um dos 9 lugares dela).
 func _canto_para_fazenda(lista: Array) -> Vector2i:
+	var tam: Vector2i = jogo.ficha("fazenda").tamanho
 	for k in lista:
-		if mapa.motivo_nao_cabe("fazenda", k) == "":
-			return k
+		for dy in tam.y:
+			for dx in tam.x:
+				var c: Vector2i = Vector2i(k) - Vector2i(dx, dy)
+				if mapa.motivo_nao_cabe("fazenda", c) == "":
+					return c
 	return Vector2i(-1, -1)
 
 

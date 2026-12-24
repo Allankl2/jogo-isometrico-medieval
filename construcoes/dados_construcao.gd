@@ -10,7 +10,7 @@ extends Resource
 @export var nome := ""                     ## nome mostrado ao jogador
 @export var custo: Dictionary = {}         ## recurso -> quantidade. Ex.: {"ouro": 50}
 @export var tempo_obra := 0                ## segundos de obra
-@export var tamanho := Vector2i.ONE        ## casas ocupadas: 1x1 ou 2x2
+@export var tamanho := Vector2i.ONE        ## casas ocupadas: 1x1, 3x3 ou 4x4 (castelo)
 @export var construivel := true            ## false = nao aparece na loja (ex.: castelo, torre de comando)
 @export var movivel := true                ## false = nao pode ser movida
 @export var maximo_por_base := 0           ## 0 = sem limite (obra em andamento ja conta)
@@ -28,8 +28,13 @@ extends Resource
 @export var capacidade := 0                ## maximo guardado antes de coletar
 
 @export_group("Visual")
-@export var textura: Texture2D             ## vazia enquanto a arte nao existe (nada e desenhado)
-@export var ponto_apoio := Vector2.ZERO    ## pe no chao, em pixels da imagem (ver assets/LISTA.md)
+@export var textura: Texture2D             ## estagio 1 (a loja sem regra); vazia = sem arte
+## Desenho de cada estagio (1 palha, 2 madeira, 3 pedra, 4 fortificado), arte recebida
+## pronta (assets/construcoes/topdown). Qual estagio vale: Jogo.estagio_desenho().
+@export var texturas_estagio: Array[Texture2D] = []
+## Pe no chao, em pixels da imagem: o meio da borda de BAIXO da area (assets/LISTA.md).
+## E o mesmo nos 4 estagios.
+@export var ponto_apoio := Vector2.ZERO
 
 ## Campos com valor provisorio, ainda nao definidos no GDD. Fica na propria ficha (e nao
 ## num comentario) porque a Godot apaga comentarios quando o editor salva um .tres.
@@ -39,3 +44,10 @@ extends Resource
 ## true se a construcao produz algum recurso.
 func produz() -> bool:
 	return producao_tipo != "" and producao_por_minuto > 0.0
+
+
+## Desenho do estagio e (1 a 4; fora disso, o mais perto). Sem a lista, a textura.
+func textura_do_estagio(e: int) -> Texture2D:
+	if texturas_estagio.is_empty():
+		return textura
+	return texturas_estagio[clampi(e, 1, texturas_estagio.size()) - 1]

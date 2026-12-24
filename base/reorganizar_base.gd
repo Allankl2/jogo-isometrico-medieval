@@ -3,13 +3,17 @@ extends RefCounted
 ## save) e, se duas construcoes se sobrepoem, muda de lugar a que vem depois. Assim um
 ## save antigo (ou as areas maiores do C2) abre sem nada em cima de nada, sem perder
 ## construcao, nivel, obra, producao, recursos nem a fila de treino.
-## Regras (plano C1 revisado pelo qa, 23/12/2026):
-## - So a SOBREPOSICAO move (ou a construcao fora do mapa). Fora da area do castelo ou
-##   quartel sem patio continuam como hoje: ficam onde estao (o jogo so avisa).
+## Regras (plano C1 revisado pelo qa, 23/12/2026; motivo e encaixe do lote C2):
+## - Fica onde esta quem serve pela regra de construir (como "serve": dentro da area, sem
+##   agua, fora do caminho, sem outra construcao nem patio por baixo,
+##   e o quartel com o patio do nivel dele). Quem nao serve muda de lugar. (No C1 so a
+##   sobreposicao movia; com as areas novas do C2 a construcao que cresceu pode cair no
+##   caminho, na agua ou fora da area, e o quartel ficar sem patio.)
 ## - Ordem: castelo e torre de comando primeiro, e nunca saem do lugar; depois o quartel
 ##   (com o patio); depois as outras por id_unico. Quem chega primeiro fica.
-## - Lugar novo: a casa que tinha e depois em aneis cada vez maiores em volta dela, ate a
-##   area inteira, pela regra de construir (dentro da area, sem agua ou rocha, fora do
+## - Lugar novo: primeiro os encaixes que ainda cobrem a area 2x2 de antes (o canto que
+##   tinha e os que crescem para a esquerda e para cima: 4 no 3x3), depois aneis cada vez
+##   maiores em volta do canto, ate a area inteira, pela regra de construir (dentro da area, sem agua ou rocha, fora do
 ##   caminho, do lugar de nascer do heroi e dos patios). Arvore e pedra contam como livres
 ##   (a construcao ganha da natureza, como ao colocar).
 ## - Sem lugar: fica guardada (Jogo.guardar_construcao) e volta pela loja.
@@ -23,6 +27,13 @@ static func planejar(mapa: Node2D, construcoes: Array) -> Dictionary:
 	var ocupadas := {}  # casa -> true (so construcoes; natureza nao conta)
 	var patios := {}    # casa -> true (patios dos quarteis ja colocados)
 	var plano := {}
+	var chao := mapa_do_chao(mapa)  # o chao da area, conferido uma vez so
+	# para ficar onde esta, a casa de nascer do heroi conta como boa (save de antes do P4:
+	# o heroi nasce na casa livre mais perto); o lugar novo continua evitando ela
+	var chao_fica := chao.duplicate()
+	var casa_heroi: Vector2i = mapa.casa_inicial_heroi()
+	if chao_fica.get(casa_heroi, NADA) == SO_PATIO and not mapa.no_caminho(casa_heroi):
+		chao_fica[casa_heroi] = CONSTROI
 	var fixas := []
 	var outras := []
 	for c in construcoes:
@@ -40,10 +51,8 @@ static func planejar(mapa: Node2D, construcoes: Array) -> Dictionary:
 		var f: DadosConstrucao = Jogo.ficha(c.tipo)
 		var nivel: int = int(c.get("nivel", 1))
 		var canto := _canto(c)
-		var sobrepoe: bool = mapa.casas_da_area(canto, f.tamanho).any(
-			func(k): return ocupadas.has(k) or not mapa.dentro_do_mapa(k))
-		if sobrepoe:
-			var novo = _procurar(mapa, c.tipo, f.tamanho, nivel, canto, ocupadas, patios)
+		if not serve(mapa, c.tipo, f.tamanho, nivel, canto, ocupadas, patios, chao_fica):
+			var novo = _procurar(mapa, c.tipo, f.tamanho, nivel, canto, ocupadas, patios, chao)
 			if novo == null:
 				plano[int(c.id_unico)] = {"guardada": true}
 				continue
@@ -84,9 +93,12 @@ static func _canto(c: Dictionary) -> Vector2i:
 ## Primeiro canto que serve, do mais perto de "de" para o mais longe (aneis quadrados; no
 ## mesmo anel, y menor e depois x menor). null se nenhum serve na area.
 static func _procurar(mapa: Node2D, tipo: String, tam: Vector2i, nivel: int, de: Vector2i,
-		ocupadas: Dictionary, patios: Dictionary):
+		ocupadas: Dictionary, patios: Dictionary, chao: Dictionary):
 	var a: int = mapa.inicio_area()
 	var b: int = mapa.fim_area()
+	for canto in encaixes(de, tam):
+		if serve(mapa, tipo, tam, nivel, canto, ocupadas, patios, chao):
+			return canto
 	var maior := maxi(maxi(absi(de.x - a), absi(de.x - b)), maxi(absi(de.y - a), absi(de.y - b))) + 1
 	for anel in range(0, maior + 1):
 		for dy in range(-anel, anel + 1):
@@ -96,21 +108,58 @@ static func _procurar(mapa: Node2D, tipo: String, tam: Vector2i, nivel: int, de:
 				var canto := de + Vector2i(dx, dy)
 				if canto.x < a or canto.y < a or canto.x + tam.x - 1 > b or canto.y + tam.y - 1 > b:
 					continue
-				if serve(mapa, tipo, tam, nivel, canto, ocupadas, patios):
+				if serve(mapa, tipo, tam, nivel, canto, ocupadas, patios, chao):
 					return canto
 	return null
+
+
+## Cantos de uma area "tam" que ainda cobrem a area 2x2 de antes com canto em "de" (ou a
+## propria casa, nas menores): o canto de antes primeiro, depois crescendo para a esquerda,
+## para cima e para os dois lados. 3x3: 4 encaixes; 1x1: 1.
+static func encaixes(de: Vector2i, tam: Vector2i) -> Array[Vector2i]:
+	var lista: Array[Vector2i] = []
+	for dy in maxi(1, tam.y - 1):
+		for dx in maxi(1, tam.x - 1):
+			lista.append(de - Vector2i(dx, dy))
+	return lista
 
 
 ## true se a construcao cabe com o canto em "canto" na reorganizacao: como a regra de
 ## construir (mapa.motivo_nao_cabe), mas arvore e pedra contam como livres e a ocupacao e
 ## a do plano (as construcoes ja decididas).
+## chao: o de mapa_do_chao (vazio = confere no mapa casa por casa).
 static func serve(mapa: Node2D, tipo: String, tam: Vector2i, nivel: int, canto: Vector2i,
-		ocupadas: Dictionary, patios: Dictionary) -> bool:
+		ocupadas: Dictionary, patios: Dictionary, chao: Dictionary = {}) -> bool:
 	for k in mapa.casas_da_area(canto, tam):
-		if not mapa.dentro_da_area(k) or mapa.chao_bloqueia(k) or ocupadas.has(k) \
-				or mapa.no_caminho(k) or k == mapa.casa_inicial_heroi() or patios.has(k):
+		if _chao(mapa, chao, k) != CONSTROI or ocupadas.has(k) or patios.has(k):
 			return false
 	for k in mapa.casas_patio(tipo, canto, nivel):
-		if not mapa.dentro_da_area(k) or mapa.chao_bloqueia(k) or ocupadas.has(k) or patios.has(k):
+		if _chao(mapa, chao, k) == NADA or ocupadas.has(k) or patios.has(k):
 			return false
 	return true
+
+
+const NADA := 0       ## fora da area ou agua: nem construcao nem patio
+const SO_PATIO := 1   ## caminho ou o lugar de nascer do heroi: so patio
+const CONSTROI := 2   ## serve para construir
+
+
+## O que cada casa da area aceita (NADA, SO_PATIO ou CONSTROI), sem contar construcoes,
+## patios e natureza. Casa fora do dicionario = NADA.
+static func mapa_do_chao(mapa: Node2D) -> Dictionary:
+	var d := {}
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			var k := Vector2i(x, y)
+			d[k] = _chao(mapa, {}, k)
+	return d
+
+
+static func _chao(mapa: Node2D, chao: Dictionary, k: Vector2i) -> int:
+	if not chao.is_empty():
+		return chao.get(k, NADA)
+	if not mapa.dentro_da_area(k) or mapa.chao_bloqueia(k):
+		return NADA
+	if mapa.no_caminho(k) or k == mapa.casa_inicial_heroi():
+		return SO_PATIO
+	return CONSTROI

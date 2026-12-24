@@ -7,7 +7,11 @@ extends "res://mundo/mapa_iso.gd"
 const NOME_CENA := "base"
 const INICIO_BASE := 20     ## primeira casa (x e y) da base (mantida: saves antigos usam)
 const TAMANHO_BASE := 24    ## casas de lado da base
-const CENTRO_BASE := INICIO_BASE + TAMANHO_BASE / 2  ## 32: o castelo ocupa 31..32
+const CENTRO_BASE := INICIO_BASE + TAMANHO_BASE / 2  ## 32: o meio da base
+## Canto do castelo 4x4 (lote C2 das construcoes): ocupa 30..33, no meio do caminho em cruz.
+const CANTO_CASTELO := Vector2i(CENTRO_BASE - 2, CENTRO_BASE - 2)
+## Canto do castelo 2x2 de antes do save v10 (31..32).
+const CANTO_CASTELO_ANTIGO := Vector2i(CENTRO_BASE - 1, CENTRO_BASE - 1)
 const BORDA := 3            ## casas fora da base: 1 de divisa + 2 de fosso
 const LARGURA_FOSSO := 2
 const PRIMEIRA_CASA := INICIO_BASE - BORDA                      ## 17
@@ -121,7 +125,7 @@ func _ready() -> void:
 	selecao_frente.hide()
 	balao.hide()
 	camera.definir_area(_area_do_mundo())
-	camera.position = castelo.position
+	camera.position = _meio_do_castelo()
 	camera.toque_no_mundo.connect(_ao_tocar)
 
 	_criar_heroi()
@@ -257,6 +261,30 @@ func casa_inicial_heroi() -> Vector2i:
 
 
 ## Casas que uma construcao de "tamanho" ocupa com o canto (menor x e y) em "canto".
+## Pe de uma construcao (lote C2): o meio da borda de BAIXO da area, em pixels do mundo.
+## O no da construcao, a previa e o mover ficam nele; o y_sort ordena por ele.
+func pe_da_area(canto: Vector2i, tamanho: Vector2i) -> Vector2:
+	return _ponto_da_area(canto, Vector2((tamanho.x - 1) / 2.0, tamanho.y - 0.5))
+
+
+## Meio da area, em pixels do mundo (a camera da torre olha para o meio do castelo).
+func centro_da_area(canto: Vector2i, tamanho: Vector2i) -> Vector2:
+	return _ponto_da_area(canto, Vector2(tamanho - Vector2i.ONE) / 2.0)
+
+
+## Canto (menor x e y) da area de tamanho "tamanho" cujo pe fica mais perto de "pe" (o
+## contrario de pe_da_area: segurar e soltar parado volta a mesma casa).
+func canto_pelo_pe(pe: Vector2, tamanho: Vector2i) -> Vector2i:
+	return casa_da_posicao(pe - (pe_da_area(Vector2i.ZERO, tamanho) - centro_da_casa(Vector2i.ZERO)))
+
+
+func _ponto_da_area(canto: Vector2i, casas: Vector2) -> Vector2:
+	var o := centro_da_casa(canto)
+	var ex := centro_da_casa(canto + Vector2i(1, 0)) - o
+	var ey := centro_da_casa(canto + Vector2i(0, 1)) - o
+	return o + ex * casas.x + ey * casas.y
+
+
 func casas_da_area(canto: Vector2i, tamanho: Vector2i) -> Array[Vector2i]:
 	var casas: Array[Vector2i] = []
 	for dx in tamanho.x:
@@ -689,8 +717,14 @@ func _aplicar_modo(modo: String) -> void:
 		heroi.camera.make_current()
 		heroi.camera.reset_smoothing()
 	else:
-		camera.recomecar(castelo.position)
+		camera.recomecar(_meio_do_castelo())
 		camera.make_current()
+
+
+## Meio da area do castelo: a camera da torre comeca olhando para ele (o no fica no pe,
+## na borda de baixo; olhar para o pe subiria a base meia altura do castelo na tela).
+func _meio_do_castelo() -> Vector2:
+	return centro_da_area(castelo.dados_casa(), castelo.ficha.tamanho)
 
 
 # ---------------------------------------------------------------- toque

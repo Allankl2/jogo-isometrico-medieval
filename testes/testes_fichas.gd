@@ -28,7 +28,7 @@ func _estrutura_construcoes(r) -> void:
 		var erros := []
 		if f.id != id: erros.append("id=%s" % f.id)
 		if f.nome == "": erros.append("sem nome")
-		if f.tamanho != Vector2i(1, 1) and f.tamanho != Vector2i(2, 2): erros.append("tamanho=%s" % f.tamanho)
+		if not f.tamanho in [Vector2i(1, 1), Vector2i(3, 3), Vector2i(4, 4)]: erros.append("tamanho=%s" % f.tamanho)
 		if f.vida <= 0: erros.append("vida=%d" % f.vida)
 		if f.tempo_obra < 0: erros.append("tempo_obra negativo")
 		if f.producao_tipo != "" and not f.producao_tipo in ["ouro", "madeira", "pedra", "comida"]:
@@ -65,6 +65,40 @@ func _estrutura_tropas(r) -> void:
 		r.checar("ficha tropa %s valida" % id, erros.is_empty(), str(erros))
 
 
+## Area, tamanho do PNG e pe de cada ficha (assets/construcoes/topdown/COMO_USAR.md).
+const ARTE_C2 := {
+	"castelo": [Vector2i(4, 4), Vector2(160, 192), Vector2(80, 184)],
+	"quartel": [Vector2i(3, 3), Vector2(128, 176), Vector2(64, 168)],
+	"serraria": [Vector2i(3, 3), Vector2(128, 176), Vector2(64, 168)],
+	"fazenda": [Vector2i(3, 3), Vector2(128, 176), Vector2(64, 168)],
+	"pedreira": [Vector2i(3, 3), Vector2(128, 176), Vector2(64, 168)],
+	"mina_de_ouro": [Vector2i(3, 3), Vector2(128, 176), Vector2(64, 168)],
+	"torre_arqueiros": [Vector2i(1, 1), Vector2(64, 136), Vector2(32, 128)],
+	"torre_comando": [Vector2i(1, 1), Vector2(64, 136), Vector2(32, 128)],
+}
+
+
+## O que nao bate na arte de uma ficha: area e pe da tabela, 4 estagios do mesmo tamanho
+## do PNG, o pe no meio (x) e embaixo da area (y = altura da area + o que sobra do PNG em
+## cima), e nada pintado abaixo do pe.
+func erros_da_arte(f: DadosConstrucao) -> Array:
+	var e := []
+	var t: Array = ARTE_C2[f.id]
+	if f.tamanho != t[0]: e.append("area %s" % f.tamanho)
+	if f.ponto_apoio != t[2]: e.append("pe %s" % f.ponto_apoio)
+	if f.texturas_estagio.size() != 4: e.append("%d estagios" % f.texturas_estagio.size())
+	for tex in f.texturas_estagio:
+		if tex == null or tex.get_size() != t[1]:
+			e.append("png %s" % (tex.get_size() if tex else null))
+			continue
+		var img := tex.get_image()
+		if img.get_used_rect().end.y > int(f.ponto_apoio.y) + 1:
+			e.append("pintado abaixo do pe em %s" % tex.resource_path.get_file())
+	if f.ponto_apoio.x != t[1].x / 2.0: e.append("pe fora do meio")
+	if f.textura != f.texturas_estagio[0] if not f.texturas_estagio.is_empty() else true: e.append("textura != estagio 1")
+	return e
+
+
 ## Numeros que o GDD ja define (se o GDD mudar, mude a ficha e este teste juntos).
 func _valores_do_gdd(r) -> void:
 	var c := func(id): return load(PASTA_CONSTRUCOES + id + ".tres")
@@ -83,14 +117,18 @@ func _valores_do_gdd(r) -> void:
 	r.checar("GDD: castelo nivel 1 libera serraria, fazenda e quartel; nivel 2 pedreira, mina e torre",
 		nivel == {"serraria": 1, "fazenda": 1, "quartel": 1, "pedreira": 2, "mina_de_ouro": 2, "torre_arqueiros": 2},
 		str(nivel))
-	var novas := []
-	for id in ["fazenda", "pedreira", "mina_de_ouro"]:
-		var f = c.call(id)
-		if f.textura == null or f.textura.get_size() != Vector2(128, 128) or f.tamanho != Vector2i(2, 2) \
-				or f.ponto_apoio != Vector2(64, 104):
-			novas.append(id)
-	r.checar("arte nova: fazenda, pedreira e mina 128x128, 2x2, pe em x 64, y 104", novas.is_empty(), str(novas))
-	r.checar("GDD: castelo 200 ouro, 30 s, 2x2", c.call("castelo").custo == {"ouro": 200} and c.call("castelo").tempo_obra == 30 and c.call("castelo").tamanho == Vector2i(2, 2))
+	var erros_arte := {}
+	for id in ARTE_C2:
+		var e := erros_da_arte(c.call(id))
+		if not e.is_empty():
+			erros_arte[id] = e
+	r.checar("arte do lote C2 (COMO_USAR.md): castelo 4x4, producao e quartel 3x3, torres 1x1; 4 estagios do mesmo tamanho; pe no meio da borda de baixo da area e nada desenhado abaixo dele",
+		erros_arte.is_empty(), str(erros_arte))
+	# copia quebrada: a ficha (uma copia, a de verdade nao muda) com o pe no centro da area
+	var no_centro: DadosConstrucao = c.call("castelo").duplicate()
+	no_centro.ponto_apoio = Vector2(80, 184 - 64)
+	r.checar("copia quebrada (pe no centro da area): o teste REPROVA", not erros_da_arte(no_centro).is_empty())
+	r.checar("GDD: castelo 200 ouro, 30 s (area 4x4 da arte nova)", c.call("castelo").custo == {"ouro": 200} and c.call("castelo").tempo_obra == 30 and c.call("castelo").tamanho == Vector2i(4, 4))
 	var tc = c.call("torre_comando")
 	r.checar("torre de comando: sem custo, nao constroi, nao move, 1 por base",
 		tc.custo.is_empty() and not tc.construivel and not tc.movivel and tc.maximo_por_base == 1

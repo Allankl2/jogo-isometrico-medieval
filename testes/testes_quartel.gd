@@ -364,7 +364,7 @@ func _painel_e_toque() -> void:
 		await r.process_frame
 		# um ponto do desenho do quartel que nenhuma arvore na frente cobre
 		var ponto := Vector2.ZERO
-		for k in mapa.casas_da_area(Vector2i(q.casa[0], q.casa[1]), Vector2i(2, 2)):
+		for k in mapa.casas_da_area(Vector2i(q.casa[0], q.casa[1]), jogo.ficha("quartel").tamanho):
 			for dy in [0, -10, -20, -30, -40]:
 				var p: Vector2 = mapa.centro_da_casa(k) + Vector2(0, dy)
 				if ponto == Vector2.ZERO and mapa.ocupacao.get(mapa.casa_tocada(p)) == nq:

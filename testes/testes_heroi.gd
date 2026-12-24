@@ -156,20 +156,20 @@ func _velocidade(livre: Vector2i) -> void:
 
 
 func _colisao() -> void:
-	# castelo: ocupa 31..32; o heroi vem de x = 33 indo para x menor
-	var inicio := Vector2(mapa.CENTRO_BASE + 1, mapa.CENTRO_BASE - 1)
+	# castelo 4x4: ocupa 30..33; o heroi vem de x = 34 indo para x menor
+	var inicio := Vector2(mapa.CENTRO_BASE + 2, mapa.CENTRO_BASE - 1)
 	_colocar(inicio)
 	r.checar("casa ao lado do castelo esta livre (teste valido)", heroi.pode_ficar(inicio))
 	var ok := _andar(_tela_de(Vector2(-1, 0)), 2.0)
 	r.checar("indo contra o castelo, o pe nunca entra numa casa ocupada", ok)
-	r.checar("para encostado no castelo", heroi.pos_mapa.x >= mapa.CENTRO_BASE + 0.75 - 0.001
-		and heroi.pos_mapa.x < mapa.CENTRO_BASE + 0.9, "x = %s" % heroi.pos_mapa.x)
+	r.checar("para encostado no castelo", heroi.pos_mapa.x >= mapa.CENTRO_BASE + 1.75 - 0.001
+		and heroi.pos_mapa.x < mapa.CENTRO_BASE + 1.9, "x = %s" % heroi.pos_mapa.x)
 
 	# escorregar: empurra na diagonal contra a parede do castelo -> anda no outro eixo
 	_colocar(inicio)
 	ok = _andar(_tela_de(Vector2(-1, 0.4)), 0.5)
 	r.checar("na diagonal contra o castelo, escorrega pela parede", ok
-		and heroi.pos_mapa.y > inicio.y + 0.3 and heroi.pos_mapa.x >= mapa.CENTRO_BASE + 0.75 - 0.001,
+		and heroi.pos_mapa.y > inicio.y + 0.3 and heroi.pos_mapa.x >= mapa.CENTRO_BASE + 1.75 - 0.001,
 		"pos %s" % heroi.pos_mapa)
 
 	# agua: acha uma casa livre ao lado e empurra para dentro
@@ -471,17 +471,16 @@ func _na_frente() -> void:
 			normais = false
 	r.checar("so o que cobre o heroi fica transparente (os outros objetos ficam normais)", normais)
 
-	# construcao: castelo, com o heroi na casa logo atras do canto dele
-	var castelo: Sprite2D = mapa.castelo
-	var canto := Vector2i(castelo.dados.casa[0], castelo.dados.casa[1])
-	var atras_castelo := canto + Vector2i.UP
-	if mapa.pode_andar(atras_castelo):
-		_colocar(Vector2(atras_castelo))
+	# construcao: a torre de comando (alta: passa 77 px da casa), com o heroi logo atras dela
+	var torre: Sprite2D = mapa.get_node("Objetos/TorreComando")
+	var atras_torre: Vector2i = mapa.CASA_TORRE_COMANDO + Vector2i.UP
+	if mapa.pode_andar(atras_torre):
+		_colocar(Vector2(atras_torre))
 		mapa.atualizar_na_frente()
-		r.checar("heroi atras do castelo: o castelo fica meio transparente (a obra continua no self_modulate)",
-			is_equal_approx(castelo.modulate.a, alfa) and is_equal_approx(castelo.self_modulate.a, 1.0))
+		r.checar("heroi atras da torre de comando: a torre fica meio transparente (a obra continua no self_modulate)",
+			is_equal_approx(torre.modulate.a, alfa) and is_equal_approx(torre.self_modulate.a, 1.0))
 	else:
-		r.checar("casa atras do castelo livre (teste valido)", false, str(atras_castelo))
+		r.checar("casa atras da torre livre (teste valido)", false, str(atras_torre))
 
 	jogo.estado_mudou.disconnect(contar)
 	r.checar("transparencia nao muda o Jogo, a ocupacao nem o save (nao grava, nao marca mudanca)",
@@ -493,8 +492,8 @@ func _na_frente() -> void:
 	mapa.atualizar_na_frente()
 	jogo.mudar_modo_camera("torre")
 	await r.process_frame
-	r.checar("modo torre: a arvore e o castelo voltam ao normal", is_equal_approx(arvore.modulate.a, 1.0)
-		and is_equal_approx(castelo.modulate.a, 1.0) and mapa.objetos_na_frente_do_heroi().is_empty())
+	r.checar("modo torre: a arvore e a torre voltam ao normal", is_equal_approx(arvore.modulate.a, 1.0)
+		and is_equal_approx(torre.modulate.a, 1.0) and mapa.objetos_na_frente_do_heroi().is_empty())
 	jogo.mudar_modo_camera("chao")
 	await r.process_frame
 	r.checar("de volta ao chao (heroi ainda atras): a arvore fica transparente de novo",
