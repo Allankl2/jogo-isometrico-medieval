@@ -20,13 +20,13 @@ func _init(m: Node2D) -> void:
 	grade.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 
 
-## Tudo de que a grade depende: area (castelo), casas ocupadas (construir, mover, limpar)
-## e o estado das obras (comecar, terminar).
+## Tudo de que a grade depende: area (canto, com x e y, e lado: o centro da vila e o castelo),
+## casas ocupadas (construir, mover, limpar) e o estado das obras (comecar, terminar).
 func assinatura() -> Array:
 	var obras := []
 	for c in Jogo.construcoes:
 		obras.append([c.get("id_unico", 0), Jogo.obra_pronta(c)])
-	return [mapa.inicio_area(), mapa.lado_area(), mapa.ocupacao.keys().hash(), obras]
+	return [mapa.canto_area(), mapa.lado_area(), mapa.ocupacao.keys().hash(), obras]
 
 
 ## Refaz a grade se o mapa mudou desde a ultima vez. Devolve true se refez.

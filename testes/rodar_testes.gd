@@ -153,6 +153,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_muralha").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("VILA COM ORIGEM (lote M5a): a base com o centro em outro lugar")
 	await _script_de_teste("testes_vila_origem").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	_titulo("SAVE V11 ATRAS DA CHAVE DO MUNDO GRANDE (lote M5c)")
+	await _script_de_teste("testes_save_v11").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("QUARTEL E TREINO (lote T1)")
 	await _script_de_teste("testes_quartel").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("TROPAS NO PATIO (lote T2)")

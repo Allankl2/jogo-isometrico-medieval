@@ -228,10 +228,10 @@ func _gatilhos() -> void:
 		"de verdade": "",
 		"nunca refaz": "return [0]",
 		"sem a area": "return [mapa.ocupacao.keys().hash(), obras]",
-		"sem as casas ocupadas": "return [mapa.inicio_area(), mapa.lado_area(), obras]",
-		"sem as obras": "return [mapa.inicio_area(), mapa.lado_area(), mapa.ocupacao.keys().hash()]",
+		"sem as casas ocupadas": "return [mapa.canto_area(), mapa.lado_area(), obras]",
+		"sem as obras": "return [mapa.canto_area(), mapa.lado_area(), mapa.ocupacao.keys().hash()]",
 	}
-	var original := "return [mapa.inicio_area(), mapa.lado_area(), mapa.ocupacao.keys().hash(), obras]"
+	var original := "return [mapa.canto_area(), mapa.lado_area(), mapa.ocupacao.keys().hash(), obras]"
 	var grades := {}
 	for nome in jeitos:
 		if nome == "de verdade":
