@@ -373,7 +373,7 @@ Só no modo torre. Fluxo: botão **Construir** do HUD → **loja** (`construir/l
 
 **Descer da torre** cancela só a prévia (nada é cobrado); uma obra já paga continua (mesmo `fim_obra`), sem devolver nem perder o recurso.
 
-**Barra da obra e ícone de cheia** ficam numa camada absoluta (`z_as_relative = false`, `z_index` 40), acima de todo o mapa e da prévia: nunca somem atrás de outra construção. O texto da barra usa a fonte do jogo (PixelifySans, 14) com contorno.
+**Barra da obra e ícone de cheia** ficam numa camada absoluta (`z_as_relative = false`, `z_index` 40), acima de todo o mapa e da prévia: nunca somem atrás de outra construção. O texto da barra usa a fonte do jogo (PixelifySans, 14) com contorno. A fonte tem as ligaduras desligadas na importação (`opentype_features` com `"liga": 0` no `.import`): sem isso "fi" vira uma letra só ("Conñrmar"). Fonte nova ou trocada precisa da mesma opção (`testes/testes_fonte.gd` confere).
 
 ### Área da base e pátio do quartel (antes das tropas)
 

@@ -129,6 +129,8 @@ func _rodar() -> void:
 	_script_de_teste("testes_personagem").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("TELA DE STATUS (lote P3)")
 	await _script_de_teste("testes_tela_status").new().rodar(self, jogo)
+	_titulo("FONTE DO JOGO SEM LIGADURAS (Confirmar)")
+	_script_de_teste("testes_fonte").new().rodar(self)
 	_titulo("HUD, TORRE E DESEMPENHO")
 	await _script_de_teste("testes_hud").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("CONSTRUIR (loja, posicionar, obra)")
