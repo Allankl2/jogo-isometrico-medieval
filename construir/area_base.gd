@@ -48,18 +48,18 @@ func _losango(casa: Vector2i) -> PackedVector2Array:
 func _draw() -> void:
 	if mapa == null:
 		return
-	var base_ini: int = mapa.INICIO_BASE
-	var base_fim: int = mapa.INICIO_BASE + mapa.TAMANHO_BASE - 1
-	for y in range(base_ini, base_fim + 1):
-		for x in range(base_ini, base_fim + 1):
+	var base_ini: Vector2i = mapa.inicio_base()  # a base 24x24 da vila (lote M5a: pelo centro)
+	var base_fim: Vector2i = base_ini + Vector2i.ONE * (mapa.TAMANHO_BASE - 1)
+	for y in range(base_ini.y, base_fim.y + 1):
+		for x in range(base_ini.x, base_fim.x + 1):
 			var casa := Vector2i(x, y)
 			if not mapa.dentro_da_area(casa):
 				draw_colored_polygon(_losango(casa), COR_TRAVADA)
 	# contorno da area liberada
-	var a: int = mapa.inicio_area()
-	var b: int = mapa.fim_area()
-	var cantos := [_losango(Vector2i(a, a))[0], _losango(Vector2i(b, a))[1],
-		_losango(Vector2i(b, b))[2], _losango(Vector2i(a, b))[3]]
+	var a: Vector2i = mapa.canto_area()
+	var b: Vector2i = mapa.ultima_da_area()
+	var cantos := [_losango(a)[0], _losango(Vector2i(b.x, a.y))[1],
+		_losango(b)[2], _losango(Vector2i(a.x, b.y))[3]]
 	draw_polyline(PackedVector2Array(cantos + [cantos[0]]), COR_BORDA, 1.5)
 	# patios dos quarteis
 	var ruins: Array = mapa.quarteis_sem_patio()

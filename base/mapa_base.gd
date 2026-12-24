@@ -3,11 +3,21 @@ extends "res://mundo/mapa_iso.gd"
 ## casas) que ninguem atravessa. O caminho da direita-baixo na tela termina numa ponte
 ## sobre o fosso: chegar ao fim dela leva para a rua (autoload Telas).
 ## Coloca castelo, torre de comando, arvores e pedras, e responde ao toque com o destaque.
+##
+## Vila com origem (lote M5a): a vila pode ficar em qualquer lugar do mundo. As constantes de
+## posicao abaixo (CENTRO_BASE, CANTO_CASTELO, CASA_TORRE_COMANDO, INICIO_BASE, a ponte...)
+## sao as da VILA PADRAO, com o centro em CENTRO_PADRAO (32, 32): os saves antigos e os
+## testes usam elas. O mapa le o centro dele de Jogo.centro_vila ao abrir (centro_vila) e
+## todas as posicoes saem dele pelas funcoes (canto_castelo(), casa_torre_comando(),
+## canto_area(), casas_da_ponte()...): no_centro(casa_da_vila_padrao) desloca uma casa.
+## Com o centro padrao tudo fica exatamente como antes.
 
 const NOME_CENA := "base"
 const INICIO_BASE := 20     ## primeira casa (x e y) da base (mantida: saves antigos usam)
 const TAMANHO_BASE := 24    ## casas de lado da base
 const CENTRO_BASE := INICIO_BASE + TAMANHO_BASE / 2  ## 32: o meio da base
+## Centro da vila padrao (a base de sempre). Jogo.centro_vila comeca nele.
+const CENTRO_PADRAO := Vector2i(CENTRO_BASE, CENTRO_BASE)
 ## Canto do castelo 4x4 (lote C2 das construcoes): ocupa 30..33, no meio do caminho em cruz.
 const CANTO_CASTELO := Vector2i(CENTRO_BASE - 2, CENTRO_BASE - 2)
 ## Canto do castelo 2x2 de antes do save v10 (31..32).
@@ -110,6 +120,9 @@ const MOTIVO_FECHA_PASSAGEM := "Assim fecha a passagem"
 const TEXTO_REMOVER := "Remover (+%s)"
 const VIZINHOS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
+## Centro desta vila (lote M5a), lido de Jogo.centro_vila no comeco do _ready e fixo depois:
+## cada mapa aberto fica com o proprio centro. Padrao: CENTRO_PADRAO.
+var centro_vila := CENTRO_PADRAO
 var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
 @onready var selecao_frente: Sprite2D = $SelecaoFrente  ## contorno por cima do objeto (50%)
@@ -136,6 +149,7 @@ var _estagio_muros := 0  ## estagio que os muros mostram (troca quando o castelo
 
 
 func _ready() -> void:
+	centro_vila = Jogo.centro_vila  # antes de tudo: as posicoes saem dele
 	if Telas.abrir_cena_salva(NOME_CENA):
 		return  # a partida salva esta em outra cena: o Telas troca
 	_rng.seed = SEMENTE_BASE
@@ -147,7 +161,7 @@ func _ready() -> void:
 	_espalhar(TEX_PEDRA, -PE_PEDRA, "Pedra", QTD_PEDRAS)
 	_tirar_removidos()  # antes das demais construcoes: elas podem estar onde havia arvore
 	_montar_construcoes(false)
-	_montar_ponte(CASAS_PONTE, CASAS_SAIDA_PONTE, "rua")
+	_montar_ponte(casas_da_ponte(), casas_de_saida_ponte(), "rua")
 
 	selecao.hide()
 	selecao_frente.hide()
@@ -228,10 +242,75 @@ func nome_cena() -> String:
 	return NOME_CENA
 
 
+# ---------------------------------------------------------------- vila com origem (M5a)
+
+## Casa da vila com o centro "centro" que corresponde a "casa_padrao" da vila padrao
+## (centro CENTRO_PADRAO). Sem cena: o Jogo usa para a partida nova e o desmaio.
+static func no_centro_em(casa_padrao: Vector2i, centro: Vector2i) -> Vector2i:
+	return casa_padrao + centro - CENTRO_PADRAO
+
+
+## Quanto esta vila esta deslocada da vila padrao (ZERO no centro padrao).
+func deslocamento() -> Vector2i:
+	return centro_vila - CENTRO_PADRAO
+
+
+## A casa desta vila que corresponde a "casa_padrao" da vila padrao.
+func no_centro(casa_padrao: Vector2i) -> Vector2i:
+	return casa_padrao + deslocamento()
+
+
+## Canto do castelo 4x4 desta vila.
+func canto_castelo() -> Vector2i:
+	return no_centro(CANTO_CASTELO)
+
+
+## Casa da torre de comando desta vila.
+func casa_torre_comando() -> Vector2i:
+	return no_centro(CASA_TORRE_COMANDO)
+
+
+## Primeira casa (menor x e y) da base 24x24 desta vila.
+func inicio_base() -> Vector2i:
+	return no_centro(Vector2i(INICIO_BASE, INICIO_BASE))
+
+
+## Primeira e ultima casa do mapa (a base mais a borda de divisa e fosso).
+func primeira_casa() -> Vector2i:
+	return no_centro(Vector2i(PRIMEIRA_CASA, PRIMEIRA_CASA))
+
+
+func ultima_casa() -> Vector2i:
+	return no_centro(Vector2i(ULTIMA_CASA, ULTIMA_CASA))
+
+
+## Casas da ponte, as 2 da ponta (levam para a rua) e a chegada (onde o heroi aparece
+## voltando da rua; e a entrada da regra da muralha).
+func casas_da_ponte() -> Array[Vector2i]:
+	var lista: Array[Vector2i] = []
+	for c in CASAS_PONTE:
+		lista.append(no_centro(c))
+	return lista
+
+
+func casas_de_saida_ponte() -> Array[Vector2i]:
+	var lista: Array[Vector2i] = []
+	for c in CASAS_SAIDA_PONTE:
+		lista.append(no_centro(c))
+	return lista
+
+
+func casa_chegada_ponte() -> Vector2i:
+	return no_centro(CASA_CHEGADA_PONTE)
+
+
+# ---------------------------------------------------------------- area e chao
+
 ## true se a casa faz parte do mapa: a base mais a borda (divisa e fosso).
 func dentro_do_mapa(casa: Vector2i) -> bool:
-	return casa.x >= PRIMEIRA_CASA and casa.y >= PRIMEIRA_CASA \
-		and casa.x <= ULTIMA_CASA and casa.y <= ULTIMA_CASA
+	var a := primeira_casa()
+	var b := ultima_casa()
+	return casa.x >= a.x and casa.y >= a.y and casa.x <= b.x and casa.y <= b.y
 
 
 ## Lado da area da base agora (pelo nivel do castelo em uso).
@@ -239,9 +318,20 @@ func lado_area() -> int:
 	return LADO_AREA_POR_NIVEL.get(Jogo.nivel_castelo(), TAMANHO_BASE)
 
 
-## Primeira e ultima casa (x e y) da area da base agora, centrada no castelo.
+## Primeira casa (menor x e y) da area da base agora, centrada no castelo.
+func canto_area() -> Vector2i:
+	return centro_vila - Vector2i.ONE * (lado_area() / 2)
+
+
+## Ultima casa (maior x e y) da area da base agora.
+func ultima_da_area() -> Vector2i:
+	return canto_area() + Vector2i.ONE * (lado_area() - 1)
+
+
+## x da primeira e da ultima casa da area (os testes antigos usam o mesmo numero para x e
+## y, o que so vale na vila padrao). Para casas use canto_area() e ultima_da_area().
 func inicio_area() -> int:
-	return CENTRO_BASE - lado_area() / 2
+	return canto_area().x
 
 
 func fim_area() -> int:
@@ -251,24 +341,25 @@ func fim_area() -> int:
 ## true se a casa esta na area da base liberada pelo nivel do castelo (onde se constroi).
 ## Construcao que ja existe fora dela (save antigo) continua onde esta.
 func dentro_da_area(casa: Vector2i) -> bool:
-	var a := inicio_area()
-	var b := fim_area()
-	return casa.x >= a and casa.y >= a and casa.x <= b and casa.y <= b
+	var a := canto_area()
+	var b := ultima_da_area()
+	return casa.x >= a.x and casa.y >= a.y and casa.x <= b.x and casa.y <= b.y
 
 
 ## true se a casa esta na base do jogador (24x24, a maior area; o chao e os objetos sao
 ## gerados nela). Para construir vale dentro_da_area().
 func dentro_da_base(casa: Vector2i) -> bool:
-	return casa.x >= INICIO_BASE and casa.y >= INICIO_BASE \
-		and casa.x < INICIO_BASE + TAMANHO_BASE and casa.y < INICIO_BASE + TAMANHO_BASE
+	var a := inicio_base()
+	return casa.x >= a.x and casa.y >= a.y \
+		and casa.x < a.x + TAMANHO_BASE and casa.y < a.y + TAMANHO_BASE
 
 
 ## true se a casa e da divisa: o anel de terra logo fora da base.
 func na_divisa(casa: Vector2i) -> bool:
-	var a := INICIO_BASE - 1
-	var b := INICIO_BASE + TAMANHO_BASE
-	return casa.x >= a and casa.x <= b and casa.y >= a and casa.y <= b \
-		and (casa.x == a or casa.x == b or casa.y == a or casa.y == b)
+	var a := inicio_base() - Vector2i.ONE
+	var b := inicio_base() + Vector2i.ONE * TAMANHO_BASE
+	return casa.x >= a.x and casa.x <= b.x and casa.y >= a.y and casa.y <= b.y \
+		and (casa.x == a.x or casa.x == b.x or casa.y == a.y or casa.y == b.y)
 
 
 ## true se a casa e do fosso: as 2 casas de agua em volta da divisa.
@@ -278,17 +369,18 @@ func no_fosso(casa: Vector2i) -> bool:
 
 ## true se a casa e dos caminhos de terra em cruz que passam pelo meio da base.
 func no_caminho(casa: Vector2i) -> bool:
-	return dentro_da_base(casa) and (casa.x == CENTRO_BASE - 1 or casa.x == CENTRO_BASE \
-		or casa.y == CENTRO_BASE - 1 or casa.y == CENTRO_BASE)
+	var c := centro_vila
+	return dentro_da_base(casa) and (casa.x == c.x - 1 or casa.x == c.x \
+		or casa.y == c.y - 1 or casa.y == c.y)
 
 
 ## true se o heroi esta a ate DISTANCIA_SUBIR_TORRE casas da torre de comando.
 func perto_da_torre() -> bool:
-	return heroi.pos_mapa.distance_to(Vector2(CASA_TORRE_COMANDO)) <= DISTANCIA_SUBIR_TORRE
+	return heroi.pos_mapa.distance_to(Vector2(casa_torre_comando())) <= DISTANCIA_SUBIR_TORRE
 
 
 func casa_inicial_heroi() -> Vector2i:
-	return CASA_INICIAL_HEROI
+	return no_centro(CASA_INICIAL_HEROI)
 
 
 ## Casas que uma construcao de "tamanho" ocupa com o canto (menor x e y) em "canto".
@@ -369,7 +461,7 @@ func motivo_nao_cabe(tipo: String, canto: Vector2i, ignorar: Node = null, nivel 
 ## Casa -> true.
 func alcancaveis(fechadas := {}, ignorar: Node = null) -> Dictionary:
 	var vistos := {}
-	var inicio := CASA_CHEGADA_PONTE
+	var inicio := casa_chegada_ponte()
 	if fechadas.has(inicio) or not _passa(inicio, ignorar):
 		return vistos
 	vistos[inicio] = true
@@ -425,7 +517,7 @@ func alvos_da_passagem(ignorar: Node = null) -> Array:
 		grupos.append([heroi.casa_de(heroi.pos_mapa)])
 	var torre := []
 	for v in VIZINHOS:
-		torre.append(CASA_TORRE_COMANDO + v)
+		torre.append(casa_torre_comando() + v)
 	grupos.append(torre)
 	if tropas_patio != null:
 		for t in tropas_patio.tropas():
@@ -943,7 +1035,7 @@ func casa_com_caminho_ate_torre(casa: Vector2i) -> Vector2i:
 	var vistos := {}
 	var fila: Array[Vector2i] = []
 	for v in vizinhos:
-		var k := CASA_TORRE_COMANDO + v
+		var k := casa_torre_comando() + v
 		if pode_andar(k) and not vistos.has(k):
 			vistos[k] = true
 			fila.append(k)
@@ -971,17 +1063,18 @@ func casa_com_caminho_ate_torre(casa: Vector2i) -> Vector2i:
 # ---------------------------------------------------------------- geracao
 
 func _gerar_chao() -> void:
-	var c := CENTRO_BASE
-	for y in range(PRIMEIRA_CASA, ULTIMA_CASA + 1):
-		for x in range(PRIMEIRA_CASA, ULTIMA_CASA + 1):
+	var c := centro_vila
+	var ini := inicio_base()
+	for y in range(primeira_casa().y, ultima_casa().y + 1):
+		for x in range(primeira_casa().x, ultima_casa().x + 1):
 			var casa := Vector2i(x, y)
-			var bx := x - INICIO_BASE  # coordenadas dentro da base
-			var by := y - INICIO_BASE
+			var bx := x - ini.x  # coordenadas dentro da base
+			var by := y - ini.y
 			var tipo := GRAMA
 			if no_fosso(casa):
 				tipo = AGUA  # a ponte e desenhada por cima
 			# praca de piso de pedra em volta do castelo
-			elif x >= c - 3 and x <= c + PISO_FIM_X and y >= c - 3 and y <= c + PISO_FIM_Y:
+			elif x >= c.x - 3 and x <= c.x + PISO_FIM_X and y >= c.y - 3 and y <= c.y + PISO_FIM_Y:
 				tipo = PISO
 			# caminhos em cruz e o anel da divisa
 			elif no_caminho(casa) or na_divisa(casa):
@@ -1018,16 +1111,17 @@ func _montar_construcoes(fixas: bool) -> void:
 ## Espalha objetos em grama livre da base, mais concentrados nas bordas dela.
 func _espalhar(texs: Array[Texture2D], offset: Vector2, nome: String, qtd: int) -> void:
 	var meio := Vector2(TAMANHO_BASE - 1, TAMANHO_BASE - 1) / 2.0
+	var ini := inicio_base()
 	var colocados := 0
 	var tentativas := 0
 	while colocados < qtd and tentativas < 20000:
 		tentativas += 1
-		var casa := Vector2i(INICIO_BASE + _rng.randi_range(0, TAMANHO_BASE - 1),
-			INICIO_BASE + _rng.randi_range(0, TAMANHO_BASE - 1))
+		var casa := Vector2i(ini.x + _rng.randi_range(0, TAMANHO_BASE - 1),
+			ini.y + _rng.randi_range(0, TAMANHO_BASE - 1))
 		if not esta_livre(casa) or chao.get_cell_source_id(casa) != GRAMA or _tem_vizinho(casa):
 			continue
 		# distancia ao centro da base (0 no meio, ~1 na borda): mais longe, mais chance
-		var d := maxf(absf(casa.x - INICIO_BASE - meio.x), absf(casa.y - INICIO_BASE - meio.y)) / meio.x
+		var d := maxf(absf(casa.x - ini.x - meio.x), absf(casa.y - ini.y - meio.y)) / meio.x
 		if d < 0.35 or _rng.randf() > d * d:
 			continue
 		colocados += 1

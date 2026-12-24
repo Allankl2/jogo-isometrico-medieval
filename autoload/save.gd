@@ -290,6 +290,8 @@ func _validar(d):
 
 
 ## Converte um save de versao antiga para a atual (passo a passo, versao por versao).
+## As conversoes usam as constantes da VILA PADRAO (Jogo.Mapa.CENTRO_PADRAO) de proposito
+## (lote M5a): todo save ate a v10 tem a vila no centro padrao (o centro so entra no save no M5c).
 func _converter(d: Dictionary) -> Dictionary:
 	d = d.duplicate(true)
 	if int(d.versao) == 1:

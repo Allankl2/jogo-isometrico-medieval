@@ -104,19 +104,19 @@ static func _canto(c: Dictionary) -> Vector2i:
 ## mesmo anel, y menor e depois x menor). null se nenhum serve na area.
 static func _procurar(mapa: Node2D, tipo: String, tam: Vector2i, nivel: int, de: Vector2i,
 		ocupadas: Dictionary, patios: Dictionary, chao: Dictionary):
-	var a: int = mapa.inicio_area()
-	var b: int = mapa.fim_area()
+	var a: Vector2i = mapa.canto_area()  # lote M5a: pelo centro da vila (x e y podem diferir)
+	var b: Vector2i = mapa.ultima_da_area()
 	for canto in encaixes(de, tam):
 		if serve(mapa, tipo, tam, nivel, canto, ocupadas, patios, chao):
 			return canto
-	var maior := maxi(maxi(absi(de.x - a), absi(de.x - b)), maxi(absi(de.y - a), absi(de.y - b))) + 1
+	var maior := maxi(maxi(absi(de.x - a.x), absi(de.x - b.x)), maxi(absi(de.y - a.y), absi(de.y - b.y))) + 1
 	for anel in range(0, maior + 1):
 		for dy in range(-anel, anel + 1):
 			for dx in range(-anel, anel + 1):
 				if maxi(absi(dx), absi(dy)) != anel:
 					continue
 				var canto := de + Vector2i(dx, dy)
-				if canto.x < a or canto.y < a or canto.x + tam.x - 1 > b or canto.y + tam.y - 1 > b:
+				if canto.x < a.x or canto.y < a.y or canto.x + tam.x - 1 > b.x or canto.y + tam.y - 1 > b.y:
 					continue
 				if serve(mapa, tipo, tam, nivel, canto, ocupadas, patios, chao):
 					return canto
@@ -161,8 +161,10 @@ const SO_CORPO := 3   ## arvore ou pedra: o corpo pode (tira a natureza), o pati
 ## patios e natureza. Casa fora do dicionario = NADA.
 static func mapa_do_chao(mapa: Node2D) -> Dictionary:
 	var d := {}
-	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
-		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+	var a: Vector2i = mapa.canto_area()
+	var b: Vector2i = mapa.ultima_da_area()
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
 			var k := Vector2i(x, y)
 			d[k] = _chao(mapa, {}, k)
 	return d
