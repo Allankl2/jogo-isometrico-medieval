@@ -163,6 +163,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_grade_quadrada").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("GERADOR DO MUNDO POR SEMENTE (lote M1)")
 	_script_de_teste("testes_gerador_mundo").new().rodar(self)
+	_titulo("MUNDO GRANDE: GERADOR E FUNDACAO (lote M5b)")
+	_script_de_teste("testes_mundo_grande").new().rodar(self)
 	_titulo("VISAO DE CIMA: CENA DE TESTE EM GRADE QUADRADA (lote T1)")
 	_script_de_teste("testes_visao_cima").new().rodar(self)
 	_titulo("VISAO DE CIMA: HEROI NOVO NA CENA DE TESTE (lote T2)")

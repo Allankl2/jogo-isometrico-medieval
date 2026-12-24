@@ -15,6 +15,9 @@ const PASTA_FICHAS := "res://construcoes/fichas/"
 const Mapa := preload("res://base/mapa_base.gd")
 const MapaRua := preload("res://rua/mapa_rua.gd")
 const CENAS := ["base", "rua"]
+## Chave do mundo grande (lote M5 do plano): desligada, o jogo continua com base e rua.
+## Os lotes M5c a M5g ficam atras dela; so o M5h liga de vez.
+const MUNDO_GRANDE := false
 const VIDA_BASE_HEROI := 100  ## vida maxima com Vigor 1 (provisorio; o Vigor soma, ver personagem/status.gd)
 const Status := preload("res://personagem/status.gd")
 const Nome := preload("res://personagem/nome.gd")

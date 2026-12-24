@@ -26,6 +26,10 @@ var casas_ponte: Array[Vector2i] = []
 var chegada := Vector2i.ZERO         ## onde o heroi pisa ao atravessar a ponte
 var origem_corrupcao := Vector2i.ZERO
 var consertos := 0                   ## casas de area fechada que viraram agua (conferencia)
+## Mundo grande (lote M5b, mundo/mundo_grande.gd): casas de mar na borda (0 = sem) e onde o
+## heroi nasce (-1, -1 = nao sorteado, como na rua).
+var borda_mar := 0
+var nascimento := Vector2i(-1, -1)
 ## Area da base dentro do mundo (vem depois do M2; vazia na rua): a conferencia do
 ## "redondo" nunca mexe nela (a base tem o proprio fosso e a propria ponte).
 var protegida := Rect2i()
