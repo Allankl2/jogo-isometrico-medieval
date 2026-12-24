@@ -145,6 +145,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_c2").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("CONSTRUCOES C3 (ver o que fica atras)")
 	await _script_de_teste("testes_c3").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	_titulo("ARVORES E PEDRAS NOVAS (lote 3)")
+	await _script_de_teste("testes_natureza").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("QUARTEL E TREINO (lote T1)")
 	await _script_de_teste("testes_quartel").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("TROPAS NO PATIO (lote T2)")
@@ -870,7 +872,7 @@ func _testes_extras() -> void:
 		if img.get_pixel(x, y).a > 0.5:
 			copa = Vector2(x, y + 4)
 			break
-	var local := copa - img.get_size() / 2.0 + arvore.offset
+	var local := copa + arvore.offset - (Vector2(img.get_size()) / 2.0 if arvore.centered else Vector2.ZERO)
 	var mundo: Vector2 = arvore.to_global(local)
 	cam.zoom = Vector2(2, 2)
 	cam.position = arvore.global_position
