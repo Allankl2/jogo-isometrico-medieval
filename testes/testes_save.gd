@@ -301,7 +301,8 @@ func _conversao_v6(r, jogo: Node, save: Node) -> void:
 	esperado.heroi.posicoes.base.direcao = "esquerda"
 	esperado.heroi.posicoes.rua.direcao = "baixo"
 	for campo in v6:
-		if campo != "versao" and campo != "hora_maxima" and depois.get(campo) != esperado[campo]:
+		# limpar_patios: a conversao para a v10 liga (a base limpa os patios ao abrir)
+		if campo != "versao" and campo != "hora_maxima" and campo != "limpar_patios" and depois.get(campo) != esperado[campo]:
 			base_igual = false
 	r.checar("save v6 abre na v8 (passando pela v7): semente da rua 2027, direcoes retas (noroeste = esquerda, sudoeste = baixo) e todo o resto igual",
 		ok and jogo.semente_rua == 2027 and base_igual, "%s\n%s" % [esperado, depois])

@@ -792,7 +792,7 @@ func _grava_depois_de_reorganizar() -> void:
 	jogo.cena_atual = "base"
 	save.salvar()
 	var s := _copia_script("res://base/mapa_base.gd",
-		"\tif reorganizou:\n\t\tSave.salvar_agora()", "\tif reorganizou:\n\t\tpass")
+		"\tif reorganizou or limpou_patios:\n\t\tSave.salvar_agora()", "\tif reorganizou or limpou_patios:\n\t\tpass")
 	var sobreposto := false
 	if s != null:
 		var bq := await _abrir_base_com(s)
