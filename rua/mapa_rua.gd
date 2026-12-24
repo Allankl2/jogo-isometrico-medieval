@@ -356,6 +356,7 @@ func _desmontar_linha(p: Vector2i) -> void:
 			continue
 		ocupacao.erase(c)
 		_na_frente.erase(s)
+		_clareados.erase(s)
 		objetos.remove_child(s)
 		_reserva.append(s)
 	if y == 0:

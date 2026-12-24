@@ -339,6 +339,7 @@ func rua(executor, j: Node, rua_aberta: Node) -> void:
 	jogo = j
 	_pe_na_rua(rua_aberta)
 	await _goblin_atras_da_copa(rua_aberta)
+	_sem_piscar(rua_aberta)
 
 
 func _pe_na_rua(m: Node) -> void:
@@ -419,3 +420,59 @@ func _goblin_atras_da_copa(m: Node) -> void:
 	m.objetos.remove_child(g)
 	g.free()
 	m.atualizar_na_frente()
+
+
+## Correcao do piscar (qa): um corpo que atravessa atras da arvore em passos de 1/30 s faz a
+## copa trocar no maximo 2 vezes (clareia ao entrar, volta ao sair). Devolve as trocas.
+func _atravessar(m: Node, arv: Sprite2D, mover: Callable, sem_memoria := false) -> int:
+	var k: Vector2i = arv.get_meta("casa")
+	var trocas := 0
+	m.atualizar_na_frente()
+	var antes: float = arv.modulate.a
+	var passos := 180  # 6 s a 1 casa por segundo, 1/30 s por passo
+	for i in passos + 1:
+		var x: float = k.x - 3.0 + 6.0 * i / passos
+		mover.call(Vector2(x, k.y - 1))
+		if sem_memoria:
+			m._clareados.clear()  # o jeito de antes: sem lembrar quem clareou
+		m.atualizar_na_frente()
+		if not is_equal_approx(arv.modulate.a, antes):
+			trocas += 1
+			antes = arv.modulate.a
+	return trocas
+
+
+func _sem_piscar(m: Node) -> void:
+	var arv := _arvore_para_goblin(m)
+	if arv == null:
+		r.checar("lote 4 (piscar): achei arvore para atravessar atras (teste valido)", false)
+		return
+	var k: Vector2i = arv.get_meta("casa")
+	var g: Node2D = load("res://inimigos/goblin.tscn").instantiate()
+	g.name = "GoblinTestePiscar"
+	m.objetos.add_child(g)
+	g.configurar(m, m.heroi, m.goblins, k + Vector2i(0, 4), 0.0)
+	g.set_process(false)
+	var anda_goblin := func(p: Vector2) -> void:
+		g.pos_mapa = p
+		g.position = m.mundo_de(p)
+	var t_goblin := _atravessar(m, arv, anda_goblin)
+	var t_goblin_antes := _atravessar(m, arv, anda_goblin, true)
+	anda_goblin.call(Vector2(k + Vector2i(0, 4)))
+	m.objetos.remove_child(g)
+	g.free()
+	var h: Node2D = m.heroi
+	var pos_antes: Vector2 = h.pos_mapa
+	var anda_heroi := func(p: Vector2) -> void:
+		h.pos_mapa = p
+		h.position = h.mundo_de(p)
+	var t_heroi := _atravessar(m, arv, anda_heroi)
+	var t_heroi_antes := _atravessar(m, arv, anda_heroi, true)
+	anda_heroi.call(pos_antes)
+	m.atualizar_na_frente()
+	r.checar("lote 4 (piscar): goblin atravessa atras da arvore em passos de 1/30 s: a copa troca no maximo 2 vezes (%d)" % t_goblin,
+		t_goblin >= 1 and t_goblin <= 2)
+	r.checar("lote 4 (piscar): heroi atravessa atras da arvore: a copa troca no maximo 2 vezes (%d)" % t_heroi,
+		t_heroi >= 1 and t_heroi <= 2)
+	r.checar("lote 4 (piscar): copia quebrada (sem lembrar quem clareou, o jeito de antes): a copa piscaria (%d e %d trocas), o teste REPROVA" % [t_goblin_antes, t_heroi_antes],
+		t_goblin_antes > 2 or t_heroi_antes > 2)
