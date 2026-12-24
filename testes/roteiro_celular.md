@@ -63,6 +63,11 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Fechar na torre**: subir na torre, fechar e abrir: abre na torre.
 - [ ] **Minimizar e voltar**: o jogo continua no mesmo lugar, sem tela preta.
 
+## Reorganizar e guardadas (lote C1)
+- [ ] **Save que já existe** abre com as construções no mesmo lugar (nada some, nada muda de nível, a fila do quartel continua).
+- [ ] Se alguma construção ficou **guardada**, o cartão dela na loja aparece aceso com "Guardada, grátis"; pôr de volta não cobra nada e a produção que ela juntou dá para coletar.
+- [ ] A loja com guardadas cabe na tela do Redmi.
+
 ## Ponte e rua (lote R1)
 - [ ] **Fosso em volta da base**: não dá para sair andando pela água, só pela ponte (perto da torre, embaixo à direita).
 - [ ] **Atravessar a ponte**: aparece "Carregando…" rapidinho e o herói surge na rua logo depois da ponte, de costas para ela.

@@ -11,8 +11,9 @@ extends Node
 
 ## Formato do arquivo; suba ao mudar campos e converta o antigo em _converter().
 ## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
+## 9: construcao guardada (lote C1).
 const Direcoes := preload("res://heroi/direcoes.gd")
-const VERSAO := 8
+const VERSAO := 9
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -140,6 +141,23 @@ func apagar_e_recomecar() -> bool:
 	return havia
 
 
+## Copia do save de antes da primeira reorganizacao da base (lote C1).
+func caminho_antes_reorganizar() -> String:
+	return caminho.get_basename() + ".antes_reorganizar.json"
+
+
+## Guarda uma copia do save.json como esta no disco antes de a base se reorganizar, so na
+## primeira vez: uma copia que ja existe nunca e regravada. Devolve true se a copia existe.
+func copiar_antes_de_reorganizar() -> bool:
+	var destino := caminho_antes_reorganizar()
+	if FileAccess.file_exists(destino):
+		return true
+	if not FileAccess.file_exists(caminho):
+		return false
+	var pasta := DirAccess.open(caminho.get_base_dir())
+	return pasta != null and pasta.copy(caminho, destino) == OK
+
+
 ## Copia escondida do save apagado pelo Novo jogo.
 func caminho_anterior() -> String:
 	return caminho.get_basename() + ".anterior.json"
@@ -186,6 +204,13 @@ func _validar(d):
 				return null
 			var maximo: int = Jogo.NIVEL_MAXIMO_QUARTEL if c.tipo == "quartel" else Jogo.NIVEL_MAXIMO_CASTELO
 			limpa["nivel"] = clampi(int(c.nivel), 1, maximo)
+		# v9: construcao guardada (sem lugar na base; volta pela loja) e desde quando
+		if c.has("guardada"):
+			if not (c.guardada is bool) or (c.guardada and not _numero(c.get("guardada_em"))):
+				return null
+			if c.guardada:
+				limpa["guardada"] = true
+				limpa["guardada_em"] = int(c.guardada_em)
 		construcoes.append(limpa)
 	var h = d.get("heroi")
 	if not (h is Dictionary) or not _numero(h.get("vida")) or not (h.get("posicoes") is Dictionary):
@@ -325,6 +350,11 @@ func _converter(d: Dictionary) -> Dictionary:
 				if p is Dictionary and p.get("direcao") is String:
 					p["direcao"] = Direcoes.de_nome(p.direcao)
 		d["versao"] = 8
+	if int(d.versao) == 8:
+		# v8 -> v9: a construcao pode estar "guardada" (com "guardada_em"): ficou sem lugar
+		# quando a base se reorganizou (lote C1). Nada muda nos dados antigos: a base confere
+		# a regra toda vez que abre (sem marca no save) e reorganiza se precisar.
+		d["versao"] = 9
 	return d
 
 

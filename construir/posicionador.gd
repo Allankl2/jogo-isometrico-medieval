@@ -5,8 +5,12 @@ extends Node2D
 ## Cancelar ficam embaixo, no meio da tela.
 ## Confirmar so vale no verde e emite "confirmou" uma vez: a previa some na hora, entao um
 ## segundo toque rapido no botao nao faz nada (nao cobra duas vezes).
+## Guardada (lote C1, comecar_guardada): a mesma previa para por de volta uma construcao
+## guardada, de graca: confere o patio do nivel dela (quartel nivel 3 = 4x4) e emite
+## "devolveu" com o id_unico em vez de "confirmou".
 
 signal confirmou(tipo: String, canto: Vector2i)
+signal devolveu(id: int, canto: Vector2i)
 signal cancelou
 
 const Estilo := preload("res://construir/estilo.gd")
@@ -18,6 +22,7 @@ const COR_CONTORNO_NAO_PODE := Color(1.0, 0.55, 0.55, 0.9)
 const CAMADA_BOTOES := 5      ## CanvasLayer dos botoes (acima do mapa, junto do HUD)
 const MARGEM_BAIXO := 24.0    ## px entre os botoes e a borda de baixo
 const TEXTO_CONFIRMAR := "Construir"
+const TEXTO_COLOCAR := "Colocar"  ## por de volta uma guardada (de graca)
 const TEXTO_CANCELAR := "Cancelar"
 const GRUPO_HUD := "hud_bloqueia"
 
@@ -26,6 +31,8 @@ var tipo := ""
 var canto := Vector2i.ZERO
 var mapa: Node2D
 var ficha: DadosConstrucao
+var nivel := 1          ## nivel da construcao (tamanho do patio do quartel)
+var guardada_id := -1   ## id_unico da guardada sendo posta de volta (-1 = construcao nova)
 
 var _previa: Sprite2D
 var _camada: CanvasLayer
@@ -66,9 +73,24 @@ func configurar(m: Node2D) -> void:
 	_parar()
 
 
-## Comeca a posicionar uma construcao, com a previa no meio da tela.
+## Comeca a posicionar uma construcao nova, com a previa no meio da tela.
 func comecar(t: String) -> void:
+	_comecar(t, -1, 1)
+
+
+## Comeca a por de volta a guardada com esse id_unico (o patio e o do nivel dela).
+func comecar_guardada(id: int) -> void:
+	var c: Dictionary = Jogo.construcao_por_id(id)
+	if c.is_empty() or not Jogo.esta_guardada(c):
+		return
+	_comecar(c.tipo, id, mapa.nivel_do_patio(c))
+
+
+func _comecar(t: String, id: int, n: int) -> void:
 	tipo = t
+	guardada_id = id
+	nivel = n
+	confirmar.text = TEXTO_COLOCAR if id >= 0 else TEXTO_CONFIRMAR
 	ficha = Jogo.ficha(t)
 	_previa.texture = ficha.textura
 	_previa.offset = -ficha.ponto_apoio
@@ -102,7 +124,7 @@ func mover_para(casa: Vector2i) -> void:
 
 ## true se a construcao cabe onde a previa esta (todas as casas verdes).
 func pode() -> bool:
-	return ativo and mapa.motivo_nao_cabe(tipo, canto) == ""
+	return ativo and mapa.motivo_nao_cabe(tipo, canto, null, nivel) == ""
 
 
 ## Casa da area (e do patio, no quartel) -> true (verde) ou false (vermelho).
@@ -110,7 +132,7 @@ func cores() -> Dictionary:
 	var d := {}
 	for casa in mapa.casas_da_area(canto, ficha.tamanho):
 		d[casa] = mapa.motivo_casa_nao_serve(casa) == ""
-	for casa in mapa.casas_patio(tipo, canto):
+	for casa in mapa.casas_patio(tipo, canto, nivel):
 		d[casa] = mapa.motivo_casa_patio(casa) == ""
 	return d
 
@@ -128,8 +150,12 @@ func _ao_confirmar() -> void:
 		return
 	var t := tipo
 	var c := canto
+	var id := guardada_id
 	_parar()  # antes de emitir: um segundo toque ja nao encontra nada para confirmar
-	confirmou.emit(t, c)
+	if id >= 0:
+		devolveu.emit(id, c)
+	else:
+		confirmou.emit(t, c)
 
 
 func _parar() -> void:

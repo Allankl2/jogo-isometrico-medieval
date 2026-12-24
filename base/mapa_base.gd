@@ -55,6 +55,7 @@ const TEX_ARVORE := preload("res://assets/natureza/arvore/arvore.png")
 const TEX_PEDRA := preload("res://assets/natureza/pedra_grande/pedra_grande.png")
 const Posicionador := preload("res://construir/posicionador.gd")
 const Movedor := preload("res://construir/movedor.gd")
+const Reorganizar := preload("res://base/reorganizar_base.gd")
 const BalaoAcao := preload("res://construir/balao_acao.gd")
 const NumeroDano := preload("res://combate/numero_dano.gd")
 const NATUREZA := ["Árvore", "Pedra"]
@@ -91,6 +92,7 @@ var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var camera: Camera2D = $Camera  ## camera livre do modo "torre"
 
 var posicionador: Node2D  ## construir/posicionador.gd: previa verde/vermelha antes de construir
+var reorganizou := false  ## true se, ao abrir, a base mudou construcoes de lugar ou guardou (lote C1)
 var movedor: Node2D  ## construir/movedor.gd: segurar e arrastar uma construcao (modo torre)
 var balao_acao: PanelContainer  ## construir/balao_acao.gd: Limpar (arvore/pedra) e Melhorar (castelo)
 var area_base: Node2D  ## construir/area_base.gd: area travada escura e patios (modo torre)
@@ -128,7 +130,9 @@ func _ready() -> void:
 	add_child(posicionador)
 	posicionador.configurar(self)
 	posicionador.confirmou.connect(construir)
+	posicionador.devolveu.connect(por_de_volta)
 	hud.construcao_escolhida.connect(posicionador.comecar)
+	hud.guardada_escolhida.connect(posicionador.comecar_guardada)
 	movedor = Movedor.new()
 	movedor.name = "Movedor"
 	add_child(movedor)
@@ -156,6 +160,7 @@ func _ready() -> void:
 	balao_acao.name = "BalaoAcao"
 	hud.get_node("Raiz").add_child(balao_acao)
 	hud.construcao_escolhida.connect(func(_t): balao_acao.esconder())
+	hud.guardada_escolhida.connect(func(_id): balao_acao.esconder())
 	hud.painel_quartel.checar_patio = motivo_patio_melhoria_quartel
 	hud.painel_quartel.pediu_melhorar.connect(melhorar_quartel)
 	hud.configurar_cena(NOME_CENA)
@@ -164,6 +169,9 @@ func _ready() -> void:
 	_aplicar_modo(Jogo.modo_camera)
 	_perto_torre = perto_da_torre()
 	hud.mostrar_subir(_perto_torre)
+
+	if reorganizou:
+		Save.salvar_agora()  # uma vez, depois de a base inteira estar montada
 
 	if "--demo" in OS.get_cmdline_user_args():
 		_demo()
@@ -388,6 +396,22 @@ func construir(tipo: String, canto: Vector2i) -> bool:
 	return true
 
 
+## Poe de volta no mapa uma construcao guardada (loja), de graca e com o mesmo id_unico:
+## confere a area e o patio do nivel dela (quartel nivel 3 = 4x4), poe no mapa e grava na
+## hora. Devolve true se pos (um segundo Confirmar nao poe outra: ela ja nao esta guardada).
+func por_de_volta(id: int, canto: Vector2i) -> bool:
+	var c: Dictionary = Jogo.construcao_por_id(id)
+	if c.is_empty() or not Jogo.esta_guardada(c):
+		return false
+	if motivo_nao_cabe(c.tipo, canto, null, nivel_do_patio(c)) != "":
+		return false
+	Jogo.devolver_construcao(c, canto)
+	colocar_construcao(c)
+	atualizar_aviso_patio()
+	Save.salvar_agora()
+	return true
+
+
 ## Muda uma construcao de lugar (modo torre, segurar e arrastar): confere a area (as
 ## casas dela mesma contam como livres), atualiza o Jogo, a ocupacao e o desenho, e grava
 ## na hora. Devolve true se mudou.
@@ -534,6 +558,57 @@ func _chao_bloqueia_objeto(fonte: int) -> bool:
 	return fonte == AGUA or fonte == ROCHA
 
 
+## true se o chao da casa e agua ou rocha (nada se constroi ali).
+func chao_bloqueia(casa: Vector2i) -> bool:
+	return _chao_bloqueia_objeto(chao.get_cell_source_id(casa))
+
+
+## Heroi na base: alem da casa livre mais perto (heroi.casa_livre_perto), ele precisa ter
+## caminho ate a torre de comando. Numa base lotada (ou reorganizada) a casa salva pode
+## ficar num bolso sem saida: ai ele vai para a casa com caminho mais perto.
+func _criar_heroi() -> void:
+	super._criar_heroi()
+	var casa: Vector2i = heroi.casa_de(heroi.pos_mapa)
+	var certa := casa_com_caminho_ate_torre(casa)
+	if certa != casa:
+		heroi.pos_mapa = Vector2(certa)
+		heroi.position = heroi.mundo_de(heroi.pos_mapa)
+		Jogo.guardar_posicao_heroi(NOME_CENA, certa, heroi.direcao)
+
+
+## A propria casa, se dela se anda ate a torre de comando (4 vizinhos, casas de andar);
+## senao a casa com caminho ate a torre mais perto dela (empate: y e x menores). Sem
+## nenhuma casa com caminho: a propria casa.
+func casa_com_caminho_ate_torre(casa: Vector2i) -> Vector2i:
+	var vizinhos: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+	var vistos := {}
+	var fila: Array[Vector2i] = []
+	for v in vizinhos:
+		var k := CASA_TORRE_COMANDO + v
+		if pode_andar(k) and not vistos.has(k):
+			vistos[k] = true
+			fila.append(k)
+	var i := 0
+	while i < fila.size():
+		var atual := fila[i]
+		i += 1
+		for v in vizinhos:
+			var k := atual + v
+			if not vistos.has(k) and dentro_do_mapa(k) and pode_andar(k):
+				vistos[k] = true
+				fila.append(k)
+	if vistos.has(casa) or vistos.is_empty():
+		return casa
+	var melhor := casa
+	var melhor_d := INF
+	for k: Vector2i in vistos:
+		var d := Vector2(k - casa).length_squared()
+		if d < melhor_d or (is_equal_approx(d, melhor_d) and (k.y < melhor.y or (k.y == melhor.y and k.x < melhor.x))):
+			melhor = k
+			melhor_d = d
+	return melhor
+
+
 # ---------------------------------------------------------------- geracao
 
 func _gerar_chao() -> void:
@@ -560,10 +635,20 @@ func _gerar_chao() -> void:
 
 ## Cria os nos das construcoes de Jogo.construcoes. fixas = true: so as que nao se
 ## constroem (castelo, torre de comando); false: as demais.
+## Antes das demais, confere a regra da reorganizacao (base/reorganizar_base.gd) toda vez:
+## se algo se sobrepoe, copia o save (so na primeira vez), muda de lugar ou guarda, e a
+## base grava uma vez no fim do _ready. Tudo no lugar: nao muda nada nem grava.
+## As guardadas nao vao para o mapa.
 func _montar_construcoes(fixas: bool) -> void:
+	if not fixas:
+		var plano := Reorganizar.planejar(self, Jogo.construcoes)
+		if not plano.is_empty():
+			Save.copiar_antes_de_reorganizar()
+			Reorganizar.aplicar(plano)
+			reorganizou = true
 	for c in Jogo.construcoes:
 		var f: DadosConstrucao = Jogo.ficha(c.tipo)
-		if f == null or f.construivel == fixas:
+		if f == null or f.construivel == fixas or Jogo.esta_guardada(c):
 			continue
 		colocar_construcao(c)
 
