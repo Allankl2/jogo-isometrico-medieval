@@ -59,10 +59,10 @@ func _novo_igual_a_antes() -> void:
 	r.checar("personagem novo: os 6 status em 1, sem nome, criacao por fazer",
 		jogo.personagem.status == {"forca": 1, "vigor": 1, "agilidade": 1, "inteligencia": 1, "percepcao": 1,
 		"labia": 1} and jogo.personagem.nome == "" and not jogo.personagem.criado)
-	r.checar("tudo em 1: o heroi fica como era (dano 6/5/12, vida 100, andar 1,7, recarga 0,35/0,6/0,8)",
+	r.checar("tudo em 1: o heroi fica como era (dano 6/5/12, vida 100, andar 1,7, recarga 0,35/0,70/0,8)",
 		espada.dano_de("estocada") == 6 and espada.dano_de("horizontal") == 5 and espada.dano_de("vertical") == 12
 		and jogo.vida_maxima_heroi() == 100 and is_equal_approx(mapa.heroi.velocidade_atual(), 1.7)
-		and is_equal_approx(espada.recarga_de("estocada"), 0.35) and is_equal_approx(espada.recarga_de("horizontal"), 0.6)
+		and is_equal_approx(espada.recarga_de("estocada"), 0.35) and is_equal_approx(espada.recarga_de("horizontal"), 0.7)
 		and is_equal_approx(espada.recarga_de("vertical"), 0.8))
 
 
@@ -93,10 +93,10 @@ func _efeitos_maximos() -> void:
 		espada.dano_de("vertical")])
 	r.checar("Vigor 6 (5 brasas): vida maxima 130", jogo.vida_maxima_heroi() == 130)
 	jogo.definir_status(_com({"agilidade": 5, "forca": 5, "vigor": 2}))
-	r.checar("Agilidade 6 (5 brasas): andar x1,20 (2,04 casas/s) e recarga x0,80 (0,28/0,48/0,64)",
+	r.checar("Agilidade 6 (5 brasas): andar x1,20 (2,04 casas/s) e recarga x0,80 (0,28/0,56/0,64)",
 		is_equal_approx(jogo.multiplicador_velocidade(), 1.20) and is_equal_approx(mapa.heroi.velocidade_atual(), 2.04)
 		and is_equal_approx(jogo.multiplicador_recarga(), 0.80) and is_equal_approx(espada.recarga_de("estocada"), 0.28)
-		and is_equal_approx(espada.recarga_de("horizontal"), 0.48) and is_equal_approx(espada.recarga_de("vertical"), 0.64))
+		and is_equal_approx(espada.recarga_de("horizontal"), 0.56) and is_equal_approx(espada.recarga_de("vertical"), 0.64))
 	var erros := []
 	for n in ["inteligencia", "percepcao", "labia"]:
 		var st := _com({n: 5, "forca": 5, "vigor": 2})
@@ -106,7 +106,7 @@ func _efeitos_maximos() -> void:
 			erros.append(n)
 	r.checar("Inteligencia, Percepcao e Labia ainda nao mexem em vida, andar nem recarga", erros.is_empty(), str(erros))
 	r.checar("a tabela dos golpes nao muda (o efeito e calculado na hora)", Golpes.GOLPES.estocada.dano == 6
-		and Golpes.GOLPES.vertical.dano == 12 and is_equal_approx(Golpes.GOLPES.horizontal.recarga, 0.6))
+		and Golpes.GOLPES.vertical.dano == 12 and is_equal_approx(Golpes.GOLPES.horizontal.recarga, 0.7))
 
 
 func _vida_com_vigor_salvar_abrir() -> void:

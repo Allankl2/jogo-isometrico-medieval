@@ -27,6 +27,7 @@ const PISCA_APANHOU := 0.15   ## s do piscar vermelho
 @onready var espada: Node = $Espada  ## heroi/espada.gd: golpes e dano
 
 const Direcoes := preload("res://heroi/direcoes.gd")
+const SinalForte := preload("res://heroi/sinal_forte.gd")
 
 var mapa: Node2D            ## base/mapa_base.gd (casas, ocupacao)
 var joystick: Control       ## ui/joystick.gd (vetor de 0 a 1); pode ser null
@@ -39,6 +40,13 @@ var desmaiado := false      ## vida 0: nao anda, nao ataca, nao leva mais dano
 var _eixos := Transform2D()  ## mapa (casas) -> mundo (pixels)
 var _resto_px := 0.0       ## chao andado desde o ultimo quadro da corrida
 var _invencivel := 0.0      ## s que faltam sem levar dano
+var sinal_forte: Node2D     ## heroi/sinal_forte.gd: o golpe forte carregou (criado no _ready)
+
+
+func _ready() -> void:
+	sinal_forte = SinalForte.new()
+	sinal_forte.name = "SinalForte"
+	add_child(sinal_forte)
 
 
 ## Liga o heroi ao mapa e poe na casa salva para esta cena em Jogo.heroi (ou, sem
@@ -201,6 +209,23 @@ func atacar(golpe: String) -> bool:
 	return espada.atacar(golpe)
 
 
+## Vira para a direcao reta d e pede o golpe, so se ele puder sair agora: em recarga, no
+## meio de outro golpe ou desmaiado nao vira nem golpeia (a espada le a direcao no comeco
+## do golpe). d vazio: golpeia para onde ja olha. false se o golpe nao saiu.
+func atacar_para(golpe: String, d: String) -> bool:
+	if desmaiado or not ativo or not espada.pode_atacar():
+		return false
+	if d != "" and d != direcao:
+		direcao = d
+		_guardar()
+	return espada.atacar(golpe)
+
+
+## Mostra ou esconde o sinal do golpe forte carregado (a entrada de ataque da rua chama).
+func mostrar_carga(carregado: bool) -> void:
+	sinal_forte.mostrar(carregado and not desmaiado)
+
+
 ## Chamado pela espada quando o golpe acaba: volta para andar/parado.
 func voltar_a_andar() -> void:
 	_animar()
@@ -225,6 +250,7 @@ func desmaiar() -> void:
 	if desmaiado:
 		return
 	espada.cancelar()
+	sinal_forte.mostrar(false)
 	desmaiado = true
 	andando = false
 	sprite.modulate = Color.WHITE

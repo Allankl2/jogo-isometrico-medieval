@@ -1,6 +1,6 @@
 extends RefCounted
 ## Testes do lote R3: gesto, area de cada golpe, espada (quadros, luz, recarga,
-## rastro, impacto), vida do heroi e bolinha de ataque. Roda com a rua aberta.
+## rastro, impacto), vida do heroi. A mira e a entrada de ataque ficam em testes_ataque.gd. Roda com a rua aberta.
 
 const Golpes := preload("res://combate/golpes.gd")
 const Espada := preload("res://heroi/espada.gd")
@@ -26,8 +26,8 @@ func rodar(executor, j: Node, mapa_rua: Node) -> void:
 	var dir_guardada: String = heroi.direcao
 	_colocar_heroi()
 	await _espada()
+	await _tremida()
 	await _vida()
-	await _bolinha()
 	_limpar()
 	heroi.pos_mapa = guardado
 	heroi.position = heroi.mundo_de(guardado)
@@ -36,41 +36,20 @@ func rodar(executor, j: Node, mapa_rua: Node) -> void:
 
 
 func _gesto() -> void:
-	var casos := [
-		[Vector2(5, 5), 100, "estocada"], [Vector2(19, 0), 249, "estocada"],
-		[Vector2(20, 0), 100, "horizontal"], [Vector2(5, 2), 400, "horizontal"],
-		[Vector2(30, 10), 300, "horizontal"], [Vector2(-60, 20), 200, "horizontal_invertido"],
-		[Vector2(10, -40), 200, "vertical_subindo"], [Vector2(0, 30), 100, "vertical"],
-		[Vector2(15, 15), 300, "vertical"],
-	]
-	var erros := []
-	for c in casos:
-		if Golpes.classificar_gesto(c[0], c[1]) != c[2]:
-			erros.append(c)
-	r.checar("gesto: toque curto = estocada; de lado = horizontal; cima/baixo = vertical",
-		erros.is_empty(), str(erros))
-
-	# 4 sentidos x 4 direcoes: o golpe sai para o lado do dedo na tela, olhando para onde for
-	# (visao de cima, lote 4 da etapa 2: nao ha mais direcao espelhada)
-	r.checar("gesto: 4 sentidos x 4 direcoes, sem espelhar (o lado da tela manda)",
-		_gestos_errados(Golpes).is_empty(), str(_gestos_errados(Golpes)))
+	# lote A2: ficam 3 golpes (os 2 do arrasto na bolinha sairam) e o arco recarrega no dobro
+	r.checar("ficam 3 golpes: estocada, horizontal (arco) e vertical (forte); sairam o invertido e o subindo",
+		Golpes.GOLPES.keys() == [Golpes.ESTOCADA, Golpes.HORIZONTAL, Golpes.VERTICAL]
+		and not (Golpes as Script).get_script_constant_map().has("HORIZONTAL_INVERTIDO")
+		and not (Golpes as Script).get_script_constant_map().has("VERTICAL_SUBINDO"), str(Golpes.GOLPES.keys()))
+	r.checar("recarga do arco = 2 x a da estocada (0,70 s; GDD: o arco nao pode ganhar sempre)",
+		_arco_em_dobro(Golpes), str(Golpes.GOLPES.horizontal.recarga))
 	var golpes_fonte := FileAccess.get_file_as_string("res://combate/golpes.gd")
-	var espelhada := GDScript.new()
-	espelhada.source_code = golpes_fonte.replace("return HORIZONTAL if arrasto.x > 0.0 else",
-		"return HORIZONTAL if (arrasto.x > 0.0) != (_direcao in [\"baixo\", \"esquerda\"]) else")
-	r.checar("copia quebrada (gesto ainda espelhado em baixo e esquerda, como na arte isometrica): o teste REPROVA",
-		espelhada.source_code != golpes_fonte and espelhada.reload() == OK and not _gestos_errados(espelhada).is_empty())
-
-	# os golpes novos copiam os numeros do original; a arte existe nas 4 direcoes
-	var pares := [[Golpes.HORIZONTAL_INVERTIDO, Golpes.HORIZONTAL], [Golpes.VERTICAL_SUBINDO, Golpes.VERTICAL]]
-	erros.clear()
-	for p in pares:
-		for k in ["dano", "alcance", "meio_angulo", "max_alvos", "recarga", "quadros_dano"]:
-			if Golpes.GOLPES[p[0]][k] != Golpes.GOLPES[p[1]][k]:
-				erros.append([p[0], k])
-	r.checar("golpes invertido/subindo: mesmos numeros", erros.is_empty(), str(erros))
+	var antiga := GDScript.new()
+	antiga.source_code = golpes_fonte.replace("const RECARGA_ARCO := RECARGA_ESTOCADA * 2.0", "const RECARGA_ARCO := 0.6")
+	r.checar("copia quebrada (recarga do arco 0,6 s, a de antes): o teste REPROVA",
+		antiga.source_code != golpes_fonte and antiga.reload() == OK and not _arco_em_dobro(antiga))
 	var espada_fonte := FileAccess.get_file_as_string("res://heroi/espada.gd")
-	r.checar("os 5 golpes nas 4 direcoes retas acham a animacao ataque_<direcao> do heroi de cima (e o rastro guardado)",
+	r.checar("os 3 golpes nas 4 direcoes retas acham a animacao ataque_<direcao> do heroi de cima (e o rastro guardado)",
 		_golpes_sem_arte(espada_fonte).is_empty(), str(_golpes_sem_arte(espada_fonte)))
 	var velha := espada_fonte.replace('% [Golpes.GOLPES[nome].animacao, d]', '% [Golpes.GOLPES[nome].animacao, Direcoes.arte(d)]')
 	r.checar("copia quebrada (espada pedindo a animacao pela arte isometrica, ataque_sudeste): o teste REPROVA",
@@ -83,15 +62,9 @@ func _gesto() -> void:
 	r.checar("os quadros de dano de cada golpe existem na tira de ataque (3 quadros)", tres)
 
 
-## Gestos que nao dao o golpe do lado do dedo na tela, nas 4 direcoes (golpes = o script).
-func _gestos_errados(golpes) -> Array:
-	var erros := []
-	for d in Golpes.FRENTE:
-		var pedido := [golpes.classificar_gesto(Vector2(50, 5), 200, d), golpes.classificar_gesto(Vector2(-50, 5), 200, d),
-			golpes.classificar_gesto(Vector2(5, 50), 200, d), golpes.classificar_gesto(Vector2(5, -50), 200, d)]
-		if pedido != ["horizontal", "horizontal_invertido", "vertical", "vertical_subindo"]:
-			erros.append([d, pedido])
-	return erros
+## true se a recarga do arco e o dobro da estocada (golpes = o script).
+func _arco_em_dobro(golpes) -> bool:
+	return is_equal_approx(golpes.GOLPES[golpes.HORIZONTAL].recarga, 2.0 * golpes.GOLPES[golpes.ESTOCADA].recarga)
 
 
 ## Golpes x direcoes sem animacao ou sem arquivo de rastro, com a espada da fonte dada.
@@ -134,10 +107,10 @@ func _areas() -> void:
 	r.checar("horizontal acerta no maximo 3, os mais perto", esc.size() == 3 and not 0 in esc, str(esc))
 	esc = Golpes.escolher_alvos("estocada", o, f, [Vector2(1, 0), Vector2(0.7, 0)], 1)
 	r.checar("estocada acerta 1 alvo, o mais perto", esc == [1], str(esc))
-	r.checar("golpes da tabela: dano 6/5/12, recarga 0,35/0,6/0,8",
+	r.checar("golpes da tabela: dano 6/5/12, recarga 0,35/0,70/0,8",
 		Golpes.GOLPES.estocada.dano == 6 and Golpes.GOLPES.horizontal.dano == 5
 		and Golpes.GOLPES.vertical.dano == 12 and is_equal_approx(Golpes.GOLPES.estocada.recarga, 0.35)
-		and is_equal_approx(Golpes.GOLPES.horizontal.recarga, 0.6)
+		and is_equal_approx(Golpes.GOLPES.horizontal.recarga, 0.7)
 		and is_equal_approx(Golpes.GOLPES.vertical.recarga, 0.8))
 
 
@@ -223,8 +196,8 @@ func _espada() -> void:
 	espada.cancelar()
 	r.checar("fim do golpe: rastro escondido e o heroi volta a ficar parado", not rastro.visible
 		and not espada.golpeando and heroi.sprite.animation == "parado_direita")
-	r.checar("recarga do horizontal: 0,6 s contados do comeco do golpe",
-		espada.pronto_em - espada.relogio > 0.0 and espada.pronto_em - espada.relogio <= 0.6 + 0.001,
+	r.checar("recarga do horizontal (arco): 0,70 s contados do comeco do golpe",
+		espada.pronto_em - espada.relogio > 0.0 and espada.pronto_em - espada.relogio <= 0.7 + 0.001,
 		str(espada.pronto_em - espada.relogio))
 	espada.relogio = espada.pronto_em - 0.01
 	r.checar("antes da recarga nao ataca", not heroi.atacar("estocada"))
@@ -272,24 +245,6 @@ func _espada() -> void:
 		heroi.sprite.animation == "ataque_cima" and not rastro.visible, str(heroi.sprite.animation))
 	_zerar_espada()
 	_limpar()
-	heroi.direcao = "baixo"
-	var s1 := _alvo(Vector2(0, 1.0))
-	heroi.atacar("vertical_subindo")
-	espada.processar_quadro(1)
-	r.checar("vertical_subindo: ataque_baixo (provisorio: a tira de ataque serve para os 5 golpes), mesmo dano (12)",
-		heroi.sprite.animation == "ataque_baixo" and s1.golpes == [12],
-		"%s %s" % [heroi.sprite.animation, s1.golpes])
-	_zerar_espada()
-	_limpar()
-	heroi.direcao = "esquerda"
-	var s2 := _alvo(Vector2(-1.0, 0))
-	heroi.atacar("horizontal_invertido")
-	espada.processar_quadro(1)
-	r.checar("horizontal_invertido: ataque_esquerda, mesmo dano (5)",
-		heroi.sprite.animation == "ataque_esquerda" and s2.golpes == [5],
-		"%s %s" % [heroi.sprite.animation, s2.golpes])
-	_zerar_espada()
-	_limpar()
 	await r.create_timer(0.1, true, false, true).timeout
 
 	# animacao de verdade: o golpe acaba sozinho
@@ -315,6 +270,60 @@ func _espada() -> void:
 	_zerar_espada()
 
 
+## Quanto a camera mexe (px) nos 0,15 s depois de chamar "bater" (hora real).
+func _mexida_da_camera(cam: Camera2D, bater: Callable) -> float:
+	cam.offset = Vector2.ZERO
+	bater.call()
+	var maior := 0.0
+	var fim := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < fim:
+		await r.process_frame
+		maior = maxf(maior, cam.offset.length())
+	Engine.time_scale = 1.0
+	cam.offset = Vector2.ZERO
+	return maior
+
+
+## Cada golpe acertando um alvo na frente: quanto a camera mexeu, por golpe.
+func _tremidas(e: Node, cam: Camera2D) -> Dictionary:
+	var res := {}
+	for nome in [Golpes.ESTOCADA, Golpes.HORIZONTAL, Golpes.VERTICAL]:
+		_limpar()
+		_alvo(Vector2(1.2, 0))
+		e.golpe = nome
+		e.golpeando = true
+		e._frente = Vector2.RIGHT
+		e._atingidos.clear()
+		res[nome] = await _mexida_da_camera(cam, func(): e._acertar())
+		e.golpeando = false
+		e.golpe = ""
+	_limpar()
+	return res
+
+
+func _tremida() -> void:
+	_zerar_espada()
+	var cam: Camera2D = espada.camera
+	var t: Dictionary = await _tremidas(espada, cam)
+	r.checar("arco e estocada acertando nao tremem a tela; o forte (vertical) treme",
+		t[Golpes.ESTOCADA] == 0.0 and t[Golpes.HORIZONTAL] == 0.0 and t[Golpes.VERTICAL] > 0.0, str(t))
+	# copia quebrada: tremida em todos os golpes (como a copia do qa)
+	var fonte := FileAccess.get_file_as_string("res://heroi/espada.gd")
+	var quebrada := fonte.replace("\t\tif golpe == Golpes.VERTICAL:\n\t\t\t_tremer_camera()", "\t\tif true:\n\t\t\t_tremer_camera()")
+	var s := GDScript.new()
+	s.source_code = quebrada
+	var reprova := false
+	if quebrada != fonte and s.reload() == OK:
+		var copia: Node = s.new()  # fora da arvore: so as contas do acerto
+		copia.heroi = heroi
+		copia.camera = cam
+		var tq: Dictionary = await _tremidas(copia, cam)
+		reprova = tq[Golpes.ESTOCADA] > 0.0 and tq[Golpes.HORIZONTAL] > 0.0
+		copia.free()
+	r.checar("copia quebrada (tremida em todos os golpes): arco e estocada tremeriam, o teste REPROVA", reprova)
+	_zerar_espada()
+
+
 func _vida() -> void:
 	jogo.curar_heroi()
 	heroi._invencivel = 0.0
@@ -333,47 +342,3 @@ func _vida() -> void:
 	await r.create_timer(0.2).timeout
 
 
-func _bolinha() -> void:
-	var b: Control = rua.hud.bolinha_ataque
-	r.checar("bolinha de ataque na rua, uns 120 px, no canto de baixo a direita", b.is_visible_in_tree()
-		and is_equal_approx(b.size.x, 120.0) and b.centro().x > rua.get_viewport().get_visible_rect().size.x * 0.75
-		and b.centro().y > rua.get_viewport().get_visible_rect().size.y * 0.6, "%s %s" % [b.size, b.centro()])
-	var tela: Vector2 = rua.get_viewport().get_visible_rect().size
-	var raiz: Rect2 = rua.hud.get_node("Raiz").get_global_rect()
-	r.checar("bolinha afastada do canto (100 px da direita, 80 px de baixo; celular com canto curvo)",
-		is_equal_approx(raiz.end.x - b.get_global_rect().end.x, 100.0)
-		and is_equal_approx(raiz.end.y - b.get_global_rect().end.y, 80.0) and raiz.end.x <= tela.x + 0.5,
-		"%s na tela %s" % [b.get_global_rect(), tela])
-	var pedidos := []
-	var ouvir := func(g): pedidos.append(g)
-	b.golpe_pedido.connect(ouvir)
-	var c: Vector2 = b.centro()
-	_zerar_espada()
-	# joystick com o dedo 0 na esquerda, bolinha com o dedo 1
-	r._dedo(0, Vector2(200, 500), true)
-	r._dedo(1, c, true)
-	r._dedo(1, c, false)
-	r.checar("toque curto na bolinha = estocada (com o joystick em uso ao mesmo tempo)",
-		pedidos == ["estocada"] and rua.joystick.em_uso(), str(pedidos))
-	r._dedo(0, Vector2(200, 500), false)
-	pedidos.clear()
-	var dir_antes: String = heroi.direcao
-	heroi.direcao = "baixo"  # visao de cima: arrastar para a esquerda = invertido, olhando para onde for
-	for caso in [[Vector2(-50, 8), "horizontal_invertido"], [Vector2(-6, -45), "vertical_subindo"],
-			[Vector2(4, 45), "vertical"]]:
-		r._dedo(2, c, true)
-		var ev := InputEventScreenDrag.new()
-		ev.index = 2
-		ev.position = c + caso[0]
-		r.root.push_input(ev, true)
-		r._dedo(2, c + caso[0], false)
-	heroi.direcao = dir_antes
-	r.checar("bolinha olhando para baixo: arrastar para a esquerda = horizontal_invertido; cima = subindo; baixo = vertical",
-		pedidos == ["horizontal_invertido", "vertical_subindo", "vertical"], str(pedidos))
-	pedidos.clear()
-	r._dedo(3, c + Vector2(80, -80), true)
-	r._dedo(3, c + Vector2(80, -80), false)
-	r.checar("toque fora da bolinha nao ataca", pedidos.is_empty())
-	b.golpe_pedido.disconnect(ouvir)
-	r.checar("a bolinha esta ligada ao heroi (o toque ja atacou)", b.golpe_pedido.is_connected(heroi.atacar))
-	_zerar_espada()

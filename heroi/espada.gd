@@ -183,7 +183,7 @@ func _acertar() -> void:
 		acertou.emit(alvo, dano)
 	if not escolhidos.is_empty():
 		_pausa_impacto()
-		if golpe in [Golpes.VERTICAL, Golpes.VERTICAL_SUBINDO]:
+		if golpe == Golpes.VERTICAL:
 			_tremer_camera()
 
 
