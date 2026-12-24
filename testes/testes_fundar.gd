@@ -20,6 +20,7 @@ const MundoGrande := preload("res://mundo/mundo_grande.gd")
 const MapaBase := preload("res://base/mapa_base.gd")
 const PreviaFundar := preload("res://fundar/previa_fundar.gd")
 const Mira := preload("res://combate/mira.gd")
+const Moeda := preload("res://inimigos/moeda.gd")
 const FUNDACAO := "res://mundo/fundacao.gd"
 const JOGO := "res://autoload/jogo.gd"
 const MUNDO := "res://mundo/mapa_mundo.gd"
@@ -58,6 +59,12 @@ const TELAS := [Vector2i(1280, 720), Vector2i(1600, 720)]
 const TELA := Vector2i(1280, 720)
 const LADO_MINIMO_BOTAO := 80.0
 const T0 := 1_800_000_000
+const CONTRASTE_MINIMO := 4.5                ## texto legivel no fundo (WCAG AA)
+const MARGEM_TEXTO := 16.0                   ## texto da previa: 16 px das bordas
+const PE_CASTELO := Vector2(48, 112)         ## pe do castelo 4x4: centro do canto + (1,5 x 32, 3,5 x 32)
+const PRESOS := [Vector2i(-2, 0), Vector2i(0, 1), Vector2i(3, 0)]  ## do centro: castelo (frente) e torre
+const ANDOU := Vector2i(3, 2)                ## o heroi anda da casa do nascimento ate ela + isto
+const ABERTURA_CERCA := Vector2i(12, 19)     ## unica abertura da cerca em volta do 14x14 da mata
 
 var r
 var jogo: Node
@@ -73,10 +80,10 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var relogio: int = jogo.relogio_teste
 	jogo.relogio_teste = T0
 	var texto_save := FileAccess.get_file_as_string(save.caminho)
-	for parte in [_motivos, _tabelas_do_mundo, _portao, _passagem, _duas_vezes_e_saque, _chave_desligada]:
+	for parte in [_motivos, _tabelas_do_mundo, _portao, _passagem, _passagem_cercada, _duas_vezes_e_saque, _chave_desligada]:
 		parte.call()
 		jogo.mundo_grande = false
-	for parte in [_botoes_cabem, _previa, _cancelar, _fundar_na_cena]:
+	for parte in [_botoes_cabem, _previa, _previa_segue, _cancelar, _toque_cortado, _desmaio, _fundar_na_cena, _goblins_presos]:
 		await parte.call()
 		jogo.mundo_grande = false
 	jogo.novo_jogo()
@@ -363,6 +370,39 @@ func _passagem() -> void:
 		reprovaram == 2, "%d de 2" % reprovaram)
 
 
+## Mundo de 40x40 sem objetos, com uma cerca de arvores em volta do 14x14 da vila de centro
+## (20, 20) e uma abertura so, do lado contrario ao portao (32, 19).
+func _cercado() -> RefCounted:
+	var d := _mundo_feito(LADO_MATA)
+	var a := Fundacao.area_limpa(CENTRO_MATA).grow(1)
+	for y in range(a.position.y, a.end.y):
+		for x in range(a.position.x, a.end.x):
+			var c := Vector2i(x, y)
+			var na_cerca: bool = x == a.position.x or y == a.position.y or x == a.end.x - 1 or y == a.end.y - 1
+			if na_cerca and c != ABERTURA_CERCA:
+				d.objeto[d.indice(c)] = Dados.ARVORE
+	return d
+
+
+## Problemas da regra "f" no cercado: a volta pela abertura nao tira arvore nenhuma.
+func _erros_cercado(f) -> Array:
+	var d := _cercado()
+	var limpas: Array = f.casas_limpas(d, CENTRO_MATA, PORTAO_MATA)
+	if not limpas.is_empty() or not _chega(d, CENTRO_MATA, PORTAO_MATA, limpas):
+		return ["%d limpas: %s" % [limpas.size(), limpas]]
+	return []
+
+
+func _passagem_cercada() -> void:
+	var e := _erros_cercado(Fundacao)
+	r.checar("14x14 cercado de arvores com uma abertura do outro lado: a passagem da a volta e nao tira nenhuma arvore",
+		e.is_empty(), str(e))
+	var s := _copia(FUNDACAO, "var passo := 0 if limpa.has_point(v) or mundo.objeto_em(v) == Dados.NADA else 1",
+		"var passo := 0")
+	r.checar("copia quebrada (a passagem vai reto, sem contar as arvores): o teste do cercado REPROVA",
+		s != null and not _erros_cercado(s).is_empty())
+
+
 # ---------------------------------------------------------------- uma vez so e o saque
 
 ## Funda duas vezes no Jogo "j" (o de verdade ou uma copia). Devolve os problemas.
@@ -494,26 +534,62 @@ func _botoes_cabem() -> void:
 		p.append(_onde_esta(hud.fundar, topo, tela))
 		var vida_saque: bool = hud.vida.is_visible_in_tree() and hud.saque.is_visible_in_tree() \
 			and hud.titulo_heroi.is_visible_in_tree() and hud.titulo_heroi.text == "Sobrevivente"
+		var lugar_fundar: Rect2 = hud.fundar.get_global_rect()
+		var barra: StyleBoxFlat = hud.get_node("Raiz/Topo").get_theme_stylebox("panel")
+		var c_titulo := _contraste(hud.titulo_heroi.get_theme_color("font_color"), barra.bg_color)
+		if c_titulo < CONTRASTE_MINIMO:
+			p.append("titulo pouco legivel na barra (contraste %.1f)" % c_titulo)
 		hud.fundar.pressed.emit()
 		await r.process_frame
 		if m.previa == null:
 			p.append("a previa nao abriu")
 		else:
+			if m.previa.confirmar.get_global_rect().intersects(lugar_fundar):
+				p.append("Confirmar no lugar do \"Fundar vila\" (2 toques fundam sem ver)")
+			p.append(_desligado_legivel(m.previa.confirmar))
 			p.append(_onde_esta(m.previa.confirmar, topo, tela))
 			p.append(_onde_esta(m.previa.cancelar, topo, tela))
 			if m.previa.confirmar.get_global_rect().intersects(m.previa.cancelar.get_global_rect()):
 				p.append("Confirmar em cima do Cancelar")
 			var t: Label = m.previa.texto
-			if not t.is_visible_in_tree() or t.get_global_rect().intersects(topo) or not Rect2(Vector2.ZERO, tela).encloses(t.get_global_rect()):
-				p.append("texto em %s" % t.get_global_rect())
+			var tr := t.get_global_rect()
+			if not t.is_visible_in_tree() or tr.intersects(topo) or not Rect2(Vector2.ZERO, tela).encloses(tr) \
+					or tr.position.y < topo.end.y or absf(tr.position.x - MARGEM_TEXTO) > 1.0 \
+					or absf(tr.end.x - (tela.x - MARGEM_TEXTO)) > 1.0 or absf(tr.get_center().x - tela.x / 2.0) > 1.0:
+				p.append("texto em %s (barra ate %.0f)" % [tr, topo.end.y])
 			if hud.fundar.visible:
 				p.append("Fundar vila continua com a previa aberta")
 		p = p.filter(func(x): return x != "")
-		r.checar("tela %dx%d: \"Fundar vila\", Confirmar e Cancelar com 80 px ou mais, embaixo a direita, sem cobrir joystick, vida e saque; o titulo \"Sobrevivente\" ao lado do nome" % [tam.x, tam.y],
+		r.checar("tela %dx%d: \"Fundar vila\", Confirmar e Cancelar com 80 px ou mais, embaixo a direita, sem cobrir joystick, vida e saque; Confirmar fora do lugar do \"Fundar vila\"; texto no meio, abaixo da barra; titulo \"Sobrevivente\" e Confirmar desligado legiveis" % [tam.x, tam.y],
 			p.is_empty() and vida_saque, str(p))
 		_fechar(m)
 	r.root.size = tam_antes
 	r.root.content_scale_size = cs_antes
+
+
+## Luminancia relativa (WCAG) da cor.
+func _luminancia(c: Color) -> float:
+	var l := c.srgb_to_linear()
+	return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
+
+
+## Contraste (WCAG) entre a cor do texto e a do fundo: 1 (igual) a 21 (preto no branco).
+func _contraste(a: Color, b: Color) -> float:
+	var la := _luminancia(a)
+	var lb := _luminancia(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+## "" se o botao "b" desligado aparece: fundo cheio (sem transparencia) e texto que se le nele.
+func _desligado_legivel(b: Button) -> String:
+	var sb = b.get_theme_stylebox("disabled")
+	var cor_texto := b.get_theme_color("font_disabled_color")
+	if not (sb is StyleBoxFlat) or sb.bg_color.a < 0.9 or cor_texto.a < 0.9:
+		return "%s desligado some (%s, texto %s)" % [b.name, sb, cor_texto]
+	var c := _contraste(cor_texto, sb.bg_color)
+	if c < CONTRASTE_MINIMO:
+		return "%s desligado pouco legivel (contraste %.1f)" % [b.name, c]
+	return ""
 
 
 ## Casa do mundo "d" onde a previa da o motivo "motivo" (procura de 4 em 4 casas).
@@ -561,6 +637,167 @@ func _previa() -> void:
 	m.joystick.toque_rapido.emit(m.get_viewport().get_visible_rect().get_center())
 	r.checar("com a previa aberta o toque rapido nao ataca", not espada.golpeando)
 	_fechar(m)
+
+
+# ---------------------------------------------------------------- previa segue o heroi
+
+## Abre a previa no mapa "m": a de verdade (pelo botao) ou a copia "s", ligada como o mapa liga.
+func _abrir_previa(m: Node, s: GDScript) -> Node2D:
+	if s == null:
+		m.hud.fundar.pressed.emit()
+		return m.previa
+	var pv: Node2D = s.new()
+	pv.name = "PreviaFundar"
+	m.add_child(pv)
+	m.move_child(pv, m.objetos.get_index())
+	pv.configurar(m)
+	pv.confirmou.connect(m.fundar_aqui)
+	pv.cancelou.connect(m.fechar_previa)
+	m.previa = pv
+	return pv
+
+
+## O heroi anda com a previa aberta (no mundo ou na copia "s" da previa). Devolve os problemas.
+func _previa_segue_no(s: GDScript) -> Array:
+	_partida_no_mundo()
+	var m := _abrir()
+	var arvore: SceneTree = m.get_tree()
+	var voltar_antes: bool = arvore.quit_on_go_back
+	arvore.quit_on_go_back = true
+	_pisar(m, NASCIMENTO_2027)
+	var pv := _abrir_previa(m, s)
+	var p := []
+	if pv == null:
+		_fechar(m)
+		arvore.quit_on_go_back = voltar_antes
+		return ["nao abriu"]
+	if arvore.quit_on_go_back:
+		p.append("com a previa o Voltar ainda fecha o jogo")
+	var c := NASCIMENTO_2027 + ANDOU
+	m.heroi.pos_mapa = Vector2(c)  # anda sem avisar a previa: ela acha sozinha no quadro
+	m.heroi.position = m.heroi.mundo_de(m.heroi.pos_mapa)
+	await r.process_frame
+	await r.process_frame
+	if pv.centro != c or pv.area_cheia() != Rect2i(c - Vector2i(7, 7), Vector2i(14, 14)) \
+			or pv.area_contorno() != Rect2i(c - Vector2i(12, 12), Vector2i(24, 24)):
+		p.append("previa em %s com o heroi em %s" % [pv.centro, c])
+	var q: Rect2 = pv._retangulo(pv.area_cheia())
+	var dentro := [c - Vector2i(7, 7), c + Vector2i(6, 6), c + Vector2i(6, -7), c + Vector2i(-7, 6)]
+	var fora := [c - Vector2i(8, 8), c + Vector2i(7, 7), c + Vector2i(7, 0), c + Vector2i(0, -8)]
+	if not dentro.all(func(k): return q.has_point(m.centro_da_casa(k))) or fora.any(func(k): return q.has_point(m.centro_da_casa(k))):
+		p.append("quadrado desenhado em %s" % q)
+	if pv.get_parent() != m.objetos.get_parent() or pv.get_index() >= m.objetos.get_index():
+		p.append("previa por cima dos objetos")
+	pv.cancelar.pressed.emit()
+	await r.process_frame
+	if m.previa != null or not arvore.quit_on_go_back:
+		p.append("ao fechar o Voltar nao voltou a fechar o jogo")
+	_fechar(m)
+	arvore.quit_on_go_back = voltar_antes
+	return p
+
+
+func _previa_segue() -> void:
+	var p: Array = await _previa_segue_no(null)
+	r.checar("a previa segue o heroi sozinha (a cada quadro): quadrado de 14x14 nas casas em volta dele, abaixo das arvores e pedras; o Voltar volta a fechar o jogo como antes",
+		p.is_empty(), str(p))
+	var s := _copia(PREVIA, "func _process(_delta: float) -> void:\n\tatualizar()\n", "func _process(_delta: float) -> void:\n\tpass\n")
+	var quebrou := false
+	if s:
+		quebrou = not (await _previa_segue_no(s)).is_empty()
+	r.checar("copia quebrada (a previa nao segue o heroi): o teste da previa seguindo REPROVA", quebrou)
+
+
+# ---------------------------------------------------------------- toque cortado
+
+## Toque no Confirmar: aperta e solta (cortado pelo aparelho ou nao) no meio do botao.
+func _tocar(m: Node, b: Button, cortado: bool) -> void:
+	var meio := b.get_global_rect().get_center()
+	for apertado in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = apertado
+		e.canceled = cortado and not apertado
+		e.position = meio
+		e.global_position = meio
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT if apertado else 0
+		m.get_viewport().push_input(e, true)
+	await r.process_frame
+	await r.process_frame
+
+
+## Toque cortado e depois inteiro no Confirmar (previa de verdade ou a copia "s"). Problemas.
+func _toque_cortado_no(s: GDScript) -> Array:
+	_partida_no_mundo()
+	var m := _abrir()
+	_pisar(m, NASCIMENTO_2027)
+	var pv := _abrir_previa(m, s)
+	await r.process_frame
+	var p := []
+	if pv == null or not pv.pode():
+		_fechar(m)
+		return ["sem previa boa"]
+	await _tocar(m, pv.confirmar, true)
+	if jogo.vila_fundada() or m.previa == null:
+		p.append("toque cortado fundou")
+	elif pv.confirmar.disabled:
+		p.append("Confirmar ficou desligado depois do toque cortado")
+	if m.previa != null:
+		await _tocar(m, pv.confirmar, false)
+		if not jogo.vila_fundada():
+			p.append("toque inteiro nao fundou")
+	_fechar(m)
+	return p
+
+
+func _toque_cortado() -> void:
+	var p: Array = await _toque_cortado_no(null)
+	r.checar("toque cortado pelo aparelho no Confirmar nao funda (e o Confirmar volta a ligar); o toque inteiro funda",
+		p.is_empty(), str(p))
+	var s := _copia(PREVIA, "\t\tconfirmar.disabled = true\n\t\tatualizar.call_deferred(true)\n", "\t\tpass\n")
+	var quebrou := false
+	if s:
+		quebrou = (await _toque_cortado_no(s)).has("toque cortado fundou")
+	r.checar("copia quebrada (toque cortado vale como Confirmar): o teste do toque cortado REPROVA", quebrou)
+
+
+# ---------------------------------------------------------------- desmaio
+
+## Desmaia com a previa aberta (no mundo ou na copia "s" do mapa). Devolve os problemas.
+func _desmaio_no(s: GDScript) -> Array:
+	_partida_no_mundo()
+	var m := _abrir(s)
+	_pisar(m, NASCIMENTO_2027)
+	m.hud.fundar.pressed.emit()
+	var p := []
+	if m.previa == null:
+		_fechar(m)
+		return ["nao abriu"]
+	m.heroi.desmaiar()
+	if m.previa != null or m.hud.previa_aberta:
+		p.append("a previa continuou aberta")
+	m.hud.fundar.pressed.emit()
+	if m.previa != null:
+		p.append("desmaiado abriu a previa")
+	if m.fundar_aqui() or jogo.vila_fundada() or not jogo.construcoes.is_empty():
+		p.append("desmaiado fundou")
+	_fechar(m)
+	return p
+
+
+func _desmaio() -> void:
+	var p: Array = _desmaio_no(null)
+	r.checar("desmaiar com a previa aberta fecha a previa; desmaiado nao abre a previa nem funda",
+		p.is_empty(), str(p))
+	var quebras := [["	fechar_previa()\n	joystick.definir_ativo(false)", "	joystick.definir_ativo(false)", "a previa continuou aberta", "desmaiar nao fecha a previa"],
+		["	if previa != null or Jogo.vila_fundada() or heroi == null or heroi.desmaiado:", "	if previa != null or Jogo.vila_fundada() or heroi == null:", "desmaiado abriu a previa", "desmaiado abre a previa"],
+		["	if Jogo.vila_fundada() or heroi == null or heroi.desmaiado:\n		return false", "	if Jogo.vila_fundada() or heroi == null:\n		return false", "desmaiado fundou", "desmaiado funda"]]
+	for q in quebras:
+		var s := _copia(MUNDO, q[0], q[1])
+		var quebrou := false
+		if s:
+			quebrou = _desmaio_no(s).has(q[2])
+		r.checar("copia quebrada (%s): o teste do desmaio REPROVA" % q[3], quebrou)
 
 
 # ---------------------------------------------------------------- cancelar
@@ -651,6 +888,10 @@ func _fundar_pelo_botao(s: GDScript) -> Array:
 		p.append("castelo ou torre nao barram como na base")
 	if jogo.recursos.ouro != ouro + SAQUE or jogo.saque_saida != 0:
 		p.append("ouro %d saque %d" % [jogo.recursos.ouro, jogo.saque_saida])
+	var pe: Vector2 = m.centro_da_casa(c + CASTELO_EM) + PE_CASTELO
+	var castelo: Array = m.construcoes_nos.values().filter(func(n): return n.dados.tipo == "castelo")
+	if castelo.size() != 1 or not castelo[0].global_position.is_equal_approx(pe):
+		p.append("castelo desenhado fora do pe %s" % pe)
 	var casa: Vector2i = m.heroi.casa_de(m.heroi.pos_mapa)
 	if not m.heroi.pode_ficar(m.heroi.pos_mapa) or not _heroi_chega_ao_portao(m, PORTAO_2027) \
 			or jogo.posicao_heroi("mundo").get("casa") != [casa.x, casa.y]:
@@ -692,7 +933,7 @@ func _retrato(m: Node) -> Array:
 func _fundar_na_cena() -> void:
 	var res: Array = await _fundar_pelo_botao(null)
 	var m: Node = res[0]
-	r.checar("fundar pelo botao: vila no heroi com o portao em (118, 103), castelo e torre barrando o passo, saque virou ouro, heroi livre e com caminho ate o portao, \"Rei\", gravou na hora e nao funda de novo",
+	r.checar("fundar pelo botao: vila no heroi com o portao em (118, 103), castelo desenhado no pe (canto + (48, 112)), castelo e torre barrando o passo, saque virou ouro, heroi livre e com caminho ate o portao, \"Rei\", gravou na hora e nao funda de novo",
 		res[1].is_empty(), str(res[1]))
 	var antes := _retrato(m)
 	_fechar(m)
@@ -724,3 +965,53 @@ func _fundar_na_cena() -> void:
 		quebrou = _retrato(m2) != a
 		_fechar(m2)
 	r.checar("copia quebrada (reabrir o mundo sem montar a vila): o teste do salvar e reabrir REPROVA", quebrou)
+	# copia quebrada: castelo desenhado no canto, fora do pe
+	s = _copia(MUNDO, "	return o + ex * ((tamanho.x - 1) / 2.0) + ey * (tamanho.y - 0.5)", "	return o")
+	quebrou = false
+	if s:
+		var q: Array = await _fundar_pelo_botao(s)
+		quebrou = q[1].any(func(x): return x.begins_with("castelo desenhado"))
+		_fechar(q[0])
+	r.checar("copia quebrada (castelo desenhado no canto): o teste do pe do castelo REPROVA", quebrou)
+
+
+# ---------------------------------------------------------------- goblins e moedas presos
+
+## Funda com goblins e moedas nas casas do castelo e da torre (no mundo ou na copia "s").
+## Devolve os problemas.
+func _presos_no(s: GDScript) -> Array:
+	_partida_no_mundo()
+	var m := _abrir(s)
+	_pisar(m, NASCIMENTO_2027)
+	m.goblins.limpar()
+	var c := NASCIMENTO_2027
+	for d in PRESOS:
+		m.goblins.nascer(c + d)
+		var moeda: Node2D = Moeda.new()
+		moeda.pos_mapa = Vector2(c + d)
+		moeda.nasceu = m.goblins.relogio
+		m.objetos.add_child(moeda)
+		moeda.position = m.mundo_de(moeda.pos_mapa)
+		m.goblins.moedas.append(moeda)
+	var p := []
+	if m.goblins.vivos().size() != PRESOS.size() or not m.fundar_aqui():
+		p.append("nao fundou com %d goblins" % m.goblins.vivos().size())
+	var todos: Array = m.goblins.vivos() + m.goblins.moedas
+	if todos.size() != 2 * PRESOS.size():
+		p.append("%d goblins e moedas" % todos.size())
+	for n in todos:
+		if not m.cabe(n.pos_mapa, m.heroi.RAIO_PE) or not n.position.is_equal_approx(m.mundo_de(n.pos_mapa)):
+			p.append("preso em %s" % n.pos_mapa)
+	_fechar(m)
+	return p
+
+
+func _goblins_presos() -> void:
+	var p: Array = _presos_no(null)
+	r.checar("goblins e moedas em (-2, 0), (0, 1) e (3, 0) do centro (castelo e torre): depois de fundar ninguem fica preso",
+		p.is_empty(), str(p))
+	var s := _copia(MUNDO, "	_soltar_presos()\n", "")
+	var quebrou := false
+	if s:
+		quebrou = _presos_no(s).any(func(x): return x.begins_with("preso"))
+	r.checar("copia quebrada (fundar sem soltar quem ficou embaixo): o teste dos presos REPROVA", quebrou)

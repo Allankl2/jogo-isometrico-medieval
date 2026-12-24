@@ -4,7 +4,8 @@ extends Node2D
 ## - quadrado cheio de 14x14 (a vila nivel 1): verde se da para fundar ali, vermelho se nao;
 ## - contorno fino do 24x24 (ate onde a vila cresce);
 ## - texto em cima: o motivo de mundo/fundacao.gd quando nao da, ou o convite quando da;
-## - botoes Confirmar e Cancelar embaixo a direita (o Voltar do Android tambem cancela).
+## - botoes Confirmar e Cancelar embaixo a direita, com o Cancelar no lugar do "Fundar vila"
+##   (o Voltar do Android tambem cancela). Toque cortado pelo aparelho nao confirma.
 ## Com a previa aberta o heroi anda (joystick), mas o toque nao ataca: o mapa desliga a entrada
 ## de ataque e o toque rapido do joystick. A conta do lugar usa as tabelas de somas do mundo
 ## (Fundacao.motivo_pela_tabela), prontas desde que o mundo abriu: so muda quando o heroi
@@ -22,7 +23,8 @@ const LARGURA_CONTORNO := 2.0       ## px do contorno fino do 24x24
 const TEXTO_PODE := "Fundar a vila aqui?"
 const COR_TEXTO_PODE := Color(0.75, 1.0, 0.75)
 const COR_TEXTO_NAO := Color(1.0, 0.6, 0.5)
-const Y_TEXTO := 56.0               ## embaixo da barra de cima (48 px)
+const Y_TEXTO := 68.0               ## embaixo da barra de cima (60 px)
+const MARGEM_TEXTO := 16.0          ## das bordas da tela ate o texto
 const ALTURA_TEXTO := 32.0
 const TEXTO_CONFIRMAR := "Confirmar"
 const TEXTO_CANCELAR := "Cancelar"
@@ -53,8 +55,11 @@ func configurar(m: Node2D) -> void:
 	texto.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	texto.offset_top = Y_TEXTO
 	texto.offset_bottom = Y_TEXTO + ALTURA_TEXTO
-	confirmar = mapa.hud.criar_botao("ConfirmarFundar", TEXTO_CONFIRMAR, 0.0)
-	cancelar = mapa.hud.criar_botao("CancelarFundar", TEXTO_CANCELAR, mapa.hud.TAMANHO_BOTAO.x + ENTRE_BOTOES)
+	texto.offset_left = MARGEM_TEXTO
+	texto.offset_right = -MARGEM_TEXTO
+	# Cancelar no lugar do "Fundar vila": dois toques seguidos no mesmo lugar nao fundam sem ver a previa
+	cancelar = mapa.hud.criar_botao("CancelarFundar", TEXTO_CANCELAR, 0.0)
+	confirmar = mapa.hud.criar_botao("ConfirmarFundar", TEXTO_CONFIRMAR, mapa.hud.TAMANHO_BOTAO.x + ENTRE_BOTOES)
 	confirmar.pressed.connect(func(): confirmou.emit())
 	cancelar.pressed.connect(func(): cancelou.emit())
 	if is_inside_tree():
@@ -114,6 +119,16 @@ func _retangulo(r: Rect2i) -> Rect2:
 	var a: Vector2 = mapa.centro_da_casa(r.position) - meio
 	var b: Vector2 = mapa.centro_da_casa(r.end - Vector2i.ONE) + meio
 	return Rect2(a, b - a)
+
+
+## Toque cortado pelo aparelho (gesto do sistema, chamada...) nao pode valer como Confirmar:
+## desliga o botao antes de ele ver o soltar e confere de novo no quadro seguinte.
+func _input(event: InputEvent) -> void:
+	if confirmar == null:
+		return
+	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.is_canceled():
+		confirmar.disabled = true
+		atualizar.call_deferred(true)
 
 
 func _notification(what: int) -> void:

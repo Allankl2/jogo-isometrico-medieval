@@ -126,6 +126,7 @@ func fundar_aqui() -> bool:
 		return false
 	montar_vila()
 	_heroi_ao_lado_da_torre()
+	_soltar_presos()
 	fechar_previa()
 	Save.salvar_agora()  # fundar e mudanca importante: grava na hora
 	return true
@@ -180,6 +181,19 @@ func _heroi_ao_lado_da_torre() -> void:
 	heroi.pos_mapa = Vector2(casa)
 	heroi.position = heroi.mundo_de(heroi.pos_mapa)
 	Jogo.guardar_posicao_heroi(NOME_MUNDO, casa, heroi.direcao)
+
+
+## Goblins e moedas que ficaram embaixo do castelo ou da torre vao para a casa livre mais perto.
+func _soltar_presos() -> void:
+	if goblins == null:
+		return
+	var todos: Array = goblins.vivos() + goblins.moedas
+	for n in todos:
+		if not is_instance_valid(n) or cabe(n.pos_mapa, heroi.RAIO_PE):
+			continue
+		var casa: Vector2i = heroi.casa_livre_perto(heroi.casa_de(n.pos_mapa))
+		n.pos_mapa = Vector2(casa)
+		n.position = mundo_de(n.pos_mapa)
 
 
 ## Arvore e pedra da casa, menos nas casas limpas da vila.

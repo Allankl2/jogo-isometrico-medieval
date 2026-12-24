@@ -25,6 +25,9 @@ const TEXTO_NIVEL_CASTELO := "Castelo nível %d"
 const TEXTO_FUNDAR := "Fundar vila"
 const TAMANHO_BOTAO := Vector2(170, 80)  ## botoes de texto de baixo (como o "Subir na torre")
 const MARGEM := 16.0                     ## da borda da tela ate os botoes de baixo
+const COR_TITULO := Color(0.96, 0.77, 0.32)  ## titulo do heroi: dourado claro, legivel na barra escura
+const COR_FUNDO_DESLIGADO := Color(0.36, 0.30, 0.22)  ## fundo do botao desligado (apagado, mas visivel)
+const COR_TEXTO_DESLIGADO := Color(0.86, 0.81, 0.70)  ## texto do botao desligado
 
 @onready var _valores := {
 	"ouro": $Raiz/Topo/Linha/Ouro/Valor,
@@ -82,7 +85,7 @@ func _ready() -> void:
 	titulo_heroi = Label.new()
 	titulo_heroi.name = "TituloHeroi"
 	titulo_heroi.add_theme_font_size_override("font_size", 14)
-	titulo_heroi.add_theme_color_override("font_color", selo.get_theme_color("font_color"))
+	titulo_heroi.add_theme_color_override("font_color", COR_TITULO)
 	titulo_heroi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heroi_info.add_child(titulo_heroi)
 	heroi_info.move_child(titulo_heroi, 2)  # depois do nome
@@ -128,6 +131,10 @@ func criar_botao(nome: String, texto: String, direita: float) -> Button:
 		b.add_theme_stylebox_override(estilo, subir.get_theme_stylebox(estilo))
 	for cor in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(cor, subir.get_theme_color(cor))
+	var desligado: StyleBoxFlat = subir.get_theme_stylebox("normal").duplicate()
+	desligado.bg_color = COR_FUNDO_DESLIGADO
+	b.add_theme_stylebox_override("disabled", desligado)
+	b.add_theme_color_override("font_disabled_color", COR_TEXTO_DESLIGADO)
 	b.add_theme_font_size_override("font_size", subir.get_theme_font_size("font_size"))
 	b.custom_minimum_size = TAMANHO_BOTAO
 	_raiz.add_child(b)
