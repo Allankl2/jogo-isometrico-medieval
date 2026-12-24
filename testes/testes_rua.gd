@@ -141,10 +141,10 @@ func _objetos() -> void:
 		var tex: Texture2D
 		if nome == "Árvore":
 			arvores += 1
-			tex = rua.TEX_ARVORE[n]
+			tex = rua.TEX_ARVORE[n][rua.variacao_objeto(rua.semente, casa, 2)]
 		elif nome == "Pedra":
 			pedras += 1
-			tex = rua.TEX_PEDRA[n]
+			tex = rua.TEX_PEDRA[n][rua.variacao_objeto(rua.semente, casa, 2)]
 		else:
 			continue
 		if o.texture != tex:

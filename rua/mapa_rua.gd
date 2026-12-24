@@ -53,16 +53,15 @@ const CAMINHO: Array[int] = [3, 4, 5]
 const AGUA: Array[int] = [6, 7, 8]
 
 # objetos
-const TEX_ARVORE: Array[Texture2D] = [
-	preload("res://assets/natureza/arvore_seca/arvore_seca.png"),
-	preload("res://assets/natureza/arvore_seca/arvore_seca.png"),
-	preload("res://assets/natureza/arvore_roxa/arvore_roxa.png")]
-const TEX_PEDRA: Array[Texture2D] = [
-	preload("res://assets/natureza/pedra_grande/pedra_grande.png"),
-	preload("res://assets/natureza/pedra_grande/pedra_grande.png"),
-	preload("res://assets/natureza/pedra_roxa/pedra_roxa.png")]
-const OFFSET_ARVORE := Vector2(0, -24)
-const OFFSET_PEDRA := Vector2(0, -18)
+## Por nivel do terreno (0, 1, 2), as 2 variacoes (Mapa.variacao_objeto pela semente e a casa).
+const TEX_ARVORE := [
+	[preload("res://assets/natureza/topdown/arvore_seca/arvore_seca_1.png"), preload("res://assets/natureza/topdown/arvore_seca/arvore_seca_2.png")],
+	[preload("res://assets/natureza/topdown/arvore_seca/arvore_seca_1.png"), preload("res://assets/natureza/topdown/arvore_seca/arvore_seca_2.png")],
+	[preload("res://assets/natureza/topdown/arvore_roxa/arvore_roxa_1.png"), preload("res://assets/natureza/topdown/arvore_roxa/arvore_roxa_2.png")]]
+const TEX_PEDRA := [
+	[preload("res://assets/natureza/topdown/pedra/pedra_1.png"), preload("res://assets/natureza/topdown/pedra/pedra_2.png")],
+	[preload("res://assets/natureza/topdown/pedra/pedra_1.png"), preload("res://assets/natureza/topdown/pedra/pedra_2.png")],
+	[preload("res://assets/natureza/topdown/cristal_roxo/cristal_roxo_1.png"), preload("res://assets/natureza/topdown/cristal_roxo/cristal_roxo_2.png")]]
 
 ## Desmaio (vida 0 na rua)
 const TEXTO_DESMAIO := "Você desmaiou… o saque se perdeu"
@@ -386,8 +385,10 @@ func _por_objeto(tipo: int, casa: Vector2i, nivel: int) -> Sprite2D:
 	else:
 		s = _reserva.pop_back()
 	var arvore := tipo == Dados.ARVORE
-	s.texture = TEX_ARVORE[nivel] if arvore else TEX_PEDRA[nivel]
-	s.offset = OFFSET_ARVORE if arvore else OFFSET_PEDRA
+	var lista: Array = TEX_ARVORE[nivel] if arvore else TEX_PEDRA[nivel]
+	s.texture = lista[variacao_objeto(semente, casa, lista.size())]
+	s.centered = false
+	s.offset = -PE_ARVORE if arvore else -PE_PEDRA
 	s.position = centro_da_casa(casa)
 	s.modulate.a = 1.0
 	s.name = "%s_%d_%d" % ["Arvore" if arvore else "Pedra", casa.x, casa.y]
