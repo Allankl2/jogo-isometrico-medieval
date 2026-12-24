@@ -103,7 +103,18 @@ func esta_livre(casa: Vector2i) -> bool:
 func pode_andar(casa: Vector2i) -> bool:
 	if casa in casas_ponte:
 		return true
-	return esta_livre(casa) and not _chao_bloqueia_passo(chao.get_cell_source_id(casa))
+	if not dentro_do_mapa(casa):
+		return false
+	var fonte := chao.get_cell_source_id(casa)
+	if _chao_bloqueia_objeto(fonte) or _chao_bloqueia_passo(fonte):
+		return false
+	return not ocupacao.has(casa) or bloqueia_passo(ocupacao[casa], casa) == false
+
+
+## true se o objeto dono da casa barra o passo nela (cada mapa pode liberar parte de uma
+## construcao, como o telhado do castelo). Por padrao, todo objeto barra.
+func bloqueia_passo(_dono: Node, _casa: Vector2i) -> bool:
+	return true
 
 
 ## true se um corpo de meia largura "raio" (casas) cabe em p: os 4 cantos em casas

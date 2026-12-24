@@ -661,6 +661,12 @@ func chao_bloqueia(casa: Vector2i) -> bool:
 ## ficar num bolso sem saida: ai ele vai para a casa com caminho mais perto.
 func _criar_heroi() -> void:
 	super._criar_heroi()
+	_heroi_com_caminho()
+
+
+## Se o heroi ficou num bolso sem caminho ate a torre (ao abrir, ou ao descer da torre depois
+## de construir em volta dele, como atras do castelo), vai para a casa com caminho mais perto.
+func _heroi_com_caminho() -> void:
 	var casa: Vector2i = heroi.casa_de(heroi.pos_mapa)
 	var certa := casa_com_caminho_ate_torre(casa)
 	if certa != casa:
@@ -779,6 +785,8 @@ func _aplicar_modo(modo: String) -> void:
 		posicionador.cancelar()  # construir e mover so na torre
 		movedor.cancelar()
 	camera.definir_livre(not no_chao)
+	if no_chao:
+		_heroi_com_caminho()  # construiu em volta dele na torre: nao fica preso
 	heroi.definir_ativo(no_chao)
 	heroi.visible = no_chao
 	joystick.definir_ativo(no_chao)
@@ -812,6 +820,15 @@ func desenhos_cobertos() -> Array:
 func alfas_extras(alfas: Dictionary) -> void:
 	if movedor != null and movedor.movendo and is_instance_valid(movedor.alvo):
 		alfas[movedor.alvo] = minf(alfas.get(movedor.alvo, 1.0), movedor.ALFA_LEVANTADA)
+
+
+## Construcao com fileiras_bloqueiam_passo na ficha (o castelo): so as fileiras da frente
+## barram o passo; as de tras (telhado) deixam o heroi passar por tras do desenho.
+func bloqueia_passo(dono: Node, casa: Vector2i) -> bool:
+	if not ("ficha" in dono) or dono.ficha == null or dono.ficha.fileiras_bloqueiam_passo <= 0:
+		return true
+	var canto := Vector2i(dono.dados.casa[0], dono.dados.casa[1])
+	return casa.y >= canto.y + dono.ficha.tamanho.y - dono.ficha.fileiras_bloqueiam_passo
 
 
 ## Meio da area do castelo: a camera da torre comeca olhando para ele (o no fica no pe,

@@ -762,16 +762,16 @@ func _heroi_no_bolso() -> void:
 	r.checar("heroi salvo num bolso sem saida: acorda na casa com caminho mais perto e a posicao guardada muda junto",
 		bolso.x >= 0 and vizinhos_fechados and casa != bolso and casa == esperada
 		and Vector2i(salva.casa[0], salva.casa[1]) == casa, "%s -> %s %s" % [bolso, casa, salva])
-	# copia quebrada: sem a chamada em _criar_heroi (so a casa livre mais perto)
+	# copia quebrada: sem tirar do bolso (so a casa livre mais perto)
 	await _gravar_heroi_no_bolso()
-	var s := _copia_script("res://base/mapa_base.gd", "func _criar_heroi() -> void:\n\tsuper._criar_heroi()",
-		"func _criar_heroi_sem_caminho() -> void:\n\tsuper._criar_heroi()")
+	var s := _copia_script("res://base/mapa_base.gd", "func _heroi_com_caminho() -> void:\n\tvar casa",
+		"func _heroi_com_caminho() -> void:\n\treturn\n\tvar casa")
 	var ficou := false
 	if s != null:
 		var bq := await _abrir_base_com(s)
 		ficou = bq.heroi.casa_de(bq.heroi.pos_mapa) == bolso
 		_fechar_base(bq)
-	r.checar("copia quebrada (sem a chamada em _criar_heroi): o heroi acordaria no bolso, o teste REPROVA", ficou)
+	r.checar("copia quebrada (sem tirar do bolso): o heroi acordaria no bolso, o teste REPROVA", ficou)
 
 
 func _grava_depois_de_reorganizar() -> void:

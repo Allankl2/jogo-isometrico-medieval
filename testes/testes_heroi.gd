@@ -156,8 +156,9 @@ func _velocidade(livre: Vector2i) -> void:
 
 
 func _colisao() -> void:
-	# castelo 4x4: ocupa 30..33; o heroi vem de x = 34 indo para x menor
-	var inicio := Vector2(mapa.CENTRO_BASE + 2, mapa.CENTRO_BASE - 1)
+	# castelo 4x4: ocupa 30..33, mas so as 2 fileiras da frente (y 32 e 33) barram o passo;
+	# o heroi vem de x = 34 indo para x menor, na fileira y = 32
+	var inicio := Vector2(mapa.CENTRO_BASE + 2, mapa.CENTRO_BASE)
 	_colocar(inicio)
 	r.checar("casa ao lado do castelo esta livre (teste valido)", heroi.pode_ficar(inicio))
 	var ok := _andar(_tela_de(Vector2(-1, 0)), 2.0)
