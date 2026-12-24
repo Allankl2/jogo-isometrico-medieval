@@ -391,7 +391,9 @@ func cancelar_treino(id: int) -> bool:
 	if k < 0:
 		return false
 	var t: Dictionary = fila[k]
-	var a := agora()
+	# com o quartel guardado a fila esta parada na hora em que ele foi guardado
+	var q := quartel()
+	var a: int = int(q.guardada_em) if esta_guardada(q) else agora()
 	var adianta: int = int(t.fim) - maxi(int(t.inicio), a)  # o que faltava dele
 	fila.remove_at(k)
 	for i in range(k, fila.size()):
@@ -504,7 +506,7 @@ func guardar_construcao(c: Dictionary) -> void:
 func devolver_construcao(c: Dictionary, casa: Vector2i) -> bool:
 	if not esta_guardada(c):
 		return false
-	if c.tipo == "quartel":
+	if is_same(c, quartel()):  # a fila e do quartel em uso (save antigo pode ter dois)
 		var parado := decorrido(int(c.get("guardada_em", agora())))
 		for t in fila:
 			t.inicio += parado

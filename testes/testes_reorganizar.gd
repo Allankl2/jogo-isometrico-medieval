@@ -41,6 +41,14 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	await _loja_com_guardadas()
 	_heroi_com_caminho()
 	await _tempo_base_lotada()
+	# ajustes do qa na revisao do C1
+	_cancelar_com_guardado()
+	_dois_quarteis()
+	_lugar_novo_segue_as_regras()
+	await _heroi_no_bolso()
+	await _grava_depois_de_reorganizar()
+	await _grava_ao_por_de_volta()
+	_guardada_em_ao_carregar()
 	# volta a partida dos outros testes
 	jogo.relogio_teste = _relogio_antes
 	jogo.aplicar_estado(_guardado)
@@ -520,3 +528,331 @@ func _tempo_base_lotada() -> void:
 	var ms := (Time.get_ticks_usec() - t) / 1000.0
 	r.checar("base do nivel 3 lotada (60 construcoes empilhadas): o plano leva menos de 300 ms (levou %.0f ms)" % ms,
 		ms < 300.0 and plano.size() >= 55, "%d no plano" % plano.size())
+
+
+# ---------------------------------------------------------------- revisao do qa (C1)
+
+## Copia de um script com a troca dada (devolve null se a troca nao achou o trecho).
+func _copia_script(caminho: String, de: String, para: String) -> GDScript:
+	var fonte := FileAccess.get_file_as_string(caminho)
+	if fonte.count(de) != 1:
+		return null
+	var s := GDScript.new()
+	s.source_code = fonte.replace(de, para)
+	return s if s.reload() == OK else null
+
+
+## Quartel com 3 soldados (faltando 3, 8 e 13 s), guardado por 1000 s e o primeiro
+## cancelado. Devolve o que falta dos outros dois depois de por o quartel de volta.
+func _cenario_cancelar(j: Object) -> Array:
+	j.relogio_teste = T0
+	j.novo_jogo()
+	j.relogio_teste = T0
+	j.adicionar("comida", 500)
+	var q: Dictionary = j.adicionar_construcao("quartel", _canto_livre("quartel"), true)
+	var primeiro: Dictionary = j.treinar("soldado")
+	j.treinar("soldado")
+	j.treinar("soldado")
+	j.relogio_teste = T0 + 2
+	j.guardar_construcao(q)
+	j.relogio_teste = T0 + 1002
+	j.cancelar_treino(int(primeiro.id))
+	j.devolver_construcao(q, Vector2i(q.casa[0], q.casa[1]))
+	return j.fila.map(func(t): return int(t.fim) - j.agora())
+
+
+func _cancelar_com_guardado() -> void:
+	var certo := _cenario_cancelar(jogo)
+	r.checar("quartel guardado por 1000 s e cancelar o primeiro treino: os outros faltam 5 e 10 s (a conta usa a hora de guardar)",
+		certo == [5, 10], str(certo))
+	var s := _copia_script("res://autoload/jogo.gd",
+		"var a: int = int(q.guardada_em) if esta_guardada(q) else agora()", "var a: int = agora()")
+	var errado := []
+	if s != null:
+		var copia: Node = s.new()
+		errado = _cenario_cancelar(copia)
+		copia.free()
+	r.checar("copia quebrada (cancelar com a hora de agora): os outros atrasariam 1000 s, o teste REPROVA",
+		s != null and errado.size() == 2 and errado[0] > 900, str(errado))
+	jogo.relogio_teste = T0
+
+
+## Save antigo com dois quarteis: o primeiro treinando (falta 5 s), o segundo guardado ha
+## 10000 s. Por o segundo de volta. Devolve o que falta do treino.
+func _cenario_dois(j: Object) -> int:
+	j.relogio_teste = T0
+	j.novo_jogo()
+	j.relogio_teste = T0
+	j.adicionar("comida", 500)
+	var q1: Dictionary = j.adicionar_construcao("quartel", _canto_livre("quartel"), true)
+	var q2: Dictionary = j.adicionar_construcao("quartel", Vector2i(0, 0), true)
+	j.relogio_teste = T0 - 10000
+	j.guardar_construcao(q2)
+	j.relogio_teste = T0
+	j.treinar("soldado")
+	j.devolver_construcao(q2, _canto_livre("quartel", Vector2i(q1.casa[0], q1.casa[1] + 4)))
+	return int(j.fila[0].fim) - j.agora()
+
+
+func _dois_quarteis() -> void:
+	var certo := _cenario_dois(jogo)
+	r.checar("dois quarteis (save antigo): por de volta o segundo nao mexe na fila do primeiro (continua 5 s)",
+		certo == 5, str(certo))
+	var s := _copia_script("res://autoload/jogo.gd", "if is_same(c, quartel()):", "if c.tipo == \"quartel\":")
+	var errado := -1
+	if s != null:
+		var copia: Node = s.new()
+		errado = _cenario_dois(copia)
+		copia.free()
+	r.checar("copia quebrada (deslocar a fila para qualquer quartel): iria para 10005 s, o teste REPROVA",
+		errado == 10005, str(errado))
+	jogo.relogio_teste = T0
+
+
+## Base do nivel 3 com tudo empilhado perto do caminho: dois quarteis (nivel 3 e 1),
+## serrarias e duas ja guardadas. Devolve a lista.
+func _base_empilhada() -> Array:
+	jogo.novo_jogo()
+	var cast: Dictionary = jogo.castelo()
+	cast["nivel"] = 3
+	cast.fim_obra = T0 - 1
+	var lista := _fixas()
+	lista[0]["nivel"] = 3
+	var a := Vector2i(mapa.CENTRO_BASE + 2, mapa.CENTRO_BASE + 3)  # do lado do caminho e da praca
+	lista.append(_c(9, "quartel", a, {"nivel": 3}))
+	lista.append(_c(8, "quartel", a))
+	for i in 24:
+		lista.append(_c(10 + i, "serraria", a))
+	lista.append(_c(90, "fazenda", a, {"guardada": true, "guardada_em": T0 - 5}))
+	lista.append(_c(91, "pedreira", a, {"guardada": true, "guardada_em": T0 - 5}))
+	return lista
+
+
+## Problemas do plano: lugar novo fora das regras de construir, ou guardada no plano.
+func _problemas_do_plano(lista: Array, plano: Dictionary) -> Array:
+	var prob := []
+	var final := []
+	for c in lista:
+		if c.get("guardada", false):
+			if plano.has(int(c.id_unico)):
+				prob.append("guardada %d no plano" % c.id_unico)
+			continue
+		var p = plano.get(int(c.id_unico))
+		if p != null and p.has("guardada"):
+			continue
+		var canto := Vector2i(c.casa[0], c.casa[1]) if p == null else Vector2i(p.casa[0], p.casa[1])
+		final.append({"c": c, "canto": canto, "moveu": p != null})
+	var corpo := {}
+	var patio := {}
+	for f in final:
+		for k in mapa.casas_da_area(f.canto, jogo.ficha(f.c.tipo).tamanho):
+			corpo[k] = corpo.get(k, 0) + 1
+		for k in mapa.casas_patio(f.c.tipo, f.canto, int(f.c.get("nivel", 1))):
+			patio[k] = patio.get(k, 0) + 1
+	for f in final:
+		if not f.moveu:
+			continue
+		var id: int = int(f.c.id_unico)
+		for k in mapa.casas_da_area(f.canto, jogo.ficha(f.c.tipo).tamanho):
+			if not mapa.dentro_da_area(k) or mapa.chao_bloqueia(k):
+				prob.append("%d fora da area ou na agua" % id)
+			if corpo[k] > 1:
+				prob.append("%d em cima de outra" % id)
+			if mapa.no_caminho(k):
+				prob.append("%d no caminho" % id)
+			if k == mapa.casa_inicial_heroi():
+				prob.append("%d no lugar do heroi" % id)
+			if patio.has(k):
+				prob.append("%d no patio de um quartel" % id)
+		for k in mapa.casas_patio(f.c.tipo, f.canto, int(f.c.get("nivel", 1))):
+			if not mapa.dentro_da_area(k) or mapa.chao_bloqueia(k) or corpo.has(k) or patio[k] > 1:
+				prob.append("patio do %d sem lugar" % id)
+	return prob
+
+
+func _lugar_novo_segue_as_regras() -> void:
+	var lista := _base_empilhada()
+	var plano := Reorganizar.planejar(mapa, lista)
+	var prob := _problemas_do_plano(lista, plano)
+	r.checar("base empilhada perto do caminho: todo lugar novo segue a regra de construir (caminho, patios, heroi) e guardada nao entra no plano",
+		prob.is_empty() and plano.size() >= 20, "%s (%d no plano)" % [prob, plano.size()])
+	var quebras := {
+		"ignorar o caminho": ["or mapa.no_caminho(k) or k == mapa.casa_inicial_heroi()", "or k == mapa.casa_inicial_heroi()"],
+		"ignorar o patio dos outros": ["k == mapa.casa_inicial_heroi() or patios.has(k):", "k == mapa.casa_inicial_heroi():"],
+		"ignorar o patio do proprio quartel": ["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tif not mapa.dentro_da_area(k) or mapa.chao_bloqueia(k) or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""],
+		"reorganizar tambem as guardadas": ["if bool(c.get(\"guardada\", false)):", "if false:"],
+	}
+	for nome in quebras:
+		var s := _copia_script("res://base/reorganizar_base.gd", quebras[nome][0], quebras[nome][1])
+		var pq := []
+		if s != null:
+			var l2 := _base_empilhada()
+			pq = _problemas_do_plano(l2, s.planejar(mapa, l2))
+		r.checar("copia quebrada (%s): o teste REPROVA" % nome, s != null and not pq.is_empty(),
+			str(pq.slice(0, 3)))
+	jogo.relogio_teste = T0
+
+
+## Base de verdade com o script dado (null = o de verdade). Devolve o no.
+func _abrir_base_com(s: GDScript) -> Node:
+	var b: Node = load("res://base/base.tscn").instantiate()
+	if s != null:
+		b.set_script(s)
+	r.root.add_child(b)
+	await r.process_frame
+	return b
+
+
+## Monta uma base com o heroi salvo numa casa cercada por 4 serrarias (um bolso sem
+## saida). Devolve a casa do bolso (-1 se nao achou).
+func _gravar_heroi_no_bolso() -> Vector2i:
+	jogo.novo_jogo()
+	jogo.relogio_teste = T0
+	var b0 := await _abrir_base()
+	var ocupadas := _casas_das(_fixas())
+	var bolso := Vector2i(-1, -1)
+	var cantos := []
+	for y in range(b0.inicio_area() + 2, b0.fim_area() - 2):
+		for x in range(b0.inicio_area() + 2, b0.fim_area() - 2):
+			var k := Vector2i(x, y)
+			if bolso.x >= 0 or not b0.pode_andar(k) or Vector2(k - b0.CASA_TORRE_COMANDO).length() < 3.0:
+				continue
+			var cs := [k + Vector2i(1, -1), k + Vector2i(-2, 0), k + Vector2i(-1, -2), k + Vector2i(0, 1)]
+			var oc := ocupadas.duplicate()
+			var ok := true
+			for c in cs:
+				ok = ok and Reorganizar.serve(b0, "serraria", Vector2i(2, 2), 1, c, oc, {})
+				for o in b0.casas_da_area(c, Vector2i(2, 2)):
+					oc[o] = true
+			if ok:
+				bolso = k
+				cantos = cs
+	_fechar_base(b0)
+	for c in cantos:
+		jogo.adicionar_construcao("serraria", c, true)
+	jogo.cena_atual = "base"
+	jogo.guardar_posicao_heroi("base", bolso, "baixo")
+	return bolso
+
+
+func _heroi_no_bolso() -> void:
+	var bolso := await _gravar_heroi_no_bolso()
+	var b := await _abrir_base_com(null)
+	var vizinhos_fechados := [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN].all(
+		func(v): return not b.pode_andar(bolso + v))
+	var casa: Vector2i = b.heroi.casa_de(b.heroi.pos_mapa)
+	var esperada: Vector2i = b.casa_com_caminho_ate_torre(bolso)
+	var salva: Dictionary = jogo.posicao_heroi("base")
+	_fechar_base(b)
+	r.checar("heroi salvo num bolso sem saida: acorda na casa com caminho mais perto e a posicao guardada muda junto",
+		bolso.x >= 0 and vizinhos_fechados and casa != bolso and casa == esperada
+		and Vector2i(salva.casa[0], salva.casa[1]) == casa, "%s -> %s %s" % [bolso, casa, salva])
+	# copia quebrada: sem a chamada em _criar_heroi (so a casa livre mais perto)
+	await _gravar_heroi_no_bolso()
+	var s := _copia_script("res://base/mapa_base.gd", "func _criar_heroi() -> void:\n\tsuper._criar_heroi()",
+		"func _criar_heroi_sem_caminho() -> void:\n\tsuper._criar_heroi()")
+	var ficou := false
+	if s != null:
+		var bq := await _abrir_base_com(s)
+		ficou = bq.heroi.casa_de(bq.heroi.pos_mapa) == bolso
+		_fechar_base(bq)
+	r.checar("copia quebrada (sem a chamada em _criar_heroi): o heroi acordaria no bolso, o teste REPROVA", ficou)
+
+
+func _grava_depois_de_reorganizar() -> void:
+	_gravar_v8_sobreposto()
+	save.carregar()
+	jogo.cena_atual = "base"
+	save.salvar()
+	var antes: int = save.gravacoes
+	var b := await _abrir_base_com(null)
+	var vezes: int = save.gravacoes - antes
+	_fechar_base(b)
+	var disco = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	r.checar("depois de reorganizar o arquivo no disco ja esta mudado (nada sobreposto), com uma gravacao so",
+		vezes == 1 and Reorganizar.planejar(mapa, disco.construcoes).is_empty(), "%d gravacoes" % vezes)
+	# copia quebrada: sem o salvar_agora do fim do _ready
+	_gravar_v8_sobreposto()
+	save.carregar()
+	jogo.cena_atual = "base"
+	save.salvar()
+	var s := _copia_script("res://base/mapa_base.gd",
+		"\tif reorganizou:\n\t\tSave.salvar_agora()", "\tif reorganizou:\n\t\tpass")
+	var sobreposto := false
+	if s != null:
+		var bq := await _abrir_base_com(s)
+		_fechar_base(bq)
+		var d2 = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+		sobreposto = not Reorganizar.planejar(mapa, d2.construcoes).is_empty()
+	r.checar("copia quebrada (sem gravar depois de reorganizar): o disco continuaria sobreposto, o teste REPROVA", sobreposto)
+
+
+## Base com uma serraria guardada; poe de volta por "por_de_volta" da base "b". Devolve
+## se, no disco, ela continua guardada.
+func _por_e_ler_disco(s: GDScript) -> Array:
+	jogo.novo_jogo()
+	jogo.relogio_teste = T0
+	var c: Dictionary = jogo.adicionar_construcao("serraria", Vector2i(0, 0), true)
+	jogo.guardar_construcao(c)
+	save.salvar()
+	var b := await _abrir_base_com(s)
+	var pos: bool = b.por_de_volta(int(c.id_unico), _canto_livre("serraria"))
+	_fechar_base(b)
+	var disco = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	var no_disco: Array = disco.construcoes.filter(func(x): return int(x.id_unico) == int(c.id_unico))
+	return [pos, no_disco.size() == 1 and no_disco[0].get("guardada", false)]
+
+
+func _grava_ao_por_de_volta() -> void:
+	var certo := await _por_e_ler_disco(null)
+	r.checar("logo depois de Colocar, no disco ela ja nao esta guardada", certo == [true, false], str(certo))
+	var s := _copia_script("res://base/mapa_base.gd",
+		"Jogo.devolver_construcao(c, canto)\n\tcolocar_construcao(c)\n\tatualizar_aviso_patio()\n\tSave.salvar_agora()",
+		"Jogo.devolver_construcao(c, canto)\n\tcolocar_construcao(c)\n\tatualizar_aviso_patio()")
+	var errado := []
+	if s != null:
+		errado = await _por_e_ler_disco(s)
+	r.checar("copia quebrada (por de volta sem gravar): no disco continuaria guardada, o teste REPROVA",
+		errado == [true, true], str(errado))
+	# patio do nivel 1 num quartel nivel 3: por_de_volta recusa (a previa tambem)
+	jogo.novo_jogo()
+	var cast: Dictionary = jogo.castelo()
+	cast["nivel"] = 3
+	var q: Dictionary = jogo.adicionar_construcao("quartel", Vector2i(0, 0), true)
+	q["nivel"] = 3
+	jogo.guardar_construcao(q)
+	var b := await _abrir_base()
+	var so3 := Vector2i(-1, -1)
+	for y in range(b.inicio_area(), b.fim_area() + 1):
+		for x in range(b.inicio_area(), b.fim_area() + 1):
+			var k := Vector2i(x, y)
+			if so3.x < 0 and b.motivo_nao_cabe("quartel", k, null, 1) == "" and b.motivo_nao_cabe("quartel", k, null, 3) != "":
+				so3 = k
+	var recusou: bool = so3.x >= 0 and not b.por_de_volta(int(q.id_unico), so3) and jogo.esta_guardada(q)
+	_fechar_base(b)
+	r.checar("por_de_volta do quartel nivel 3 num lugar so com patio 3x3: recusa e continua guardado", recusou, str(so3))
+
+
+func _guardada_em_ao_carregar() -> void:
+	jogo.novo_jogo()
+	jogo.relogio_teste = T0
+	var c: Dictionary = jogo.adicionar_construcao("serraria", _canto_livre("serraria"), true)
+	jogo.guardar_construcao(c)
+	save.salvar()
+	jogo.relogio_teste = T0 + 500  # abre o jogo em outra hora
+	jogo.novo_jogo()
+	save.carregar()
+	var depois: Dictionary = jogo.construcao_por_id(int(c.id_unico))
+	r.checar("salvar numa hora e abrir em outra: a hora de guardar nao muda ao carregar",
+		int(depois.get("guardada_em", -1)) == T0, str(depois))
+	var bruto = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	var s := _copia_script("res://autoload/save.gd", "limpa[\"guardada_em\"] = int(c.guardada_em)",
+		"limpa[\"guardada_em\"] = Jogo.agora()")
+	var trocou := false
+	if s != null:
+		var copia: Node = s.new()
+		var limpo = copia._validar(bruto)
+		trocou = limpo != null and int(limpo.construcoes.filter(func(x): return x.get("guardada", false))[0].guardada_em) != T0
+		copia.free()
+	r.checar("copia quebrada (trocar a hora de guardar ao carregar): o teste REPROVA", trocou)
+	jogo.relogio_teste = T0
