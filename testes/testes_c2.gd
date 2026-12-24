@@ -102,6 +102,10 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	await _patio_na_conversao()
 	await _aviso_reorganizada()
 	await _cuidados_do_save_antigo()
+	await _patio_4x4_na_conversao()
+	await _texto_com_construcao_no_patio()
+	await _aviso_quando_so_guarda()
+	await _aviso_so_depois_de_visto()
 	_regras_do_desenho()
 	# volta a partida dos outros testes
 	jogo.relogio_teste = _relogio_antes
@@ -1172,6 +1176,243 @@ func _regras_do_desenho() -> void:
 			_previa_de(pos_s, "quartel", 10) == fq.texturas_estagio[n - 1] and _cartao_de(loja_s, "quartel") == fq.texturas_estagio[n - 1])
 		r.checar("QA C2: copia quebrada (guardado sem o nivel dele) nivel %d: previa e loja mostrariam o desenho 1, o teste REPROVA" % n,
 			pg != null and lg != null and _previa_de(pg, "quartel", 10) == fq.texturas_estagio[0] and _cartao_de(lg, "quartel") == fq.texturas_estagio[0])
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+
+
+# ---------------------------------------------------------------- aviso de base reorganizada (lote 2)
+
+## Abre a base com o script s (copia), ou a de verdade se s for null.
+func _abrir_com(s: GDScript) -> Node:
+	var b: Node = load("res://base/base.tscn").instantiate()
+	if s != null:
+		b.set_script(s)
+	r.root.add_child(b)
+	await r.process_frame
+	return b
+
+
+## Um canto de quartel nivel 3 (castelo 3) que serve e tem arvore ou pedra nas casas do patio
+## 4x4 que o patio do nivel 1 nao usa. Vector2i(-1, -1) se nao achou.
+func _canto_quartel_3_com_natureza() -> Vector2i:
+	var Reorg := preload("res://base/reorganizar_base.gd")
+	var tq: Vector2i = jogo.ficha("quartel").tamanho
+	var oc := {}
+	for k in mapa.casas_da_area(mapa.CANTO_CASTELO, Vector2i(4, 4)) + [mapa.CASA_TORRE_COMANDO]:
+		oc[k] = true
+	for y in range(mapa.inicio_area(), mapa.fim_area() + 1):
+		for x in range(mapa.inicio_area(), mapa.fim_area() + 1):
+			var e := Vector2i(x, y)
+			if not Reorg.serve(mapa, "quartel", tq, 3, e, oc, {}):
+				continue
+			var p1: Array = mapa.casas_patio("quartel", e, 1)
+			for k in mapa.casas_patio("quartel", e, 3):
+				var o = mapa.ocupacao.get(k)
+				if not k in p1 and o != null and o.get_meta("nome", "") in mapa.NATUREZA:
+					return e
+	return Vector2i(-1, -1)
+
+
+func _patio_4x4_na_conversao() -> void:
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+	_castelo(3)
+	var e := _canto_quartel_3_com_natureza()
+	var d := _save_v9_quartel_777()
+	for c in d.construcoes:
+		if c.tipo == "castelo":
+			c.nivel = 3
+		elif c.tipo == "quartel":
+			c.casa = [e.x, e.y]
+			c.nivel = 3
+	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	_gravar(d)
+	save.carregar()
+	var b := await _abrir_base()
+	var q: Dictionary = jogo.quartel()
+	r.checar("lote 2: quartel 3 com arvore ou pedra no patio 4x4 (%d, %d): na conversao o patio 4x4 sai limpo, o quartel fica, sem aviso" % [e.x, e.y],
+		e.x >= 0 and Vector2i(q.casa[0], q.casa[1]) == e and _natureza_nos_patios(b).is_empty()
+		and b.quarteis_sem_patio().is_empty() and not b.aviso_patio.visible, str(_natureza_nos_patios(b)))
+	_fechar_base(b)
+	_gravar(d)
+	save.carregar()
+	var s := _copia("res://base/mapa_base.gd", [["		for k in casas_patio(c.tipo, Vector2i(c.casa[0], c.casa[1]), nivel_do_patio(c)):\n			var obj = ocupacao.get(k)\n			if obj and obj.get_meta(\"nome\", \"\") in NATUREZA:\n				if not tirou",
+		"		for k in casas_patio(c.tipo, Vector2i(c.casa[0], c.casa[1]), 1):\n			var obj = ocupacao.get(k)\n			if obj and obj.get_meta(\"nome\", \"\") in NATUREZA:\n				if not tirou"]])
+	var sp: Array = []
+	if s != null:
+		var b2 := await _abrir_com(s)
+		sp = b2.quarteis_sem_patio()
+		_fechar_base(b2)
+	r.checar("lote 2: copia quebrada (limpa so o patio do nivel 1): o quartel 3 ficaria sem patio, o teste REPROVA", s != null and not sp.is_empty())
+	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+	jogo.relogio_teste = T0
+
+
+func _texto_com_construcao_no_patio() -> void:
+	var q := _c(100, "quartel", Vector2i(28, 35), {"nivel": 2})
+	var patio: Array = mapa.casas_patio("quartel", Vector2i(28, 35), 2)
+	var k: Vector2i = patio[0] if patio[0] != Vector2i(29, 40) else patio[1]
+	jogo.removidos = []
+	jogo.construcoes = _fixas(2) + [q]
+	var b := await _abrir_base()
+	r.checar("lote 2: so a pedra no patio: o aviso do topo diz \"Limpe a frente do quartel ou mova-o\"",
+		b.aviso_patio.visible and b.aviso_patio.text == "Limpe a frente do quartel ou mova-o", b.aviso_patio.text)
+	# um bloqueio que nao e natureza na casa do patio (ao abrir, a reorganizacao tiraria
+	# uma construcao de verdade de cima do patio)
+	var bloco := Sprite2D.new()
+	bloco.set_meta("nome", "Torre")
+	bloco.set_meta("casa", k)
+	b.objetos.add_child(bloco)
+	b.ocupacao[k] = bloco
+	b.atualizar_aviso_patio()
+	r.checar("lote 2: algo que nao e natureza no patio (em %s): o aviso do topo e a melhoria dizem para mover o quartel" % str(k),
+		b.aviso_patio.visible and b.aviso_patio.text == b.TEXTO_AVISO_PATIO
+		and b.motivo_patio_melhoria_quartel() == b.MOTIVO_MOVER_QUARTEL, b.aviso_patio.text)
+	b.ocupacao.erase(k)
+	_fechar_base(b)
+	var s := _copia("res://base/mapa_base.gd", [["so_natureza = so_natureza and bloqueio_do_patio(n.ficha.id", "so_natureza = so_natureza or bloqueio_do_patio(n.ficha.id"]])
+	var txt := ""
+	if s != null:
+		var b2 := await _abrir_com(s)
+		var bl := Sprite2D.new()
+		bl.set_meta("nome", "Torre")
+		b2.objetos.add_child(bl)
+		b2.ocupacao[k] = bl
+		b2.atualizar_aviso_patio()
+		txt = b2.aviso_patio.text
+		b2.ocupacao.erase(k)
+		_fechar_base(b2)
+	r.checar("lote 2: copia quebrada (qualquer bloqueio vira \"limpe\"): diria para limpar uma construcao, o teste REPROVA",
+		s != null and txt == "Limpe a frente do quartel ou mova-o", txt)
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+
+
+## Save v9 do nivel 1 cheio (o quartel e as 10 do qa) e mais uma serraria em cima da primeira:
+## a conversao so guarda (ninguem muda de lugar).
+func _save_v9_so_guarda() -> Dictionary:
+	jogo.novo_jogo()
+	jogo.relogio_teste = T0
+	var d: Dictionary = jogo.exportar_estado()
+	for c in d.construcoes:
+		if c.tipo == "castelo":
+			c.casa = [mapa.CANTO_CASTELO_ANTIGO.x, mapa.CANTO_CASTELO_ANTIGO.y]
+	d.construcoes.append(_c(9, "quartel", QUARTEL_NIVEL_1))
+	var tipos := ["serraria", "fazenda", "pedreira", "mina_de_ouro"]
+	for i in OUTRAS_NIVEL_1.size():
+		d.construcoes.append(_c(10 + i, tipos[i % 4], OUTRAS_NIVEL_1[i]))
+	d.construcoes.append(_c(30, "serraria", OUTRAS_NIVEL_1[0]))
+	d.cena_atual = "base"
+	d.erase("limpar_patios")
+	d.versao = 9
+	return d
+
+
+func _aviso_quando_so_guarda() -> void:
+	var d := _save_v9_so_guarda()
+	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	_gravar(d)
+	save.carregar()
+	var antes := {}
+	for c in jogo.construcoes:
+		antes[int(c.id_unico)] = c.casa.duplicate()
+	var b := await _abrir_base()
+	var mudou := 0
+	for c in jogo.construcoes:
+		if not jogo.esta_guardada(c) and c.casa != antes[int(c.id_unico)]:
+			mudou += 1
+	var g: int = jogo.guardadas().size()
+	r.checar("lote 2: a conversao so guardou (%d guardada, %d mudou de lugar): o aviso aparece e a marca fica no disco" % [g, mudou],
+		g == 1 and mudou == 0 and b.aviso_reorganizada != null and b.aviso_reorganizada.visible
+		and _disco().get("avisar_reorganizada") == true)
+	_fechar_base(b)
+	_gravar(d)
+	save.carregar()
+	var s := _copia("res://base/mapa_base.gd", [["			Jogo.avisar_reorganizada = true  # grava na mesma gravacao do fim do _ready",
+		"			Jogo.avisar_reorganizada = plano.values().any(func(p): return p.has(\"casa\"))"]])
+	var com := true
+	if s != null:
+		var b2 := await _abrir_com(s)
+		com = b2.aviso_reorganizada != null
+		_fechar_base(b2)
+	r.checar("lote 2: copia quebrada (aviso so quando muda de lugar): nao avisaria, o teste REPROVA", s != null and not com)
+	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+	jogo.relogio_teste = T0
+
+
+## Com a loja ou o painel do quartel aberto o aviso some e o tempo dele para: a marca so
+## apaga depois de ele aparecer inteiro. E os dois avisos ficam no meio da tela.
+func _aviso_so_depois_de_visto() -> void:
+	var tam_antes: Vector2i = r.root.size
+	var cs_antes: Vector2i = r.root.content_scale_size
+	var s := _copia("res://base/mapa_base.gd", [["			_tween_aviso.pause()", "			pass"]])
+	var c_old := _copia("res://base/mapa_base.gd", [["	l.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)\n	l.offset_top = y\n	l.offset_bottom = y + ALTURA_AVISO",
+		"	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)\n	l.position.y = y"]])
+	for tam in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		r.root.size = tam
+		r.root.content_scale_size = Vector2i(TELA)
+		for painel in ["loja", "painel_quartel"]:
+			jogo.aplicar_estado(_guardado)
+			jogo.construcoes = _originais
+			jogo.avisar_reorganizada = true
+			var b := await _abrir_base()
+			var av: Label = b.aviso_reorganizada
+			b.hud.get(painel).abrir()
+			for i in 5:
+				await r.process_frame
+			r.checar("lote 2: %s aberto (tela %dx%d): o aviso some, o tempo dele para e a marca fica" % [painel, tam.x, tam.y],
+				not av.visible and not b._tween_aviso.is_running() and jogo.avisar_reorganizada)
+			b.hud.get(painel).fechar()
+			await r.process_frame
+			r.checar("lote 2: %s fechado (tela %dx%d): o aviso volta e o tempo continua" % [painel, tam.x, tam.y],
+				av.visible and b._tween_aviso.is_running() and jogo.avisar_reorganizada)
+			b._tween_aviso.custom_step(b.TEMPO_AVISO_REORGANIZADA + 1.0)
+			save.salvar()
+			r.checar("lote 2: depois de visto inteiro (%s, tela %dx%d): a marca apaga e fica gravada" % [painel, tam.x, tam.y],
+				not jogo.avisar_reorganizada and _disco().get("avisar_reorganizada") == false)
+			_fechar_base(b)
+		# os dois avisos no meio da tela
+		jogo.aplicar_estado(_guardado)
+		jogo.construcoes = _originais
+		jogo.avisar_reorganizada = true
+		var bc := await _abrir_base()
+		bc.aviso_patio.show()
+		await r.process_frame
+		var meio: float = bc.get_viewport().get_visible_rect().size.x / 2.0
+		var dx_r: float = bc.aviso_reorganizada.get_global_rect().get_center().x - meio
+		var dx_p: float = bc.aviso_patio.get_global_rect().get_center().x - meio
+		r.checar("lote 2: tela %dx%d: os avisos de reorganizada e do patio ficam no meio (%.0f e %.0f px do meio)" % [tam.x, tam.y, dx_r, dx_p],
+			absf(dx_r) <= 1.0 and absf(dx_p) <= 1.0
+			and bc.aviso_reorganizada.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER
+			and bc.aviso_patio.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER)
+		_fechar_base(bc)
+		# copias quebradas
+		var corre := false
+		if s != null:
+			jogo.avisar_reorganizada = true
+			var b2 := await _abrir_com(s)
+			b2.hud.loja.abrir()
+			await r.process_frame
+			corre = b2._tween_aviso.is_running()
+			b2.hud.loja.fechar()
+			_fechar_base(b2)
+		r.checar("lote 2: copia quebrada (o tempo corre com a loja aberta): o teste REPROVA (tela %dx%d)" % [tam.x, tam.y], s != null and corre)
+		var torto := 0.0
+		if c_old != null:
+			jogo.avisar_reorganizada = true
+			var b3 := await _abrir_com(c_old)
+			await r.process_frame
+			torto = b3.aviso_reorganizada.get_global_rect().get_center().x - b3.get_viewport().get_visible_rect().size.x / 2.0
+			_fechar_base(b3)
+		r.checar("lote 2: copia quebrada (o jeito de antes): o aviso ficaria %.0f px fora do meio, o teste REPROVA (tela %dx%d)" % [torto, tam.x, tam.y],
+			c_old != null and absf(torto) > 1.0)
+	r.root.size = tam_antes
+	r.root.content_scale_size = cs_antes
+	jogo.avisar_reorganizada = false
 	jogo.aplicar_estado(_guardado)
 	jogo.construcoes = _originais
 
