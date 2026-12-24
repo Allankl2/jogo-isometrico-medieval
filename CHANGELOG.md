@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Correção (pedido do QA): a fonte do jogo não junta mais "fi", "fl" e "ff" numa letra só. O botão "Confirmar" da tela de nome aparecia como "Conñrmar". As ligaduras ficam desligadas na importação da fonte, então vale em todas as telas. Esses textos ficam 3 a 4 px mais largos, e nada foi cortado nas telas testadas (1320 testes).
 - Etapa 2, lote 5 (pedidos do QA): na tela de nome a placa voltou a ficar uns 14 px acima do cabelo do herói (estava a 62 px), cabendo em 1280x720 e 1600x720; testes do retrato do herói de cima na tela de status e do contador de letras ("Allan" = 5/12) (1309 testes).
 - Etapa 2, lote 5: a tela de nome mostra o herói de cima parado de frente (4x) e o HUD e a tela de status usam o retrato novo do herói (arte recebida pronta). As artes antigas do herói continuam guardadas (1300 testes).
 - Etapa 2, lote 4 (pedido do QA): o andar das tropas e do goblin segue a velocidade. Cada um passa um quadro a cada tantos px de chão como antes da etapa 2 (soldado 3,75 px, goblin 4,5, mago 3,125, ogro 2,5), então o pé não escorrega com a casa de 32 px; o goblin vagando anda na metade do ritmo (1302 testes).
