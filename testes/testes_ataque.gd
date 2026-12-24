@@ -37,6 +37,7 @@ func rodar(executor, _jogo: Node, mapa_rua: Node) -> void:
 	await _forte_com_sinal()
 	await _hud()
 	await _cortados()
+	await _joystick_sem_foco()
 	await _vira_so_se_sair()
 	await _no_heroi()
 	entrada.golpe_pedido.disconnect(_ouvir)
@@ -421,6 +422,75 @@ func _perder_foco(e: Control) -> Array:
 	r._botao(p, false)
 	e.golpe_pedido.disconnect(ouvir)
 	return ouvidos
+
+
+## Dedo no joystick andando, perde o foco (cada um dos 3 avisos) e o "soltou" chega
+## depois. Devolve, por aviso: [solto na hora, vetor zerado, sem toque rapido, o toque
+## seguinte liga de novo].
+func _joystick_largado(j: Control, avisos: Array) -> Array:
+	var tela: Vector2 = r._tela()
+	var esq := Vector2(tela.x * 0.2, tela.y * 0.6)
+	var res := []
+	for aviso in avisos:
+		var rapidos := []
+		var ouvir := func(p): rapidos.append(p)
+		j.toque_rapido.connect(ouvir)
+		r._dedo(0, esq, true)
+		r._arrastar_dedo(0, esq, esq + Vector2(56, 0))
+		var andando: bool = j.em_uso() and j.vetor.length() > 0.9
+		j.notification(aviso)
+		var solto: bool = andando and not j.em_uso()
+		var zerado: bool = j.vetor == Vector2.ZERO
+		r._dedo(0, esq + Vector2(56, 0), false)  # o sistema manda o soltar depois (ou nunca)
+		r._dedo(0, esq, true)
+		var de_novo: bool = j.em_uso()
+		r._dedo(0, esq, false)
+		j.toque_rapido.disconnect(ouvir)
+		res.append([solto, zerado, rapidos.size() <= 1 and not (rapidos.size() == 1 and rapidos[0] != esq), de_novo])
+	return res
+
+
+func _joystick_sem_foco() -> void:
+	_zerar()
+	var joy: Control = rua.joystick
+	var avisos := [Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_OUT,
+		Node.NOTIFICATION_APPLICATION_PAUSED]
+	var nomes := ["foco da janela (Alt+Tab)", "foco da aplicacao (puxar a notificacao)", "app pausado"]
+	var res := _joystick_largado(joy, avisos)
+	for i in avisos.size():
+		r.checar("joystick andando e perde o %s: solta na hora, o heroi para e o toque seguinte funciona" % nomes[i],
+			res[i] == [true, true, true, true], str(res[i]))
+	# andando, perde o foco e o "soltou" nunca chega: o heroi nao sai do lugar
+	var tela: Vector2 = r._tela()
+	var esq := Vector2(tela.x * 0.2, tela.y * 0.6)
+	r._dedo(0, esq, true)
+	r._arrastar_dedo(0, esq, esq + Vector2(56, 0))
+	joy.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await r.process_frame
+	var parado_em: Vector2 = heroi.pos_mapa
+	await r._esperar(0.25)
+	r.checar("perdeu o foco andando e o soltar nunca chegou: o heroi nao anda sozinho",
+		heroi.pos_mapa == parado_em, "%s -> %s" % [parado_em, heroi.pos_mapa])
+	r._dedo(0, esq + Vector2(56, 0), false)
+	# copia quebrada: o joystick sem o tratamento do foco
+	var fonte := FileAccess.get_file_as_string("res://ui/joystick.gd")
+	var quebrada := fonte.replace("func _notification(what: int) -> void:", "func _sem_foco(what: int) -> void:")
+	var s := GDScript.new()
+	s.source_code = quebrada
+	var reprova := false
+	if quebrada != fonte and s.reload() == OK:
+		var copia: Control = s.new()
+		joy.definir_ativo(false)
+		entrada.ativo = false
+		rua.hud.get_node("Raiz").add_child(copia)
+		var rc := _joystick_largado(copia, avisos)
+		reprova = rc.all(func(x): return not x[0])
+		copia.queue_free()
+		joy.definir_ativo(true)
+		entrada.ativo = true
+		await r.process_frame
+	r.checar("copia quebrada (joystick sem o tratamento do foco): segue em uso nos 3 avisos, o teste REPROVA", reprova)
+	_zerar()
 
 
 func _vira_so_se_sair() -> void:
