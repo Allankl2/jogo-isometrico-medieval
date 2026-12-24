@@ -85,7 +85,7 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Botões da tela** nunca viram ataque, nem começando no botão e soltando fora.
 - [ ] **Notificação ou trocar de app** segurando o dedo: ao voltar não sai golpe sozinho, e o toque seguinte funciona.
 - [ ] **Rastro da espada** aparece em todos os golpes de arrasto, atrás do herói quando ele está de costas.
-- [ ] **Golpes verticais** (descendo e subindo) tremem um pouco a tela; os outros não.
+- [ ] **Golpe forte** treme um pouco a tela; os outros não. O arco recarrega mais devagar que a estocada (0,70 s): ele ainda ganha sempre?
 - [ ] **Sensação**: o golpe parece forte? A recarga parece justa? Anotar: ______
 
 ## Goblins (lote R4)

@@ -263,16 +263,16 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 | Golpe | Animação | Dano | Área | Alvos | Recarga | Rastro |
 |---|---|---|---|---|---|---|
 | Estocada | `atacar_*` | 6 | 1 casa, ±45° | 1 | 0,35 s | não |
-| Horizontal | `golpe_horizontal_*` | 5 | 1,6 casa, meio-círculo (±90°) | até 3 | 0,6 s | sim |
-| Vertical | `golpe_vertical_*` | 12 | 2 casas, cone estreito (±25°) | 1 | 0,8 s | sim |
-| Horizontal invertido | `golpe_horizontal_invertido_*` | igual ao horizontal | | | | sim |
-| Vertical subindo | `golpe_vertical_subindo_*` | igual ao vertical (também treme a tela) | | | | sim |
+| Horizontal (arco) | `golpe_horizontal_*` | 5 | 1,6 casa, meio-círculo (±90°) | até 3 | 0,70 s (2 x a estocada) | sim |
+| Vertical (forte) | `golpe_vertical_*` | 12 | 2 casas, cone estreito (±25°) | 1 | 0,8 s | sim |
+
+Lote A2 (23/12/2026): saíram o horizontal invertido e o vertical subindo, que só existiam para o lado do arrasto na bolinha (decisão do Allan). A arte deles continua guardada. A recarga do arco é `RECARGA_ESTOCADA * 2` (o GDD pede maior que a da estocada, sugestão o dobro); provisória até o teste no Redmi.
 
 - Distâncias medidas no mapa (casas); o corpo do alvo conta com `RAIO_ALVO` = 0,3 casa. A frente é a direção da arte (`heroi.direcao`).
 - **Visão de cima (lote 4 da etapa 2):** os 5 golpes tocam a mesma tira `ataque_<direção>` (3 quadros, `Espada.animacao_de`) até ter a arte de cada um (provisório, decisão do Allan); os números de cada golpe não mudaram. A luz da espada fica escondida (`Espada.RASTRO_LIGADO = false`): a arte dela é isométrica.
 - **Dano num quadro da animação**, nunca por tempo solto: estocada no quadro 2; horizontal e vertical nos quadros 2 e 3 (a tira tem 3 quadros; antes 2 a 4).
 - **A luz da espada protege:** nos quadros de dano, todo inimigo que está ou **entra** na área leva o golpe (uma vez por golpe, até o máximo de alvos) e é empurrado 0,3 casa para longe do herói. Vale mesmo com o rastro escondido.
-- Impacto: número de dano subindo, pausa de 50 ms (`Engine.time_scale` 0,05, com timer que ignora o time_scale), tremida da câmera só nos verticais (descendo e subindo). O piscar branco é do inimigo (R4).
+- Impacto: número de dano subindo, pausa de 50 ms (`Engine.time_scale` 0,05, com timer que ignora o time_scale), tremida da câmera só no golpe forte (vertical). O piscar branco é do inimigo (R4).
 - Durante o golpe o herói anda a 30% e não vira. A recarga conta do começo do golpe, pelo relógio da espada (tempo de jogo, não hora do sistema: é coisa de fração de segundo).
 - O golpe acaba em `animation_finished` (a tira `ataque_*` não repete; se repetisse, a espada encerraria na primeira volta, `animation_looped`).
 - O rastro (quando voltar a ter arte) é filho do herói: **na frente**, menos olhando para **cima** (de costas), quando fica atrás; o arquivo vem de `Espada.caminho_rastro(tipo, direcao)`.
