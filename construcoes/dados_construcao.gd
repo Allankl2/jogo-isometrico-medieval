@@ -15,6 +15,9 @@ extends Resource
 @export var movivel := true                ## false = nao pode ser movida
 @export var maximo_por_base := 0           ## 0 = sem limite (obra em andamento ja conta)
 @export var nivel_castelo := 1             ## nivel do castelo que libera esta construcao na loja
+## Fileiras da frente (as de baixo, onde fica o pe) que bloqueiam o passo; 0 = a area inteira.
+## A area inteira continua ocupada para construir, mover e o toque; so o andar muda.
+@export var fileiras_bloqueiam_passo := 0
 
 @export_group("Combate")
 @export var vida := 0

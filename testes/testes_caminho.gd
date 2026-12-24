@@ -164,8 +164,9 @@ func _grade_e_rotas() -> void:
 	r.checar("grade: cobre a area do castelo 1 (14x14)", cam.grade.region == Rect2i(a, a, 14, 14), str(cam.grade.region))
 	r.checar("grade: cada casa da area livre na grade so se o mapa deixa andar", _area().all(
 		func(k): return cam.livre(k) == mapa.pode_andar(k)))
-	var castelo: Vector2i = Vector2i(jogo.castelo().casa[0], jogo.castelo().casa[1])
-	r.checar("grade: castelo e torre de comando bloqueiam", not cam.livre(castelo)
+	# o castelo barra o passo so nas 2 fileiras da frente: "castelo" e o canto de cima delas
+	var castelo: Vector2i = Vector2i(jogo.castelo().casa[0], jogo.castelo().casa[1]) + Vector2i(0, 2)
+	r.checar("grade: castelo (fileiras da frente) e torre de comando bloqueiam", not cam.livre(castelo)
 		and not cam.livre(mapa.CASA_TORRE_COMANDO))
 	var fosso := Vector2i(mapa.PRIMEIRA_CASA, mapa.CENTRO_BASE)
 	r.checar("grade: agua (fosso) fora da grade, nao se anda", mapa.no_fosso(fosso) and not cam.livre(fosso))
@@ -188,7 +189,7 @@ func _grade_e_rotas() -> void:
 		r.checar("rota: desvia da arvore/pedra (nao passa por ela)", rota.size() >= 3 and not arvore in rota
 			and _rota_valida(rota), str(rota))
 	# quina do castelo: de um lado ao outro da quina, sem cortar na diagonal
-	var quina := castelo  # canto de cima do castelo
+	var quina := castelo  # canto de cima da parte que barra
 	var lado_a := quina + Vector2i(-1, 0)
 	var lado_b := quina + Vector2i(0, -1)
 	rota = cam.rota(lado_a, lado_b)
@@ -213,7 +214,8 @@ func _copias_da_grade() -> void:
 	ok = false
 	if s:
 		var c = s.new(mapa)
-		ok = _rota_valida(c.rota(castelo + Vector2i(-1, 0), castelo + Vector2i(0, -1)))
+		var q := castelo + Vector2i(0, 2)  # canto de cima das fileiras que barram
+		ok = _rota_valida(c.rota(q + Vector2i(-1, 0), q + Vector2i(0, -1)))
 	r.checar("copia quebrada (corta quina na diagonal): o teste da quina REPROVA", s != null and not ok)
 
 

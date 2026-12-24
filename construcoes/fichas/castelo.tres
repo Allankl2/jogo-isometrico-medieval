@@ -13,6 +13,7 @@ nome = "Castelo"
 custo = {"ouro": 200}
 tempo_obra = 30
 tamanho = Vector2i(4, 4)
+fileiras_bloqueiam_passo = 2
 construivel = false
 movivel = false
 maximo_por_base = 1
