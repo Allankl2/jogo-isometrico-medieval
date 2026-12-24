@@ -106,6 +106,8 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	await _texto_com_construcao_no_patio()
 	await _aviso_quando_so_guarda()
 	await _aviso_so_depois_de_visto()
+	await _aviso_grava_ao_fechar()
+	await _aviso_fora_de_foco()
 	_regras_do_desenho()
 	# volta a partida dos outros testes
 	jogo.relogio_teste = _relogio_antes
@@ -1412,6 +1414,103 @@ func _aviso_so_depois_de_visto() -> void:
 			c_old != null and absf(torto) > 1.0)
 	r.root.size = tam_antes
 	r.root.content_scale_size = cs_antes
+	jogo.avisar_reorganizada = false
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+
+
+## Aviso visto e o jogo fechado logo depois, sem ninguem chamar salvar(): a marca apagada
+## precisa ir para o disco (o aviso marca a mudanca, e o Save grava ao fechar).
+func _aviso_grava_ao_fechar() -> void:
+	var resultados := []
+	for s in [null, _copia("res://base/mapa_base.gd", [["	Jogo.avisar_reorganizada = false\n	Jogo.marcar_mudanca()", "	Jogo.avisar_reorganizada = false"]])]:
+		jogo.aplicar_estado(_guardado)
+		jogo.construcoes = _originais
+		jogo.avisar_reorganizada = true
+		var b := await _abrir_com(s)
+		save.salvar()
+		var limpo: bool = not save.tem_mudanca() and _disco().get("avisar_reorganizada") == true
+		b._tween_aviso.custom_step(b.TEMPO_AVISO_REORGANIZADA + 1.0)
+		var sujo: bool = save.tem_mudanca()
+		save.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		resultados.append([limpo, sujo, _disco().get("avisar_reorganizada")])
+		_fechar_base(b)
+	var certo: Array = resultados[0]
+	r.checar("lote 3: aviso visto sem salvar(): fica uma mudanca para gravar (teste valido: antes o disco tinha a marca)",
+		certo[0] and certo[1])
+	r.checar("lote 3: aviso visto e o jogo fechado (WM_CLOSE_REQUEST): o disco fica com a marca apagada", certo[2] == false)
+	var q: Array = resultados[1]
+	r.checar("lote 3: copia quebrada (sem marcar a mudanca): o disco ficaria com a marca, o teste REPROVA",
+		q[0] and not q[1] and q[2] == true)
+	jogo.avisar_reorganizada = false
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+	save.salvar()
+
+
+## Fora da janela (ou app pausado) o tempo do aviso para e a marca fica; ao voltar, o tempo
+## continua de onde parou.
+func _aviso_fora_de_foco() -> void:
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+	jogo.avisar_reorganizada = true
+	var b := await _abrir_base()
+	var t: Tween = b._tween_aviso
+	b.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	var parou_em := t.get_total_elapsed_time()
+	await r.create_timer(b.TEMPO_AVISO_REORGANIZADA + 0.5).timeout  # fora por mais de 6 s, de verdade
+	r.checar("lote 3: fora da janela por mais de %s s: o aviso continua na tela, o tempo nao andou e a marca fica" % b.TEMPO_AVISO_REORGANIZADA,
+		b.aviso_reorganizada.visible and not t.is_running() and jogo.avisar_reorganizada
+		and is_equal_approx(t.get_total_elapsed_time(), parou_em), "parou %.2f, agora %.2f" % [parou_em, t.get_total_elapsed_time()])
+	b.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await r.process_frame
+	await r.process_frame
+	var depois := t.get_total_elapsed_time()
+	r.checar("lote 3: ao voltar, o tempo continua de onde parou (%.2f -> %.2f s)" % [parou_em, depois],
+		t.is_running() and depois > parou_em and depois < parou_em + 0.5 and jogo.avisar_reorganizada)
+	for par in [[Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_IN, "trocar de janela"],
+			[Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_APPLICATION_RESUMED, "app pausado"]]:
+		b.notification(par[0])
+		var antes := t.get_total_elapsed_time()
+		for i in 10:
+			await r.process_frame
+		var parado: bool = not t.is_running() and is_equal_approx(t.get_total_elapsed_time(), antes)
+		b.notification(par[1])
+		await r.process_frame
+		r.checar("lote 3: %s: o tempo para e volta a correr" % par[2], parado and t.is_running())
+	# com a loja aberta e o foco voltando, o tempo continua parado (o jogador nao ve o aviso)
+	b.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	b.hud.loja.abrir()
+	await r.process_frame
+	b.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await r.process_frame
+	r.checar("lote 3: foco volta com a loja aberta: o aviso continua escondido e parado", not t.is_running() and not b.aviso_reorganizada.visible)
+	b.hud.loja.fechar()
+	await r.process_frame
+	r.checar("lote 3: fecha a loja: o aviso volta e o tempo corre", t.is_running() and b.aviso_reorganizada.visible)
+	_fechar_base(b)
+	# copias quebradas
+	var sem_pausa := _copia("res://base/mapa_base.gd", [["		if pode and not _sem_foco:", "		if pode:"]])
+	var corre := false
+	if sem_pausa != null:
+		jogo.avisar_reorganizada = true
+		var b2 := await _abrir_com(sem_pausa)
+		b2.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		await r.process_frame
+		corre = b2._tween_aviso.is_running()
+		_fechar_base(b2)
+	r.checar("lote 3: copia quebrada (o tempo corre fora da janela): o teste REPROVA", sem_pausa != null and corre)
+	var sem_volta := _copia("res://base/mapa_base.gd", [["		_sem_foco = false\n", ""]])
+	var preso := false
+	if sem_volta != null:
+		jogo.avisar_reorganizada = true
+		var b3 := await _abrir_com(sem_volta)
+		b3.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		b3.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+		await r.process_frame
+		preso = not b3._tween_aviso.is_running()
+		_fechar_base(b3)
+	r.checar("lote 3: copia quebrada (nao continua ao voltar): o aviso ficaria parado para sempre, o teste REPROVA", sem_volta != null and preso)
 	jogo.avisar_reorganizada = false
 	jogo.aplicar_estado(_guardado)
 	jogo.construcoes = _originais

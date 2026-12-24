@@ -112,6 +112,7 @@ var aviso_patio: Label  ## "mova o quartel" quando um quartel nao tem espaco par
 ## "sua base foi reorganizada": uma vez, quando a abertura mudou construcoes de lugar (ou guardou)
 var aviso_reorganizada: Label
 var _tween_aviso: Tween
+var _sem_foco := false  ## o jogo esta fora da janela/pausado: o tempo do aviso nao conta
 var limpou_patios := false  ## esta abertura tirou a natureza dos patios (save convertido)
 var tropas_patio: Node  ## tropas/tropas_patio.gd: o exercito parado no patio do quartel (T2)
 
@@ -613,17 +614,29 @@ func _mostrar_aviso_reorganizada() -> void:
 
 
 ## O aviso de reorganizada aparece so sem a loja e o painel do quartel abertos; escondido,
-## o tempo dele nao conta (o jogador ainda nao viu).
+## o tempo dele nao conta (o jogador ainda nao viu). Fora da janela (ou app pausado) ele
+## fica na tela, mas o tempo para e continua de onde estava quando o foco volta.
 func _atualizar_aviso_reorganizada() -> void:
 	if aviso_reorganizada == null or not Jogo.avisar_reorganizada:
 		return
 	var pode: bool = not hud.painel_aberto()
 	aviso_reorganizada.visible = pode
 	if _tween_aviso != null and _tween_aviso.is_valid():
-		if pode:
+		if pode and not _sem_foco:
 			_tween_aviso.play()
 		else:
 			_tween_aviso.pause()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT,
+			NOTIFICATION_APPLICATION_PAUSED]:
+		_sem_foco = true
+		_atualizar_aviso_reorganizada()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN,
+			NOTIFICATION_APPLICATION_RESUMED]:
+		_sem_foco = false
+		_atualizar_aviso_reorganizada()
 
 
 ## Faixa da largura da tela com o texto no meio, a y px do topo (fica centrada em qualquer
