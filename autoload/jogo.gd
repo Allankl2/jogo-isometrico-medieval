@@ -55,6 +55,11 @@ var hora_maxima := 0
 ## acima de 2^53). Save antigo (ate a v6) recebe SEMENTE_ANTIGA_RUA.
 var semente_rua := SEMENTE_ANTIGA_RUA
 const SEMENTE_ANTIGA_RUA := 2027
+## Centro da vila (lote M5a): o mapa da base tira dele o lugar do castelo, da torre, da area,
+## da ponte e do chao. Hoje e sempre o centro padrao (Mapa.CENTRO_PADRAO) e NAO vai para o
+## save (continua v10): o save antigo e o jogo novo ficam iguais. Muda so pelo novo_jogo(centro),
+## que os testes usam. O centro entra no save no M5c (mundo grande).
+var centro_vila := Mapa.CENTRO_PADRAO
 
 ## So para testes: se >= 0, agora() devolve este valor em vez da hora do sistema.
 var relogio_teste := -1
@@ -76,14 +81,16 @@ func _ready() -> void:
 # ---------------------------------------------------------------- estado
 
 ## Heroi de uma partida nova: vida cheia, na base, na casa onde o mapa da base faz ele
-## nascer (Mapa.CASA_INICIAL_HEROI, perto da torre e sem nada cobrindo ele).
+## nascer (Mapa.CASA_INICIAL_HEROI na vila de centro_vila, perto da torre e sem nada cobrindo ele).
 func novo_estado_heroi() -> Dictionary:
-	var c: Vector2i = Mapa.CASA_INICIAL_HEROI
+	var c: Vector2i = Mapa.no_centro_em(Mapa.CASA_INICIAL_HEROI, centro_vila)
 	return {"vida": VIDA_BASE_HEROI, "posicoes": {"base": {"casa": [c.x, c.y], "direcao": "direita"}}}
 
 
 ## Comeca uma partida do zero: recursos iniciais, castelo e torre de comando prontos.
-func novo_jogo() -> void:
+## centro: o centro da vila (lote M5a; o jogo usa sempre o padrao, os testes mudam).
+func novo_jogo(centro := Mapa.CENTRO_PADRAO) -> void:
+	centro_vila = centro
 	recursos = RECURSOS_INICIAIS.duplicate()
 	construcoes = []
 	personagem = {"nome": "", "status": Status.iniciais(), "criado": false}
@@ -100,8 +107,8 @@ func novo_jogo() -> void:
 	exercito = {}
 	hora_maxima = agora()
 	semente_rua = sortear_semente()
-	adicionar_construcao("castelo", Mapa.CANTO_CASTELO, true)
-	adicionar_construcao("torre_comando", Mapa.CASA_TORRE_COMANDO, true)
+	adicionar_construcao("castelo", Mapa.no_centro_em(Mapa.CANTO_CASTELO, centro_vila), true)
+	adicionar_construcao("torre_comando", Mapa.no_centro_em(Mapa.CASA_TORRE_COMANDO, centro_vila), true)
 	recursos_mudaram.emit()
 	estado_mudou.emit()
 
@@ -606,6 +613,7 @@ func exportar_estado() -> Dictionary:
 
 ## Troca a partida pela foto carregada (ja validada pelo Save).
 func aplicar_estado(d: Dictionary) -> void:
+	centro_vila = Mapa.CENTRO_PADRAO  # o save v10 nao guarda o centro: a vila e a padrao (M5a)
 	recursos = d.recursos
 	construcoes = d.construcoes
 	heroi = d.heroi
@@ -679,7 +687,7 @@ func somar_saque(qtd: int) -> void:
 func voltar_desmaiado() -> void:
 	saque_saida = 0
 	heroi["vida"] = vida_maxima_heroi()
-	var casa: Vector2i = Mapa.CASA_INICIAL_HEROI  # perto da torre, sem nada cobrindo
+	var casa: Vector2i = Mapa.no_centro_em(Mapa.CASA_INICIAL_HEROI, centro_vila)  # perto da torre, sem nada cobrindo
 	heroi.posicoes["base"] = {"casa": [casa.x, casa.y], "direcao": "direita"}
 	cena_atual = "base"
 	modo_camera = "chao"
@@ -698,7 +706,8 @@ func curar_heroi() -> void:
 func entrar_pela_ponte(cena: String) -> void:
 	if not cena in CENAS:
 		return
-	var casa: Vector2i = Mapa.CASA_CHEGADA_PONTE if cena == "base" else MapaRua.CASA_CHEGADA_PONTE
+	var casa: Vector2i = Mapa.no_centro_em(Mapa.CASA_CHEGADA_PONTE, centro_vila) if cena == "base" \
+		else MapaRua.CASA_CHEGADA_PONTE
 	var direcao: String = Mapa.DIRECAO_CHEGADA_PONTE if cena == "base" else MapaRua.DIRECAO_CHEGADA_PONTE
 	heroi.posicoes[cena] = {"casa": [casa.x, casa.y], "direcao": direcao}
 	cena_atual = cena

@@ -40,12 +40,12 @@ func atualizar() -> bool:
 
 
 func _refazer() -> void:
-	var a: int = mapa.inicio_area()
+	var a: Vector2i = mapa.canto_area()  # lote M5a: pelo centro da vila (x e y podem diferir)
 	var lado: int = mapa.lado_area()
-	grade.region = Rect2i(a, a, lado, lado)
+	grade.region = Rect2i(a, Vector2i(lado, lado))
 	grade.update()
-	for y in range(a, a + lado):
-		for x in range(a, a + lado):
+	for y in range(a.y, a.y + lado):
+		for x in range(a.x, a.x + lado):
 			var c := Vector2i(x, y)
 			grade.set_point_solid(c, not mapa.pode_andar(c))
 	refeitas += 1
