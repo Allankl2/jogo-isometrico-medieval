@@ -183,17 +183,29 @@ func _sobre_hud(pos_tela: Vector2) -> bool:
 	return false
 
 
+## Casa da area (e do patio, no quartel) -> true (verde) ou false (vermelho), onde a levantada
+## cairia agora. Se cada casa serve mas o conjunto fecha a passagem, a area toda fica vermelha.
+func cores() -> Dictionary:
+	var cs := {}
+	if not movendo or not is_instance_valid(alvo):
+		return cs
+	for casa in mapa.casas_da_area(canto, alvo.ficha.tamanho):
+		cs[casa] = mapa.motivo_casa_nao_serve(casa, alvo) == ""
+	for casa in mapa.casas_patio(alvo.ficha.id, canto, _nivel()):
+		cs[casa] = mapa.motivo_casa_patio(casa, alvo) == ""
+	if mapa.motivo_nao_cabe(alvo.dados.tipo, canto, alvo, _nivel()) == mapa.MOTIVO_FECHA_PASSAGEM:
+		for casa in mapa.casas_da_area(canto, alvo.ficha.tamanho):
+			cs[casa] = false
+	return cs
+
+
 func _draw() -> void:
 	if not movendo:
 		return
 	var o: Vector2 = mapa.centro_da_casa(Vector2i.ZERO)
 	var ex: Vector2 = (mapa.centro_da_casa(Vector2i(1, 0)) - o) / 2.0
 	var ey: Vector2 = (mapa.centro_da_casa(Vector2i(0, 1)) - o) / 2.0
-	var cs := {}
-	for casa in mapa.casas_da_area(canto, alvo.ficha.tamanho):
-		cs[casa] = mapa.motivo_casa_nao_serve(casa, alvo) == ""
-	for casa in mapa.casas_patio(alvo.ficha.id, canto, _nivel()):
-		cs[casa] = mapa.motivo_casa_patio(casa, alvo) == ""
+	var cs := cores()
 	for casa in cs:
 		var ok: bool = cs[casa]
 		var c: Vector2 = to_local(mapa.centro_da_casa(casa))

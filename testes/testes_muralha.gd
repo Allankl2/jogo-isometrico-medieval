@@ -58,6 +58,13 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	await _bloqueia_e_passagem()
 	_regra_da_passagem()
 	await _vila_nao_fecha()
+	await _abertura_do_patio()
+	await _quartel_sem_caminho()
+	await _movedor_vermelho()
+	await _tropas_contam()
+	await _remover_regras()
+	await _estagio_pelo_tique()
+	await _guardado_sem_sequencia()
 	await _remover_na_torre()
 	await _em_sequencia()
 	await _salvar_e_abrir()
@@ -399,7 +406,7 @@ func _vila_nao_fecha() -> void:
 	var resultado := []
 	for i in 2:
 		var s: GDScript = null if i == 0 else _copia("res://base/mapa_base.gd",
-			[["\tif tipo == TIPO_MURO and fecharia_passagem(canto):", "\tif false:"]])
+			[["\tif fecharia_passagem(tipo, canto, ignorar, nivel):", "\tif false:"]])
 		if i == 1 and s == null:
 			resultado.append(null)
 			break
@@ -438,6 +445,366 @@ func _vila_nao_fecha() -> void:
 	var quebrada = resultado[1] if resultado.size() > 1 else null
 	r.checar("C4: copia quebrada (sem conferir a passagem): o 4o muro fecharia o heroi, o teste REPROVA",
 		quebrada != null and quebrada.quarto)
+
+
+# ---------------------------------------------------------------- passagem de qualquer construcao
+
+## Casas do teste da abertura (castelo 3): quartel 3x3 em (23, 22), patio 3x3 de (23, 25) a
+## (25, 27), cercado de muros a esquerda (x 22), a direita (x 26) e embaixo (y 28). A parte de
+## cima do patio e o proprio quartel.
+const CANTO_QUARTEL := Vector2i(23, 22)
+const ABERTURA := Vector2i(24, 28)
+const AO_LADO_ABERTURA := Vector2i(25, 28)
+
+
+func _muros_do_patio() -> Array:
+	var l := []
+	for y in range(25, 28):
+		l.append(Vector2i(22, y))
+		l.append(Vector2i(26, y))
+	for x in range(22, 27):
+		l.append(Vector2i(x, 28))
+	return l
+
+
+func _quartel_entrada() -> Dictionary:
+	return {"id_unico": 80, "tipo": "quartel", "nivel": 1, "casa": [CANTO_QUARTEL.x, CANTO_QUARTEL.y],
+		"fim_obra": T0 - 10, "ultima_coleta": T0 - 10}
+
+
+## Tira arvore e pedra das casas (o teste usa casas fixas; a natureza nasce pela semente).
+func _limpar_natureza(b: Node, casas: Array) -> void:
+	for k in casas:
+		var obj = b.ocupacao.get(k)
+		if obj != null and obj.get_meta("nome", "") in b.NATUREZA:
+			b._tirar_objeto(obj)
+
+
+## Abre a base (castelo 3) com o patio cercado de muros, menos nas casas "abertas". Com
+## com_quartel = false, so os muros (o quartel e o teste que vai construir). Devolve
+## [base, valido]; valido = todas as casas serviam e todos os muros entraram.
+func _patio_cercado(abertas: Array, com_quartel := true, s: GDScript = null) -> Array:
+	_jogo(3)
+	var b := await _abrir(s)
+	jogo.recursos = {"ouro": 99999, "madeira": 99999, "pedra": 99999, "comida": 0}
+	var area: Array = b.casas_da_area(CANTO_QUARTEL, Vector2i(3, 3))
+	var patio: Array = b.casas_patio("quartel", CANTO_QUARTEL, 1)
+	var muros := _muros_do_patio()
+	var todas := []
+	for l in [area, patio, muros]:
+		todas.append_array(l)
+	_limpar_natureza(b, todas)
+	var valido: bool = todas.all(func(k): return b.motivo_casa_nao_serve(k) == "")
+	if valido and com_quartel:
+		jogo.construcoes.append(_quartel_entrada())
+		b.colocar_construcao(jogo.construcoes[-1])
+		b.atualizar_aviso_patio()
+	for k in muros:
+		if not k in abertas:
+			valido = valido and b.construir("muro", k)
+	return [b, valido]
+
+
+## Primeira casa (y menor, depois x menor) onde a torre de arqueiros cabe agora.
+func _livre_para_torre(b: Node) -> Vector2i:
+	for y in range(b.inicio_area(), b.fim_area() + 1):
+		for x in range(b.inicio_area(), b.fim_area() + 1):
+			if b.motivo_nao_cabe("torre_arqueiros", Vector2i(x, y)) == "":
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+## Item 1 do qa: a torre (e nao so o muro) nao fecha o patio do quartel, nova, movida ou
+## guardada que volta. Com 2 casas abertas, mover a torre 1 casa para o lado entra.
+func _abertura_do_patio() -> void:
+	var p: Array = await _patio_cercado([ABERTURA])
+	var b: Node = p[0]
+	r.checar("C4: patio do quartel cercado de muros, aberto so em (24, 28) (teste valido)", p[1])
+	if p[1]:
+		var motivo: String = b.motivo_nao_cabe("torre_arqueiros", ABERTURA)
+		var pedra: int = jogo.recursos.pedra
+		r.checar("C4: torre nova na unica abertura do patio: nao entra, motivo da passagem, nao cobra",
+			motivo == b.MOTIVO_FECHA_PASSAGEM and not b.construir("torre_arqueiros", ABERTURA)
+			and jogo.recursos.pedra == pedra, motivo)
+		r.checar("C4: muro na unica abertura do patio: nao entra (o patio conta na passagem)",
+			b.motivo_nao_cabe("muro", ABERTURA) == b.MOTIVO_FECHA_PASSAGEM)
+		var livre := _livre_para_torre(b)
+		var moveu := true
+		var motivo_movida := ""
+		if livre.x >= 0 and b.construir("torre_arqueiros", livre):
+			var n: Node2D = b.ocupacao.get(livre)
+			motivo_movida = b.motivo_nao_cabe("torre_arqueiros", ABERTURA, n, 1)
+			moveu = b.mover_construcao(n, ABERTURA)
+			moveu = moveu or b.ocupacao.get(livre) != n
+		r.checar("C4: torre movida para a unica abertura do patio: nao muda de lugar, motivo da passagem",
+			livre.x >= 0 and not moveu and motivo_movida == b.MOTIVO_FECHA_PASSAGEM, "%s %s" % [livre, motivo_movida])
+		jogo.construcoes.append({"id_unico": 81, "tipo": "torre_arqueiros", "casa": [0, 0], "fim_obra": T0 - 10,
+			"ultima_coleta": T0 - 10, "guardada": true, "guardada_em": T0 - 10})
+		var c: Dictionary = jogo.construcoes[-1]
+		r.checar("C4: torre guardada que volta na unica abertura do patio: nao volta, continua guardada",
+			not b.por_de_volta(81, ABERTURA) and jogo.esta_guardada(c))
+	_fechar(b)
+	r.checar("C4: com 2 casas abertas, mover a torre 1 casa para o lado (a casa antiga abre) entra",
+		await _mover_ao_lado(null))
+	# copias quebradas
+	var so_muro := _copia("res://base/mapa_base.gd", [["\tif fecharia_passagem(tipo, canto, ignorar, nivel):",
+		"\tif tipo == TIPO_MURO and fecharia_passagem(tipo, canto, ignorar, nivel):"]])
+	var entrou := false
+	if so_muro != null:
+		var q: Array = await _patio_cercado([ABERTURA], true, so_muro)
+		entrou = q[1] and q[0].construir("torre_arqueiros", ABERTURA)
+		_fechar(q[0])
+	r.checar("C4: copia quebrada (so o muro confere a passagem): a torre fecha o patio, o teste REPROVA",
+		so_muro != null and entrou)
+	var sem_ignorar := _copia("res://base/mapa_base.gd",
+		[["\tif ignorar != null and ocupacao.get(casa) == ignorar:\n\t\treturn not _chao_bloqueia_passo(chao.get_cell_source_id(casa))\n", ""]])
+	r.checar("C4: copia quebrada (a casa antiga da movida nao abre): mover para o lado nao entra, o teste REPROVA",
+		sem_ignorar != null and not await _mover_ao_lado(sem_ignorar))
+
+
+## Patio com 2 casas abertas, torre numa delas: mover para a outra entra? (a casa antiga abre)
+func _mover_ao_lado(s: GDScript) -> bool:
+	var p: Array = await _patio_cercado([ABERTURA, AO_LADO_ABERTURA], true, s)
+	var b: Node = p[0]
+	var ok := false
+	if p[1] and b.construir("torre_arqueiros", ABERTURA):
+		var n: Node2D = b.ocupacao.get(ABERTURA)
+		ok = b.mover_construcao(n, AO_LADO_ABERTURA) and b.ocupacao.get(AO_LADO_ABERTURA) == n \
+			and not b.ocupacao.has(ABERTURA)
+	_fechar(b)
+	return ok
+
+
+## Item 5a do qa: quartel novo cujo patio nasceria sem caminho (cercado de muros) nao entra.
+func _quartel_sem_caminho() -> void:
+	var resultado := []
+	for i in 2:
+		var s: GDScript = null if i == 0 else _copia("res://base/mapa_base.gd",
+			[["\tif not patio.is_empty() and not patio.any(func(k): return depois.has(k)):\n\t\treturn true\n", ""]])
+		if i == 1 and s == null:
+			resultado.append(null)
+			break
+		var p: Array = await _patio_cercado([], false, s)
+		var b: Node = p[0]
+		var pedra: int = jogo.recursos.pedra
+		var casas_servem: bool = b.casas_patio("quartel", CANTO_QUARTEL, 1).all(func(k): return b.motivo_casa_patio(k) == "")
+		resultado.append({"valido": p[1] and casas_servem, "motivo": b.motivo_nao_cabe("quartel", CANTO_QUARTEL),
+			"entrou": b.construir("quartel", CANTO_QUARTEL), "pedra": jogo.recursos.pedra == pedra})
+		_fechar(b)
+	var ok = resultado[0]
+	r.checar("C4: muros cercando 3 lados de onde o patio do quartel ficaria (teste valido)", ok.valido)
+	r.checar("C4: quartel novo cujo patio nasceria cercado: nao entra, motivo da passagem, nao cobra",
+		ok.motivo == MapaBase.MOTIVO_FECHA_PASSAGEM and not ok.entrou and ok.pedra, str(ok))
+	var quebrada = resultado[1] if resultado.size() > 1 else null
+	r.checar("C4: copia quebrada (sem conferir o patio novo): o quartel entra com o patio fechado, o teste REPROVA",
+		quebrada != null and quebrada.valido and quebrada.entrou)
+
+
+## Item 5b do qa: o movedor pinta de vermelho a casa que fecha a passagem (cada casa serve).
+func _movedor_vermelho() -> void:
+	var p: Array = await _patio_cercado([ABERTURA])
+	var b: Node = p[0]
+	var livre := _livre_para_torre(b)
+	var n: Node2D = null
+	if p[1] and livre.x >= 0 and b.construir("torre_arqueiros", livre):
+		n = b.ocupacao.get(livre)
+	r.checar("C4: torre construida longe do patio cercado (teste valido)", n != null and b.motivo_casa_nao_serve(ABERTURA, n) == "")
+	if n == null:
+		_fechar(b)
+		return
+	var certo: Dictionary = _cores_do_movedor(b, b.movedor, n)
+	r.checar("C4: levar a torre para a unica abertura do patio: o movedor pinta a casa de vermelho",
+		certo.size() == 1 and certo.get(ABERTURA) == false, str(certo))
+	var s := _copia("res://construir/movedor.gd", [["\tif mapa.motivo_nao_cabe(alvo.dados.tipo, canto, alvo, _nivel()) == mapa.MOTIVO_FECHA_PASSAGEM:\n\t\tfor casa in mapa.casas_da_area(canto, alvo.ficha.tamanho):\n\t\t\tcs[casa] = false\n", ""]])
+	var quebrado: Dictionary = {}
+	if s != null:
+		var mv: Node2D = s.new()
+		mv.configurar(b)
+		quebrado = _cores_do_movedor(b, mv, n)
+		mv.free()
+	r.checar("C4: copia quebrada (o movedor so olha cada casa): a abertura fica verde, o teste REPROVA",
+		s != null and quebrado.get(ABERTURA) == true)
+	_fechar(b)
+
+
+## Cores do movedor com a construcao n levantada e o canto na abertura (sem gesto de verdade).
+func _cores_do_movedor(b: Node, mv: Node2D, n: Node2D) -> Dictionary:
+	mv.alvo = n
+	mv.movendo = true
+	mv.canto = ABERTURA
+	var cs: Dictionary = mv.cores()
+	mv.movendo = false
+	mv.alvo = null
+	return cs
+
+
+## Item 4 do qa: tropa fora do patio, cercada por 3 muros: o 4o fecharia a tropa e nao entra.
+func _tropas_contam() -> void:
+	var resultado := []
+	for i in 2:
+		var s: GDScript = null if i == 0 else _copia("res://base/mapa_base.gd",
+			[["\t\tfor t in tropas_patio.tropas():\n\t\t\tgrupos.append([casa_da_posicao(t.global_position)])\n", "\t\tpass\n"]])
+		if i == 1 and s == null:
+			resultado.append(null)
+			break
+		_jogo(3)
+		var b := await _abrir(s)
+		jogo.recursos = {"ouro": 99999, "madeira": 99999, "pedra": 99999, "comida": 0}
+		var limpar := []
+		limpar.append_array(b.casas_da_area(CANTO_QUARTEL, Vector2i(3, 3)))
+		limpar.append_array(b.casas_patio("quartel", CANTO_QUARTEL, 1))
+		_limpar_natureza(b, limpar)
+		jogo.construcoes.append(_quartel_entrada())
+		b.colocar_construcao(jogo.construcoes[-1])
+		jogo.exercito = {"soldado": 1}
+		jogo.estado_mudou.emit()
+		var tropas: Array = b.tropas_patio.tropas()
+		var vizinhos: Array = [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]
+		var h := _achar(b, [Vector2i(0, 0)] + vizinhos)
+		if tropas.size() != 1 or h.x < 0:
+			resultado.append({"valido": false})
+			_fechar(b)
+			continue
+		tropas[0].global_position = b.centro_da_casa(h)  # a tropa andando, fora do patio
+		var tres: bool = b.construir("muro", h + vizinhos[0]) and b.construir("muro", h + vizinhos[1]) \
+			and b.construir("muro", h + vizinhos[2])
+		resultado.append({"valido": tres, "motivo": b.motivo_nao_cabe("muro", h + vizinhos[3]),
+			"quarto": b.construir("muro", h + vizinhos[3])})
+		_fechar(b)
+	var ok = resultado[0]
+	r.checar("C4: 1 soldado fora do patio, numa casa com 3 muros em volta (teste valido)", ok.valido, str(ok))
+	if ok.valido:
+		r.checar("C4: as tropas contam na passagem: o 4o muro fecharia o soldado e nao entra",
+			ok.motivo == MapaBase.MOTIVO_FECHA_PASSAGEM and not ok.quarto, str(ok))
+	var quebrada = resultado[1] if resultado.size() > 1 else null
+	r.checar("C4: copia quebrada (sem as tropas na passagem): o 4o muro entra, o teste REPROVA",
+		quebrada != null and quebrada.get("valido", false) and quebrada.quarto)
+
+
+## Item 4 do qa: remover grava na hora; a mesma entrada removida duas vezes paga uma so.
+func _remover_regras() -> void:
+	var gravou := [false, false]
+	for i in 2:
+		var s: GDScript = null if i == 0 else _copia("res://base/mapa_base.gd",
+			[["\t_mostrar_ganho(centro_da_casa(casa) + Vector2(0, -20), \"+\" + _texto_custo(devolvido))\n\tSave.salvar_agora()\n",
+			"\t_mostrar_ganho(centro_da_casa(casa) + Vector2(0, -20), \"+\" + _texto_custo(devolvido))\n"]])
+		if i == 1 and s == null:
+			break
+		_jogo()
+		var b := await _abrir(s)
+		var k := _achar(b, [Vector2i(0, 0)])
+		if k.x >= 0 and b.construir("muro", k):
+			var antes: int = save.gravacoes
+			var n: Node2D = b.muros.get(k)
+			var pedra: int = jogo.recursos.pedra
+			var volta: int = b.remover_construcao(n)
+			gravou[i] = volta == 5 and save.gravacoes == antes + 1
+			if i == 0:
+				r.checar("C4: remover o mesmo no duas vezes devolve uma vez so", b.remover_construcao(n) == 0
+					and jogo.recursos.pedra == pedra + 5)
+		_fechar(b)
+	r.checar("C4: remover o muro grava na hora", gravou[0])
+	r.checar("C4: copia quebrada (remover sem gravar): o teste REPROVA", not gravou[1])
+	# no Jogo: a mesma entrada removida duas vezes
+	_jogo()
+	jogo.construcoes.append(_m(91, Vector2i(26, 26)))
+	var c: Dictionary = jogo.construcoes[-1]
+	var pedra: int = jogo.recursos.pedra
+	var d1: Dictionary = jogo.remover_construcao(c)
+	var d2: Dictionary = jogo.remover_construcao(c)
+	r.checar("C4: Jogo.remover_construcao duas vezes na mesma entrada paga uma vez so (5 de pedra)",
+		d1 == {"pedra": 5} and d2.is_empty() and jogo.recursos.pedra == pedra + 5, "%s %s" % [d1, d2])
+	var sj := _copia("res://autoload/jogo.gd", [["\tif not construcoes.has(c):\n\t\treturn {}\n", ""]])
+	var pagou_duas := false
+	if sj != null:
+		var j2: Node = sj.new()
+		j2.recursos = {"ouro": 0, "madeira": 0, "pedra": 0, "comida": 0}
+		var c2 := _m(92, Vector2i(26, 26))
+		j2.construcoes = [c2]
+		j2.remover_construcao(c2)
+		j2.remover_construcao(c2)
+		pagou_duas = j2.recursos.pedra == 10
+		j2.free()
+	r.checar("C4: copia quebrada (sem conferir se a entrada ainda existe): paga duas vezes, o teste REPROVA",
+		sj != null and pagou_duas)
+
+
+## Item 4 do qa: o estagio do muro troca pelo tique de 1 s (sinal segundo_passou), nao so
+## chamando a funcao.
+func _estagio_pelo_tique() -> void:
+	var casa := Vector2i(26, 26)
+	var trocou := [false, false]
+	for i in 2:
+		var s: GDScript = null if i == 0 else _copia("res://base/mapa_base.gd",
+			[["\tJogo.segundo_passou.connect(conferir_estagio_muros)\n", ""]])
+		if i == 1 and s == null:
+			break
+		_jogo(1, [_m(60, casa)])
+		var b := await _abrir(s)
+		var c: Dictionary = jogo.castelo()
+		c["nivel"] = 2
+		c.fim_obra = T0 + 30  # melhoria em andamento
+		jogo.segundo_passou.emit()
+		var antes: int = b.muros[casa].estagio if b.muros.has(casa) else -1
+		jogo.relogio_teste = T0 + 31  # terminou
+		jogo.segundo_passou.emit()
+		trocou[i] = antes == 1 and b.muros.has(casa) and b.muros[casa].estagio == 2
+		jogo.relogio_teste = T0
+		_fechar(b)
+	r.checar("C4: o tique de 1 s (segundo_passou) troca o estagio do muro quando a melhoria termina", trocou[0])
+	r.checar("C4: copia quebrada (o mapa nao ouve o tique): o teste REPROVA", not trocou[1])
+
+
+## Item 4 do qa: muro guardado que volta pela loja nao vira sequencia (a previa para).
+func _guardado_sem_sequencia() -> void:
+	var r1 := await _por_guardado(null)
+	r.checar("C4: achei casa livre para o muro guardado (teste valido)", not r1.is_empty())
+	if not r1.is_empty():
+		r.checar("C4: muro guardado volta pela loja: volta, de graca, e a previa para (sem \"Pronto\")",
+			r1.voltou and r1.parou and r1.gratis and r1.cancelar, str(r1))
+	var s := _copia("res://construir/posicionador.gd",
+		[["\treturn ficha != null and ficha.em_sequencia and guardada_id < 0", "\treturn ficha != null and ficha.em_sequencia"]])
+	var r2: Dictionary = {} if s == null else await _por_guardado(s)
+	r.checar("C4: copia quebrada (guardado tambem em sequencia): a previa continua, o teste REPROVA",
+		not r2.is_empty() and not r2.parou)
+
+
+func _por_guardado(script_posicionador: GDScript) -> Dictionary:
+	_jogo()
+	var b := await _abrir()
+	if script_posicionador != null:
+		var antigo: Node = b.posicionador
+		var novo: Node2D = script_posicionador.new()
+		novo.name = "PosicionadorQuebrado"
+		b.add_child(novo)
+		novo.configurar(b)
+		novo.confirmou.connect(b.construir)
+		novo.devolveu.connect(b.por_de_volta)
+		b.posicionador = novo
+		antigo.queue_free()
+	var k := _achar(b, [Vector2i(0, 0)])
+	if k.x < 0:
+		_fechar(b)
+		return {}
+	jogo.construcoes.append({"id_unico": 93, "tipo": "muro", "casa": [k.x, k.y], "fim_obra": T0 - 10,
+		"ultima_coleta": T0 - 10, "guardada": true, "guardada_em": T0 - 10})
+	var c: Dictionary = jogo.construcoes[-1]
+	jogo.mudar_modo_camera("torre")
+	await r.process_frame
+	var p: Node = b.posicionador
+	var pedra: int = jogo.recursos.pedra
+	p.comecar_guardada(93)
+	var d := {"cancelar": p.cancelar_botao.text == p.TEXTO_CANCELAR}
+	p.mover_para(k)
+	p._ao_confirmar()
+	d.voltou = b.muros.has(k) and not jogo.esta_guardada(c)
+	d.parou = not p.ativo
+	d.gratis = jogo.recursos.pedra == pedra
+	p.cancelar()
+	jogo.mudar_modo_camera("chao")
+	await r.process_frame
+	_fechar(b)
+	return d
 
 
 # ---------------------------------------------------------------- remover (modo torre)
@@ -612,10 +979,13 @@ func _muitos_muros() -> void:
 		for x in range(b2.inicio_area(), b2.fim_area() + 1):
 			if alvo.x < 0 and b2.motivo_casa_nao_serve(Vector2i(x, y)) == "":
 				alvo = Vector2i(x, y)
-	t = Time.get_ticks_usec()
-	for i in 20:
-		b2.fecharia_passagem(alvo)
-	var passagem := (Time.get_ticks_usec() - t) / 20000.0
+	# o menor de 3 medidas: um quadro lento do PC nao reprova (a lentidao constante, sim)
+	var passagem := INF
+	for medida in 3:
+		t = Time.get_ticks_usec()
+		for i in 20:
+			b2.fecharia_passagem("muro", alvo)
+		passagem = minf(passagem, (Time.get_ticks_usec() - t) / 20000.0)
 	_fechar(b2)
 	r.checar("C4: %d muros na base: transparencia %.3f ms por quadro (teto %.1f) e conferir a passagem %.2f ms por toque (teto %.1f)"
 		% [n, na_frente, TETO_NA_FRENTE_MS, passagem, TETO_PASSAGEM_MS],

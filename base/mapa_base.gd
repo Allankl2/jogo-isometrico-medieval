@@ -102,9 +102,11 @@ const MOTIVO_LIMPAR_QUARTEL := "Limpe a frente do quartel ou mova-o"
 ## sai dos muros vizinhos). Pronto na hora, remove devolvendo o custo, e nunca fecha a vila.
 const TIPO_MURO := "muro"
 const Muro := preload("res://muralha/muro.gd")
-## O muro novo tiraria o ultimo caminho ate a entrada (o fim da ponte) do heroi, da torre de
-## comando, de uma tropa ou do patio de um quartel: nao constroi (o posicionador mostra).
-const MOTIVO_FECHA_PASSAGEM := "Assim o muro fecha a passagem"
+## A construcao nova, movida ou guardada que volta (qualquer tipo, nao so o muro) tiraria o
+## ultimo caminho ate a entrada (o fim da ponte) do heroi, da torre de comando, de uma tropa ou
+## do patio de um quartel, ou o patio dela nasceria sem caminho: nao entra (a previa e o
+## movedor pintam de vermelho).
+const MOTIVO_FECHA_PASSAGEM := "Assim fecha a passagem"
 const TEXTO_REMOVER := "Remover (+%s)"
 const VIZINHOS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
@@ -354,7 +356,7 @@ func motivo_nao_cabe(tipo: String, canto: Vector2i, ignorar: Node = null, nivel 
 	for casa in casas_patio(tipo, canto, nivel):
 		if motivo_casa_patio(casa, ignorar) != "":
 			return MOTIVO_SEM_PATIO
-	if tipo == TIPO_MURO and fecharia_passagem(canto):
+	if fecharia_passagem(tipo, canto, ignorar, nivel):
 		return MOTIVO_FECHA_PASSAGEM
 	return ""
 
@@ -362,12 +364,13 @@ func motivo_nao_cabe(tipo: String, canto: Vector2i, ignorar: Node = null, nivel 
 # ---------------------------------------------------------------- muro (lote C4)
 
 ## Casas de onde se chega andando ate a entrada da base (a casa da divisa na ponta da ponte),
-## pelos 4 vizinhos e pela regra de andar do heroi (pode_andar). bloquear: uma casa a mais
-## que conta como fechada (o muro que ainda nao existe). Casa -> true.
-func alcancaveis(bloquear := Vector2i(-9999, -9999)) -> Dictionary:
+## pelos 4 vizinhos e pela regra de andar do heroi (pode_andar). fechadas: casas da construcao
+## que ainda nao existe (casa -> true). ignorar: a que esta sendo movida (as casas dela abrem).
+## Casa -> true.
+func alcancaveis(fechadas := {}, ignorar: Node = null) -> Dictionary:
 	var vistos := {}
 	var inicio := CASA_CHEGADA_PONTE
-	if inicio == bloquear or not pode_andar(inicio):
+	if fechadas.has(inicio) or not _passa(inicio, ignorar):
 		return vistos
 	vistos[inicio] = true
 	var fila: Array[Vector2i] = [inicio]
@@ -377,16 +380,46 @@ func alcancaveis(bloquear := Vector2i(-9999, -9999)) -> Dictionary:
 		i += 1
 		for v in VIZINHOS:
 			var k := atual + v
-			if k != bloquear and not vistos.has(k) and dentro_do_mapa(k) and pode_andar(k):
+			if not vistos.has(k) and not fechadas.has(k) and _passa(k, ignorar):
 				vistos[k] = true
 				fila.append(k)
 	return vistos
 
 
+## pode_andar, mas as casas da construcao "ignorar" (a que esta sendo movida) contam como chao.
+func _passa(casa: Vector2i, ignorar: Node) -> bool:
+	if ignorar != null and ocupacao.get(casa) == ignorar:
+		return not _chao_bloqueia_passo(chao.get_cell_source_id(casa))
+	return pode_andar(casa)
+
+
+## Conta rapida: as casas de passar em volta da area se ligam entre si sem entrar nela? Entao
+## a area nao corta caminho nenhum, e nao precisa da busca no mapa todo.
+func _volta_ligada(fechadas: Dictionary, canto: Vector2i, tam: Vector2i, ignorar: Node) -> bool:
+	var volta := {}
+	for y in range(canto.y - 1, canto.y + tam.y + 1):
+		for x in range(canto.x - 1, canto.x + tam.x + 1):
+			var k := Vector2i(x, y)
+			if not fechadas.has(k) and _passa(k, ignorar):
+				volta[k] = true
+	if volta.is_empty():
+		return false
+	var fila: Array[Vector2i] = [volta.keys()[0]]
+	var vistos := {fila[0]: true}
+	while not fila.is_empty():
+		var atual: Vector2i = fila.pop_back()
+		for v in VIZINHOS:
+			var k := atual + v
+			if volta.has(k) and not vistos.has(k):
+				vistos[k] = true
+				fila.append(k)
+	return vistos.size() == volta.size()
+
+
 ## O que precisa continuar com caminho ate a entrada, em grupos de casas (basta uma casa de
 ## cada grupo): o heroi, a torre de comando (as 4 casas do lado, para subir), cada tropa do
-## patio e o patio de cada quartel.
-func alvos_da_passagem() -> Array:
+## patio e o patio de cada quartel (menos o de "ignorar", o quartel sendo movido).
+func alvos_da_passagem(ignorar: Node = null) -> Array:
 	var grupos := []
 	if heroi != null:
 		grupos.append([heroi.casa_de(heroi.pos_mapa)])
@@ -398,7 +431,7 @@ func alvos_da_passagem() -> Array:
 		for t in tropas_patio.tropas():
 			grupos.append([casa_da_posicao(t.global_position)])
 	var por_quartel := {}
-	var p := patios()
+	var p := patios(ignorar)
 	for k in p:
 		if not por_quartel.has(p[k]):
 			por_quartel[p[k]] = []
@@ -417,9 +450,29 @@ static func perde_passagem(antes: Dictionary, depois: Dictionary, grupos: Array)
 	return false
 
 
-## true se um muro na casa tiraria o ultimo caminho ate a entrada de algum alvo.
-func fecharia_passagem(casa: Vector2i) -> bool:
-	return perde_passagem(alcancaveis(), alcancaveis(casa), alvos_da_passagem())
+## true se a construcao "tipo" com o canto em "canto" tiraria o ultimo caminho ate a entrada de
+## algum alvo, ou se o patio dela (quartel) nasceria sem caminho. Tropa embaixo dela nao conta
+## (ela sai para a casa livre mais perto). ignorar: a construcao sendo movida. nivel: o do patio.
+func fecharia_passagem(tipo: String, canto: Vector2i, ignorar: Node = null, nivel := 1) -> bool:
+	var tam: Vector2i = Jogo.ficha(tipo).tamanho
+	var fechadas := {}
+	for k in casas_da_area(canto, tam):
+		fechadas[k] = true
+	var patio := casas_patio(tipo, canto, nivel)
+	if patio.is_empty() and _volta_ligada(fechadas, canto, tam, ignorar):
+		return false
+	var depois := alcancaveis(fechadas, ignorar)
+	if not patio.is_empty() and not patio.any(func(k): return depois.has(k)):
+		return true
+	var grupos := []
+	for g in alvos_da_passagem(ignorar):
+		var fora: Array = g.filter(func(k): return not fechadas.has(k))
+		if not fora.is_empty():
+			grupos.append(fora)
+	grupos = grupos.filter(func(g): return not g.any(func(k): return depois.has(k)))
+	if grupos.is_empty():
+		return false  # todos continuam chegando: nem precisa da busca de antes
+	return perde_passagem(alcancaveis(), depois, grupos)
 
 
 ## Remove uma construcao removivel (o muro, modo torre): devolve o custo inteiro, tira do
