@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Testes de tempo (pedido do QA): os 5 testes medidos em muitos quadros (tropas andando, arena, montagem da rua em 3 testes) não reprovam mais por um único quadro lento do PC. Reprova a lentidão constante (média ou p95 altos; na rua, mediana da montagem acima de 2,5 ms) ou repetida (mais de 1% dos quadros acima de 4 ms; na rua, mais de 1 acima de 3 ms). A regra tem testes próprios, e a falha mostra média, p95 e picos. A meta de 60 FPS no celular não muda. Não rodar os testes ao lado de outra cópia ou do jogo aberto (1414 testes).
 - Construções novas, lote C1 (ainda com as áreas 2x2): ao abrir, a base confere se alguma construção está em cima de outra e muda de lugar a que vem depois (castelo e torre de comando nunca saem). Sem lugar, ela fica guardada: aparece na loja e volta de graça, com o mesmo nível, obra e produção (que rende até o teto). Quartel guardado não treina; a fila para e continua de onde estava. Antes da primeira reorganização o jogo guarda uma cópia do save. O herói nunca acorda preso sem caminho até a torre. O save sobe para a versão 9.
 - Construções novas, lote C1 (pedidos do QA): cancelar um treino com o quartel guardado não atrasa mais os outros, e num save antigo com dois quartéis pôr o segundo de volta não mexe na fila do primeiro.
 - Correção do joystick (pedido do QA): perder o foco andando (trocar de janela, puxar a notificação, app pausado) solta o joystick na hora, e o herói não continua andando sozinho.

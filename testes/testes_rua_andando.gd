@@ -9,7 +9,7 @@ const Dados := preload("res://mundo/dados_mundo.gd")
 const MapaRua := preload("res://rua/mapa_rua.gd")
 const LADO := 8                ## pedacos de lado da rua de prova
 const PASSO := 0.04            ## casas por quadro (2,5 casas/s a 60 quadros)
-const TETO_US := 3000          ## um quadro de montagem no PC: 2 ms + uma linha de folga
+const RegraTempo := preload("res://testes/testes_tempo_regra.gd")
 
 var r
 var _mundo: RefCounted
@@ -117,31 +117,33 @@ func _rodar_orcamento(s: GDScript, orcamento: int) -> Array:
 	var pior := 0
 	var primeiro := 0
 	var linhas := 0
+	var tempos := []
 	while quadros < 1000:
 		var n: int = m.atualizar_pedacos(Vector2i(100, 90), orcamento)
 		if quadros == 0:
 			primeiro = n
 		linhas += n
 		pior = maxi(pior, m.trabalho_us)
+		tempos.append(m.trabalho_us / 1000.0)
 		quadros += 1
 		if not m.ha_trabalho():
 			break
 	m.free()
-	return [quadros, pior, primeiro, linhas]
+	return [quadros, pior, primeiro, linhas, RegraTempo.erro_montagem(tempos)]
 
 
 func _orcamento() -> void:
 	var v := _rodar_orcamento(_fonte(""), MapaRua.ORCAMENTO_US)
-	r.checar("no maximo 2 ms por quadro: trocar a janela inteira (9 pedacos sai, 9 entram) leva varios quadros e nenhum passa de %.1f ms no PC" % (TETO_US / 1000.0),
-		v[0] >= 2 and v[1] <= TETO_US and v[3] == 18 * 16, "%d quadros, pior %.2f ms, %d linhas" % [v[0], v[1] / 1000.0, v[3]])
+	r.checar("no maximo 2 ms por quadro: trocar a janela inteira (9 pedacos sai, 9 entram) leva varios quadros; no PC no maximo 1 passa de %.1f ms e a mediana fica ate %.1f ms" % [RegraTempo.PICO_MONTAGEM_MS, RegraTempo.MEDIANA_MONTAGEM_MS],
+		v[0] >= 2 and v[4] == "" and v[3] == 18 * 16, "%d quadros, pior %.2f ms, %d linhas; %s" % [v[0], v[1] / 1000.0, v[3], v[4]])
 	print("    (trocar a janela: %d quadros, pior %.2f ms, %d linhas de casas)" % [v[0], v[1] / 1000.0, v[3]])
 	var um := _rodar_orcamento(_fonte(""), 1)
 	r.checar("com orcamento minimo, uma linha de casas por quadro (288 quadros)", um[2] == 1 and um[0] == 288,
 		"%d quadros, %d no primeiro" % [um[0], um[2]])
 	var q := _fonte("", "		if orcamento_us >= 0 and Time.get_ticks_usec() - t0 >= orcamento_us:\n", "		if false:\n")
-	var w := _rodar_orcamento(q, MapaRua.ORCAMENTO_US) if q else [1, 0, 0, 0]
+	var w := _rodar_orcamento(q, MapaRua.ORCAMENTO_US) if q else [1, 0, 0, 0, ""]
 	r.checar("copia quebrada (monta tudo num quadro so): o teste do orcamento REPROVA",
-		q != null and not (w[0] >= 2 and w[1] <= TETO_US), "%d quadros, pior %.2f ms" % [w[0], w[1] / 1000.0])
+		q != null and not (w[0] >= 2 and w[4] == ""), "%d quadros, pior %.2f ms" % [w[0], w[1] / 1000.0])
 
 
 # ---------------------------------------------------------------- folga
@@ -182,6 +184,7 @@ func _rodar_andando(s: GDScript) -> Array:
 	m.atualizar_pedacos(Vector2i(pos), -1)
 	var maior := 0
 	var pior := 0
+	var tempos := []
 	while pos.x < 126:
 		pos.x += PASSO
 		var y := pos.y
@@ -193,6 +196,7 @@ func _rodar_andando(s: GDScript) -> Array:
 		var casa := Vector2i(roundi(pos.x), roundi(pos.y))
 		m.atualizar_pedacos(casa)
 		pior = maxi(pior, m.trabalho_us)
+		tempos.append(m.trabalho_us / 1000.0)
 		maior = maxi(maior, m.ocupacao.size())
 		if not m.pedaco_pronto(MapaRua.pedaco_da_casa(casa)):
 			p.append("o pedaco do heroi nao estava pronto em %s" % casa)
@@ -207,7 +211,7 @@ func _rodar_andando(s: GDScript) -> Array:
 			total += 1
 	var nos: int = m.nos_criados
 	m.free()
-	return [p, nos, total, maior, pior]
+	return [p, nos, total, maior, pior, RegraTempo.erro_montagem(tempos)]
 
 
 func _andando() -> void:
@@ -216,8 +220,8 @@ func _andando() -> void:
 		v[0].is_empty(), str(v[0]))
 	r.checar("reserva: andando o mundo todo, cria so os nos de uma janela (%d nos para %d objetos no mundo)" % [v[1], v[2]],
 		v[1] <= v[3] + 40 and v[2] > 2 * v[1], "%d nos, janela ate %d" % [v[1], v[3]])
-	r.checar("andando: nenhum quadro passou de %.1f ms montando no PC (pior %.2f ms)" % [TETO_US / 1000.0, v[4] / 1000.0],
-		v[4] <= TETO_US)
+	r.checar("andando: montando no PC, no maximo 1 quadro passa de %.1f ms e a mediana fica ate %.1f ms (pior %.2f ms)" % [RegraTempo.PICO_MONTAGEM_MS, RegraTempo.MEDIANA_MONTAGEM_MS, v[4] / 1000.0],
+		v[5] == "", v[5])
 	print("    (andando 126 casas: pior quadro de montagem %.2f ms; %d nos criados)" % [v[4] / 1000.0, v[1]])
 	var q := _fonte("", "		_reserva.append(s)\n", "		s.queue_free()\n")
 	var w := _rodar_andando(q) if q else [[], 0, 1, 0, 0]
@@ -316,6 +320,7 @@ func rua_grande(executor, jogo: Node) -> void:
 		var pior := 0
 		var quadros := 0
 		var trocas := 0
+		var tempos := []
 		var ultimo: Vector2i = rua.centro
 		while pos.x < 125 and quadros < 2000:
 			pos.x += 0.25
@@ -328,6 +333,7 @@ func rua_grande(executor, jogo: Node) -> void:
 			await r.process_frame
 			quadros += 1
 			pior = maxi(pior, rua.trabalho_us)
+			tempos.append(rua.trabalho_us / 1000.0)
 			if rua.centro != ultimo:
 				trocas += 1
 				ultimo = rua.centro
@@ -335,8 +341,9 @@ func rua_grande(executor, jogo: Node) -> void:
 				problemas.append("pedaco do heroi sem montar em %s" % pos)
 			if problemas.size() > 3:
 				break
-		r.checar("andando na rua maior de verdade (%d quadros, %d trocas de janela): o pedaco do heroi sempre montado e nenhum quadro passou de %.1f ms montando (pior %.2f ms)" % [quadros, trocas, TETO_US / 1000.0, pior / 1000.0],
-			problemas.is_empty() and trocas >= LADO - 3 and pior <= TETO_US and rua.montados.size() <= 9 + 9, str(problemas))
+		var erro := RegraTempo.erro_montagem(tempos)
+		r.checar("andando na rua maior de verdade (%d quadros, %d trocas de janela): o pedaco do heroi sempre montado; montando, no maximo 1 quadro passa de %.1f ms e a mediana fica ate %.1f ms (pior %.2f ms)" % [quadros, trocas, RegraTempo.PICO_MONTAGEM_MS, RegraTempo.MEDIANA_MONTAGEM_MS, pior / 1000.0],
+			problemas.is_empty() and trocas >= LADO - 3 and erro == "" and rua.montados.size() <= 9 + 9, "%s %s" % [problemas, erro])
 		print("    (rua maior: %d quadros, %d trocas de janela, pior quadro de montagem %.2f ms)" % [quadros, trocas, pior / 1000.0])
 		var fora := []
 		for i in 5:

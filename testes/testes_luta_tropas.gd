@@ -13,8 +13,7 @@ const Arena := preload("res://testes/cenas/arena_tropas.gd")
 const Luta := preload("res://combate/luta_tropas.gd")
 const DT := 1.0 / 30.0
 ## Teto do tempo de um passo da arena com 10 tropas e 5 goblins, no PC (provisorio).
-const TETO_MS_QUADRO := 4.0
-const TETO_MS_MEDIA := 1.0
+const RegraTempo := preload("res://testes/testes_tempo_regra.gd")
 
 var r
 var jogo: Node
@@ -323,23 +322,20 @@ func _dez_contra_cinco() -> void:
 	var goblins := []
 	for i in 5:
 		goblins.append(arena.criar_goblin(Vector2i(8, 4 + i * 2)))
-	var maior := 0.0
-	var total := 0.0
+	var tempos := []
 	var passos := 0
 	while passos < int(90.0 / DT) and goblins.any(func(g): return g.esta_vivo()):
 		var t0 := Time.get_ticks_usec()
 		arena.passar(DT)
-		var ms := (Time.get_ticks_usec() - t0) / 1000.0
-		maior = maxf(maior, ms)
-		total += ms
+		tempos.append((Time.get_ticks_usec() - t0) / 1000.0)
 		passos += 1
 	_andar(2.0)
-	var media := total / maxi(1, passos)
+	var erro := RegraTempo.erro_quadros(tempos)
 	r.checar("10 tropas contra 5 goblins: os 5 morrem e as tropas ficam paradas sem alvo (nao travam)",
 		goblins.all(func(g): return not g.esta_vivo()) and tropas.all(_parada_sem_alvo), "%d passos" % passos)
-	r.checar("10 tropas contra 5 goblins: cada passo da arena leva menos de %.1f ms (media < %.1f ms)" % [TETO_MS_QUADRO, TETO_MS_MEDIA],
-		maior < TETO_MS_QUADRO and media < TETO_MS_MEDIA, "maior %.3f ms, media %.3f ms" % [maior, media])
-	print("    (10 contra 5: %.1f s de luta, maior %.3f ms, media %.3f ms)" % [passos * DT, maior, media])
+	r.checar("10 tropas contra 5 goblins: cada passo da arena leva pouco (media < %.1f ms, p95 < %.1f ms, no maximo 1%% dos passos acima de %.1f ms)" % [
+		RegraTempo.MEDIA_MS, RegraTempo.P95_MS, RegraTempo.PICO_MS], erro == "", erro)
+	print("    (10 contra 5: %.1f s de luta, %s)" % [passos * DT, RegraTempo.resumo(tempos)])
 
 
 # ---------------------------------------------------------------- pedidos do QA (antes do push)

@@ -105,6 +105,8 @@ func _rodar() -> void:
 
 	_titulo("SCRIPTS DE TESTE")
 	_conferir_scripts()
+	_titulo("REGRA DOS TESTES DE TEMPO")
+	_script_de_teste("testes_regra_tempo").new().rodar(self)
 	_titulo("RECURSOS")
 	_testes_recursos()
 	_titulo("FICHAS")
