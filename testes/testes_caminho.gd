@@ -13,8 +13,7 @@ const DT := 1.0 / 30.0                ## um quadro a 30 fps
 const QUADROS_MAXIMOS := 3000         ## 100 s de jogo: sobra para atravessar a base
 ## Teto do tempo de passar() com 10 tropas andando, por quadro, no PC (provisorio: o celular
 ## confere-se a parte, no Redmi).
-const TETO_MS_QUADRO := 4.0
-const TETO_MS_MEDIA := 1.0
+const RegraTempo := preload("res://testes/testes_tempo_regra.gd")
 
 var r
 var jogo: Node
@@ -527,22 +526,19 @@ func _dez_tropas() -> void:
 	# no quadro seguinte; dai em diante, nada muda no mapa
 	tp.passar(DT)
 	var versao: int = tp.caminho.refeitas
-	var maior := 0.0
-	var total := 0.0
+	var tempos := []
 	var quadros := 0
 	while tp.andando() > 0 and quadros < QUADROS_MAXIMOS:
 		var t0 := Time.get_ticks_usec()
 		tp.passar(DT)
-		var ms := (Time.get_ticks_usec() - t0) / 1000.0
-		maior = maxf(maior, ms)
-		total += ms
+		tempos.append((Time.get_ticks_usec() - t0) / 1000.0)
 		quadros += 1
-	var media := total / maxi(1, quadros)
+	var erro := RegraTempo.erro_quadros(tempos)
 	r.checar("10 tropas: todas chegam ao patio novo andando", _chegaram() and quadros < QUADROS_MAXIMOS)
 	r.checar("10 tropas: a grade nao e refeita a cada quadro (nada mudou no mapa)", tp.caminho.refeitas == versao)
-	r.checar("10 tropas: passar() leva menos de %.1f ms por quadro (media < %.1f ms)" % [TETO_MS_QUADRO, TETO_MS_MEDIA],
-		maior < TETO_MS_QUADRO and media < TETO_MS_MEDIA, "maior %.3f ms, media %.3f ms, %d quadros" % [maior, media, quadros])
-	print("    (10 tropas: maior %.3f ms, media %.3f ms, %d quadros)" % [maior, media, quadros])
+	r.checar("10 tropas: passar() leva pouco por quadro (media < %.1f ms, p95 < %.1f ms, no maximo 1%% dos quadros acima de %.1f ms)" % [
+		RegraTempo.MEDIA_MS, RegraTempo.P95_MS, RegraTempo.PICO_MS], erro == "", erro)
+	print("    (10 tropas: %s)" % RegraTempo.resumo(tempos))
 
 
 # ---------------------------------------------------------------- pedidos do QA (T3)
