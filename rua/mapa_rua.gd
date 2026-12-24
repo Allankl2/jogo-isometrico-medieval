@@ -372,6 +372,17 @@ func _process(delta: float) -> void:
 		atualizar_pedacos(heroi.casa_de(heroi.pos_mapa))
 
 
+## Alem do heroi: os goblins vivos. A copa ou a pedra na frente de um goblin fica meio
+## transparente, para o jogador ver quem vem atacar; morto (ou fora da rua), volta ao normal.
+func desenhos_cobertos() -> Array:
+	var lista := super.desenhos_cobertos()
+	if goblins != null:
+		for g in goblins.vivos():
+			if g.is_visible_in_tree():
+				lista.append(g.sprite)
+	return lista
+
+
 ## Quantos objetos esperam na reserva.
 func tamanho_reserva() -> int:
 	return _reserva.size()

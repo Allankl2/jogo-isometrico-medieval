@@ -12,6 +12,20 @@ const DIGITAL_LUGARES := "ea88dbaef0a943444d4f8e22f9bfabbc1522b2a321764c8b69b74c
 const QTD_LUGARES := 21
 const TETO_QUADRO_MS := 16.6  ## 60 FPS
 const TETO_FRENTE_MS := 1.0   ## atualizar_na_frente por quadro (no PC)
+## sha256 dos 10 PNGs da arte recebida pronta (iguais aos do commit 274b1f8): so copiar,
+## nunca gerar de novo nem mexer.
+const SHA_PNGS := {
+	"arvore/arvore_1.png": "b2dc276fa7ebcfe9ab07963ff972b310f2edd048f8a291413b506f7bad57c6ea",
+	"arvore/arvore_2.png": "4549ce9893077e2f64f6aa14a72e920a0c3d224d06997a6a46cdca43d89ddd57",
+	"arvore_roxa/arvore_roxa_1.png": "d74c95a9a3b3108d1c73282bb8858a74b964667ea9a835a8f4f16e8965a680a9",
+	"arvore_roxa/arvore_roxa_2.png": "62656a7703ab0f1a684baff333246c94e0d4097de597955ea72f900578b9aa95",
+	"arvore_seca/arvore_seca_1.png": "d6b85962a6d303009accabec9cacffe0d32b227bf656f066c5de2a68850bcad8",
+	"arvore_seca/arvore_seca_2.png": "288df03384c29d1082b23aad5418df312c7b27d6bfdb17d9bb4ddaa71bf694f3",
+	"cristal_roxo/cristal_roxo_1.png": "f7da52707f6e81a4f73fceb9bb4808041d360234cc63caa44438af73b6468ca4",
+	"cristal_roxo/cristal_roxo_2.png": "9a0448ad624f2e7782f8ea2cb032ca343e5be13991f2379f9fcfcb86aaf8a78e",
+	"pedra/pedra_1.png": "0b234258f577bc09a90fa12ffb370bea7ed91527966e538e4e78589abf4f54c5",
+	"pedra/pedra_2.png": "d3ab8bf4b7b72a24ab504e6eebb92e81796c8ec2ba930c05e58ecf53fb486f62",
+}
 
 var r
 var jogo: Node
@@ -31,6 +45,7 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	_originais = jogo.construcoes
 	_relogio_antes = jogo.relogio_teste
 	jogo.relogio_teste = T0
+	_arquivos()
 	await _arte_e_lugares()
 	_variacao_da_rua()
 	await _copa_cobre()
@@ -95,6 +110,25 @@ func _natureza(b: Node) -> Array:
 
 
 # ---------------------------------------------------------------- arte, lugares e variacao
+
+## Pedidos do qa: o sha256 dos 10 PNGs e o nome certo do arquivo de cada textura da base.
+func _arquivos() -> void:
+	var erros := []
+	for nome in SHA_PNGS:
+		var bytes := FileAccess.get_file_as_bytes(PASTA + nome)
+		var ctx := HashingContext.new()
+		ctx.start(HashingContext.HASH_SHA256)
+		ctx.update(bytes)
+		var h := ctx.finish().hex_encode()
+		if h != SHA_PNGS[nome]:
+			erros.append([nome, h.substr(0, 12)])
+	r.checar("lote 4: os 10 PNGs da natureza sao os recebidos (sha256 igual)", erros.is_empty(), str(erros))
+	var MapaBase: GDScript = load("res://base/mapa_base.gd")
+	var nomes: Array = (MapaBase.TEX_ARVORE + MapaBase.TEX_PEDRA).map(func(t): return t.resource_path)
+	r.checar("lote 4: base: arvore_1, arvore_2, pedra_1 e pedra_2 (nome certo de cada arquivo)",
+		nomes == [PASTA + "arvore/arvore_1.png", PASTA + "arvore/arvore_2.png", PASTA + "pedra/pedra_1.png", PASTA + "pedra/pedra_2.png"],
+		str(nomes))
+
 
 func _arte_e_lugares() -> void:
 	_jogo_novo()
@@ -294,3 +328,94 @@ func _tempo_por_nivel() -> void:
 		_fechar_base(b)
 	jogo.aplicar_estado(_guardado)
 	jogo.construcoes = _originais
+
+
+# ---------------------------------------------------------------- na rua de verdade (lote 4)
+
+## Roda com a rua aberta (depois dos testes da rua): o pe da arte, a arvore do nivel 1 e a
+## copa que clareia com um goblin vivo atras dela.
+func rua(executor, j: Node, rua_aberta: Node) -> void:
+	r = executor
+	jogo = j
+	_pe_na_rua(rua_aberta)
+	await _goblin_atras_da_copa(rua_aberta)
+
+
+func _pe_na_rua(m: Node) -> void:
+	var erros := []
+	var por_nivel := {0: 0, 1: 0, 2: 0}
+	var nivel_1_ok := true
+	for n in m.objetos.get_children():
+		if not (n is Sprite2D and n.has_meta("casa")):
+			continue
+		var casa: Vector2i = n.get_meta("casa")
+		var arvore: bool = n.name.begins_with("Arvore")
+		var nivel: int = m.nivel_em(casa)
+		var lista: Array = m.TEX_ARVORE[nivel] if arvore else m.TEX_PEDRA[nivel]
+		var pe: Vector2 = m.PE_ARVORE if arvore else m.PE_PEDRA
+		if n.texture != lista[m.variacao_objeto(m.semente, casa, 2)] or n.centered or n.offset != -pe \
+				or n.global_position != m.centro_da_casa(casa):
+			erros.append([casa, n.texture.resource_path.get_file(), n.offset])
+		if arvore:
+			por_nivel[nivel] += 1
+			if nivel == 1 and not n.texture.resource_path.get_file().begins_with("arvore_seca_"):
+				nivel_1_ok = false
+	r.checar("lote 4: rua: cada arvore e pedra com o pe no meio da casa (centered false, offset = -pe) e o desenho do nivel e da semente",
+		erros.is_empty(), str(erros.slice(0, 3)))
+	r.checar("lote 4: rua: ha arvore do nivel 1 montada e ela e a arvore seca (%d no nivel 0, %d no 1, %d no 2)" % [por_nivel[0], por_nivel[1], por_nivel[2]],
+		por_nivel[1] > 0 and nivel_1_ok)
+
+
+## Uma arvore da rua com a casa de cima livre para um goblin e longe do heroi.
+func _arvore_para_goblin(m: Node) -> Sprite2D:
+	for n in m.objetos.get_children():
+		if not (n is Sprite2D and n.name.begins_with("Arvore") and n.has_meta("casa")):
+			continue
+		var k: Vector2i = n.get_meta("casa")
+		if m.pode_andar(k - Vector2i(0, 1)) and m.pode_andar(k + Vector2i(0, 3)) \
+				and Vector2(k).distance_to(m.heroi.pos_mapa) > 8.0 and not n in m.objetos_na_frente_do_heroi():
+			return n
+	return null
+
+
+func _goblin_atras_da_copa(m: Node) -> void:
+	var arv := _arvore_para_goblin(m)
+	r.checar("lote 4: achei uma arvore da rua longe do heroi com a casa de tras livre (teste valido)", arv != null)
+	if arv == null:
+		return
+	var k: Vector2i = arv.get_meta("casa")
+	var g: Node2D = load("res://inimigos/goblin.tscn").instantiate()
+	g.name = "GoblinTesteCopa"
+	m.objetos.add_child(g)
+	g.configurar(m, m.heroi, m.goblins, k - Vector2i(0, 1), 0.0)
+	g.set_process(false)  # parado atras da arvore (a IA nao entra no teste)
+	m.atualizar_na_frente()
+	r.checar("lote 4: goblin 1 casa atras da arvore, heroi longe: a copa fica meio transparente",
+		g in m.goblins.vivos() and is_equal_approx(arv.modulate.a, m.ALFA_NA_FRENTE), str(arv.modulate.a))
+	# copia quebrada: a rua sem a lista dela (so o heroi)
+	var copia := _copia("res://rua/mapa_rua.gd", [["	var lista := super.desenhos_cobertos()\n	if goblins != null:", "	var lista := super.desenhos_cobertos()\n	if false:"]])
+	var clareia := true
+	if copia != null:
+		var falsa: Node2D = copia.new()
+		falsa.heroi = m.heroi
+		falsa.goblins = m.goblins
+		falsa.objetos = m.objetos
+		clareia = arv in falsa.objetos_cobrindo(falsa.desenhos_cobertos())
+		falsa.free()
+	r.checar("lote 4: copia quebrada (a rua so olha o heroi): a copa nao clarearia, o teste REPROVA", copia != null and not clareia)
+	# sai de tras: volta ao normal
+	g.pos_mapa = Vector2(k + Vector2i(0, 3))
+	g.position = m.mundo_de(g.pos_mapa)
+	m.atualizar_na_frente()
+	r.checar("lote 4: o goblin sai de tras da arvore: a copa volta ao normal", is_equal_approx(arv.modulate.a, 1.0), str(arv.modulate.a))
+	g.pos_mapa = Vector2(k - Vector2i(0, 1))
+	g.position = m.mundo_de(g.pos_mapa)
+	m.atualizar_na_frente()
+	var de_novo: bool = is_equal_approx(arv.modulate.a, m.ALFA_NA_FRENTE)
+	g.morrer()
+	m.atualizar_na_frente()
+	r.checar("lote 4: o goblin volta para tras e morre ali: a copa clareia e, com ele morto, volta ao normal",
+		de_novo and is_equal_approx(arv.modulate.a, 1.0), str(arv.modulate.a))
+	m.objetos.remove_child(g)
+	g.free()
+	m.atualizar_na_frente()
