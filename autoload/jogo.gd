@@ -40,6 +40,9 @@ var removidos: Array = []
 ## a base tira as arvores e pedras dos patios dos quarteis (com o quartel 3x3 o patio desceu
 ## e podia pegar natureza) e volta para false. Fora da conversao, natureza no patio avisa.
 var limpar_patios := false
+## true quando a base mudou construcoes de lugar (ou guardou) e o jogador ainda nao viu o aviso
+## "Sua base foi reorganizada...": volta para false so depois de o aviso aparecer inteiro.
+var avisar_reorganizada := false
 ## Fila de treino do quartel: [{id, tipo, inicio, fim}] em ordem; um treina por vez, pela
 ## hora do sistema (o proximo comeca quando o anterior termina). Pronto vai para o exercito.
 var fila: Array = []
@@ -92,6 +95,7 @@ func novo_jogo() -> void:
 	proximo_id = 1
 	removidos = []
 	limpar_patios = false
+	avisar_reorganizada = false
 	fila = []
 	exercito = {}
 	hora_maxima = agora()
@@ -572,6 +576,7 @@ func exportar_estado() -> Dictionary:
 		"cena_atual": cena_atual, "saque_saida": saque_saida,
 		"batalhas_desde_ataque": batalhas_desde_ataque, "proximo_id": proximo_id,
 		"hora_maxima": hora_maxima, "removidos": removidos.duplicate(true), "limpar_patios": limpar_patios,
+		"avisar_reorganizada": avisar_reorganizada,
 		"fila": fila.duplicate(true), "exercito": exercito.duplicate(),
 		"personagem": personagem.duplicate(true), "semente_rua": str(semente_rua),
 	}
@@ -591,6 +596,7 @@ func aplicar_estado(d: Dictionary) -> void:
 	hora_maxima = d.hora_maxima
 	removidos = d.get("removidos", [])
 	limpar_patios = bool(d.get("limpar_patios", false))
+	avisar_reorganizada = bool(d.get("avisar_reorganizada", false))
 	fila = d.get("fila", [])
 	exercito = d.get("exercito", {})
 	personagem = d.get("personagem", {"nome": "", "status": Status.iniciais(), "criado": false})

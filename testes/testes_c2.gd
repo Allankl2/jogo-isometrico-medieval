@@ -101,6 +101,7 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	_patio_sem_natureza()
 	await _patio_na_conversao()
 	await _aviso_reorganizada()
+	await _cuidados_do_save_antigo()
 	_regras_do_desenho()
 	# volta a partida dos outros testes
 	jogo.relogio_teste = _relogio_antes
@@ -975,14 +976,26 @@ func _aviso_reorganizada() -> void:
 		r.checar("QA C2: base reorganizada (tela %dx%d): o aviso aparece, inteiro na tela, sem cruzar a barra nem outro aviso %s" % [tam.x, tam.y, str(_cruza_o_aviso(b)) if av else ""],
 			b.reorganizou and av != null and av.visible and av.text == b.TEXTO_AVISO_REORGANIZADA
 			and tela.encloses(av.get_global_rect()) and _cruza_o_aviso(b).is_empty())
+		r.checar("QA C2: a base grava antes de o jogador ver: no disco fica \"falta avisar\"",
+			_disco().get("avisar_reorganizada") == true)
+		_fechar_base(b)
+		# fechou antes de o aviso aparecer inteiro: na proxima abertura ele aparece
+		save.carregar()
+		b = await _abrir_base()
+		r.checar("QA C2: fechou antes de ver o aviso (tela %dx%d): ao abrir de novo ele aparece (nada muda de lugar)" % [tam.x, tam.y],
+			not b.reorganizou and b.aviso_reorganizada != null and b.aviso_reorganizada.visible)
+		b._tween_aviso.custom_step(b.TEMPO_AVISO_REORGANIZADA + 1.0)  # o aviso apareceu inteiro
+		save.salvar()  # a gravacao agrupada
+		r.checar("QA C2: depois de aparecer inteiro o aviso some e a marca apaga (no Jogo e no disco)",
+			not b.aviso_reorganizada.visible and not jogo.avisar_reorganizada and _disco().get("avisar_reorganizada") == false)
 		_fechar_base(b)
 		save.carregar()
 		b = await _abrir_base()
-		r.checar("QA C2: 2.a abertura (tela %dx%d): nada mudou, nenhum aviso" % [tam.x, tam.y],
+		r.checar("QA C2: abertura seguinte (tela %dx%d): nada mudou, nenhum aviso" % [tam.x, tam.y],
 			not b.reorganizou and b.aviso_reorganizada == null)
 		_fechar_base(b)
 		# copia quebrada: aviso toda vez que abre
-		var s := _copia("res://base/mapa_base.gd", [["\tif reorganizou:\n\t\t_mostrar_aviso_reorganizada()", "\tif true:\n\t\t_mostrar_aviso_reorganizada()"]])
+		var s := _copia("res://base/mapa_base.gd", [["\tif Jogo.avisar_reorganizada:\n\t\t_mostrar_aviso_reorganizada()", "\tif true:\n\t\t_mostrar_aviso_reorganizada()"]])
 		var com_aviso := false
 		if s != null:
 			var b2: Node = load("res://base/base.tscn").instantiate()
@@ -995,6 +1008,89 @@ func _aviso_reorganizada() -> void:
 	r.root.size = tam_antes
 	r.root.content_scale_size = cs_antes
 	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+	jogo.relogio_teste = T0
+
+
+func _disco() -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	return d if d is Dictionary else {}
+
+
+## Os cuidados do qa com o save antigo: rua primeiro, so a natureza muda, jogo novo, limpar
+## a frente do quartel e o texto da melhoria.
+func _cuidados_do_save_antigo() -> void:
+	# save v9 aberto primeiro na rua: regravado como v10, a marca continua ate a base abrir
+	var d := _save_v9_quartel_777()
+	d.cena_atual = "rua"
+	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	_gravar(d)
+	save.carregar()
+	save.salvar()  # a rua grava como v10
+	var disco := _disco()
+	r.checar("QA C2: save v9 aberto na rua: regravado como v10 com a marca \"falta limpar o patio\"",
+		int(disco.get("versao", 0)) == save.VERSAO and disco.get("limpar_patios") == true)
+	save.carregar()
+	jogo.cena_atual = "base"
+	var madeira: int = jogo.recursos.madeira
+	var pedra: int = jogo.recursos.pedra
+	var grav: int = save.gravacoes
+	var b := await _abrir_base()
+	disco = _disco()
+	r.checar("QA C2: depois, na base: o patio fica limpo e salvo, sem dar madeira nem pedra",
+		_natureza_nos_patios(b).is_empty() and [29.0, 40.0] in disco.get("removidos", [])
+		and disco.get("limpar_patios") == false and jogo.recursos.madeira == madeira and jogo.recursos.pedra == pedra)
+	r.checar("QA C2: so a natureza saiu (nada mudou de lugar): faz a copia do save e grava uma vez, sem aviso",
+		not b.reorganizou and FileAccess.file_exists(save.caminho_antes_reorganizar()) and save.gravacoes - grav == 1
+		and b.aviso_reorganizada == null)
+	_fechar_base(b)
+	# copia quebrada: sem a copia quando so a natureza sai
+	_gravar(_save_v9_quartel_777())
+	save.carregar()
+	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	var s := _copia("res://base/mapa_base.gd", [["\t\t\t\t\tSave.copiar_antes_de_reorganizar()  # so a natureza muda: a copia tambem\n", "\t\t\t\t\tpass\n"]])
+	var copiou := true
+	if s != null:
+		var b2: Node = load("res://base/base.tscn").instantiate()
+		b2.set_script(s)
+		r.root.add_child(b2)
+		await r.process_frame
+		copiou = FileAccess.file_exists(save.caminho_antes_reorganizar())
+		_fechar_base(b2)
+	r.checar("QA C2: copia quebrada (sem a copia quando so a natureza sai): o teste REPROVA", s != null and not copiou)
+	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	# jogo novo: nada de aviso nem de limpeza
+	jogo.novo_jogo()
+	jogo.relogio_teste = T0
+	jogo.cena_atual = "base"
+	b = await _abrir_base()
+	r.checar("QA C2: jogo novo: sem aviso de reorganizada e sem limpar nada",
+		b.aviso_reorganizada == null and not b.limpou_patios and not jogo.avisar_reorganizada)
+	_fechar_base(b)
+	# limpar a pedra da frente do quartel apaga o aviso na hora; o texto da melhoria
+	jogo.construcoes = _fixas(2) + [_c(100, "quartel", Vector2i(28, 35), {"nivel": 2})]
+	jogo.removidos = []
+	b = await _abrir_base()
+	var p = b.ocupacao.get(Vector2i(29, 40))
+	r.checar("QA C2: quartel v10 (sem conversao) com a pedra de (29, 40) no patio: o aviso de mover aparece (teste valido)",
+		p != null and p.get_meta("nome", "") == "Pedra" and b.aviso_patio.visible)
+	b.limpar(p)
+	r.checar("QA C2: limpar a pedra da frente do quartel: o aviso some na hora", not b.aviso_patio.visible)
+	_fechar_base(b)
+	# copia quebrada: limpar sem atualizar o aviso
+	jogo.removidos = []
+	var sl := _copia("res://base/mapa_base.gd", [["\tatualizar_aviso_patio()  # a pedra ou arvore da frente do quartel: o aviso some na hora\n", ""]])
+	var ficou := false
+	if sl != null:
+		var b3: Node = load("res://base/base.tscn").instantiate()
+		b3.set_script(sl)
+		r.root.add_child(b3)
+		await r.process_frame
+		b3.limpar(b3.ocupacao.get(Vector2i(29, 40)))
+		ficou = b3.aviso_patio.visible
+		_fechar_base(b3)
+	r.checar("QA C2: copia quebrada (limpar sem atualizar o aviso): o aviso ficaria, o teste REPROVA", sl != null and ficou)
 	jogo.aplicar_estado(_guardado)
 	jogo.construcoes = _originais
 	jogo.relogio_teste = T0

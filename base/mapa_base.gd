@@ -91,6 +91,8 @@ const AreaBase := preload("res://construir/area_base.gd")
 const TropasPatio := preload("res://tropas/tropas_patio.gd")
 ## Melhoria do quartel sem espaco para o patio do nivel novo (4x4 no nivel 3): bloqueada.
 const MOTIVO_MOVER_QUARTEL := "Sem espaço para o pátio: mova o quartel"
+## o patio do nivel novo so esta bloqueado por arvore ou pedra (da para limpar)
+const MOTIVO_LIMPAR_QUARTEL := "Limpe a frente do quartel ou mova-o"
 
 var castelo: Node2D  ## no do castelo, montado a partir de Jogo.construcoes
 @onready var selecao: Sprite2D = $Selecao
@@ -106,6 +108,7 @@ var area_base: Node2D  ## construir/area_base.gd: area travada escura e patios (
 var aviso_patio: Label  ## "mova o quartel" quando um quartel nao tem espaco para o patio
 ## "sua base foi reorganizada": uma vez, quando a abertura mudou construcoes de lugar (ou guardou)
 var aviso_reorganizada: Label
+var _tween_aviso: Tween
 var limpou_patios := false  ## esta abertura tirou a natureza dos patios (save convertido)
 var tropas_patio: Node  ## tropas/tropas_patio.gd: o exercito parado no patio do quartel (T2)
 
@@ -160,7 +163,7 @@ func _ready() -> void:
 	aviso_patio.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	aviso_patio.position.y = 104  # embaixo da barra de cima e do aviso de ataque
 	hud.get_node("Raiz").add_child(aviso_patio)
-	if reorganizou:
+	if Jogo.avisar_reorganizada:
 		_mostrar_aviso_reorganizada()
 	tropas_patio = TropasPatio.new()
 	tropas_patio.name = "TropasPatio"
@@ -480,6 +483,7 @@ func limpar(obj: Node2D) -> int:
 	if qtd <= 0:
 		return 0
 	_tirar_objeto(obj)
+	atualizar_aviso_patio()  # a pedra ou arvore da frente do quartel: o aviso some na hora
 	var recurso: String = Jogo.RENDE_LIMPAR[obj.get_meta("nome")][0]
 	_mostrar_ganho(centro_da_casa(casa) + Vector2(0, -20), "+%d %s" % [qtd, recurso])
 	Save.salvar_agora()
@@ -505,10 +509,16 @@ func motivo_patio_melhoria_quartel() -> String:
 	var proximo := Jogo.nivel_quartel() + 1
 	if proximo > Jogo.NIVEL_MAXIMO_QUARTEL:
 		return ""
+	var so_natureza := true
+	var bloqueado := false
 	for casa in casas_patio("quartel", Vector2i(q.casa[0], q.casa[1]), proximo):
 		if motivo_casa_patio(casa, n) != "":
-			return MOTIVO_MOVER_QUARTEL
-	return ""
+			bloqueado = true
+			var dono = ocupacao.get(casa)
+			so_natureza = so_natureza and dono != null and dono.get_meta("nome", "") in NATUREZA
+	if not bloqueado:
+		return ""
+	return MOTIVO_LIMPAR_QUARTEL if so_natureza else MOTIVO_MOVER_QUARTEL
 
 
 ## Melhorar o quartel (painel do quartel): confere o patio do nivel novo, cobra, o quartel
@@ -546,12 +556,16 @@ func _tirar_objeto(obj: Node2D) -> void:
 ## nivel de cada um, ja no lugar novo) como se o jogador as tivesse limpado (sem render), e
 ## isso fica salvo (Jogo.removidos). So uma vez: Jogo.limpar_patios volta para false.
 func _limpar_patios() -> void:
+	var tirou := false
 	for c in Jogo.construcoes:
 		if c.tipo != "quartel" or Jogo.esta_guardada(c):
 			continue
 		for k in casas_patio(c.tipo, Vector2i(c.casa[0], c.casa[1]), nivel_do_patio(c)):
 			var obj = ocupacao.get(k)
 			if obj and obj.get_meta("nome", "") in NATUREZA:
+				if not tirou and not reorganizou:
+					Save.copiar_antes_de_reorganizar()  # so a natureza muda: a copia tambem
+				tirou = true
 				if not [k.x, k.y] in Jogo.removidos:
 					Jogo.removidos.append([k.x, k.y])
 				_tirar_objeto(obj)
@@ -572,7 +586,15 @@ func _mostrar_aviso_reorganizada() -> void:
 	var t := aviso_reorganizada.create_tween()
 	t.tween_interval(TEMPO_AVISO_REORGANIZADA)
 	t.tween_property(aviso_reorganizada, "modulate:a", 0.0, 0.5)
-	t.tween_callback(aviso_reorganizada.hide)
+	t.tween_callback(_aviso_reorganizada_visto)
+	_tween_aviso = t
+
+
+## O aviso apareceu inteiro: some e nao volta (grava junto com a proxima gravacao).
+func _aviso_reorganizada_visto() -> void:
+	aviso_reorganizada.hide()
+	Jogo.avisar_reorganizada = false
+	Jogo.marcar_mudanca()
 
 
 ## Tira do mapa as arvores e pedras que o jogador ja limpou (Jogo.removidos).
@@ -715,6 +737,7 @@ func _montar_construcoes(fixas: bool) -> void:
 			Save.copiar_antes_de_reorganizar()
 			Reorganizar.aplicar(plano)
 			reorganizou = true
+			Jogo.avisar_reorganizada = true  # grava na mesma gravacao do fim do _ready
 		if Jogo.limpar_patios:
 			_limpar_patios()
 	for c in Jogo.construcoes:

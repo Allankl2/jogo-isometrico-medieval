@@ -333,12 +333,12 @@ func _melhorar_quartel() -> void:
 	mapa.objetos.add_child(pedra)
 	mapa.ocupacao[extra] = pedra
 	var madeira_antes: int = jogo.recursos.madeira
-	r.checar("QA: nivel 3 com o patio 4x4 bloqueado: a melhoria fica bloqueada (nada cobrado, sem obra)",
-		mapa.motivo_patio_melhoria_quartel() == mapa.MOTIVO_MOVER_QUARTEL and not mapa.melhorar_quartel()
+	r.checar("QA: nivel 3 com o patio 4x4 bloqueado por pedra: a melhoria fica bloqueada (nada cobrado, sem obra)",
+		mapa.motivo_patio_melhoria_quartel() == mapa.MOTIVO_LIMPAR_QUARTEL and not mapa.melhorar_quartel()
 		and jogo.recursos.madeira == madeira_antes and jogo.obra_pronta(q) and jogo.nivel_quartel() == 2)
 	painel.abrir()
-	r.checar("QA: o painel mostra o aviso \"mova o quartel\" embaixo do Melhorar (desligado)", painel.melhorar_botao.disabled
-		and painel.melhorar_motivo.text == mapa.MOTIVO_MOVER_QUARTEL and "mova o quartel" in painel.melhorar_motivo.text
+	r.checar("QA C2: o painel mostra \"Limpe a frente do quartel ou mova-o\" embaixo do Melhorar (desligado)", painel.melhorar_botao.disabled
+		and painel.melhorar_motivo.text == "Limpe a frente do quartel ou mova-o"
 		and painel.melhorar_motivo.is_visible_in_tree())
 	painel.fechar()
 	mapa.ocupacao.erase(extra)
