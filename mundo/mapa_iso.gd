@@ -33,6 +33,9 @@ var destino_saida := ""
 var _rng := RandomNumberGenerator.new()
 var _saindo := false
 var _na_frente: Array = []  ## objetos deixados transparentes (cobrem algo ou estao levantados)
+## So os que clarearam por cobrir algo (sem a construcao levantada): estes so voltam ao
+## normal quando o corpo coberto sai do retangulo do desenho, para a copa nao piscar.
+var _clareados := {}
 var _variacoes := {}        ## fonte do TileSet -> quantos tiles (variacoes) ela tem
 var _corpos := {}           ## textura de um desenho -> pontos dele que caem em pixel pintado
 
@@ -269,8 +272,11 @@ func _process(_delta: float) -> void:
 ## muda o que e visto (soltar, cancelar); so mexe na cor, nunca no estado.
 func atualizar_na_frente() -> void:
 	var alfas := {}
-	for n in objetos_na_frente():
+	var cobrindo := objetos_na_frente()
+	_clareados.clear()
+	for n in cobrindo:
 		alfas[n] = ALFA_NA_FRENTE
+		_clareados[n] = true
 	alfas_extras(alfas)
 	for n in _na_frente:
 		if is_instance_valid(n) and not alfas.has(n):
@@ -303,7 +309,9 @@ func objetos_na_frente() -> Array:
 
 
 ## Objetos (Sprite2D com meta "casa") desenhados na frente (y maior no y_sort) de algum dos
-## desenhos dados e cobrindo um ponto pintado dele com um pixel pintado deles.
+## desenhos dados e cobrindo um ponto pintado dele com um pixel pintado deles. Quem ja
+## clareou por cobrir algo (_clareados) continua enquanto um ponto estiver no retangulo
+## do desenho, pintado ou nao: entre os galhos a copa nao pisca.
 func objetos_cobrindo(desenhos: Array) -> Array:
 	var lista := []
 	if desenhos.is_empty():
@@ -330,9 +338,10 @@ func objetos_cobrindo(desenhos: Array) -> Array:
 			if a[0] == s or s.global_position.y <= a[1] or not ret_s.intersects(a[3]):
 				continue  # ele mesmo, atras (o y_sort ja desenha o outro por cima) ou longe
 			var cobre := false
+			var ja_clareado := _clareados.has(s)
 			for p in a[2]:
 				var local := s.to_local(p)
-				if s.get_rect().has_point(local) and s.is_pixel_opaque(local):
+				if s.get_rect().has_point(local) and (ja_clareado or s.is_pixel_opaque(local)):
 					cobre = true
 					break
 			if cobre:

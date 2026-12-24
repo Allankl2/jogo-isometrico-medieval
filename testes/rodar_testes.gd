@@ -976,6 +976,8 @@ func _testes_ponte() -> void:
 	tg.nascimento(self, jogo, rua)
 	_titulo("RUA: BIOMA E HUD")
 	await _script_de_teste("testes_rua").new().rodar(self, jogo, rua)
+	_titulo("ARVORES DA RUA E GOBLIN ATRAS DA COPA (lote 4)")
+	await _script_de_teste("testes_natureza").new().rua(self, jogo, rua)
 	_titulo("GRADE QUADRADA NA RUA (lote 3 da etapa 2)")
 	_script_de_teste("testes_grade_quadrada").new().rua(self, rua)
 	_titulo("RUA EM PEDACOS DO GERADOR (lote M2)")

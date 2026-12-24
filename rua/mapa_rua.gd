@@ -356,6 +356,7 @@ func _desmontar_linha(p: Vector2i) -> void:
 			continue
 		ocupacao.erase(c)
 		_na_frente.erase(s)
+		_clareados.erase(s)
 		objetos.remove_child(s)
 		_reserva.append(s)
 	if y == 0:
@@ -370,6 +371,17 @@ func _process(delta: float) -> void:
 	super(delta)
 	if heroi != null and mundo != null:
 		atualizar_pedacos(heroi.casa_de(heroi.pos_mapa))
+
+
+## Alem do heroi: os goblins vivos. A copa ou a pedra na frente de um goblin fica meio
+## transparente, para o jogador ver quem vem atacar; morto (ou fora da rua), volta ao normal.
+func desenhos_cobertos() -> Array:
+	var lista := super.desenhos_cobertos()
+	if goblins != null:
+		for g in goblins.vivos():
+			if g.is_visible_in_tree():
+				lista.append(g.sprite)
+	return lista
 
 
 ## Quantos objetos esperam na reserva.
