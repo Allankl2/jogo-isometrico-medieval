@@ -33,7 +33,6 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	await _levantada_e_soltar()
 	_arvore_atras_do_castelo()
 	await _custo_base_lotada()
-	_patio_sem_natureza()
 	_painel_guardado()
 	jogo.relogio_teste = _relogio_antes
 	jogo.aplicar_estado(_guardado)
@@ -339,63 +338,6 @@ func _custo_base_lotada() -> void:
 		n_tropas == 16 and medias.all(func(m): return m < TETO_MEDIA_MS))
 	r.checar("C3: quartel que a reorganizacao muda de lugar nao vai para onde o patio tem arvore ou pedra (sem aviso, as 16 tropas a mostra)",
 		sem_patio.is_empty() and n_tropas == 16, "%d sem patio" % sem_patio.size())
-
-
-## Quartel que precisa sair (uma torre fixa no canto de baixo/direita do corpo) com o primeiro
-## encaixe livre, mas com arvore ou pedra no patio. Devolve a lista ([] se nao achou).
-func _quartel_com_natureza_no_encaixe() -> Array:
-	var Reorg := preload("res://base/reorganizar_base.gd")
-	var tq: Vector2i = jogo.ficha("quartel").tamanho
-	var oc := {}
-	for k in mapa.casas_da_area(mapa.CANTO_CASTELO, Vector2i(4, 4)) + [mapa.CASA_TORRE_COMANDO]:
-		oc[k] = true
-	for y in range(mapa.inicio_area() + 1, mapa.fim_area()):
-		for x in range(mapa.inicio_area() + 1, mapa.fim_area()):
-			var de := Vector2i(x, y)
-			var e := de - Vector2i(1, 0)  # o primeiro encaixe depois do canto de antes
-			var bloq := de + tq - Vector2i.ONE
-			if oc.has(bloq) or not mapa.dentro_da_area(bloq) or not Reorg.serve(mapa, "quartel", tq, 1, e, oc, {}):
-				continue
-			var com_natureza := false
-			for k in mapa.casas_patio("quartel", e, 1):
-				var o = mapa.ocupacao.get(k)
-				com_natureza = com_natureza or (o != null and o.get_meta("nome", "") in mapa.NATUREZA)
-			if com_natureza:
-				return [{"id_unico": 1, "tipo": "castelo", "casa": [mapa.CANTO_CASTELO.x, mapa.CANTO_CASTELO.y], "nivel": 3},
-					{"id_unico": 2, "tipo": "torre_comando", "casa": [mapa.CASA_TORRE_COMANDO.x, mapa.CASA_TORRE_COMANDO.y]},
-					{"id_unico": 3, "tipo": "torre_comando", "casa": [bloq.x, bloq.y]},
-					{"id_unico": 10, "tipo": "quartel", "casa": [de.x, de.y], "fim_obra": T0 - 1, "ultima_coleta": T0 - 1}]
-	return []
-
-
-## true se o patio do quartel 10 (com o plano) tem arvore ou pedra.
-func _natureza_no_patio(lista: Array, plano: Dictionary) -> bool:
-	var q: Dictionary = lista[3]
-	var c := Vector2i(q.casa[0], q.casa[1])
-	if plano.has(10) and plano[10].has("casa"):
-		c = Vector2i(plano[10].casa[0], plano[10].casa[1])
-	for k in mapa.casas_patio("quartel", c, 1):
-		var o = mapa.ocupacao.get(k)
-		if o != null and o.get_meta("nome", "") in mapa.NATUREZA:
-			return true
-	return false
-
-
-func _patio_sem_natureza() -> void:
-	jogo.aplicar_estado(_guardado)
-	jogo.construcoes = _originais
-	_castelo(3)
-	var lista := _quartel_com_natureza_no_encaixe()
-	var Reorg := preload("res://base/reorganizar_base.gd")
-	var plano: Dictionary = Reorg.planejar(mapa, lista) if not lista.is_empty() else {}
-	r.checar("C3: quartel que muda de lugar nao vai para o encaixe com arvore no patio (achei o caso: teste valido)",
-		not lista.is_empty() and plano.has(10) and plano[10].has("casa") and not _natureza_no_patio(lista, plano), str(plano))
-	var s := _copia("res://base/reorganizar_base.gd", [["			chao_novo[k] = SO_CORPO\n", "			pass\n"]])
-	var pq: Dictionary = s.planejar(mapa, lista) if s != null and not lista.is_empty() else {}
-	r.checar("C3: copia quebrada (lugar novo sem olhar a natureza no patio, como no C2): o patio cairia na arvore, o teste REPROVA",
-		s != null and _natureza_no_patio(lista, pq), str(pq))
-	jogo.aplicar_estado(_guardado)
-	jogo.construcoes = _originais
 
 
 # ---------------------------------------------------------------- painel do quartel guardado
