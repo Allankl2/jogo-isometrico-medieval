@@ -554,6 +554,19 @@ Os números do jogo (custo, tempo, vida, dano, produção) ficam em **fichas**: 
 - **Borda de mar** (opcional, para o mundo grande): 3 casas de mar em volta, menos no lado do fosso.
 - **Custo no PC:** rua 3x3 (48x48) uns 16 a 28 ms; mundo 12x12 (192x192) com mar uns 365 a 390 ms. No Redmi o medidor do APK de teste gera os dois mundos no começo e grava resumo e tempo.
 
+## Mundo grande e fundação (lote M5b)
+
+Ainda **não é usado pelo jogo**: só dados, sem cena. A chave `Jogo.MUNDO_GRANDE` nasce desligada (`false`), e os lotes M5c a M5g ficam atrás dela. Base, rua, regras e save (versão 10) continuam iguais.
+
+- **`mundo/mundo_grande.gd`** (`gerar(semente)`) gera o mundo de 192x192 casas (12x12 pedaços de 16x16) nos mesmos dados do M1 (`dados_mundo.gd`). Não tem fosso nem ponte e tem 3 casas de mar nos 4 lados. Usa as etapas do gerador da rua (lagoas, árvores e pedras, "redondo"), mas o gerador da rua não muda. Mesma semente = mesmo mundo; cada etapa nova tem o próprio sorteio.
+  - **Centro seco:** sorteado pela semente até 24 casas do meio do mundo (`d.origem_corrupcao`, também `d.chegada`, de onde sai o "redondo").
+  - **Corrupção** a partir do centro (`nivel_corrupcao`, regra pura): limpa até `RAIO_LIMPO` (20) casas, depois transição. A corrupção forte nunca aparece antes de `RAIO_FORTE` (64) casas e sempre aparece depois de 70: a borda dela é irregular entre 64 e 70. Um ruído só empurra as bordas para fora (até 4 casas no limpo e 6 no forte), então esses números valem sempre. Todos em constantes provisórias.
+  - **Caminho:** de mar a mar (oeste para leste), em volta da linha do centro.
+  - **Sem lagoa** a até 30 casas do centro (em x e em y). Por isso a vila com o centro no centro seco sempre serve, e lá dentro árvore e pedra sozinhas nunca fecham passagem.
+  - **Nascimento do herói** (`d.nascimento`): sorteado pela semente numa casa andável da faixa seca, a até 14 casas do centro, sem objeto em volta. Depois o gerador garante 6 árvores e 3 pedras a até 12 casas dele (`garantir_perto`).
+- **`mundo/fundacao.gd`** diz se dá para fundar com o centro da vila numa casa (`motivo_nao_funda(mundo, centro)`, `""` = dá). Ele confere 26x26: a base de 24x24, a mesma do `mapa_base` para aquele centro, mais o anel de 1 casa. Tudo precisa estar em terra ou caminho, sem mar, lagoa nem fosso, fora da corrupção forte (a transição serve) e sem encostar na primeira ou na última casa do mundo. Árvore e pedra não impedem. Os motivos seguem a ordem borda, mar, água e corrupção. `lugar_mais_perto(mundo, de)` acha, andando a partir de `de`, a casa mais perto onde dá para fundar (`NENHUM` se não há). Para isso usa uma tabela de somas que confere cada área com 4 leituras.
+- **Garantia:** toda semente tem lugar de fundar que o herói alcança andando do nascimento.
+
 ## Medidor de lag (lote M0 do mapa novo)
 
 Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).
