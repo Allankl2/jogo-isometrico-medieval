@@ -26,6 +26,7 @@ func rodar(executor, j: Node, mapa_rua: Node) -> void:
 	var dir_guardada: String = heroi.direcao
 	_colocar_heroi()
 	await _espada()
+	await _tremida()
 	await _vida()
 	_limpar()
 	heroi.pos_mapa = guardado
@@ -266,6 +267,60 @@ func _espada() -> void:
 			break
 	r.checar("estocada (animacao que repete) acaba depois de uma volta", acabou
 		and heroi.sprite.animation.begins_with("parado"))
+	_zerar_espada()
+
+
+## Quanto a camera mexe (px) nos 0,15 s depois de chamar "bater" (hora real).
+func _mexida_da_camera(cam: Camera2D, bater: Callable) -> float:
+	cam.offset = Vector2.ZERO
+	bater.call()
+	var maior := 0.0
+	var fim := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < fim:
+		await r.process_frame
+		maior = maxf(maior, cam.offset.length())
+	Engine.time_scale = 1.0
+	cam.offset = Vector2.ZERO
+	return maior
+
+
+## Cada golpe acertando um alvo na frente: quanto a camera mexeu, por golpe.
+func _tremidas(e: Node, cam: Camera2D) -> Dictionary:
+	var res := {}
+	for nome in [Golpes.ESTOCADA, Golpes.HORIZONTAL, Golpes.VERTICAL]:
+		_limpar()
+		_alvo(Vector2(1.2, 0))
+		e.golpe = nome
+		e.golpeando = true
+		e._frente = Vector2.RIGHT
+		e._atingidos.clear()
+		res[nome] = await _mexida_da_camera(cam, func(): e._acertar())
+		e.golpeando = false
+		e.golpe = ""
+	_limpar()
+	return res
+
+
+func _tremida() -> void:
+	_zerar_espada()
+	var cam: Camera2D = espada.camera
+	var t: Dictionary = await _tremidas(espada, cam)
+	r.checar("arco e estocada acertando nao tremem a tela; o forte (vertical) treme",
+		t[Golpes.ESTOCADA] == 0.0 and t[Golpes.HORIZONTAL] == 0.0 and t[Golpes.VERTICAL] > 0.0, str(t))
+	# copia quebrada: tremida em todos os golpes (como a copia do qa)
+	var fonte := FileAccess.get_file_as_string("res://heroi/espada.gd")
+	var quebrada := fonte.replace("\t\tif golpe == Golpes.VERTICAL:\n\t\t\t_tremer_camera()", "\t\tif true:\n\t\t\t_tremer_camera()")
+	var s := GDScript.new()
+	s.source_code = quebrada
+	var reprova := false
+	if quebrada != fonte and s.reload() == OK:
+		var copia: Node = s.new()  # fora da arvore: so as contas do acerto
+		copia.heroi = heroi
+		copia.camera = cam
+		var tq: Dictionary = await _tremidas(copia, cam)
+		reprova = tq[Golpes.ESTOCADA] > 0.0 and tq[Golpes.HORIZONTAL] > 0.0
+		copia.free()
+	r.checar("copia quebrada (tremida em todos os golpes): arco e estocada tremeriam, o teste REPROVA", reprova)
 	_zerar_espada()
 
 
