@@ -1,6 +1,6 @@
 extends RefCounted
 ## Regras do combate do heroi, em funcoes puras (testaveis sem cena):
-## qual golpe um gesto pede, e quem a area de cada golpe acerta.
+## quem a area de cada golpe acerta (o golpe que o toque pede fica em combate/mira.gd).
 ## Valores provisorios (o GDD nao define): constantes nomeadas aqui.
 ## Distancias em casas, medidas no mapa (pos_mapa).
 
@@ -10,10 +10,6 @@ const HORIZONTAL_INVERTIDO := "horizontal_invertido"  ## ...e da direita para a 
 const VERTICAL := "vertical"                          ## espada desce
 const VERTICAL_SUBINDO := "vertical_subindo"          ## espada sobe
 
-
-## Gesto na bolinha de ataque
-const GESTO_TOQUE_PX := 20.0     ## arrasto menor que isso...
-const GESTO_TOQUE_MS := 250      ## ...e mais curto que isso = estocada
 
 ## Tamanho do corpo do alvo: conta como dentro se a borda dele entra na area.
 const RAIO_ALVO := 0.3
@@ -44,19 +40,6 @@ const FRENTE := {
 	"direita": Vector2(1, 0), "baixo": Vector2(0, 1),
 	"esquerda": Vector2(-1, 0), "cima": Vector2(0, -1),
 }
-
-
-## Que golpe o gesto pede. arrasto: do toque ate soltar (px de tela); duracao em ms;
-## direcao: para onde o heroi olha (na visao de cima nao muda o gesto: sem direcoes
-## espelhadas desde o lote 4 da etapa 2). O golpe sai para o lado em que o dedo foi na
-## tela: para a direita = horizontal, para a esquerda = horizontal_invertido, para baixo =
-## vertical, para cima = vertical_subindo.
-static func classificar_gesto(arrasto: Vector2, duracao_ms: int, _direcao := "direita") -> String:
-	if arrasto.length() < GESTO_TOQUE_PX and duracao_ms < GESTO_TOQUE_MS:
-		return ESTOCADA
-	if absf(arrasto.x) > absf(arrasto.y):
-		return HORIZONTAL if arrasto.x > 0.0 else HORIZONTAL_INVERTIDO
-	return VERTICAL if arrasto.y > 0.0 else VERTICAL_SUBINDO
 
 
 ## true se um alvo em "alvo" esta na area do golpe dado de "origem" olhando para "frente".

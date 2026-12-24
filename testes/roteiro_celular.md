@@ -76,10 +76,14 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Seta "Ponte para a base"** aparece na borda quando a ponte sai da tela, apontando certo, e some quando ela volta.
 
 ## Combate (lote R3)
-- [ ] **Bolinha de ataque** embaixo à direita, afastada do canto (sem ficar na curva da tela), só na rua, fácil de acertar com o polegar.
-- [ ] **Toque rápido** na bolinha faz a estocada; arrastar faz o golpe **sair para o lado do dedo**: direita, esquerda, cima (espada sobe) e baixo (espada desce).
-- [ ] **Os 4 sentidos nas 4 direções**: virado para cada lado (sudeste, sudoeste, nordeste, noroeste), a luz da espada termina do lado para onde o dedo foi.
-- [ ] **Andar e atacar juntos**: joystick com o polegar esquerdo e golpes com o direito, sem um atrapalhar o outro.
+- [ ] **Sem bolinha** (lote A1): não há mais botão de ataque na rua; o herói ataca para o ponto tocado.
+- [ ] **Toque rápido** em qualquer lugar da metade direita faz a estocada, com o herói virando para o lado mais perto do toque (direita, esquerda, cima ou baixo). Ele não anda até lá.
+- [ ] **Segurar o dedo parado** uns 0,4 s: aparece a faísca dourada em cima do herói; soltar faz o golpe forte. Soltar antes faz a estocada. O 0,4 s está bom?
+- [ ] **Deslizar o dedo** a partir do lado que quer acertar faz o arco na hora. É natural, ou sai arco sem querer quando se quer o forte?
+- [ ] **Tocar no goblin** perto do herói vira para o lado dele, nas 4 direções.
+- [ ] **Andar e atacar juntos**: joystick com o polegar esquerdo e golpes com o direito em qualquer lugar, sem um atrapalhar o outro. Sem andar, toque rápido na metade esquerda também dá a estocada; arrastar ali anda.
+- [ ] **Botões da tela** nunca viram ataque, nem começando no botão e soltando fora.
+- [ ] **Notificação ou trocar de app** segurando o dedo: ao voltar não sai golpe sozinho, e o toque seguinte funciona.
 - [ ] **Rastro da espada** aparece em todos os golpes de arrasto, atrás do herói quando ele está de costas.
 - [ ] **Golpes verticais** (descendo e subindo) tremem um pouco a tela; os outros não.
 - [ ] **Sensação**: o golpe parece forte? A recarga parece justa? Anotar: ______

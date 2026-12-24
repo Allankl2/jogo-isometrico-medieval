@@ -17,6 +17,7 @@ extends "res://mundo/mapa_iso.gd"
 const Bioma := preload("res://rua/bioma.gd")
 const Gerador := preload("res://mundo/gerador_mundo.gd")
 const Dados := preload("res://mundo/dados_mundo.gd")
+const Mira := preload("res://combate/mira.gd")
 
 const NOME_CENA := "rua"
 const LADO_PEDACOS := 3      ## pedacos de lado (provisorio; o mundo grande vem depois)
@@ -77,6 +78,7 @@ var trabalho_us := 0         ## tempo do ultimo atualizar_pedacos (o medidor mos
 var _linhas := {}            ## Vector2i (pedaco) -> linhas de casas ja montadas (0 a 16)
 var mundo: RefCounted        ## mundo/dados_mundo.gd: chao, nivel e objeto de cada casa
 var bioma: RefCounted
+var entrada_ataque: Control  ## ui/entrada_ataque.gd: toque ou clique no ponto pede o golpe
 var goblins: Node            ## inimigos/gerador_goblins.gd
 var tela_desmaio: ColorRect
 var seta_ponte: Control      ## ui/seta_borda.gd: aponta a ponte quando ela sai da tela
@@ -104,8 +106,14 @@ func _ready() -> void:
 		Jogo.mudar_modo_camera("chao")  # na rua nao ha torre
 	heroi.camera.make_current()
 	heroi.camera.reset_smoothing()
-	hud.bolinha_ataque.heroi = heroi
-	hud.bolinha_ataque.golpe_pedido.connect(heroi.atacar)
+	entrada_ataque = preload("res://ui/entrada_ataque.gd").new()
+	entrada_ataque.name = "EntradaAtaque"
+	entrada_ataque.joystick = joystick
+	hud.get_node("Raiz").add_child(entrada_ataque)
+	entrada_ataque.golpe_pedido.connect(pedir_golpe)
+	entrada_ataque.carga_mudou.connect(heroi.mostrar_carga)
+	# sem ninguem andando, o toque rapido na metade esquerda (do joystick) e a estocada
+	joystick.toque_rapido.connect(func(pos_tela: Vector2): pedir_golpe(Mira.ESTOCADA, pos_tela))
 	heroi.desmaiou.connect(_ao_desmaiar)
 	goblins = preload("res://inimigos/gerador_goblins.gd").new()
 	goblins.name = "Goblins"
@@ -121,7 +129,7 @@ func _ready() -> void:
 ## Heroi com vida 0: escurece, mostra o aviso e volta para a base sem o saque.
 func _ao_desmaiar() -> void:
 	joystick.definir_ativo(false)
-	hud.bolinha_ataque.definir_ativo(false)
+	entrada_ataque.definir_ativo(false)
 	tela_desmaio = ColorRect.new()
 	tela_desmaio.name = "TelaDesmaio"
 	tela_desmaio.color = Color(0, 0, 0, 0)
@@ -141,6 +149,18 @@ func _ao_desmaiar() -> void:
 	t.tween_property(texto, "modulate:a", 1.0, 0.3)
 	t.tween_interval(TEMPO_DESMAIO - TEMPO_ESCURECER - 0.3)
 	t.tween_callback(func(): Telas.ir_para("base", "desmaio"))
+
+
+## Golpe pedido num ponto da tela (entrada de ataque ou toque rapido do joystick).
+func pedir_golpe(golpe: String, ponto_tela: Vector2) -> bool:
+	return golpear_no_mundo(golpe, get_viewport().get_canvas_transform().affine_inverse() * ponto_tela)
+
+
+## O heroi vira para o lado mais perto do ponto (mundo), medido do corpo, e golpeia. Nao
+## anda ate la: longe demais, o golpe sai no vazio. false se o golpe nao saiu (recarga).
+func golpear_no_mundo(golpe: String, ponto: Vector2) -> bool:
+	var d := Mira.direcao_para(Mira.origem(heroi.global_position), ponto)
+	return heroi.atacar_para(golpe, d)
 
 
 func nome_cena() -> String:

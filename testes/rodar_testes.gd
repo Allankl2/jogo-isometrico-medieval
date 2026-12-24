@@ -970,6 +970,8 @@ func _testes_ponte() -> void:
 	await _script_de_teste("testes_rua_andando").new().rodar(self, jogo, rua)
 	_titulo("COMBATE DO HEROI")
 	await _script_de_teste("testes_combate").new().rodar(self, jogo, rua)
+	_titulo("ATAQUE SEM A BOLINHA: MIRA PELO TOQUE E PELO MOUSE (lote A1)")
+	await _script_de_teste("testes_ataque").new().rodar(self, jogo, rua)
 	_titulo("GOBLINS, MOEDAS E RENASCER")
 	await tg.rodar(self, jogo, rua)
 	_titulo("MEDIDOR DE LAG E PASSEIO AUTOMATICO (lote M0)")
