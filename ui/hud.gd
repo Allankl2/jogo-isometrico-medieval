@@ -4,7 +4,7 @@ extends CanvasLayer
 ##   quando o mapa avisa que o heroi esta perto da torre (mostrar_subir).
 ## - torre: selo "Torre de comando", botoes Construir (abre a loja) e Descer.
 ## - rua (configurar_cena("rua")): retrato e vida, selo do saque (ouro juntado na rua,
-##   vira ouro ao voltar pela ponte), bolinha de ataque, sem torre e sem os botoes da base.
+##   vira ouro ao voltar pela ponte), sem torre e sem os botoes da base.
 ## Nivel do castelo no canto de cima (so na base), como o GDD pede; atualiza com o
 ## estado e a cada segundo (a melhoria termina pelo relogio).
 ## Recursos no topo (atualizam na hora, pelo sinal Jogo.recursos_mudaram) e aviso de
@@ -38,7 +38,6 @@ const TEXTO_NIVEL_CASTELO := "Castelo nível %d"
 @onready var descer: Button = $Raiz/Descer
 @onready var aviso: Label = $Raiz/Aviso
 @onready var em_breve: Label = $Raiz/EmBreve
-@onready var bolinha_ataque: Control = $Raiz/BolinhaAtaque  ## ui/bolinha_ataque.gd (rua)
 
 var loja: PanelContainer  ## construir/loja.gd (criada aqui, dentro da Raiz)
 var nivel_castelo: Label  ## selo "Castelo nível N" no topo (criado aqui)
@@ -130,7 +129,6 @@ func _aplicar_modo(modo: String) -> void:
 	subir.visible = no_chao and na_base and _perto_torre
 	selo.visible = not no_chao
 	saque.visible = not na_base
-	bolinha_ataque.visible = not na_base
 	construir.visible = not no_chao
 	if nivel_castelo:
 		nivel_castelo.visible = na_base

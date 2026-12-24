@@ -32,7 +32,7 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 ├── Ponte       volta para a base
 ├── Objetos     (y_sort) árvores, pedras, o Heroi, goblins (inimigos/goblin.tscn) e moedas
 ├── Goblins     inimigos/gerador_goblins.gd: nascer, renascer, vez de atacar, moedas
-└── HUD         o mesmo ui/hud.tscn: selo do saque, bolinha de ataque, sem Subir/Tropas/Atacar
+└── HUD         o mesmo ui/hud.tscn: selo do saque e a entrada de ataque (sem bolinha), sem Subir/Tropas/Atacar
     └── Raiz/SetaPonte  ui/seta_borda.gd ("Ponte para a base" quando ela sai da tela)
 ```
 
@@ -45,9 +45,11 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 | Mapa iso | `mundo/mapa_iso.gd` | O que a base e a rua têm em comum: grade de ocupação, tela ↔ casa, `pode_andar`, ponte, criar o herói e conferir se ele pisou no fim da ponte. |
 | Base | `base/mapa_base.gd` | Gera o chão (base, divisa, fosso), monta as construções a partir de `Jogo.construcoes`, coloca árvores e pedras, liga a ponte para a rua e reage ao toque. |
 | Rua | `rua/mapa_rua.gd` | Área de luta fora da base (48x48): chão, caminho, lagoas, árvores e pedras pelo nível de corrupção; ponte de volta; seta para a ponte. |
-| Golpes | `combate/golpes.gd` | Regras puras do combate: qual golpe o gesto pede, tabela dos golpes e quem a área acerta. |
+| Golpes | `combate/golpes.gd` | Regras puras do combate: tabela dos golpes e quem a área acerta. |
+| Mira | `combate/mira.gd` | Regras puras do ataque sem a bolinha: para que lado o herói golpeia e que golpe o jeito de tocar pede. |
 | Espada | `heroi/espada.gd` | Faz o golpe do herói (animação, quadros de dano, rastro, empurrão, pausa de impacto, tremida). |
-| Bolinha de ataque | `ui/bolinha_ataque.gd` | Botão de ataque da rua: lê o gesto e pede o golpe. |
+| Entrada de ataque | `ui/entrada_ataque.gd` | Ataque da rua: lê o toque e o mouse e pede o golpe para o ponto. |
+| Sinal do forte | `heroi/sinal_forte.gd` | Faísca em cima do herói quando o golpe forte carregou. |
 | Goblin | `inimigos/goblin.gd` | Máquina de estados do goblin (parado, vagando, perseguir, atacar, voltar, morrer), com os números da ficha. |
 | Bando | `inimigos/gerador_goblins.gd` | Faz nascer e renascer os goblins, decide quem pode atacar (máx. 2) e cuida das moedas. |
 | Bioma | `rua/bioma.gd` | Nível de corrupção de cada casa (função pura `nivel_corrupcao`). |
@@ -55,7 +57,7 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
 | Ponte | `mundo/ponte.gd` | Desenha as tábuas da ponte em código (provisório, até haver arte). |
 | Câmera | `base/camera_base.gd` | Câmera do modo torre: arrastar, zoom (pinça, rodinha, teclado), limites do mapa e decide se um gesto foi toque ou arrasto. No modo chão fica presa (`livre = false`), mas continua decidindo os toques. |
 | Herói | `heroi/heroi.gd` | Anda com o joystick ou WASD/setas, bate nos objetos, escolhe a animação e tem a câmera do modo chão. Avisa o `Jogo` quando muda de casa. |
-| Joystick | `ui/joystick.gd` | Joystick flutuante da metade esquerda da tela; toque rápido sem arrastar vira toque no mundo. |
+| Joystick | `ui/joystick.gd` | Joystick flutuante da metade esquerda da tela; toque rápido sem arrastar vira toque no mundo. Perder o foco (janela, aplicação, pausa) solta o dedo. |
 | HUD | `ui/hud.gd` | Mostra os recursos, o aviso de ataque e os botões de cada modo (Subir/Descer trocam o modo pelo `Jogo` e gravam na hora); respeita a área segura do celular. |
 | Tropa | `tropas/tropa.gd` | Animação e direção de uma tropa (as do pátio e a cena de teste). |
 | Tropas no pátio | `tropas/tropas_patio.gd` | Desenha o exército pronto parado no pátio do quartel (nó `TropasPatio` do mapa da base). |
@@ -248,23 +250,29 @@ Até 4 casas da ponte é sempre 0 (terra seca); de 16 em diante é sempre 2 (rox
 
 ## Combate do herói
 
-**Bolinha de ataque** (`ui/bolinha_ataque.gd`, 120 px, embaixo à direita, a 100 px da borda direita e 80 px da de baixo, longe do canto curvo do celular, só na rua): segue só o dedo que começou nela (`index`), então funciona junto com o joystick. O golpe é decidido **ao soltar**, por `Golpes.classificar_gesto(arrasto, ms, direcao)`: arrasto < 20 px e < 250 ms = estocada; senão o golpe **sai para o lado em que o dedo foi**. Mais de lado: direita = horizontal e esquerda = horizontal_invertido, olhando para onde for (desde o lote 4 da etapa 2 não há direção espelhada). Mais para cima/baixo: baixo = vertical, cima = vertical_subindo, em qualquer direção. A bolinha lê a direção do `heroi` que a rua entrega a ela. O mouse funciona no PC (o mouse "de mentira" que a Godot cria do toque é ignorado). Sinal `golpe_pedido` → `heroi.atacar()`.
+**Ataque sem a bolinha** (lote A1, GDD de 23/12/2026). `ui/entrada_ataque.gd` fica no HUD da rua (tela inteira, lê em `_input`) e pede o golpe com o ponto da tela (sinal `golpe_pedido(golpe, ponto)` → `rua.pedir_golpe`). A rua passa o ponto para o mundo e chama `heroi.atacar_para(golpe, lado)`; o lado é `Mira.direcao_para(Mira.origem(pé), ponto)`: o mais perto entre os 4, sem folga, medido 10 px acima do pé (`ALTURA_CORPO`), porque o jogador toca no corpo do goblin. O herói só vira se o golpe sair (fora da recarga e de outro golpe) e não anda até o ponto.
+- PC: clique esquerdo = estocada; segurar o esquerdo 0,4 s (`Mira.TEMPO_FORTE`) e soltar = forte; clique direito = arco.
+- Celular: toque rápido = estocada; segurar parado 0,4 s e soltar = forte; deslizar mais de 20 px (`Mira.ARCO_PX`) = arco, que sai na hora para o lado onde o dedo encostou. Vale o que acontecer primeiro (`Mira.Toque`): passou de 20 px antes de 0,4 s = arco; chegou a 0,4 s dentro dos 20 px = forte, e deslizar depois não muda. Soltar antes dos dois = estocada (também entre 0,25 e 0,4 s).
+- Golpe forte carregado: `carga_mudou(true)` → `heroi.mostrar_carga` mostra a faísca de `heroi/sinal_forte.gd`; some ao soltar ou cortar.
+- Joystick: sem ninguém andando, o primeiro dedo na metade esquerda é dele; o toque rápido ali (`toque_rapido`) vira a estocada para o ponto (ligado na rua). Com o joystick em uso, outro dedo ataca em qualquer lugar.
+- Não vira ataque: toque que começa num botão do grupo `hud_bloqueia` (mesmo soltando fora), o mouse que a Godot cria do toque (`DEVICE_ID_EMULATION`), e toque cortado: `canceled`, perder o foco (`NOTIFICATION_APPLICATION_FOCUS_OUT`, `WM_WINDOW_FOCUS_OUT`, pausa do app) e o desmaio (`definir_ativo(false)`) soltam sem golpe, e o toque seguinte funciona.
+- Na base não há ataque (a entrada só existe na rua). Provisório, para o Redmi: `TEMPO_FORTE`, `ARCO_PX`, `ALTURA_CORPO`, os danos e o formato do sinal.
 
 **Golpes** (`combate/golpes.gd`, constantes provisórias):
 
 | Golpe | Animação | Dano | Área | Alvos | Recarga | Rastro |
 |---|---|---|---|---|---|---|
 | Estocada | `atacar_*` | 6 | 1 casa, ±45° | 1 | 0,35 s | não |
-| Horizontal | `golpe_horizontal_*` | 5 | 1,6 casa, meio-círculo (±90°) | até 3 | 0,6 s | sim |
-| Vertical | `golpe_vertical_*` | 12 | 2 casas, cone estreito (±25°) | 1 | 0,8 s | sim |
-| Horizontal invertido | `golpe_horizontal_invertido_*` | igual ao horizontal | | | | sim |
-| Vertical subindo | `golpe_vertical_subindo_*` | igual ao vertical (também treme a tela) | | | | sim |
+| Horizontal (arco) | `golpe_horizontal_*` | 5 | 1,6 casa, meio-círculo (±90°) | até 3 | 0,70 s (2 x a estocada) | sim |
+| Vertical (forte) | `golpe_vertical_*` | 12 | 2 casas, cone estreito (±25°) | 1 | 0,8 s | sim |
+
+Lote A2 (23/12/2026): saíram o horizontal invertido e o vertical subindo, que só existiam para o lado do arrasto na bolinha (decisão do Allan). A arte deles continua guardada. A recarga do arco é `RECARGA_ESTOCADA * 2` (o GDD pede maior que a da estocada, sugestão o dobro); provisória até o teste no Redmi.
 
 - Distâncias medidas no mapa (casas); o corpo do alvo conta com `RAIO_ALVO` = 0,3 casa. A frente é a direção da arte (`heroi.direcao`).
 - **Visão de cima (lote 4 da etapa 2):** os 5 golpes tocam a mesma tira `ataque_<direção>` (3 quadros, `Espada.animacao_de`) até ter a arte de cada um (provisório, decisão do Allan); os números de cada golpe não mudaram. A luz da espada fica escondida (`Espada.RASTRO_LIGADO = false`): a arte dela é isométrica.
 - **Dano num quadro da animação**, nunca por tempo solto: estocada no quadro 2; horizontal e vertical nos quadros 2 e 3 (a tira tem 3 quadros; antes 2 a 4).
 - **A luz da espada protege:** nos quadros de dano, todo inimigo que está ou **entra** na área leva o golpe (uma vez por golpe, até o máximo de alvos) e é empurrado 0,3 casa para longe do herói. Vale mesmo com o rastro escondido.
-- Impacto: número de dano subindo, pausa de 50 ms (`Engine.time_scale` 0,05, com timer que ignora o time_scale), tremida da câmera só nos verticais (descendo e subindo). O piscar branco é do inimigo (R4).
+- Impacto: número de dano subindo, pausa de 50 ms (`Engine.time_scale` 0,05, com timer que ignora o time_scale), tremida da câmera só no golpe forte (vertical). O piscar branco é do inimigo (R4).
 - Durante o golpe o herói anda a 30% e não vira. A recarga conta do começo do golpe, pelo relógio da espada (tempo de jogo, não hora do sistema: é coisa de fração de segundo).
 - O golpe acaba em `animation_finished` (a tira `ataque_*` não repete; se repetisse, a espada encerraria na primeira volta, `animation_looped`).
 - O rastro (quando voltar a ter arte) é filho do herói: **na frente**, menos olhando para **cima** (de costas), quando fica atrás; o arquivo vem de `Espada.caminho_rastro(tipo, direcao)`.
@@ -460,7 +468,7 @@ O jogo tem dois modos, guardados em `Jogo.modo_camera` e trocados só por `Jogo.
 - Animação `andar_<direção>` / `parado_<direção>`: a arte tem 4 diagonais; a direção vem de `tropa.gd` (`direcao_de`).
 - `Jogo.heroi` só muda quando o herói troca de casa ou para virado para outro lado, e chama `Jogo.marcar_mudanca()`. **Nunca** `salvar_agora()`.
 
-**Joystick** (`ui/joystick.gd`): aparece onde o dedo encosta na metade esquerda (fora do `hud_bloqueia`), raio 56 px, bolinha 22 px, zona morta 15%. Segue só o dedo que o ligou (`index`); outros dedos vão para a câmera. Soltar em menos de 0,25 s sem sair da zona morta emite `toque_rapido`, que o mapa trata como toque no mundo. Os toques que ele pega não chegam na câmera.
+**Joystick** (`ui/joystick.gd`): aparece onde o dedo encosta na metade esquerda (fora do `hud_bloqueia`), raio 56 px, bolinha 22 px, zona morta 15%. Segue só o dedo que o ligou (`index`); outros dedos vão para a câmera. Soltar em menos de 0,25 s sem sair da zona morta emite `toque_rapido`, que a base trata como toque no mundo e a rua como estocada para o ponto. Os toques que ele pega não chegam na câmera.
 
 ## Toque: HUD × mapa × arrasto
 

@@ -162,7 +162,7 @@ Peças que ainda não têm arte e são desenhadas com `_draw()` no código. Quan
 | Peça | Script | Como é |
 |---|---|---|
 | ponte | `mundo/ponte.gd` | losangos marrons com tábuas, 1 por casa |
-| bolinha de ataque | `ui/bolinha_ataque.gd` | círculo escuro de 120 px, borda dourada e uma espada inclinada |
+| sinal do golpe forte carregado | `heroi/sinal_forte.gd` | faísca dourada de 4 pontas com contorno escuro, 50 px acima do pé do herói, pulsando de leve (formato provisório) |
 | seta da ponte | `ui/seta_borda.gd` | triângulo dourado com contorno escuro e o texto "Ponte para a base" |
 | número de dano | `combate/numero_dano.gd` | texto branco com contorno escuro que sobe e some |
 | moeda | `inimigos/moeda.gd` | losango dourado pequeno com sombra e brilho piscando |
