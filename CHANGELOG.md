@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Construções novas, lote C1 (ainda com as áreas 2x2): ao abrir, a base confere se alguma construção está em cima de outra e muda de lugar a que vem depois (castelo e torre de comando nunca saem). Sem lugar, ela fica guardada: aparece na loja e volta de graça, com o mesmo nível, obra e produção (que rende até o teto). Quartel guardado não treina; a fila para e continua de onde estava. Antes da primeira reorganização o jogo guarda uma cópia do save. O herói nunca acorda preso sem caminho até a torre. O save sobe para a versão 9.
 - Correção (pedido do QA): a fonte do jogo não junta mais "fi", "fl" e "ff" numa letra só. O botão "Confirmar" da tela de nome aparecia como "Conñrmar". As ligaduras ficam desligadas na importação da fonte, então vale em todas as telas. Esses textos ficam 3 a 4 px mais largos, e nada foi cortado nas telas testadas (1320 testes).
 - Etapa 2, lote 5 (pedidos do QA): na tela de nome a placa voltou a ficar uns 14 px acima do cabelo do herói (estava a 62 px), cabendo em 1280x720 e 1600x720; testes do retrato do herói de cima na tela de status e do contador de letras ("Allan" = 5/12) (1309 testes).
 - Etapa 2, lote 5: a tela de nome mostra o herói de cima parado de frente (4x) e o HUD e a tela de status usam o retrato novo do herói (arte recebida pronta). As artes antigas do herói continuam guardadas (1300 testes).

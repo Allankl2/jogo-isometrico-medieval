@@ -3,9 +3,14 @@ extends PanelContainer
 ## de Jogo.TIPOS_LOJA: arte, nome e custo. O cartao fica apagado e com o motivo quando
 ## nao da para comprar (Jogo.motivo_nao_compra: nivel do castelo, limite ou recurso).
 ## Escolher um cartao emite "escolheu" e fecha; quem posiciona e o mapa.
+## Guardadas (lote C1): se ha uma construcao guardada do tipo, o cartao dele fica aceso,
+## sem custo e com "Guardada, grátis" (ou "N guardadas"): escolher emite
+## "escolheu_guardada" com o id_unico da primeira, para por de volta de graca. A guardada
+## conta no limite do tipo (Jogo.motivo_nao_compra continua dizendo o limite).
 ## Fica no grupo "hud_bloqueia": tocar na loja nao seleciona o chao.
 
 signal escolheu(tipo: String)
+signal escolheu_guardada(id: int)
 
 const Estilo := preload("res://construir/estilo.gd")
 const TITULO := "Construir"
@@ -21,11 +26,15 @@ const ICONES := {
 const LADO_ICONE := 20.0
 const COR_APAGADO := Color(1, 1, 1, 0.45)
 const COR_MOTIVO := Color(1.0, 0.55, 0.45)
+const COR_GUARDADA := Color(0.55, 0.9, 0.55)
+const TEXTO_GUARDADA := "Guardada, grátis"
+const TEXTO_GUARDADAS := "%d guardadas"
 const GRUPO_HUD := "hud_bloqueia"
 
 ## tipo -> Button do cartao (para os testes e para atualizar).
 var cartoes := {}
 var _motivos := {}   ## tipo -> Label do motivo
+var _custos := {}    ## tipo -> linha do custo (some no cartao da guardada)
 var _grade: GridContainer
 var fechar_botao: Button
 
@@ -80,10 +89,21 @@ func atualizar() -> void:
 	for tipo in cartoes:
 		var motivo := Jogo.motivo_nao_compra(tipo)
 		var b: Button = cartoes[tipo]
+		var n := Jogo.guardadas(tipo).size()
+		var l: Label = _motivos[tipo]
+		_custos[tipo].visible = n == 0
+		if n > 0:
+			b.disabled = false
+			b.modulate = Color.WHITE
+			l.text = TEXTO_GUARDADA if n == 1 else TEXTO_GUARDADAS % n
+			l.add_theme_color_override("font_color", COR_GUARDADA)
+			l.visible = true
+			continue
 		b.disabled = motivo != ""
 		b.modulate = COR_APAGADO if motivo != "" else Color.WHITE
-		_motivos[tipo].text = motivo
-		_motivos[tipo].visible = motivo != ""
+		l.text = motivo
+		l.add_theme_color_override("font_color", COR_MOTIVO)
+		l.visible = motivo != ""
 
 
 func _criar_cartao(tipo: String) -> void:
@@ -137,11 +157,17 @@ func _criar_cartao(tipo: String) -> void:
 	_grade.add_child(b)
 	cartoes[tipo] = b
 	_motivos[tipo] = motivo
+	_custos[tipo] = custo
 	# o Button nao cresce sozinho com os filhos: o tamanho vem da caixa (mais a margem)
 	Estilo.encaixar_conteudo(b, caixa, LARGURA_CARTAO)
 
 
 func _escolher(tipo: String) -> void:
+	var g := Jogo.guardadas(tipo)
+	if not g.is_empty():
+		fechar()
+		escolheu_guardada.emit(int(g[0].id_unico))
+		return
 	if Jogo.motivo_nao_compra(tipo) != "":
 		return
 	fechar()

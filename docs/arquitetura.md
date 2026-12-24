@@ -155,7 +155,7 @@ O `Jogo` só **avisa** (`estado_mudou`); o `Save` decide. **A posição do heró
 
 **Ao carregar:** o JSON devolve todo número como `float`; o `Save` valida cada campo e converte para `int`. Depois chama `Jogo.verificar_relogio()`. Arquivo faltando: fica o jogo novo. Arquivo corrompido ou inválido (texto quebrado, campo faltando, tipo de construção que não existe, versão do futuro, status fora de 1 a 6): guarda uma cópia com data e hora no nome (`save.corrompido-AAAA-MM-DD_HH-MM-SS.json`; um segundo arquivo recusado não apaga a cópia do primeiro), começa um jogo novo só na memória, registra um aviso e **bloqueia a gravação** (`Save.bloqueado`): nada é escrito por cima do `save.json` até o jogador escolher Novo jogo na tela inicial. `Save.estado_carga` diz como foi: "sem_save", "ok" ou "recusado".
 
-**Versão:** `Save.VERSAO` (hoje 8; a v8 troca as direções do herói pelos nomes retos, e direção desconhecida vira `baixo`). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
+**Versão:** `Save.VERSAO` (hoje 9; a v8 troca as direções do herói pelos nomes retos, e direção desconhecida vira `baixo`; a v9 aceita `"guardada": true` e `"guardada_em"` numa construção, e o `_validar` copia os dois). Ao mudar o formato, suba a versão e converta os arquivos antigos em `_converter` (chamado no começo do `_validar`), para não apagar o progresso de quem já joga.
 
 - **1 → 2** (lote R1): o herói `{casa, direcao}` vira `posicoes.base` (se a casa ainda existe no mapa novo; senão ele nasce ao lado da torre), vida cheia, `cena_atual` = base, saque 0.
 - **2 → 3** (19/12/2026): a torre de comando muda de (34, 32) para (35, 32); se o herói estava parado na casa nova, vai para a casa ao lado dela.
@@ -422,6 +422,16 @@ Na torre, tocar numa árvore, numa pedra ou no castelo mostra o **balão de aç�
 - **Cheia** (guardou a capacidade inteira): mostra em cima o ícone do recurso (`icone_cheia`, os mesmos ícones do HUD). Atualiza no tique de 1 s.
 - **Tocar** numa construção que produz **coleta** o que tiver guardado (qualquer quantidade, não só cheia), nas duas visões (chão e torre): `construcao.coletar()` → `Jogo.coletar(c)` e um "+N recurso" sobe em cima dela. Na obra ou sem nada guardado, nada acontece. Com a prévia de construir aberta, o toque move a prévia e não coleta.
 - **Coletar grava na hora** (`Save.salvar_agora()`): fechar o app logo depois não pode perder a coleta nem deixar a construção cheia de novo.
+
+### Reorganizar a base e guardadas (lote C1 das construções novas)
+
+- **Quando:** toda vez que a base abre (`_montar_construcoes(false)`), sem marca no save: `base/reorganizar_base.gd` monta um plano. Vazio (tudo no lugar): não muda nada, não grava e não copia o save. Assim um save v8 salvo na rua, regravado como v9, também reorganiza quando o jogador atravessa a ponte.
+- **O que move:** só construção sobreposta a outra (ou fora do mapa). Fora da área do castelo e quartel sem pátio ficam como antes (o jogo só avisa). Ordem de quem fica: castelo e torre de comando (nunca saem), o quartel com o pátio, depois as outras por `id_unico`.
+- **Lugar novo:** a casa que tinha e depois anéis em volta, até a área inteira, pela regra de construir; árvore e pedra contam como livres (a construção ganha da natureza). Sem sorteio: a mesma base dá sempre o mesmo resultado, e fechar no meio dá a mesma conta na próxima vez. Os pátios são somados uma vez por construção (base do nível 3 lotada: uns 0,2 s).
+- **Segurança:** antes da primeira reorganização, `Save.copiar_antes_de_reorganizar()` guarda `save.antes_reorganizar.json` igual ao arquivo; uma cópia que já existe nunca é regravada. A base grava uma vez (`Save.salvar_agora()`) no fim do `_ready`.
+- **Guardada** (sem lugar): continua em `Jogo.construcoes` com `"guardada": true` e `"guardada_em"` (hora de guardar). Conta no limite do tipo, a hora voltada recua os tempos dela (`verificar_relogio`) e o mapa não a monta. A produção rende até a `capacidade` e só se coleta depois de pôr de volta. Quartel guardado não treina nem melhora (`MOTIVO_QUARTEL_GUARDADO`); a fila fica parada e, ao voltar, anda o tempo que ele ficou guardado (a tropa em andamento falta o mesmo). Torre guardada não está no mapa, então não atira. Não há botão de guardar por vontade.
+- **Pôr de volta:** o cartão do tipo na loja fica aceso, sem custo, com "Guardada, grátis" (ou "N guardadas"). Escolher abre a prévia (`posicionador.comecar_guardada`), que confere o pátio do nível dela (quartel nível 3 = 4x4); Confirmar ("Colocar") chama `mapa.por_de_volta(id, canto)`: de graça, mesmo `id_unico`, grava na hora. Um segundo Confirmar não põe outra.
+- **Herói:** ao criar o herói na base, se a casa dele não tem caminho até a torre de comando (um bolso numa base lotada), ele vai para a casa com caminho mais perto (`casa_com_caminho_ate_torre`).
 
 ## Herói e modos da câmera
 

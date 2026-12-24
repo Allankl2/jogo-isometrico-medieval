@@ -305,8 +305,8 @@ func _conversao_v6(r, jogo: Node, save: Node) -> void:
 			base_igual = false
 	r.checar("save v6 abre na v8 (passando pela v7): semente da rua 2027, direcoes retas (noroeste = esquerda, sudoeste = baixo) e todo o resto igual",
 		ok and jogo.semente_rua == 2027 and base_igual, "%s\n%s" % [esperado, depois])
-	r.checar("depois de abrir o v6, grava na v8 com a semente como texto", save.salvar()
-		and int(JSON.parse_string(FileAccess.get_file_as_string(save.caminho)).versao) == 8
+	r.checar("depois de abrir o v6, grava na versao atual com a semente como texto", save.salvar()
+		and int(JSON.parse_string(FileAccess.get_file_as_string(save.caminho)).versao) == save.VERSAO
 		and JSON.parse_string(FileAccess.get_file_as_string(save.caminho)).semente_rua == "2027")
 	var fonte := FileAccess.get_file_as_string("res://autoload/save.gd")
 	var s := GDScript.new()

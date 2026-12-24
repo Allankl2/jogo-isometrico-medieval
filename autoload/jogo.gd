@@ -288,6 +288,7 @@ const MOTIVO_NIVEL_QUARTEL := "Quartel nível %d"
 const MOTIVO_FILA_CHEIA := "Fila cheia"
 const MOTIVO_EXERCITO_CHEIO := "Exército cheio"
 const MOTIVO_NIVEL_CASTELO_QUARTEL := "Melhore o castelo antes"
+const MOTIVO_QUARTEL_GUARDADO := "Quartel guardado"
 
 var _fichas_tropa := {}
 
@@ -342,6 +343,8 @@ func motivo_nao_treinar(tipo: String) -> String:
 	var q := quartel()
 	if q.is_empty():
 		return MOTIVO_SEM_QUARTEL
+	if esta_guardada(q):
+		return MOTIVO_QUARTEL_GUARDADO  # guardado nao treina (decisao do Allan, 23/12/2026)
 	if not obra_pronta(q) and not quartel_melhorando():
 		return MOTIVO_QUARTEL_OBRA
 	var regras := regras_quartel()
@@ -402,7 +405,11 @@ func cancelar_treino(id: int) -> bool:
 
 
 ## Passa para o exercito os treinos que ja terminaram (chamado no tique de 1 s e ao carregar).
+## Com o quartel guardado a fila fica parada: ao por de volta ela anda o tempo que ficou
+## guardado (devolver_construcao), entao a tropa em andamento continua faltando o mesmo.
 func atualizar_treino() -> void:
+	if esta_guardada(quartel()):
+		return
 	var a := agora()
 	var mudou := false
 	while not fila.is_empty() and a >= int(fila[0].fim):
@@ -419,6 +426,8 @@ func motivo_nao_melhorar_quartel() -> String:
 	var q := quartel()
 	if q.is_empty():
 		return MOTIVO_SEM_QUARTEL
+	if esta_guardada(q):
+		return MOTIVO_QUARTEL_GUARDADO
 	if not obra_pronta(q):
 		return MOTIVO_MELHORANDO
 	var n := nivel_quartel()
@@ -453,6 +462,58 @@ func melhorar_quartel() -> bool:
 func mover_construcao(c: Dictionary, casa: Vector2i) -> void:
 	c.casa = [casa.x, casa.y]
 	estado_mudou.emit()
+
+
+# ---------------------------------------------------------------- guardadas (lote C1)
+# Construcao sem lugar quando a base se reorganiza (save antigo) fica "guardada": continua
+# em Jogo.construcoes (conta no limite do tipo; a hora voltada e a obra seguem iguais), so
+# nao esta no mapa. A producao rende ate o teto de sempre e so se coleta depois de por de
+# volta; quartel guardado nao treina, torre guardada nao atira. Volta de graca pela loja.
+# Decisoes do Allan, 23/12/2026. Nao ha botao de guardar por vontade.
+
+## true se a entrada esta guardada (fora do mapa).
+func esta_guardada(c: Dictionary) -> bool:
+	return bool(c.get("guardada", false))
+
+
+## As entradas guardadas (todas, ou so de um tipo), na ordem da lista.
+func guardadas(tipo := "") -> Array:
+	return construcoes.filter(func(c): return esta_guardada(c) and (tipo == "" or c.tipo == tipo))
+
+
+## A entrada com esse id_unico ({} se nao houver).
+func construcao_por_id(id: int) -> Dictionary:
+	for c in construcoes:
+		if int(c.id_unico) == id:
+			return c
+	return {}
+
+
+## Guarda a construcao (a base nao achou lugar para ela). Nao confere o mapa.
+func guardar_construcao(c: Dictionary) -> void:
+	if esta_guardada(c):
+		return
+	c["guardada"] = true
+	c["guardada_em"] = agora()
+	estado_mudou.emit()
+
+
+## Poe de volta no mapa, com o canto em "casa", de graca e com o mesmo id_unico. O quartel
+## volta com a fila andando o tempo que ficou guardado. Nao confere o mapa: quem chama
+## (mapa_base.por_de_volta) ja conferiu a area. false se nao estava guardada.
+func devolver_construcao(c: Dictionary, casa: Vector2i) -> bool:
+	if not esta_guardada(c):
+		return false
+	if c.tipo == "quartel":
+		var parado := decorrido(int(c.get("guardada_em", agora())))
+		for t in fila:
+			t.inicio += parado
+			t.fim += parado
+	c.casa = [casa.x, casa.y]
+	c.erase("guardada")
+	c.erase("guardada_em")
+	estado_mudou.emit()
+	return true
 
 
 ## Ficha (so leitura) de um tipo de construcao. Guardada aqui para nao procurar o arquivo
@@ -628,6 +689,8 @@ func verificar_relogio() -> void:
 	for c in construcoes:
 		c.fim_obra -= atraso
 		c.ultima_coleta -= atraso
+		if c.has("guardada_em"):
+			c.guardada_em -= atraso
 	for t in fila:  # o treino continua faltando o mesmo
 		t.inicio -= atraso
 		t.fim -= atraso

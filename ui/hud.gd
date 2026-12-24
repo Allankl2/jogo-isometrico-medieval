@@ -12,6 +12,7 @@ extends CanvasLayer
 ## o joystick ignoram toques que comecam neles.
 
 signal construcao_escolhida(tipo: String)  ## escolheu na loja: o mapa comeca a posicionar
+signal guardada_escolhida(id: int)  ## escolheu uma guardada na loja: o mapa poe de volta (lote C1)
 
 const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 const Loja := preload("res://construir/loja.gd")
@@ -81,6 +82,7 @@ func _ready() -> void:
 	_raiz.add_child(painel_quartel)
 	tropas.pressed.connect(painel_quartel.abrir)
 	loja.escolheu.connect(func(tipo: String): construcao_escolhida.emit(tipo))
+	loja.escolheu_guardada.connect(func(id: int): guardada_escolhida.emit(id))
 	_atualizar()
 	_atualizar_aviso()
 	_atualizar_heroi()
