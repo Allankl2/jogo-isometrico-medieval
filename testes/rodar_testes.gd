@@ -187,6 +187,8 @@ func _rodar() -> void:
 	await _testes_p4_de_verdade()
 	_titulo("CASA DE NASCER OCUPADA POR UMA CONSTRUCAO (troca de cena de verdade)")
 	await _testes_casa_ocupada()
+	_titulo("MUNDO GRANDE: FUNDAR A VILA (lote M5e)")
+	await _script_de_teste("testes_fundar").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: CENA DO MUNDO SEM VILA (lote M5d; troca de cena de verdade, por ultimo)")
 	await _script_de_teste("testes_mundo_cena").new().rodar(self, jogo, root.get_node("Save"))
 

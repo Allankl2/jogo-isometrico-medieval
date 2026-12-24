@@ -159,6 +159,35 @@ func vila_fundada() -> bool:
 	return not vila.is_empty()
 
 
+const TITULO_SOBREVIVENTE := "Sobrevivente"  ## antes de fundar a vila (GDD: ninguem coroa ele)
+const TITULO_REI := "Rei"                    ## depois de fundar
+
+
+## Titulo do heroi ao lado do nome, no mundo grande: "Sobrevivente" antes de fundar, "Rei"
+## depois. Nao vai para o save: vem de a vila existir.
+func titulo_heroi() -> String:
+	return TITULO_REI if vila_fundada() else TITULO_SOBREVIVENTE
+
+
+## Funda a vila no mundo grande (lote M5e; so com a chave ligada e uma vez so): vila {centro,
+## portao, fundada_em}, castelo nivel 1 e torre de comando prontos nos lugares dessa vila, sem
+## cobrar nada, e o saque guardado vira ouro. Quem chama (o mapa do mundo) ja conferiu o lugar
+## (mundo/fundacao.gd), poe o heroi numa casa livre e grava logo depois. false se nao fundou.
+func fundar(centro: Vector2i, portao: Vector2i) -> bool:
+	if not mundo_grande or vila_fundada() or cena_atual != CENA_MUNDO:
+		return false
+	centro_vila = centro
+	vila = {"centro": [centro.x, centro.y], "portao": [portao.x, portao.y], "fundada_em": agora()}
+	adicionar_construcao("castelo", Mapa.no_centro_em(Mapa.CANTO_CASTELO, centro), true)
+	adicionar_construcao("torre_comando", Mapa.no_centro_em(Mapa.CASA_TORRE_COMANDO, centro), true)
+	if saque_saida > 0:
+		var qtd := saque_saida
+		saque_saida = 0
+		adicionar("ouro", qtd)
+	estado_mudou.emit()
+	return true
+
+
 # ---------------------------------------------------------------- loja
 
 ## Construcoes da loja, na ordem dos cartoes (lista fixa: no APK a pasta das fichas
