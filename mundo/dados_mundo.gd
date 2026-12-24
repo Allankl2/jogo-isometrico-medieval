@@ -33,6 +33,9 @@ var nascimento := Vector2i(-1, -1)
 ## Area da base dentro do mundo (vem depois do M2; vazia na rua): a conferencia do
 ## "redondo" nunca mexe nela (a base tem o proprio fosso e a propria ponte).
 var protegida := Rect2i()
+## Tabelas de somas para conferir o lugar da vila rapido (lote M5e, mundo/fundacao.gd:
+## preparar_tabelas). Vazio ate alguem preparar; o Telas prepara junto com o mundo grande.
+var tabelas_fundar := {}
 
 
 func _init(s := 0, lado := 0) -> void:

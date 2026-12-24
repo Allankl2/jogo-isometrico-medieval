@@ -7,17 +7,24 @@ extends CanvasLayer
 ##   vira ouro ao voltar pela ponte), sem torre e sem os botoes da base.
 ## Nivel do castelo no canto de cima (so na base), como o GDD pede; atualiza com o
 ## estado e a cada segundo (a melhoria termina pelo relogio).
+## - mundo (configurar_cena("mundo"), lote M5e): como a rua, com o titulo do heroi ao lado do
+##   nome ("Sobrevivente" ou "Rei") e, antes de fundar, o botao "Fundar vila" embaixo a
+##   direita (longe do joystick, que nasce na metade esquerda, e da barra de cima).
 ## Recursos no topo (atualizam na hora, pelo sinal Jogo.recursos_mudaram) e aviso de
 ## ataque embaixo deles. Os paineis e botoes estao no grupo "hud_bloqueia": a camera e
 ## o joystick ignoram toques que comecam neles.
 
 signal construcao_escolhida(tipo: String)  ## escolheu na loja: o mapa comeca a posicionar
 signal guardada_escolhida(id: int)  ## escolheu uma guardada na loja: o mapa poe de volta (lote C1)
+signal fundar_pedido  ## tocou em "Fundar vila" (mundo grande): o mapa abre a previa
 
 const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 const Loja := preload("res://construir/loja.gd")
 const PainelQuartel := preload("res://quartel/painel_quartel.gd")
 const TEXTO_NIVEL_CASTELO := "Castelo nível %d"
+const TEXTO_FUNDAR := "Fundar vila"
+const TAMANHO_BOTAO := Vector2(170, 80)  ## botoes de texto de baixo (como o "Subir na torre")
+const MARGEM := 16.0                     ## da borda da tela ate os botoes de baixo
 
 @onready var _valores := {
 	"ouro": $Raiz/Topo/Linha/Ouro/Valor,
@@ -43,6 +50,9 @@ var loja: PanelContainer  ## construir/loja.gd (criada aqui, dentro da Raiz)
 var nivel_castelo: Label  ## selo "Castelo nível N" no topo (criado aqui)
 var nome_heroi: Label  ## nome do heroi ao lado do retrato (criado aqui; some sem nome)
 var painel_quartel: PanelContainer  ## quartel/painel_quartel.gd (botao Tropas e toque no quartel)
+var titulo_heroi: Label  ## "Sobrevivente" ou "Rei" ao lado do nome (so no mundo grande)
+var fundar: Button       ## "Fundar vila" (so no mundo grande, antes de fundar e sem a previa)
+var previa_aberta := false  ## a previa de fundar esta na tela (o mapa avisa): o botao some
 var _perto_torre := false
 var _cena := "base"
 var _tween_em_breve: Tween
@@ -69,6 +79,16 @@ func _ready() -> void:
 	nome_heroi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heroi_info.add_child(nome_heroi)
 	heroi_info.move_child(nome_heroi, 1)  # entre o retrato e a vida
+	titulo_heroi = Label.new()
+	titulo_heroi.name = "TituloHeroi"
+	titulo_heroi.add_theme_font_size_override("font_size", 14)
+	titulo_heroi.add_theme_color_override("font_color", selo.get_theme_color("font_color"))
+	titulo_heroi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heroi_info.add_child(titulo_heroi)
+	heroi_info.move_child(titulo_heroi, 2)  # depois do nome
+	fundar = criar_botao("Fundar", TEXTO_FUNDAR, 0.0)
+	fundar.pressed.connect(func(): fundar_pedido.emit())
+	Jogo.estado_mudou.connect(_atualizar_fundar)
 	Jogo.estado_mudou.connect(_atualizar_nivel)
 	Jogo.segundo_passou.connect(_atualizar_nivel)
 	_atualizar_nivel()
@@ -94,6 +114,42 @@ func _ready() -> void:
 func configurar_cena(nome: String) -> void:
 	_cena = nome
 	_aplicar_modo(Jogo.modo_camera)
+
+
+## Botao de texto dourado (como o "Subir na torre") de TAMANHO_BOTAO no canto de baixo a direita,
+## "direita" px antes da margem da direita. No grupo hud_bloqueia: o toque nele nao ataca nem
+## mexe o joystick. Fica na Raiz (longe do recorte da tela no celular).
+func criar_botao(nome: String, texto: String, direita: float) -> Button:
+	var b := Button.new()
+	b.name = nome
+	b.text = texto
+	b.add_to_group("hud_bloqueia")
+	for estilo in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(estilo, subir.get_theme_stylebox(estilo))
+	for cor in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(cor, subir.get_theme_color(cor))
+	b.add_theme_font_size_override("font_size", subir.get_theme_font_size("font_size"))
+	b.custom_minimum_size = TAMANHO_BOTAO
+	_raiz.add_child(b)
+	b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	b.offset_right = -MARGEM - direita
+	b.offset_left = b.offset_right - TAMANHO_BOTAO.x
+	b.offset_bottom = -MARGEM
+	b.offset_top = b.offset_bottom - TAMANHO_BOTAO.y
+	b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	b.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	return b
+
+
+## O mapa do mundo avisa quando a previa de fundar abre ou fecha (o botao some enquanto isso).
+func mostrar_previa(aberta: bool) -> void:
+	previa_aberta = aberta
+	_atualizar_fundar()
+
+
+func _atualizar_fundar() -> void:
+	if fundar:
+		fundar.visible = _cena == Jogo.CENA_MUNDO and not Jogo.vila_fundada() and not previa_aberta
 
 
 ## true se a loja ou o painel do quartel esta aberto: enquanto isso o mapa nao reage a
@@ -132,6 +188,9 @@ func _aplicar_modo(modo: String) -> void:
 	construir.visible = not no_chao
 	if nivel_castelo:
 		nivel_castelo.visible = na_base
+	if titulo_heroi:
+		titulo_heroi.visible = _cena == Jogo.CENA_MUNDO
+	_atualizar_fundar()
 	descer.visible = not no_chao
 	em_breve.hide()
 	if loja:
@@ -179,6 +238,7 @@ func _ajustar_area_segura() -> void:
 func _atualizar_heroi() -> void:
 	nome_heroi.text = Jogo.nome_heroi()
 	nome_heroi.visible = nome_heroi.text != ""
+	titulo_heroi.text = Jogo.titulo_heroi()
 	vida.max_value = Jogo.vida_maxima_heroi()
 	vida.value = Jogo.heroi.get("vida", Jogo.vida_maxima_heroi())
 	saque.text = "Saque: %d" % Jogo.saque_saida

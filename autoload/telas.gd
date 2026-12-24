@@ -23,6 +23,7 @@ const GeradorMundo := preload("res://mundo/gerador_mundo.gd")
 ## Mundo grande (lote M5d, atras da chave Jogo.mundo_grande): a cena so existe com a chave
 ## ligada; o mundo de 192x192 sai do gerador do M5b, numa thread, como o da rua.
 const MundoGrande := preload("res://mundo/mundo_grande.gd")
+const Fundacao := preload("res://mundo/fundacao.gd")
 const CAMINHO_MUNDO := "res://mundo/mundo.tscn"
 const CHAVE_GRANDE := -1  ## no lugar do lado em pedacos, na chave do mundo grande
 
@@ -333,14 +334,21 @@ func mundo_grande_de(semente: int) -> RefCounted:
 	_esperar_tarefa()
 	var chave := [semente, CHAVE_GRANDE]
 	if _mundo_chave != chave:
-		_mundo = MundoGrande.gerar(semente)
+		_mundo = _gerar_grande(semente)
 		_mundo_chave = chave
 		thread_do_ultimo_mundo = OS.get_thread_caller_id()
 	return _mundo
 
 
+## Mundo grande com as tabelas da fundacao ja prontas (lote M5e: a previa de fundar nao pesa).
+static func _gerar_grande(semente: int) -> RefCounted:
+	var d: RefCounted = MundoGrande.gerar(semente)
+	Fundacao.preparar_tabelas(d)
+	return d
+
+
 func _gerar_grande_na_thread(semente: int) -> void:
-	_gerado = MundoGrande.gerar(semente)
+	_gerado = _gerar_grande(semente)
 	thread_do_ultimo_mundo = OS.get_thread_caller_id()
 
 

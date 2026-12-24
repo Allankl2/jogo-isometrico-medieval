@@ -334,11 +334,16 @@ func _montar_linha(p: Vector2i) -> void:
 		elif tipo == Dados.CAMINHO:
 			fonte = CAMINHO[n]
 		pintar_chao(casa, fonte)
-		var o: int = mundo.objeto_em(casa)
+		var o: int = objeto_da_casa(casa)
 		if o != Dados.NADA:
 			lista.append(_por_objeto(o, casa, n))
 	montados[p] = lista
 	_linhas[p] = y + 1
+
+
+## Arvore, pedra ou nada nessa casa, lido dos dados do mundo (o mundo grande tira as da vila).
+func objeto_da_casa(casa: Vector2i) -> int:
+	return mundo.objeto_em(casa)
 
 
 ## Tira a ultima linha montada do pedaco: apaga o chao e guarda os objetos dela na reserva
