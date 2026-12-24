@@ -78,6 +78,14 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 - [ ] **Nível 1**: cabem o quartel com o pátio e mais 10 construções 3x3?
 - [ ] **Sensação**: as construções novas ficam boas no Redmi? Anotar: ______
 
+## Ver o que fica atrás (lote C3)
+- [ ] **Tropas atrás de uma construção alta** (fazenda, castelo, torre): a construção fica meio transparente e dá para ver as tropas.
+- [ ] **Prévia ou construção levantada atrás de uma alta** (modo torre): a da frente fica meio transparente; ao soltar, cancelar ou descer da torre, tudo volta ao normal.
+- [ ] **Nada some sem querer** jogando com a base cheia.
+- [ ] **Tocar numa árvore** escondida atrás do castelo ainda seleciona a árvore.
+- [ ] **Quartel guardado**: o painel mostra o tempo do treino parado.
+- [ ] **FPS** com a base cheia e o exército cheio: ______
+
 ## Ponte e rua (lote R1)
 - [ ] **Fosso em volta da base**: não dá para sair andando pela água, só pela ponte (perto da torre, embaixo à direita).
 - [ ] **Atravessar a ponte**: aparece "Carregando…" rapidinho e o herói surge na rua logo depois da ponte, de costas para ela.

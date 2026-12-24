@@ -771,7 +771,7 @@ func _um_de_cada_por_nivel() -> void:
 	# copia quebrada: o lugar novo sem conferir o patio do proprio quartel
 	jogo.novo_jogo()
 	_castelo(3)
-	var s := _copia("res://base/reorganizar_base.gd", [["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tif _chao(mapa, chao, k) == NADA or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""]])
+	var s := _copia("res://base/reorganizar_base.gd", [["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tvar ch := _chao(mapa, chao, k)\n\t\tif ch == NADA or ch == SO_CORPO or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""]])
 	var pq := []
 	if s != null:
 		# o quartel com o corpo num lugar bom e o patio 4x4 em cima da torre de comando

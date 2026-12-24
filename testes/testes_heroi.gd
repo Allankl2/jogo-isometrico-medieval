@@ -534,9 +534,17 @@ func _so_o_corpo_conta() -> void:
 		str(_pontos_fora_do_corpo(mapa)))
 	var fonte := FileAccess.get_file_as_string("res://mundo/mapa_iso.gd")
 	var quadro_todo := GDScript.new()
-	quadro_todo.source_code = fonte.replace("cache[tex] = parte_pintada(tex)", "cache[tex] = Rect2(Vector2.ZERO, tex.get_size())")
+	quadro_todo.source_code = fonte.replace("	var corpo := parte_pintada(tex)\n	var lista := []", "	var corpo := Rect2(Vector2.ZERO, tex.get_size())\n	var lista := []") \
+		.replace("			if img == null or _pintado(img, p):", "			if true:")
 	r.checar("copia quebrada (pontos no quadro inteiro de 64x64, vazio incluido): o teste REPROVA",
 		quadro_todo.source_code != fonte and quadro_todo.reload() == OK and _pontos_fora_do_corpo(quadro_todo) > 0)
+	# C3 (correcao anotada pelo qa): so contam os pontos que caem num pixel pintado
+	r.checar("C3: os pontos conferidos caem todos em pixel pintado do quadro (o vazio entre os bracos nao conta)",
+		_pontos_em_vazio(mapa) == 0, str(_pontos_em_vazio(mapa)))
+	var sem_filtro := GDScript.new()
+	sem_filtro.source_code = fonte.replace("			if img == null or _pintado(img, p):", "			if true:")
+	r.checar("copia quebrada (grade sem conferir o pixel): algum ponto cairia no vazio, o teste REPROVA",
+		sem_filtro.source_code != fonte and sem_filtro.reload() == OK and _pontos_em_vazio(sem_filtro) > 0)
 	for o in [vazio, corpo]:
 		mapa.objetos.remove_child(o)
 		o.free()
@@ -558,6 +566,27 @@ func _objeto_falso(ret: Rect2) -> Sprite2D:
 	s.global_position = heroi.global_position + Vector2(ret.position.x, 2)
 	s.offset = Vector2(0, ret.position.y - 2)
 	return s
+
+
+## Quantos pontos do corpo (pela funcao do script dado) caem num pixel vazio do quadro, em
+## todos os quadros de todas as animacoes do heroi.
+func _pontos_em_vazio(script) -> int:
+	var sp: AnimatedSprite2D = heroi.sprite
+	var anim := sp.animation
+	var quadro := sp.frame
+	var vazio := 0
+	for a in sp.sprite_frames.get_animation_names():
+		sp.animation = a
+		for f in sp.sprite_frames.get_frame_count(a):
+			sp.frame = f
+			var img := sp.sprite_frames.get_frame_texture(a, f).get_image()
+			for p in script.pontos_do_corpo(sp, {}):
+				var k := Vector2i(sp.to_local(p) - sp.offset)
+				if not Rect2i(Vector2i.ZERO, img.get_size()).has_point(k) or img.get_pixelv(k).a <= 0.5:
+					vazio += 1
+	sp.animation = anim
+	sp.frame = quadro
+	return vazio
 
 
 ## Quantos pontos do corpo (pela funcao do script dado) caem fora da parte pintada do quadro.

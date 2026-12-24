@@ -576,7 +576,7 @@ func _cancelar_com_guardado() -> void:
 	r.checar("quartel guardado por 1000 s e cancelar o primeiro treino: os outros faltam 5 e 10 s (a conta usa a hora de guardar)",
 		certo == [5, 10], str(certo))
 	var s := _copia_script("res://autoload/jogo.gd",
-		"var a: int = int(q.guardada_em) if esta_guardada(q) else agora()", "var a: int = agora()")
+		"	var a := hora_da_fila()\n	var adianta", "	var a := agora()\n	var adianta")
 	var errado := []
 	if s != null:
 		var copia: Node = s.new()
@@ -689,8 +689,8 @@ func _lugar_novo_segue_as_regras() -> void:
 		prob.is_empty() and plano.size() >= 20, "%s (%d no plano)" % [prob, plano.size()])
 	var quebras := {
 		"ignorar o caminho": ["if mapa.no_caminho(k) or k == mapa.casa_inicial_heroi():", "if k == mapa.casa_inicial_heroi():"],
-		"ignorar o patio dos outros": ["!= CONSTROI or ocupadas.has(k) or patios.has(k):", "!= CONSTROI or ocupadas.has(k):"],
-		"ignorar o patio do proprio quartel": ["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tif _chao(mapa, chao, k) == NADA or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""],
+		"ignorar o patio dos outros": ["!= SO_CORPO) or ocupadas.has(k) or patios.has(k):", "!= SO_CORPO) or ocupadas.has(k):"],
+		"ignorar o patio do proprio quartel": ["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tvar ch := _chao(mapa, chao, k)\n\t\tif ch == NADA or ch == SO_CORPO or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""],
 		"reorganizar tambem as guardadas": ["if bool(c.get(\"guardada\", false)):", "if false:"],
 	}
 	for nome in quebras:

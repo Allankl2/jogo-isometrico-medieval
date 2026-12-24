@@ -397,6 +397,13 @@ func treinar(tipo: String) -> Dictionary:
 
 ## Tira da fila o treino com esse id e devolve o custo inteiro. Os que vinham depois
 ## andam para a frente. Id que nao esta na fila (ja cancelado, ou ja terminou) nao faz nada.
+## Hora em que a fila do quartel esta: agora, ou, com o quartel guardado, a hora em que ele
+## foi guardado (a fila esta parada nela).
+func hora_da_fila() -> int:
+	var q := quartel()
+	return int(q.guardada_em) if esta_guardada(q) else agora()
+
+
 func cancelar_treino(id: int) -> bool:
 	atualizar_treino()  # o que ja terminou vai para o exercito antes (nao da mais para cancelar)
 	var k := -1
@@ -406,9 +413,7 @@ func cancelar_treino(id: int) -> bool:
 	if k < 0:
 		return false
 	var t: Dictionary = fila[k]
-	# com o quartel guardado a fila esta parada na hora em que ele foi guardado
-	var q := quartel()
-	var a: int = int(q.guardada_em) if esta_guardada(q) else agora()
+	var a := hora_da_fila()
 	var adianta: int = int(t.fim) - maxi(int(t.inicio), a)  # o que faltava dele
 	fila.remove_at(k)
 	for i in range(k, fila.size()):

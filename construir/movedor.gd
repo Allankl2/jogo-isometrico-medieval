@@ -41,12 +41,12 @@ func configurar(m: Node2D) -> void:
 func cancelar() -> void:
 	if movendo and is_instance_valid(alvo):
 		alvo.posicionar(mapa)
-		alvo.modulate.a = 1.0
 	if movendo:
 		mapa.camera.tomar_gestos(false)
 	movendo = false
 	alvo = null
 	_dedo = -1
+	mapa.atualizar_na_frente()  # o alfa de levantada (e a transparencia por ela) volta na hora
 	queue_redraw()
 
 
@@ -133,8 +133,8 @@ func _levantar() -> void:
 	movendo = true
 	mapa.camera.tomar_gestos(true)  # o resto do gesto (e outro dedo) e da construcao, nao do mapa
 	_pega = alvo.position - _mundo(_inicio_tela)
-	alvo.modulate.a = ALFA_LEVANTADA
 	canto = Vector2i(alvo.dados.casa[0], alvo.dados.casa[1])
+	mapa.atualizar_na_frente()  # alfa de levantada (o mapa e o unico que mexe no modulate.a)
 	queue_redraw()
 
 
@@ -151,11 +151,11 @@ func _soltar() -> void:
 	var mudou: bool = pode() and mapa.mover_construcao(n, canto)
 	if not mudou:
 		n.posicionar(mapa)  # vermelho (ou mesmo lugar): volta
-	n.modulate.a = 1.0
 	mapa.camera.tomar_gestos(false)
 	movendo = false
 	alvo = null
 	_dedo = -1
+	mapa.atualizar_na_frente()
 	queue_redraw()
 	if mudou:
 		moveu.emit(n)

@@ -163,6 +163,8 @@ func _parar() -> void:
 	visible = false
 	if _camada:
 		_camada.visible = false
+	if mapa != null and mapa.has_method("atualizar_na_frente"):
+		mapa.atualizar_na_frente()  # quem cobria a previa volta ao normal na hora
 	queue_redraw()
 
 

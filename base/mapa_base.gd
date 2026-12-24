@@ -721,6 +721,30 @@ func _aplicar_modo(modo: String) -> void:
 		camera.make_current()
 
 
+# ---------------------------------------------------------------- ver o que fica atras (C3)
+
+## Alem do heroi: as tropas do patio (nas duas visoes) e, no modo torre, a previa de
+## construir e a construcao levantada. Quem esta na frente delas fica meio transparente.
+func desenhos_cobertos() -> Array:
+	var lista := super.desenhos_cobertos()
+	if tropas_patio != null:
+		for t in tropas_patio.tropas():
+			if t.is_visible_in_tree():
+				lista.append(t)
+	if Jogo.modo_camera == "torre":
+		if posicionador != null and posicionador.ativo:
+			lista.append(posicionador._previa)
+		if movedor != null and movedor.movendo and is_instance_valid(movedor.alvo):
+			lista.append(movedor.alvo)
+	return lista
+
+
+## A construcao levantada fica com o alfa de levantada (ou menor, se tambem cobre algo).
+func alfas_extras(alfas: Dictionary) -> void:
+	if movedor != null and movedor.movendo and is_instance_valid(movedor.alvo):
+		alfas[movedor.alvo] = minf(alfas.get(movedor.alvo, 1.0), movedor.ALFA_LEVANTADA)
+
+
 ## Meio da area do castelo: a camera da torre comeca olhando para ele (o no fica no pe,
 ## na borda de baixo; olhar para o pe subiria a base meia altura do castelo na tela).
 func _meio_do_castelo() -> Vector2:
