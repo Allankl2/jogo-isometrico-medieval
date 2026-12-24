@@ -68,7 +68,9 @@ func salvar_agora() -> bool:
 
 
 ## Grava o estado do Jogo. Escreve primeiro em .tmp e depois renomeia: se o app for
-## cortado no meio da escrita, o save.json anterior continua inteiro.
+## cortado no meio da escrita, o save.json anterior continua inteiro. Antes de renomear, rele o
+## .tmp: se ele nao ficou inteiro (aparelho sem espaco), apaga o .tmp, avisa e devolve false,
+## e o save.json anterior fica como estava.
 func salvar() -> bool:
 	if bloqueado:
 		return false  # arquivo recusado: nao grava por cima ate o Novo jogo
@@ -79,8 +81,13 @@ func salvar() -> bool:
 	if f == null:
 		push_warning("Save: nao consegui abrir %s (%s)" % [tmp, error_string(FileAccess.get_open_error())])
 		return false
-	f.store_string(JSON.stringify(dados, "\t"))
+	var texto := JSON.stringify(dados, "\t")
+	f.store_string(texto)
 	f.close()
+	if FileAccess.get_file_as_bytes(tmp) != texto.to_utf8_buffer():
+		push_warning("Save: %s ficou cortado (sem espaco?); o save anterior fica como estava" % tmp)
+		DirAccess.remove_absolute(tmp)
+		return false
 	var pasta := DirAccess.open(caminho.get_base_dir())
 	var err := pasta.rename(tmp.get_file(), caminho.get_file()) if pasta else ERR_CANT_OPEN
 	if err != OK:
@@ -169,8 +176,7 @@ func copiar_antes_de_reorganizar() -> bool:
 		return true
 	if not FileAccess.file_exists(caminho):
 		return false
-	var pasta := DirAccess.open(caminho.get_base_dir())
-	return pasta != null and pasta.copy(caminho, destino) == OK
+	return _copiar_inteiro(destino)
 
 
 ## Copia do save de antes do mundo grande (lote M5c): o save.json ate a v10, como estava,
@@ -187,8 +193,27 @@ func copiar_antes_do_mundo() -> bool:
 		return true
 	if not FileAccess.file_exists(caminho):
 		return false
+	return _copiar_inteiro(destino)
+
+
+## Copia o save.json para "destino" (na mesma pasta) sem nunca deixar uma copia cortada: copia
+## para um .tmp, confere os bytes com o save.json e so entao da o nome final. Se falhar
+## (aparelho sem espaco), apaga o .tmp e devolve false: a proxima tentativa copia de novo.
+func _copiar_inteiro(destino: String) -> bool:
 	var pasta := DirAccess.open(caminho.get_base_dir())
-	return pasta != null and pasta.copy(caminho, destino) == OK
+	if pasta == null:
+		return false
+	var tmp := destino.get_basename() + ".tmp"
+	var err := pasta.copy(caminho, tmp)
+	if err != OK or FileAccess.get_file_as_bytes(tmp) != FileAccess.get_file_as_bytes(caminho):
+		push_warning("Save: a copia %s ficou cortada (sem espaco?); nao foi guardada" % destino)
+		DirAccess.remove_absolute(tmp)
+		return false
+	if pasta.rename(tmp.get_file(), destino.get_file()) != OK:
+		push_warning("Save: nao consegui renomear %s" % tmp)
+		DirAccess.remove_absolute(tmp)
+		return false
+	return true
 
 
 ## Copia escondida do save apagado pelo Novo jogo.

@@ -143,7 +143,7 @@ O autoload `Jogo` guarda tudo o que precisa ser salvo, **só em dados simples** 
 }
 ```
 
-**Gravação segura:** escreve `save.tmp` e depois renomeia para `save.json` (o renomear substitui o antigo). Se o app for cortado no meio da escrita, o `save.json` anterior continua inteiro.
+**Gravação segura:** escreve `save.tmp` e depois renomeia para `save.json` (o renomear substitui o antigo). Se o app for cortado no meio da escrita, o `save.json` anterior continua inteiro. Antes de renomear, o `Save` relê o `.tmp` e confere os bytes com o texto que escreveu. Se o arquivo não ficou inteiro (aparelho sem espaço), ele apaga o `.tmp`, avisa e devolve `false`, e o `save.json` anterior não é tocado. As cópias de segurança (`copiar_antes_de_reorganizar` e `copiar_antes_do_mundo`) passam por `_copiar_inteiro(destino)`: copia para um `.tmp`, confere os bytes com o `save.json` e só então dá o nome final. Cópia cortada não fica, e a próxima tentativa copia de novo.
 
 **Quando grava — nunca a cada mudança:**
 

@@ -6,7 +6,9 @@ extends RefCounted
 ##   (que nunca e regravada); a v11 grava e abre igual;
 ## - o centro da vila sai do save antes de a base abrir, e a grade das tropas assina o canto
 ##   da area (x e y);
-## - mudar a vila de lugar anda tudo a mesma diferenca, guardadas e muros tambem.
+## - mudar a vila de lugar anda tudo a mesma diferenca, guardadas e muros tambem;
+## - aparelho sem espaco: escrita ou copia cortada nunca troca o save bom nem fica no lugar;
+## - a v11 vai e volta igual (vila fundada ou {}), e a estragada e recusada sem gravar por cima.
 ## Os numeros decididos estao escritos a mao (nao lidos do codigo testado).
 ## Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save). Usa o arquivo de save de teste.
 
@@ -44,13 +46,18 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	var relogio_antes: int = jogo.relogio_teste
 	_corrompidos_antes = _corrompidos()
 	jogo.relogio_teste = T0
-	_v6_a_v10(false)
-	_v6_a_v10(true)
-	_v11_com_a_chave_desligada()
-	_copia_nao_regravada()
+	# cada parte liga a chave quando precisa; aqui ela volta a desligar depois de cada uma,
+	# para uma parte que parou no meio nao deixar as seguintes com a chave ligada
+	for parte in [_v6_a_v10.bind(false), _v6_a_v10.bind(true), _v11_com_a_chave_desligada,
+			_copia_nao_regravada]:
+		parte.call()
+		jogo.mundo_grande = false
 	await _centro_do_save()
-	_mudar_vila()
-	_copias_quebradas()
+	jogo.mundo_grande = false
+	for parte in [_mudar_vila, _copias_quebradas, _escrita_cortada, _copia_cortada, _ida_e_volta_v11,
+			_v11_sem_copia_e_jogo_novo, _v11_estragada, _mudar_vila_fundada, _deslocar_nao_altera]:
+		parte.call()
+		jogo.mundo_grande = false
 	_limpar()
 	jogo.mundo_grande = false
 	jogo.relogio_teste = relogio_antes
@@ -87,6 +94,13 @@ func _gravar(d: Dictionary) -> String:
 	f.store_string(texto)
 	f.close()
 	return texto
+
+
+## Casa [x, y] com numeros inteiros (o JSON devolve todo numero como float: [90.0, 70.0]).
+static func _inteiros(v) -> Array:
+	if not (v is Array):
+		return []
+	return v.map(func(n): return int(n))
 
 
 func _no_arquivo() -> Dictionary:
@@ -257,7 +271,7 @@ func _centro_do_save() -> void:
 	jogo.novo_jogo()  # volta o centro padrao
 	var abriu: bool = save.carregar()
 	r.checar("chave ligada: a vila com o centro em (90, 70) grava na v11 e volta com o centro, o portao e o castelo dela antes de a base abrir",
-		abriu and arq.get("vila", {}).get("centro") == [90, 70] and jogo.centro_vila == CENTRO_OUTRO
+		abriu and _inteiros(arq.get("vila", {}).get("centro")) == [90, 70] and jogo.centro_vila == CENTRO_OUTRO
 		and jogo.vila.portao == [102, 69] and jogo.castelo().casa == CASTELO_OUTRO and not jogo.mudar_para_mundo,
 		"%s %s %s" % [arq.get("vila"), jogo.centro_vila, jogo.castelo()])
 	var b: Node = load("res://base/base.tscn").instantiate()
@@ -272,7 +286,8 @@ func _centro_do_save() -> void:
 	s.source_code = fonte.replace("	return [mapa.canto_area(), mapa.lado_area()", "	return [mapa.inicio_area(), mapa.lado_area()")
 	var quebrou := false
 	if s.source_code != fonte and s.reload() == OK:
-		quebrou = s.new(b).assinatura()[0] != CANTO_AREA_OUTRO
+		var primeiro = s.new(b).assinatura()[0]  # a copia quebrada devolve um int (so o x)
+		quebrou = typeof(primeiro) != TYPE_VECTOR2I or primeiro != CANTO_AREA_OUTRO
 	r.checar("copia quebrada (grade assinando so o x da area): o teste do canto da area REPROVA", quebrou)
 	r.root.remove_child(b)
 	b.free()
@@ -417,3 +432,223 @@ func _copias_quebradas() -> void:
 	r.checar("copia quebrada (mudar a vila sem andar as guardadas): o teste de mudar a vila REPROVA", quebrou)
 	jogo.mundo_grande = false
 	jogo.novo_jogo()
+
+
+# ---------------------------------------------------------------- aparelho sem espaco
+
+## Copia do Save com a escrita do .tmp cortada no meio (como no aparelho sem espaco); com
+## "sem_conferir", tambem sem a conferencia do .tmp (a copia quebrada).
+func _save_cortando(sem_conferir: bool) -> GDScript:
+	var fonte := FileAccess.get_file_as_string("res://autoload/save.gd")
+	var de := "	f.store_string(texto)\n"
+	var conf := "	if FileAccess.get_file_as_bytes(tmp) != texto.to_utf8_buffer():\n"
+	if not de in fonte or not conf in fonte:
+		return null
+	fonte = fonte.replace(de, "	f.store_string(texto.substr(0, texto.length() / 2))\n")
+	if sem_conferir:
+		fonte = fonte.replace(conf, "	if false:\n")
+	var s := GDScript.new()
+	s.source_code = fonte
+	return s if s.reload() == OK else null
+
+
+## Grava com uma copia do Save que corta a escrita; devolve [gravou, save.json igual ao de antes, .tmp sobrou].
+func _gravar_cortando(s: GDScript) -> Array:
+	jogo.novo_jogo()
+	jogo.recursos.ouro = 111
+	save.salvar()
+	var antes := FileAccess.get_file_as_string(save.caminho)
+	jogo.recursos.ouro = 222
+	var c: Node = s.new()
+	c.caminho = save.caminho
+	var gravou: bool = c.salvar()
+	c.free()
+	return [gravou, FileAccess.get_file_as_string(save.caminho) == antes,
+		FileAccess.file_exists(save.caminho.get_basename() + ".tmp")]
+
+
+func _escrita_cortada() -> void:
+	var s := _save_cortando(false)
+	var res := _gravar_cortando(s) if s != null else [true, false, true]
+	r.checar("aparelho sem espaco: a escrita cortada devolve false, o save anterior fica inteiro e o .tmp sai",
+		s != null and not res[0] and res[1] and not res[2], str(res))
+	var q := _save_cortando(true)
+	var res_q := _gravar_cortando(q) if q != null else [false, true, false]
+	r.checar("copia quebrada (salvar sem reler o .tmp): o teste da escrita cortada REPROVA",
+		q != null and (res_q[0] or not res_q[1]), str(res_q))
+	DirAccess.remove_absolute(save.caminho.get_basename() + ".tmp")
+
+
+## Copia do Save com a copia de seguranca cortada (o .tmp fica so com "{"); com
+## "sem_conferir", tambem sem conferir os bytes (a copia quebrada).
+func _save_copia_cortada(sem_conferir: bool) -> GDScript:
+	var fonte := FileAccess.get_file_as_string("res://autoload/save.gd")
+	var de := "	var err := pasta.copy(caminho, tmp)\n"
+	var conf := "	if err != OK or FileAccess.get_file_as_bytes(tmp) != FileAccess.get_file_as_bytes(caminho):\n"
+	if not de in fonte or not conf in fonte:
+		return null
+	fonte = fonte.replace(de, de + "	var corte := FileAccess.open(tmp, FileAccess.WRITE)\n	corte.store_string(\"{\")\n	corte.close()\n")
+	if sem_conferir:
+		fonte = fonte.replace(conf, "	if err != OK:\n")
+	var s := GDScript.new()
+	s.source_code = fonte
+	return s if s.reload() == OK else null
+
+
+## Tenta a copia de antes do mundo com uma copia do Save que corta; depois tenta com o Save de
+## verdade. Devolve [primeira copiou, ficou copia depois da primeira, .tmp sobrou, a segunda e a boa].
+func _copiar_cortando(s: GDScript) -> Array:
+	DirAccess.remove_absolute(_caminho_copia())
+	jogo.novo_jogo()
+	save.salvar()
+	var c: Node = s.new()
+	c.caminho = save.caminho
+	var copiou: bool = c.copiar_antes_do_mundo()
+	c.free()
+	var ficou := FileAccess.file_exists(_caminho_copia())
+	var sobrou := FileAccess.file_exists(_caminho_copia().get_basename() + ".tmp")
+	var boa: bool = save.copiar_antes_do_mundo() \
+		and FileAccess.get_file_as_bytes(_caminho_copia()) == FileAccess.get_file_as_bytes(save.caminho)
+	return [copiou, ficou, sobrou, boa]
+
+
+func _copia_cortada() -> void:
+	var s := _save_copia_cortada(false)
+	var res := _copiar_cortando(s) if s != null else [true, true, true, false]
+	r.checar("aparelho sem espaco: a copia de antes cortada nao fica (nem o .tmp) e a proxima tentativa faz a copia inteira",
+		s != null and not res[0] and not res[1] and not res[2] and res[3], str(res))
+	var q := _save_copia_cortada(true)
+	var res_q := _copiar_cortando(q) if q != null else [false, false, false, true]
+	r.checar("copia quebrada (copia de antes sem conferir os bytes): o teste da copia cortada REPROVA",
+		q != null and (res_q[1] or not res_q[3]), str(res_q))
+	DirAccess.remove_absolute(_caminho_copia().get_basename() + ".tmp")
+	DirAccess.remove_absolute(_caminho_copia())
+
+
+# ---------------------------------------------------------------- ida e volta da v11
+
+func _ida_e_volta_v11() -> void:
+	jogo.mundo_grande = true
+	jogo.novo_jogo(CENTRO_OUTRO)
+	jogo.relogio_teste = T0
+	var vila := {"centro": [90, 70], "portao": [95, 60], "fundada_em": T0 - 1234}
+	jogo.vila = vila.duplicate(true)
+	jogo.semente_rua = SEMENTE
+	jogo.semente_mundo = 555
+	jogo.mudar_para_mundo = true
+	var antes: Dictionary = jogo.exportar_estado()
+	var gravou: bool = save.salvar()
+	jogo.novo_jogo()
+	var abriu: bool = save.carregar()
+	r.checar("v11 vai e volta igual: vila fundada (centro, portao e hora fora do padrao), semente do mundo diferente da rua e a marca",
+		gravou and abriu and jogo.exportar_estado() == antes and jogo.vila == vila and jogo.centro_vila == CENTRO_OUTRO
+		and jogo.semente_mundo == 555 and jogo.semente_rua == SEMENTE and jogo.mudar_para_mundo,
+		"%s %s %d %d" % [jogo.vila, jogo.centro_vila, jogo.semente_mundo, jogo.semente_rua])
+	jogo.vila = {}
+	jogo.mudar_para_mundo = false
+	antes = jogo.exportar_estado()
+	gravou = save.salvar()
+	jogo.novo_jogo(CENTRO_OUTRO)
+	abriu = save.carregar()
+	r.checar("v11 vai e volta igual com a vila ainda nao fundada ({}): o centro fica o padrao",
+		gravou and abriu and jogo.exportar_estado() == antes and jogo.vila == {} and jogo.centro_vila == CENTRO_PADRAO,
+		"%s %s" % [jogo.vila, jogo.centro_vila])
+
+
+func _v11_sem_copia_e_jogo_novo() -> void:
+	jogo.mundo_grande = true
+	jogo.novo_jogo()
+	save.salvar()
+	DirAccess.remove_absolute(_caminho_copia())
+	var abriu: bool = save.carregar()
+	r.checar("abrir um save que ja e v11 nao cria a copia de antes do mundo",
+		abriu and not FileAccess.file_exists(_caminho_copia()))
+	jogo.relogio_teste = T0
+	jogo.novo_jogo()
+	var padrao := {"centro": [32, 32], "portao": [44, 31], "fundada_em": T0}
+	jogo.mudar_para_mundo = true
+	jogo.novo_jogo(CENTRO_OUTRO)
+	var outro := {"centro": [90, 70], "portao": [102, 69], "fundada_em": T0}
+	var ok_outro: bool = jogo.vila == outro and not jogo.mudar_para_mundo
+	jogo.novo_jogo()
+	r.checar("jogo novo nasce com a vila certa (centro, portao na chegada da ponte, hora de agora) e sem a marca",
+		jogo.vila == padrao and not jogo.mudar_para_mundo and ok_outro and jogo.semente_mundo == jogo.semente_rua,
+		"%s" % [jogo.vila])
+
+
+func _v11_estragada() -> void:
+	jogo.mundo_grande = true
+	jogo.novo_jogo()
+	var bom: Dictionary = jogo.exportar_estado()
+	bom["versao"] = V11
+	var casos := {
+		"versao 12": {"versao": 12},
+		"semente do mundo com letras": {"semente_mundo": "abc"},
+		"semente do mundo como numero": {"semente_mundo": 5},
+		"vila lista": {"vila": [32, 32]},
+		"vila texto": {"vila": "vila"},
+		"marca numero": {"mudar_para_mundo": 1},
+		"marca texto": {"mudar_para_mundo": "sim"},
+		"vila sem centro": {"vila": {"portao": [44, 31], "fundada_em": 0}},
+		"vila sem portao": {"vila": {"centro": [32, 32], "fundada_em": 0}},
+		"vila sem hora": {"vila": {"centro": [32, 32], "portao": [44, 31]}},
+	}
+	var ruins := []
+	for nome in casos:
+		var d := bom.duplicate(true)
+		d.merge(casos[nome], true)
+		var texto := _gravar(d)
+		var abriu: bool = save.carregar()
+		var gravou: bool = save.salvar()
+		if abriu or gravou or save.estado_carga != "recusado" or not save.bloqueado \
+				or FileAccess.get_file_as_string(save.caminho) != texto:
+			ruins.append(nome)
+		save.bloqueado = false
+	r.checar("chave ligada: v11 estragada e recusada sem gravar por cima (versao 12, semente invalida, vila ou marca de tipo errado, vila sem centro, portao ou hora)",
+		ruins.is_empty(), str(ruins))
+	jogo.novo_jogo()
+
+
+# ---------------------------------------------------------------- vila fundada mudando de lugar
+
+func _mudar_vila_fundada() -> void:
+	jogo.mundo_grande = true
+	jogo.novo_jogo(CENTRO_OUTRO)
+	jogo.relogio_teste = T0
+	jogo.vila["fundada_em"] = T0 - 50
+	jogo.adicionar_construcao("serraria", Vector2i(84, 64), true)
+	jogo.heroi.posicoes["rua"] = {"casa": [10, 12], "direcao": "baixo"}
+	save.salvar()
+	DirAccess.remove_absolute(_caminho_copia())
+	var no_disco := FileAccess.get_file_as_bytes(save.caminho)
+	var antes: Array = jogo.construcoes.duplicate(true)
+	var heroi_base: Array = jogo.posicao_heroi("base").casa.duplicate()
+	jogo.mudar_vila_para(Vector2i(100, 50))
+	var p := []
+	for i in antes.size():
+		var esperada := [int(antes[i].casa[0]) + 10, int(antes[i].casa[1]) - 20]
+		if jogo.construcoes[i].casa != esperada:
+			p.append("%s %s" % [jogo.construcoes[i].tipo, jogo.construcoes[i].casa])
+	if jogo.posicao_heroi("base").casa != [int(heroi_base[0]) + 10, int(heroi_base[1]) - 20]:
+		p.append("heroi base %s" % [jogo.posicao_heroi("base")])
+	if jogo.posicao_heroi("rua").get("casa") != [10, 12]:
+		p.append("heroi rua %s" % [jogo.posicao_heroi("rua")])
+	if jogo.vila != {"centro": [100, 50], "portao": [112, 49], "fundada_em": T0 - 50} or jogo.centro_vila != Vector2i(100, 50):
+		p.append("vila %s" % [jogo.vila])
+	r.checar("vila ja fundada em (90, 70) muda para (100, 50): tudo anda (10, -20), a hora e o heroi na rua ficam e a copia que faltava e guardada",
+		p.is_empty() and FileAccess.get_file_as_bytes(_caminho_copia()) == no_disco, str(p))
+	jogo.vila = {}
+	jogo.mudar_vila_para(Vector2i(110, 60))
+	r.checar("vila {} muda de lugar: os dados da vila sao criados (centro, portao e hora 0)",
+		jogo.vila == {"centro": [110, 60], "portao": [122, 59], "fundada_em": 0} and jogo.centro_vila == Vector2i(110, 60),
+		str(jogo.vila))
+	DirAccess.remove_absolute(_caminho_copia())
+
+
+func _deslocar_nao_altera() -> void:
+	var d := _partida()
+	d["vila"] = VILA_PADRAO.duplicate(true)
+	var igual := d.duplicate(true)
+	var n: Dictionary = jogo.deslocar_vila(d, DIF)
+	r.checar("deslocar_vila devolve uma foto nova e nao altera a que recebe",
+		d == igual and n != d and n.construcoes[0].casa != d.construcoes[0].casa)
