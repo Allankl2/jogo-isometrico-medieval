@@ -18,6 +18,9 @@ const CENAS := ["base", "rua"]
 ## Chave do mundo grande (lote M5 do plano): desligada, o jogo continua com base e rua.
 ## Os lotes M5c a M5g ficam atras dela; so o M5h liga de vez.
 const MUNDO_GRANDE := false
+## A chave em uso (lote M5c): comeca em MUNDO_GRANDE. So os testes mudam (o jogo nao).
+## Ligada, o save grava e abre a v11 (semente_mundo, vila e a marca mudar_para_mundo).
+var mundo_grande := MUNDO_GRANDE
 const VIDA_BASE_HEROI := 100  ## vida maxima com Vigor 1 (provisorio; o Vigor soma, ver personagem/status.gd)
 const Status := preload("res://personagem/status.gd")
 const Nome := preload("res://personagem/nome.gd")
@@ -59,10 +62,20 @@ var hora_maxima := 0
 var semente_rua := SEMENTE_ANTIGA_RUA
 const SEMENTE_ANTIGA_RUA := 2027
 ## Centro da vila (lote M5a): o mapa da base tira dele o lugar do castelo, da torre, da area,
-## da ponte e do chao. Hoje e sempre o centro padrao (Mapa.CENTRO_PADRAO) e NAO vai para o
-## save (continua v10): o save antigo e o jogo novo ficam iguais. Muda so pelo novo_jogo(centro),
-## que os testes usam. O centro entra no save no M5c (mundo grande).
+## da ponte e do chao, ao abrir. Vem de vila.centro (lote M5c): o aplicar_estado() le do save
+## antes de a cena abrir. Com a chave do mundo grande desligada o save e v10, sem a vila, e o
+## centro e sempre o padrao (Mapa.CENTRO_PADRAO). Muda tambem pelo novo_jogo(centro) (testes)
+## e pelo mudar_vila_para().
 var centro_vila := Mapa.CENTRO_PADRAO
+## Mundo grande (lote M5c; so vai para o save com a chave ligada). Semente do mundo (a mesma
+## da rua por enquanto) e a vila em casas do mundo: {} antes de fundar, ou {centro: [x, y],
+## portao: [x, y] (a entrada da regra da muralha; hoje a chegada da ponte), fundada_em (hora;
+## 0 = vila de um save de antes do mundo grande)}.
+var semente_mundo := SEMENTE_ANTIGA_RUA
+var vila := {}
+## true quando um save de antes do mundo grande foi convertido e a vila ainda nao mudou para o
+## lugar dela no mundo (quem abre o mundo, no M5h, chama mudar_vila_para() e volta para false).
+var mudar_para_mundo := false
 
 ## So para testes: se >= 0, agora() devolve este valor em vez da hora do sistema.
 var relogio_teste := -1
@@ -110,6 +123,9 @@ func novo_jogo(centro := Mapa.CENTRO_PADRAO) -> void:
 	exercito = {}
 	hora_maxima = agora()
 	semente_rua = sortear_semente()
+	semente_mundo = semente_rua
+	vila = vila_em(centro_vila, hora_maxima)
+	mudar_para_mundo = false
 	adicionar_construcao("castelo", Mapa.no_centro_em(Mapa.CANTO_CASTELO, centro_vila), true)
 	adicionar_construcao("torre_comando", Mapa.no_centro_em(Mapa.CASA_TORRE_COMANDO, centro_vila), true)
 	recursos_mudaram.emit()
@@ -600,9 +616,16 @@ func adicionar_construcao(tipo: String, casa: Vector2i, pronta := false) -> Dict
 	return c
 
 
-## A foto da partida para gravar (copia; so dados simples).
+## Dados da vila com o centro em "centro" (portao na chegada da ponte daquela vila).
+static func vila_em(centro: Vector2i, fundada_em: int) -> Dictionary:
+	var p: Vector2i = Mapa.no_centro_em(Mapa.CASA_CHEGADA_PONTE, centro)
+	return {"centro": [centro.x, centro.y], "portao": [p.x, p.y], "fundada_em": fundada_em}
+
+
+## A foto da partida para gravar (copia; so dados simples). Com a chave do mundo grande
+## ligada leva tambem semente_mundo, vila e mudar_para_mundo (save v11).
 func exportar_estado() -> Dictionary:
-	return {
+	var d := {
 		"recursos": recursos.duplicate(), "construcoes": construcoes.duplicate(true),
 		"heroi": heroi.duplicate(true), "modo_camera": modo_camera,
 		"cena_atual": cena_atual, "saque_saida": saque_saida,
@@ -612,11 +635,24 @@ func exportar_estado() -> Dictionary:
 		"fila": fila.duplicate(true), "exercito": exercito.duplicate(),
 		"personagem": personagem.duplicate(true), "semente_rua": str(semente_rua),
 	}
+	if mundo_grande:
+		d["semente_mundo"] = str(semente_mundo)
+		d["vila"] = vila.duplicate(true)
+		d["mudar_para_mundo"] = mudar_para_mundo
+	return d
 
 
 ## Troca a partida pela foto carregada (ja validada pelo Save).
 func aplicar_estado(d: Dictionary) -> void:
-	centro_vila = Mapa.CENTRO_PADRAO  # o save v10 nao guarda o centro: a vila e a padrao (M5a)
+	# o centro da vila sai do save (v11) antes de a cena abrir; sem a vila (v10, chave
+	# desligada) e a vila padrao
+	var v = d.get("vila") if mundo_grande else null
+	if v is Dictionary and v.has("centro"):
+		vila = v.duplicate(true)
+		centro_vila = Vector2i(int(v.centro[0]), int(v.centro[1]))
+	else:
+		centro_vila = Mapa.CENTRO_PADRAO
+		vila = {} if v is Dictionary else vila_em(centro_vila, 0)
 	recursos = d.recursos
 	construcoes = d.construcoes
 	heroi = d.heroi
@@ -634,8 +670,50 @@ func aplicar_estado(d: Dictionary) -> void:
 	exercito = d.get("exercito", {})
 	personagem = d.get("personagem", {"nome": "", "status": Status.iniciais(), "criado": false})
 	semente_rua = int(d.get("semente_rua", SEMENTE_ANTIGA_RUA))
+	semente_mundo = int(d.get("semente_mundo", semente_rua))
+	mudar_para_mundo = bool(d.get("mudar_para_mundo", false))
 	atualizar_treino()
 	recursos_mudaram.emit()
+
+
+## A foto "d" (exportar_estado, com a vila) com tudo o que tem casa na vila andado "dif":
+## construcoes (guardadas e muros tambem), o heroi na base, as arvores e pedras limpas e o
+## centro e o portao da vila. Fila, exercito, recursos e obras nao tem casa: ficam iguais.
+static func deslocar_vila(d: Dictionary, dif: Vector2i) -> Dictionary:
+	var n := d.duplicate(true)
+	for c in n.construcoes:
+		c["casa"] = [int(c.casa[0]) + dif.x, int(c.casa[1]) + dif.y]
+	var b = n.heroi.get("posicoes", {}).get("base")
+	if b is Dictionary and b.has("casa"):
+		b["casa"] = [int(b.casa[0]) + dif.x, int(b.casa[1]) + dif.y]
+	var rem := []
+	for k in n.removidos:
+		rem.append([int(k[0]) + dif.x, int(k[1]) + dif.y])
+	n["removidos"] = rem
+	var v = n.get("vila")
+	if v is Dictionary and v.has("centro"):
+		v["centro"] = [int(v.centro[0]) + dif.x, int(v.centro[1]) + dif.y]
+		v["portao"] = [int(v.portao[0]) + dif.x, int(v.portao[1]) + dif.y]
+	return n
+
+
+## Muda a vila inteira para o centro "centro" do mundo (lote M5c; quem chama e o mundo grande,
+## no M5h): antes guarda a copia do save de antes do mundo, depois anda tudo a mesma diferenca
+## (deslocar_vila), tira a marca mudar_para_mundo e grava. A base tem que estar fechada (o
+## mapa le o centro ao abrir).
+func mudar_vila_para(centro: Vector2i) -> void:
+	Save.copiar_antes_do_mundo()
+	var d := exportar_estado()
+	d["vila"] = vila if not vila.is_empty() else vila_em(centro_vila, 0)
+	d = deslocar_vila(d, centro - centro_vila)
+	construcoes = d.construcoes
+	heroi = d.heroi
+	removidos = d.removidos
+	vila = d.vila
+	centro_vila = centro
+	mudar_para_mundo = false
+	estado_mudou.emit()
+	Save.salvar_agora()
 
 
 ## Semente nova para a rua de uma partida nova: numero grande e positivo (ate 2^63).

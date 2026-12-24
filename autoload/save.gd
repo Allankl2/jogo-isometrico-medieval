@@ -12,8 +12,12 @@ extends Node
 ## Formato do arquivo; suba ao mudar campos e converta o antigo em _converter().
 ## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
 ## 9: construcao guardada (lote C1). 10: castelo 4x4 em (30, 30) e as areas novas (lote C2).
+## 11: mundo grande (lote M5c): semente_mundo, vila {centro, portao, fundada_em} e a marca
+## mudar_para_mundo. So com a chave do mundo grande ligada (Jogo.mundo_grande); desligada, o
+## jogo grava e abre a v10 como antes e recusa a v11 (sem gravar por cima dela).
 const Direcoes := preload("res://heroi/direcoes.gd")
-const VERSAO := 10
+const VERSAO := 10        ## versao gravada com a chave do mundo grande desligada (o jogo de hoje)
+const VERSAO_MUNDO := 11  ## versao gravada com a chave ligada
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -52,25 +56,38 @@ func tem_mudanca() -> bool:
 	return _sujo
 
 
+## Versao que o jogo grava e o maior que ele abre: VERSAO_MUNDO com a chave do mundo grande
+## ligada, VERSAO com ela desligada.
+func versao() -> int:
+	return VERSAO_MUNDO if Jogo.mundo_grande else VERSAO
+
+
 ## Grava ja (use depois de mudancas importantes). Devolve false se nao conseguiu.
 func salvar_agora() -> bool:
 	return salvar()
 
 
 ## Grava o estado do Jogo. Escreve primeiro em .tmp e depois renomeia: se o app for
-## cortado no meio da escrita, o save.json anterior continua inteiro.
+## cortado no meio da escrita, o save.json anterior continua inteiro. Antes de renomear, rele o
+## .tmp: se ele nao ficou inteiro (aparelho sem espaco), apaga o .tmp, avisa e devolve false,
+## e o save.json anterior fica como estava.
 func salvar() -> bool:
 	if bloqueado:
 		return false  # arquivo recusado: nao grava por cima ate o Novo jogo
 	var dados: Dictionary = Jogo.exportar_estado()
-	dados["versao"] = VERSAO
+	dados["versao"] = versao()
 	var tmp := caminho.get_basename() + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		push_warning("Save: nao consegui abrir %s (%s)" % [tmp, error_string(FileAccess.get_open_error())])
 		return false
-	f.store_string(JSON.stringify(dados, "\t"))
+	var texto := JSON.stringify(dados, "\t")
+	f.store_string(texto)
 	f.close()
+	if FileAccess.get_file_as_bytes(tmp) != texto.to_utf8_buffer():
+		push_warning("Save: %s ficou cortado (sem espaco?); o save anterior fica como estava" % tmp)
+		DirAccess.remove_absolute(tmp)
+		return false
 	var pasta := DirAccess.open(caminho.get_base_dir())
 	var err := pasta.rename(tmp.get_file(), caminho.get_file()) if pasta else ERR_CANT_OPEN
 	if err != OK:
@@ -105,6 +122,9 @@ func carregar() -> bool:
 		bloqueado = true
 		_sujo = false
 		return false
+	if Jogo.mundo_grande and int(dados.versao) < VERSAO_MUNDO:
+		# save de antes do mundo grande: copia do arquivo como esta, antes de a v11 gravar por cima
+		copiar_antes_do_mundo()
 	Jogo.aplicar_estado(limpo)
 	Jogo.verificar_relogio()
 	estado_carga = "ok"
@@ -156,8 +176,44 @@ func copiar_antes_de_reorganizar() -> bool:
 		return true
 	if not FileAccess.file_exists(caminho):
 		return false
+	return _copiar_inteiro(destino)
+
+
+## Copia do save de antes do mundo grande (lote M5c): o save.json ate a v10, como estava,
+## antes de virar v11 (e antes de a vila mudar de lugar no mundo).
+func caminho_antes_do_mundo() -> String:
+	return caminho.get_basename() + ".antes_mundo_v%d.json" % VERSAO_MUNDO
+
+
+## Guarda a copia de antes do mundo grande so na primeira vez: uma copia que ja existe nunca
+## e regravada. Devolve true se a copia existe.
+func copiar_antes_do_mundo() -> bool:
+	var destino := caminho_antes_do_mundo()
+	if FileAccess.file_exists(destino):
+		return true
+	if not FileAccess.file_exists(caminho):
+		return false
+	return _copiar_inteiro(destino)
+
+
+## Copia o save.json para "destino" (na mesma pasta) sem nunca deixar uma copia cortada: copia
+## para um .tmp, confere os bytes com o save.json e so entao da o nome final. Se falhar
+## (aparelho sem espaco), apaga o .tmp e devolve false: a proxima tentativa copia de novo.
+func _copiar_inteiro(destino: String) -> bool:
 	var pasta := DirAccess.open(caminho.get_base_dir())
-	return pasta != null and pasta.copy(caminho, destino) == OK
+	if pasta == null:
+		return false
+	var tmp := destino.get_basename() + ".tmp"
+	var err := pasta.copy(caminho, tmp)
+	if err != OK or FileAccess.get_file_as_bytes(tmp) != FileAccess.get_file_as_bytes(caminho):
+		push_warning("Save: a copia %s ficou cortada (sem espaco?); nao foi guardada" % destino)
+		DirAccess.remove_absolute(tmp)
+		return false
+	if pasta.rename(tmp.get_file(), destino.get_file()) != OK:
+		push_warning("Save: nao consegui renomear %s" % tmp)
+		DirAccess.remove_absolute(tmp)
+		return false
+	return true
 
 
 ## Copia escondida do save apagado pelo Novo jogo.
@@ -177,7 +233,10 @@ func _a_cada_segundo() -> void:
 ## Confere o formato e converte os numeros (o JSON devolve todo numero como float).
 ## Devolve o Dictionary limpo ou null se algo estiver errado.
 func _validar(d):
-	if not (d is Dictionary) or not _numero(d.get("versao")) or int(d.versao) > VERSAO:
+	if Jogo.mundo_grande:
+		if not (d is Dictionary) or not _numero(d.get("versao")) or int(d.versao) > VERSAO_MUNDO:
+			return null
+	elif not (d is Dictionary) or not _numero(d.get("versao")) or int(d.versao) > VERSAO:
 		return null
 	d = _converter(d)
 	var rec = d.get("recursos")
@@ -276,7 +335,12 @@ func _validar(d):
 	if p.criado and not Jogo.Nome.valido(p.nome):
 		# criado sem um nome que serve: a partida abre e pede o nome uma vez (a base fica)
 		personagem = {"nome": "", "status": st, "criado": false}
-	return {
+	var mundo := {}  # v11 (chave do mundo grande ligada): semente do mundo, vila e a marca
+	if Jogo.mundo_grande:
+		mundo = _validar_mundo(d)
+		if mundo.is_empty():
+			return null
+	var limpo := {
 		"recursos": recursos, "construcoes": construcoes,
 		# a vida vai ate a vida maxima com o Vigor (100 a 130), nao so ate a base
 		"heroi": {"vida": clampi(int(h.vida), 1, Jogo.Status.vida_maxima(Jogo.VIDA_BASE_HEROI, st)),
@@ -287,6 +351,25 @@ func _validar(d):
 		"removidos": removidos, "limpar_patios": lp, "avisar_reorganizada": ar, "fila": fila, "exercito": exercito, "personagem": personagem,
 		"semente_rua": sr.to_int(),
 	}
+	limpo.merge(mundo)
+	return limpo
+
+
+## Campos da v11: {semente_mundo, vila, mudar_para_mundo} limpos, ou {} se algo esta errado.
+## vila e {} (ainda nao fundada) ou {centro: [x, y], portao: [x, y], fundada_em} em casas do mundo.
+func _validar_mundo(d: Dictionary) -> Dictionary:
+	var sm = d.get("semente_mundo")
+	var v = d.get("vila")
+	var marca = d.get("mudar_para_mundo", false)
+	if not _semente_valida(sm) or not (v is Dictionary) or not (marca is bool):
+		return {}
+	var vila := {}
+	if not v.is_empty():
+		if not _casa(v.get("centro")) or not _casa(v.get("portao")) or not _numero(v.get("fundada_em")):
+			return {}
+		vila = {"centro": [int(v.centro[0]), int(v.centro[1])], "portao": [int(v.portao[0]), int(v.portao[1])],
+			"fundada_em": int(v.fundada_em)}
+	return {"semente_mundo": sm.to_int(), "vila": vila, "mudar_para_mundo": marca}
 
 
 ## Converte um save de versao antiga para a atual (passo a passo, versao por versao).
@@ -376,6 +459,17 @@ func _converter(d: Dictionary) -> Dictionary:
 		# o patio do quartel 3x3 desceu: a base tira a natureza dos patios na primeira abertura
 		d["limpar_patios"] = true
 		d["versao"] = 10
+	if int(d.versao) == 10 and Jogo.mundo_grande:
+		# v10 -> v11 (lote M5c, so com a chave do mundo grande ligada): a semente da rua vira
+		# tambem a do mundo; a vila e a de sempre (centro padrao, portao na chegada da ponte,
+		# fundada_em 0 = vila de antes do mundo grande) e fica marcada para ir para o mundo:
+		# quem abre o mundo (M5h) acha o lugar e chama Jogo.mudar_vila_para(). Nada muda de casa aqui.
+		var M = Jogo.Mapa
+		d["semente_mundo"] = d.get("semente_rua")
+		d["vila"] = {"centro": [M.CENTRO_PADRAO.x, M.CENTRO_PADRAO.y],
+			"portao": [M.CASA_CHEGADA_PONTE.x, M.CASA_CHEGADA_PONTE.y], "fundada_em": 0}
+		d["mudar_para_mundo"] = true
+		d["versao"] = 11
 	return d
 
 
