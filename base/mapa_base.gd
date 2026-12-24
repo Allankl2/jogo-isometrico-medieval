@@ -612,7 +612,16 @@ func _mostrar_aviso_reorganizada() -> void:
 	t.tween_property(aviso_reorganizada, "modulate:a", 0.0, 0.5)
 	t.tween_callback(_aviso_reorganizada_visto)
 	_tween_aviso = t
+	_sem_foco = _janela_sem_foco()  # abriu ja fora da janela (Alt+Tab no Carregando)
 	_atualizar_aviso_reorganizada()
+
+
+## true se a janela do PC esta sem foco agora. No celular e sem janela (testes) o foco so
+## muda pelas notificacoes, entao comeca com foco.
+func _janela_sem_foco() -> bool:
+	if OS.has_feature("mobile") or DisplayServer.get_name() == "headless":
+		return false
+	return not get_window().has_focus()
 
 
 ## O aviso de reorganizada aparece so sem a loja e o painel do quartel abertos; escondido,

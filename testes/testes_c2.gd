@@ -1458,8 +1458,9 @@ func _aviso_fora_de_foco() -> void:
 	var t: Tween = b._tween_aviso
 	b.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	var parou_em := t.get_total_elapsed_time()
-	await r.create_timer(b.TEMPO_AVISO_REORGANIZADA + 0.5).timeout  # fora por mais de 6 s, de verdade
-	r.checar("lote 3: fora da janela por mais de %s s: o aviso continua na tela, o tempo nao andou e a marca fica" % b.TEMPO_AVISO_REORGANIZADA,
+	for i in 10:
+		await r.process_frame
+	r.checar("lote 3: fora da janela (10 quadros): o aviso continua na tela, o tempo nao andou e a marca fica",
 		b.aviso_reorganizada.visible and not t.is_running() and jogo.avisar_reorganizada
 		and is_equal_approx(t.get_total_elapsed_time(), parou_em), "parou %.2f, agora %.2f" % [parou_em, t.get_total_elapsed_time()])
 	b.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
@@ -1511,6 +1512,42 @@ func _aviso_fora_de_foco() -> void:
 		preso = not b3._tween_aviso.is_running()
 		_fechar_base(b3)
 	r.checar("lote 3: copia quebrada (nao continua ao voltar): o aviso ficaria parado para sempre, o teste REPROVA", sem_volta != null and preso)
+	# a base abre com a janela ja sem foco (PC): o tempo so anda depois do FOCUS_IN
+	var sem_foco_func := "func _janela_sem_foco() -> bool:\n"
+	var abre_sem_foco := _copia("res://base/mapa_base.gd", [[sem_foco_func, sem_foco_func + "\treturn true\n"]])
+	var parado := false
+	var anda_depois := false
+	if abre_sem_foco != null:
+		jogo.avisar_reorganizada = true
+		var b4 := await _abrir_com(abre_sem_foco)
+		var t4: Tween = b4._tween_aviso
+		var e0 := t4.get_total_elapsed_time()
+		for i in 10:
+			await r.process_frame
+		parado = not t4.is_running() and is_equal_approx(t4.get_total_elapsed_time(), e0) and jogo.avisar_reorganizada \
+			and b4.aviso_reorganizada.visible
+		b4.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+		await r.process_frame
+		await r.process_frame
+		anda_depois = t4.is_running() and t4.get_total_elapsed_time() > e0
+		_fechar_base(b4)
+	r.checar("lote 3: a base abre com a janela sem foco: o aviso aparece, o tempo nao anda e a marca fica ate o FOCUS_IN",
+		abre_sem_foco != null and parado)
+	r.checar("lote 3: chegou o FOCUS_IN: o tempo do aviso comeca a andar", abre_sem_foco != null and anda_depois)
+	# copia quebrada: sem a leitura do foco ao mostrar o aviso (com a janela sem foco)
+	var sem_leitura := _copia("res://base/mapa_base.gd", [[sem_foco_func, sem_foco_func + "\treturn true\n"],
+		["	_sem_foco = _janela_sem_foco()  # abriu ja fora da janela (Alt+Tab no Carregando)\n", ""]])
+	var gasta := false
+	if sem_leitura != null:
+		jogo.avisar_reorganizada = true
+		var b5 := await _abrir_com(sem_leitura)
+		var e5 := b5._tween_aviso.get_total_elapsed_time()
+		for i in 10:
+			await r.process_frame
+		gasta = b5._tween_aviso.get_total_elapsed_time() > e5
+		_fechar_base(b5)
+	r.checar("lote 3: copia quebrada (sem ler o foco ao abrir): o tempo andaria sem o jogador ver, o teste REPROVA",
+		sem_leitura != null and gasta)
 	jogo.avisar_reorganizada = false
 	jogo.aplicar_estado(_guardado)
 	jogo.construcoes = _originais
