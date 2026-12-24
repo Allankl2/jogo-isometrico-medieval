@@ -55,7 +55,8 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	await _centro_do_save()
 	jogo.mundo_grande = false
 	for parte in [_mudar_vila, _copias_quebradas, _escrita_cortada, _copia_cortada, _ida_e_volta_v11,
-			_v11_sem_copia_e_jogo_novo, _v11_estragada, _mudar_vila_fundada, _deslocar_nao_altera]:
+			_v11_sem_copia_e_jogo_novo, _v11_estragada, _mudar_vila_fundada, _deslocar_nao_altera,
+			_mudar_vila_portao_fora, _copia_reorganizar_cortada]:
 		parte.call()
 		jogo.mundo_grande = false
 	_limpar()
@@ -652,3 +653,66 @@ func _deslocar_nao_altera() -> void:
 	var n: Dictionary = jogo.deslocar_vila(d, DIF)
 	r.checar("deslocar_vila devolve uma foto nova e nao altera a que recebe",
 		d == igual and n != d and n.construcoes[0].casa != d.construcoes[0].casa)
+
+
+# ---------------------------------------------------------------- lote M5d: dois que faltavam
+
+## Vila fundada com o portao fora do padrao (95, 60): mudar_vila_para() anda o portao a mesma
+## diferenca do centro.
+func _mudar_vila_portao_fora() -> void:
+	jogo.mundo_grande = true
+	jogo.novo_jogo(CENTRO_OUTRO)
+	jogo.vila = {"centro": [90, 70], "portao": [95, 60], "fundada_em": T0 - 7}
+	save.salvar()
+	DirAccess.remove_absolute(_caminho_copia())
+	jogo.mudar_vila_para(Vector2i(100, 50))
+	r.checar("vila com o portao fora do padrao (95, 60) muda de (90, 70) para (100, 50): o portao anda o mesmo (10, -20) e vai para (105, 40)",
+		jogo.vila == {"centro": [100, 50], "portao": [105, 40], "fundada_em": T0 - 7} and jogo.centro_vila == Vector2i(100, 50),
+		str(jogo.vila))
+	DirAccess.remove_absolute(_caminho_copia())
+	var s := _copia_de("res://autoload/jogo.gd", "		v[\"portao\"] = [int(v.portao[0]) + dif.x, int(v.portao[1]) + dif.y]\n", "")
+	var quebrou := false
+	if s:
+		var d := {"construcoes": [], "heroi": {"posicoes": {}}, "removidos": [],
+			"vila": {"centro": [90, 70], "portao": [95, 60], "fundada_em": 0}}
+		var n: Dictionary = s.deslocar_vila(d, Vector2i(10, -20))
+		quebrou = n.vila.portao != [105, 40]
+	r.checar("copia quebrada (deslocar_vila sem andar o portao): o teste do portao fora do padrao REPROVA", quebrou)
+
+
+## Tenta a copia de antes de reorganizar com uma copia do Save que corta. Devolve [copiou,
+## ficou a copia, sobrou o .tmp, o save.json ficou igual].
+func _reorganizar_cortando(s: GDScript) -> Array:
+	var destino: String = save.caminho_antes_reorganizar()
+	DirAccess.remove_absolute(destino)
+	jogo.novo_jogo()
+	save.salvar()
+	var no_disco := FileAccess.get_file_as_bytes(save.caminho)
+	var c: Node = s.new()
+	c.caminho = save.caminho
+	var copiou: bool = c.copiar_antes_de_reorganizar()
+	c.free()
+	var ficou := FileAccess.file_exists(destino)
+	var sobrou := FileAccess.file_exists(destino.get_basename() + ".tmp")
+	return [copiou, ficou, sobrou, FileAccess.get_file_as_bytes(save.caminho) == no_disco]
+
+
+## Aparelho sem espaco na copia de antes de reorganizar (a do lote C1): a copia cortada nao
+## fica no disco e o save.json nao muda.
+func _copia_reorganizar_cortada() -> void:
+	var destino: String = save.caminho_antes_reorganizar()
+	var havia := FileAccess.get_file_as_bytes(destino) if FileAccess.file_exists(destino) else PackedByteArray()
+	var s := _save_copia_cortada(false)
+	var res := _reorganizar_cortando(s) if s != null else [true, true, true, false]
+	r.checar("aparelho sem espaco: a copia de antes de reorganizar cortada nao fica no disco (nem o .tmp) e o save nao muda",
+		s != null and not res[0] and not res[1] and not res[2] and res[3], str(res))
+	var q := _save_copia_cortada(true)
+	var res_q := _reorganizar_cortando(q) if q != null else [false, false, false, true]
+	r.checar("copia quebrada (copia de antes de reorganizar sem conferir os bytes): o teste da copia cortada REPROVA",
+		q != null and res_q[1], str(res_q))
+	DirAccess.remove_absolute(destino.get_basename() + ".tmp")
+	DirAccess.remove_absolute(destino)
+	if not havia.is_empty():
+		var f := FileAccess.open(destino, FileAccess.WRITE)
+		f.store_buffer(havia)
+		f.close()

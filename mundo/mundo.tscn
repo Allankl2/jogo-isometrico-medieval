@@ -1,0 +1,20 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://mundo/mapa_mundo.gd" id="1_mapa"]
+[ext_resource type="TileSet" path="res://rua/chao_rua.tres" id="2_chao"]
+[ext_resource type="Script" path="res://mundo/ponte.gd" id="3_ponte"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="4_hud"]
+
+[node name="Mundo" type="Node2D"]
+script = ExtResource("1_mapa")
+
+[node name="Chao" type="TileMapLayer" parent="."]
+tile_set = ExtResource("2_chao")
+
+[node name="Ponte" type="Node2D" parent="."]
+script = ExtResource("3_ponte")
+
+[node name="Objetos" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="HUD" parent="." instance=ExtResource("4_hud")]

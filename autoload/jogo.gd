@@ -15,6 +15,8 @@ const PASTA_FICHAS := "res://construcoes/fichas/"
 const Mapa := preload("res://base/mapa_base.gd")
 const MapaRua := preload("res://rua/mapa_rua.gd")
 const CENAS := ["base", "rua"]
+## Cena do mundo grande (lote M5d): so existe com a chave ligada (ver cenas()).
+const CENA_MUNDO := "mundo"
 ## Chave do mundo grande (lote M5 do plano): desligada, o jogo continua com base e rua.
 ## Os lotes M5c a M5g ficam atras dela; so o M5h liga de vez.
 const MUNDO_GRANDE := false
@@ -130,6 +132,31 @@ func novo_jogo(centro := Mapa.CENTRO_PADRAO) -> void:
 	adicionar_construcao("torre_comando", Mapa.no_centro_em(Mapa.CASA_TORRE_COMANDO, centro_vila), true)
 	recursos_mudaram.emit()
 	estado_mudou.emit()
+
+
+## Partida nova do mundo grande, antes de fundar a vila (lote M5d; so com a chave ligada: quem
+## chama e o Save, no Novo jogo, logo depois do novo_jogo()): sem castelo, sem torre e sem
+## vila, aberta no mundo e sem posicao salva nele (o mundo poe o heroi no nascimento
+## sorteado pelo gerador). Recursos, personagem e semente ficam os do novo_jogo().
+func comecar_no_mundo() -> void:
+	construcoes = []
+	proximo_id = 1
+	vila = {}
+	heroi["posicoes"] = {}
+	cena_atual = CENA_MUNDO
+	modo_camera = "chao"
+	estado_mudou.emit()
+
+
+## Cenas em que a partida pode estar salva: base e rua; com a chave do mundo grande, tambem
+## o mundo (lote M5d).
+func cenas() -> Array:
+	return CENAS + [CENA_MUNDO] if mundo_grande else CENAS
+
+
+## true depois de fundar a vila (no mundo grande, antes de fundar, vila e {}).
+func vila_fundada() -> bool:
+	return not vila.is_empty()
 
 
 # ---------------------------------------------------------------- loja
@@ -755,7 +782,8 @@ func ferir_heroi(dano: int) -> int:
 	return vida
 
 
-## Ouro juntado na rua (moedas). So vira ouro de verdade ao entrar na base pela ponte.
+## Ouro juntado na rua (moedas). So vira ouro de verdade ao entrar na base pela ponte. No
+## mundo grande, antes de fundar, fica guardado (vai para o save) ate a fundacao (lote M5e).
 func somar_saque(qtd: int) -> void:
 	if qtd <= 0:
 		return
@@ -771,6 +799,17 @@ func voltar_desmaiado() -> void:
 	var casa: Vector2i = Mapa.no_centro_em(Mapa.CASA_INICIAL_HEROI, centro_vila)  # perto da torre, sem nada cobrindo
 	heroi.posicoes["base"] = {"casa": [casa.x, casa.y], "direcao": "direita"}
 	cena_atual = "base"
+	modo_camera = "chao"
+	estado_mudou.emit()
+
+
+## O heroi desmaiou no mundo grande antes de fundar a vila (lote M5d, decisoes D5 e D7 do
+## plano): acorda no mesmo lugar (a posicao do mundo fica a que ja estava guardada), com a
+## vida cheia, no modo chao, e o saque continua guardado. Nao grava: quem chama (o Telas)
+## grava logo depois.
+func acordar_no_mundo() -> void:
+	heroi["vida"] = vida_maxima_heroi()
+	cena_atual = CENA_MUNDO
 	modo_camera = "chao"
 	estado_mudou.emit()
 
