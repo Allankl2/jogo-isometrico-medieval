@@ -3,6 +3,8 @@ extends CanvasLayer
 ## "Carregando...", carrega a cena nova em segundo plano e troca. Indo para a rua, tambem
 ## gera os dados do mundo (mundo/gerador_mundo.gd) numa thread, ao mesmo tempo: a tela
 ## continua desenhando o "Carregando..." e a rua abre so montando os pedacos (lote M2).
+## Indo para o mundo grande (lote M5d, so com a chave ligada), o mesmo com o gerador do
+## mundo grande (mundo/mundo_grande.gd).
 ## Tambem guarda o caminho da criacao do personagem (tela de status, abertura e nome)
 ## e o tocador da musica, que nao some ao trocar de cena.
 
@@ -18,6 +20,11 @@ const NOME_EXIBIDO := "Hollowstone"   ## titulo da janela (o nome do projeto nao
 const MARCA_MEDIDOR := "medidor"
 const CAMINHO_MEDIDOR := "res://medidor/medidor.gd"
 const GeradorMundo := preload("res://mundo/gerador_mundo.gd")
+## Mundo grande (lote M5d, atras da chave Jogo.mundo_grande): a cena so existe com a chave
+## ligada; o mundo de 192x192 sai do gerador do M5b, numa thread, como o da rua.
+const MundoGrande := preload("res://mundo/mundo_grande.gd")
+const CAMINHO_MUNDO := "res://mundo/mundo.tscn"
+const CHAVE_GRANDE := -1  ## no lugar do lado em pedacos, na chave do mundo grande
 
 var trocando := false  ## true do pedido ate a cena nova entrar
 ## Cenas a mais, {nome: caminho}, que so o APK de teste registra (o medidor poe a cena de
@@ -90,13 +97,14 @@ func ligar_medidor(pai: Node = null) -> Node:
 	return m
 
 
-## Vai para a cena "nome" ("base" ou "rua"). entrada = "ponte": atravessou a ponte (o
-## Jogo poe o heroi na chegada e, na base, deposita o saque) e grava antes de sair.
-## entrada = "desmaio": o heroi desmaiou na rua (perde o saque, vida cheia) e grava.
-## entrada = "salvo": so abre a cena da partida salva. Devolve false se ja estiver
-## trocando ou se a cena nao existir.
+## Vai para a cena "nome" ("base", "rua" ou, com a chave ligada, "mundo"). entrada =
+## "ponte": atravessou a ponte (o Jogo poe o heroi na chegada e, na base, deposita o saque)
+## e grava antes de sair. entrada = "desmaio": o heroi desmaiou na rua (perde o saque, vida
+## cheia) e grava. entrada = "desmaio_mundo": desmaiou no mundo antes de fundar (acorda no
+## mesmo lugar, vida cheia, com o saque) e grava. entrada = "salvo": so abre a cena da
+## partida salva. Devolve false se ja estiver trocando ou se a cena nao existir.
 func ir_para(nome: String, entrada := "ponte") -> bool:
-	if trocando or not (CENAS.has(nome) or cenas_extras.has(nome)):
+	if trocando or not existe(nome):
 		return false
 	trocando = true
 	if entrada == "ponte":
@@ -105,15 +113,41 @@ func ir_para(nome: String, entrada := "ponte") -> bool:
 	elif entrada == "desmaio":
 		Jogo.voltar_desmaiado()
 		Save.salvar_agora()
+	elif entrada == "desmaio_mundo":
+		Jogo.acordar_no_mundo()
+		Save.salvar_agora()
 	_nome = nome
-	_caminho = CENAS.get(nome, cenas_extras.get(nome, ""))
+	_caminho = caminho_da_cena(nome)
 	_tela.show()
 	if nome == "rua":
 		preparar_mundo(Jogo.semente_rua, Jogo.MapaRua.lado_pedacos())
+	elif nome == Jogo.CENA_MUNDO:
+		preparar_mundo_grande(Jogo.semente_mundo)
 	if ResourceLoader.load_threaded_request(_caminho) != OK:
 		push_warning("Telas: nao consegui pedir %s" % _caminho)
 	set_process(true)
 	return true
+
+
+## true se a cena existe: as de CENAS, as extras do APK de teste e, so com a chave do mundo
+## grande ligada, o mundo (lote M5d).
+func existe(nome: String) -> bool:
+	return CENAS.has(nome) or cenas_extras.has(nome) or (nome == Jogo.CENA_MUNDO and Jogo.mundo_grande)
+
+
+## Arquivo da cena ("" se ela nao existe).
+func caminho_da_cena(nome: String) -> String:
+	if not existe(nome):
+		return ""
+	return CAMINHO_MUNDO if nome == Jogo.CENA_MUNDO else CENAS.get(nome, cenas_extras.get(nome, ""))
+
+
+## Para onde a criacao do personagem leva no fim: "destino" se a cena existe (senao a base);
+## num Novo jogo com a chave do mundo grande ligada, o mundo (lote M5d: ainda sem vila).
+func destino_da_criacao(destino: String, novo: bool) -> String:
+	if novo and Jogo.mundo_grande:
+		return Jogo.CENA_MUNDO
+	return destino if existe(destino) else "base"
 
 
 ## A tela inicial abre o jogo: a partida salva so e aberta pelo Continuar (o mapa nao
@@ -126,7 +160,7 @@ func marcar_abertura() -> void:
 ## "destino". novo = true (Novo jogo): status -> abertura -> nome, e o save antigo so e
 ## apagado no Comecar da tela de nome. Save antigo (novo = false): status -> nome, sem abertura.
 func comecar_criacao(destino: String, novo := false) -> bool:
-	_destino_criacao = destino if CENAS.has(destino) else "base"
+	_destino_criacao = destino_da_criacao(destino, novo)
 	novo_pendente = novo
 	status_escolhido = {}
 	criando = true
@@ -137,7 +171,7 @@ func comecar_criacao(destino: String, novo := false) -> bool:
 ## Save com os status ja escolhidos e sem nome (o do P3): so a tela de nome, uma vez. Os
 ## status ficam os que ele tinha; no Comecar so o nome e gravado (a base fica inteira).
 func comecar_nome(destino: String) -> bool:
-	_destino_criacao = destino if CENAS.has(destino) else "base"
+	_destino_criacao = destino_da_criacao(destino, false)
 	novo_pendente = false
 	status_escolhido = Jogo.personagem.get("status", {}).duplicate()
 	criando = true
@@ -237,7 +271,7 @@ func abrir_cena_salva(nome_do_mapa: String) -> bool:
 	if _abertura_feita:
 		return false
 	_abertura_feita = true
-	if Jogo.cena_atual == nome_do_mapa or not CENAS.has(Jogo.cena_atual):
+	if Jogo.cena_atual == nome_do_mapa or not existe(Jogo.cena_atual):
 		return false
 	return ir_para(Jogo.cena_atual, "salvo")
 
@@ -279,6 +313,34 @@ static func _gerar(semente: int, lado_pedacos: int) -> RefCounted:
 
 func _gerar_na_thread(semente: int, lado_pedacos: int) -> void:
 	_gerado = _gerar(semente, lado_pedacos)
+	thread_do_ultimo_mundo = OS.get_thread_caller_id()
+
+
+## Mundo grande (lote M5d): comeca a gerar numa thread, como o da rua (preparar_mundo). Ja
+## pronto ou ja gerando o mesmo: nada. Devolve logo.
+func preparar_mundo_grande(semente: int) -> void:
+	var chave := [semente, CHAVE_GRANDE]
+	if _mundo_chave == chave or (_tarefa_mundo != -1 and _chave_gerando == chave):
+		return
+	_esperar_tarefa()
+	_chave_gerando = chave
+	_tarefa_mundo = WorkerThreadPool.add_task(_gerar_grande_na_thread.bind(semente), false, "mundo grande")
+
+
+## Dados do mundo grande dessa semente: o que o Telas ja gerou (ou esta gerando); senao gera
+## agora (so quando a cena abre sem passar pelo Telas, como nos testes).
+func mundo_grande_de(semente: int) -> RefCounted:
+	_esperar_tarefa()
+	var chave := [semente, CHAVE_GRANDE]
+	if _mundo_chave != chave:
+		_mundo = MundoGrande.gerar(semente)
+		_mundo_chave = chave
+		thread_do_ultimo_mundo = OS.get_thread_caller_id()
+	return _mundo
+
+
+func _gerar_grande_na_thread(semente: int) -> void:
+	_gerado = MundoGrande.gerar(semente)
 	thread_do_ultimo_mundo = OS.get_thread_caller_id()
 
 

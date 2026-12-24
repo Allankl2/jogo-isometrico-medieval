@@ -6,6 +6,10 @@ extends Node
 ## - ao morrer, o goblin solta 3 a 5 moedas; o heroi pega passando a ate 0,6 casa
 ##   (vai para o saque) e elas somem depois de 60 s.
 ## Goblins e moedas nao sao gravados: a rua sempre comeca com um bando novo.
+## No mundo grande (seguir_heroi = true, lote M5d) o bando segue o heroi: a cada 2 s tira
+## quem ficou fora da parte montada e faz nascer o que falta para o tamanho sorteado ao abrir;
+## depois do bando de abertura, so nasce a 14 casas ou mais do heroi. Ali o vencido nao
+## renasce no lugar: so sai da lista, e a vaga e preenchida nessa conta de 2 s.
 ## Os tempos aqui sao de jogo (relogio proprio): nada disso fica salvo.
 
 const CENA_GOBLIN := preload("res://inimigos/goblin.tscn")
@@ -17,6 +21,8 @@ const QTD_MIN := 3
 const QTD_MAX := 5
 const MAXIMO_VIVOS := 5
 const DISTANCIA_MINIMA_HEROI := 8.0
+const DISTANCIA_SEGUINDO := 14.0     ## mundo grande: depois da abertura, nasce a 14+ casas
+const INTERVALO_SEGUIR := 2.0        ## mundo grande: de quanto em quanto tempo confere o bando
 const DISTANCIA_ENTRE_GOBLINS := 3.0
 const NIVEL_NASCER := 2
 const TEMPO_RENASCER := 120.0
@@ -35,11 +41,16 @@ var relogio := 0.0
 var atacantes: Array = []       ## goblins com a vez de atacar
 var moedas: Array = []
 var renascer_em: Array = []     ## relogio em que cada morto renasce
+var seguir_heroi := false      ## mundo grande: o bando segue o heroi (a rua fica false)
+var tamanho_bando := 0         ## sorteado ao abrir (3 a 5)
+var distancia_heroi := DISTANCIA_MINIMA_HEROI  ## nascer a pelo menos tantas casas do heroi
+var _proxima_conferida := 0.0  ## relogio da proxima conferida do bando (seguir_heroi)
 var _rng := RandomNumberGenerator.new()
 var _contador := 0
 
 
-## Liga ao mapa (rua) e ao heroi e faz nascer o bando inicial.
+## Liga ao mapa (rua ou mundo grande) e ao heroi e faz nascer o bando inicial (a 8 casas ou
+## mais). Com seguir_heroi (ligue antes), os proximos nascem a 14 casas ou mais.
 func configurar(m: Node2D, h: Node2D, semente := 0) -> void:
 	mapa = m
 	heroi = h
@@ -47,8 +58,12 @@ func configurar(m: Node2D, h: Node2D, semente := 0) -> void:
 		_rng.seed = semente
 	else:
 		_rng.randomize()
-	for i in _rng.randi_range(QTD_MIN, QTD_MAX):
+	tamanho_bando = _rng.randi_range(QTD_MIN, QTD_MAX)
+	for i in tamanho_bando:
 		nascer()
+	if seguir_heroi:
+		distancia_heroi = DISTANCIA_SEGUINDO
+		_proxima_conferida = relogio + INTERVALO_SEGUIR
 
 
 func _process(delta: float) -> void:
@@ -56,6 +71,8 @@ func _process(delta: float) -> void:
 	_pegar_moedas()
 	_sumir_moedas()
 	_renascer()
+	if seguir_heroi:
+		_seguir_heroi()
 
 
 ## Goblins vivos agora.
@@ -91,7 +108,7 @@ func _casa_para_nascer() -> Vector2i:
 		var c := Vector2i(_rng.randi_range(area.position.x, area.end.x - 1), _rng.randi_range(area.position.y, area.end.y - 1))
 		if mapa.nivel_em(c) != NIVEL_NASCER or not mapa.cabe(Vector2(c), 0.25, true):
 			continue
-		if heroi != null and Vector2(c).distance_to(heroi.pos_mapa) < DISTANCIA_MINIMA_HEROI:
+		if heroi != null and Vector2(c).distance_to(heroi.pos_mapa) < distancia_heroi:
 			continue
 		if outros.any(func(g): return Vector2(c).distance_to(g.pos_mapa) < DISTANCIA_ENTRE_GOBLINS):
 			continue
@@ -172,6 +189,7 @@ func _pegar_moedas() -> void:
 			pegou += OURO_POR_MOEDA
 	if pegou > 0:
 		Jogo.somar_saque(pegou)
+		Save.salvar_agora()  # o saque e mudanca importante: grava na hora
 		var n := NumeroDano.mostrar(mapa, heroi.position + Vector2(0, -26), pegou, COR_OURO)
 		n.text = "+%d ouro" % pegou
 
@@ -183,7 +201,31 @@ func _sumir_moedas() -> void:
 			m.queue_free()
 
 
+## Na rua, o morto renasce quando passa o tempo. Seguindo o heroi, so sai da lista (a vaga
+## e preenchida pelo _seguir_heroi, a 14 casas ou mais).
 func _renascer() -> void:
 	for i in range(renascer_em.size() - 1, -1, -1):
-		if relogio >= renascer_em[i] and nascer() != null:
+		if relogio < renascer_em[i]:
+			continue
+		if seguir_heroi:
 			renascer_em.remove_at(i)
+		elif nascer() != null:
+			renascer_em.remove_at(i)
+
+
+## Mundo grande, a cada 2 s: tira quem ficou fora da parte montada e faz nascer o que falta
+## (tamanho do bando - vivos - mortos esperando). Se nao achar lugar, para ate a proxima.
+func _seguir_heroi() -> void:
+	if relogio < _proxima_conferida:
+		return
+	_proxima_conferida = relogio + INTERVALO_SEGUIR
+	var area: Rect2i = mapa.area_montada()
+	for g in vivos():
+		if not area.has_point(Vector2i(roundi(g.pos_mapa.x), roundi(g.pos_mapa.y))):
+			soltar_vez(g)
+			g.remove_from_group("inimigos")
+			g.queue_free()
+	var falta := tamanho_bando - vivos().size() - renascer_em.size()
+	for i in falta:
+		if nascer() == null:
+			break

@@ -107,7 +107,7 @@ func marcar(item: String) -> void:
 func continuar() -> void:
 	if Save.estado_carga != "ok":
 		return
-	var destino: String = Jogo.cena_atual if Telas.CENAS.has(Jogo.cena_atual) else "base"
+	var destino: String = Jogo.cena_atual if Telas.existe(Jogo.cena_atual) else "base"
 	match Jogo.falta_na_criacao():
 		"status":
 			_ir("status", destino)  # save antigo: status e nome uma vez (sem abertura)

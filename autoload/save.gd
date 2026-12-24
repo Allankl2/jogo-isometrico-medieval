@@ -157,6 +157,8 @@ func apagar_e_recomecar() -> bool:
 	bloqueado = false
 	estado_carga = "sem_save"
 	Jogo.novo_jogo()
+	if Jogo.mundo_grande:
+		Jogo.comecar_no_mundo()  # lote M5d: no mundo grande, sem vila (o jogador funda)
 	_sujo = false
 	return havia
 
@@ -279,11 +281,11 @@ func _validar(d):
 	var posicoes := {}
 	for cena in h.posicoes:
 		var p = h.posicoes[cena]
-		if not (cena in Jogo.CENAS) or not (p is Dictionary) or not _casa(p.get("casa")) \
+		if not (cena in Jogo.cenas()) or not (p is Dictionary) or not _casa(p.get("casa")) \
 				or not (p.get("direcao") is String):
 			return null
 		posicoes[cena] = {"casa": [int(p.casa[0]), int(p.casa[1])], "direcao": p.direcao if p.direcao in Direcoes.DIRECOES else Direcoes.PADRAO}
-	if not (d.get("modo_camera") in ["chao", "torre"]) or not (d.get("cena_atual") in Jogo.CENAS):
+	if not (d.get("modo_camera") in ["chao", "torre"]) or not (d.get("cena_atual") in Jogo.cenas()):
 		return null
 	for campo in ["batalhas_desde_ataque", "proximo_id", "hora_maxima", "saque_saida"]:
 		if not _numero(d.get(campo)):
