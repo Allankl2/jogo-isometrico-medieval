@@ -70,6 +70,8 @@ Celular: ____________________   Android: ______   Data: ___/___/______   Versão
 
 ## Construções novas (lote C2)
 - [ ] **Save que já existe** (do C1) abre: castelo 4x4 no meio, nada em cima de nada, nenhuma construção sumiu (contar), o herói anda até a torre e os soldados estão no pátio.
+- [ ] **Aviso de reorganizada**: ao abrir o save antigo aparece uma vez "Sua base foi reorganizada para as construções novas", sem cobrir a barra, e some sozinho; ao abrir de novo não aparece.
+- [ ] **Pátio do quartel** no save antigo: sem árvore nem pedra dentro e sem o aviso de mover.
 - [ ] **Desenho**: todas no estágio do castelo e o quartel no dele; melhorar o castelo e esperar a obra: todas trocam juntas, e a barra e o ícone ficam em cima do desenho novo.
 - [ ] **Fechar durante a obra do castelo** e abrir depois que ela terminou: já abre com o desenho novo.
 - [ ] **Pé**: andar com o herói na frente e atrás de cada construção: ele some atrás e aparece na frente no lugar certo.

@@ -84,6 +84,9 @@ const LADO_AREA_POR_NIVEL := {1: 14, 2: 18, 3: 24, 4: 24}
 const TIPOS_COM_PATIO := ["quartel"]
 const LADO_PATIO_POR_NIVEL := {1: 3, 2: 3, 3: 4}
 const TEXTO_AVISO_PATIO := "O quartel precisa de espaço livre na frente para o pátio: mova-o"
+const TEXTO_AVISO_REORGANIZADA := "Sua base foi reorganizada para as construções novas"
+## s que o aviso de base reorganizada fica na tela (provisorio: o GDD nao define)
+const TEMPO_AVISO_REORGANIZADA := 6.0
 const AreaBase := preload("res://construir/area_base.gd")
 const TropasPatio := preload("res://tropas/tropas_patio.gd")
 ## Melhoria do quartel sem espaco para o patio do nivel novo (4x4 no nivel 3): bloqueada.
@@ -101,6 +104,9 @@ var movedor: Node2D  ## construir/movedor.gd: segurar e arrastar uma construcao 
 var balao_acao: PanelContainer  ## construir/balao_acao.gd: Limpar (arvore/pedra) e Melhorar (castelo)
 var area_base: Node2D  ## construir/area_base.gd: area travada escura e patios (modo torre)
 var aviso_patio: Label  ## "mova o quartel" quando um quartel nao tem espaco para o patio
+## "sua base foi reorganizada": uma vez, quando a abertura mudou construcoes de lugar (ou guardou)
+var aviso_reorganizada: Label
+var limpou_patios := false  ## esta abertura tirou a natureza dos patios (save convertido)
 var tropas_patio: Node  ## tropas/tropas_patio.gd: o exercito parado no patio do quartel (T2)
 
 var _tween_balao: Tween
@@ -154,6 +160,8 @@ func _ready() -> void:
 	aviso_patio.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	aviso_patio.position.y = 104  # embaixo da barra de cima e do aviso de ataque
 	hud.get_node("Raiz").add_child(aviso_patio)
+	if reorganizou:
+		_mostrar_aviso_reorganizada()
 	tropas_patio = TropasPatio.new()
 	tropas_patio.name = "TropasPatio"
 	add_child(tropas_patio)
@@ -174,7 +182,7 @@ func _ready() -> void:
 	_perto_torre = perto_da_torre()
 	hud.mostrar_subir(_perto_torre)
 
-	if reorganizou:
+	if reorganizou or limpou_patios:
 		Save.salvar_agora()  # uma vez, depois de a base inteira estar montada
 
 	if "--demo" in OS.get_cmdline_user_args():
@@ -534,6 +542,39 @@ func _tirar_objeto(obj: Node2D) -> void:
 	obj.queue_free()
 
 
+## Save convertido de antes da v10: tira as arvores e pedras dos patios dos quarteis (no
+## nivel de cada um, ja no lugar novo) como se o jogador as tivesse limpado (sem render), e
+## isso fica salvo (Jogo.removidos). So uma vez: Jogo.limpar_patios volta para false.
+func _limpar_patios() -> void:
+	for c in Jogo.construcoes:
+		if c.tipo != "quartel" or Jogo.esta_guardada(c):
+			continue
+		for k in casas_patio(c.tipo, Vector2i(c.casa[0], c.casa[1]), nivel_do_patio(c)):
+			var obj = ocupacao.get(k)
+			if obj and obj.get_meta("nome", "") in NATUREZA:
+				if not [k.x, k.y] in Jogo.removidos:
+					Jogo.removidos.append([k.x, k.y])
+				_tirar_objeto(obj)
+	Jogo.limpar_patios = false
+	limpou_patios = true
+
+
+## Aviso de uma vez embaixo dos outros avisos do topo; some sozinho depois de um tempo.
+func _mostrar_aviso_reorganizada() -> void:
+	aviso_reorganizada = Label.new()
+	aviso_reorganizada.name = "AvisoReorganizada"
+	aviso_reorganizada.text = TEXTO_AVISO_REORGANIZADA
+	aviso_reorganizada.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	aviso_reorganizada.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aviso_reorganizada.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	aviso_reorganizada.position.y = 140  # embaixo do aviso do patio (104)
+	hud.get_node("Raiz").add_child(aviso_reorganizada)
+	var t := aviso_reorganizada.create_tween()
+	t.tween_interval(TEMPO_AVISO_REORGANIZADA)
+	t.tween_property(aviso_reorganizada, "modulate:a", 0.0, 0.5)
+	t.tween_callback(aviso_reorganizada.hide)
+
+
 ## Tira do mapa as arvores e pedras que o jogador ja limpou (Jogo.removidos).
 func _tirar_removidos() -> void:
 	for k in Jogo.removidos:
@@ -674,6 +715,8 @@ func _montar_construcoes(fixas: bool) -> void:
 			Save.copiar_antes_de_reorganizar()
 			Reorganizar.aplicar(plano)
 			reorganizou = true
+		if Jogo.limpar_patios:
+			_limpar_patios()
 	for c in Jogo.construcoes:
 		var f: DadosConstrucao = Jogo.ficha(c.tipo)
 		if f == null or f.construivel == fixas or Jogo.esta_guardada(c):

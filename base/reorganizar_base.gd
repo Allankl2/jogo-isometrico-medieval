@@ -28,6 +28,12 @@ static func planejar(mapa: Node2D, construcoes: Array) -> Dictionary:
 	var patios := {}    # casa -> true (patios dos quarteis ja colocados)
 	var plano := {}
 	var chao := mapa_do_chao(mapa)  # o chao da area, conferido uma vez so
+	# para o lugar novo: o patio nao vai para cima de arvore ou pedra (o corpo vai e tira a
+	# natureza; o patio nao tira, e o quartel ficaria sem patio)
+	var chao_novo := chao.duplicate()
+	for k in mapa.ocupacao:
+		if chao_novo.get(k, NADA) == CONSTROI and mapa.ocupacao[k].get_meta("nome", "") in mapa.NATUREZA:
+			chao_novo[k] = SO_CORPO
 	# para ficar onde esta, a casa de nascer do heroi conta como boa (save de antes do P4:
 	# o heroi nasce na casa livre mais perto); o lugar novo continua evitando ela
 	var chao_fica := chao.duplicate()
@@ -55,7 +61,7 @@ static func planejar(mapa: Node2D, construcoes: Array) -> Dictionary:
 		var canto := _canto(c)
 		if not serve(mapa, c.tipo, f.tamanho, nivel, canto, ocupadas, patios, chao_fica):
 			var chave := "%s/%d" % [c.tipo, nivel]
-			var novo = null if sem_lugar.has(chave) else _procurar(mapa, c.tipo, f.tamanho, nivel, canto, ocupadas, patios, chao)
+			var novo = null if sem_lugar.has(chave) else _procurar(mapa, c.tipo, f.tamanho, nivel, canto, ocupadas, patios, chao_novo)
 			if novo == null:
 				sem_lugar[chave] = true
 				plano[int(c.id_unico)] = {"guardada": true}
@@ -135,10 +141,12 @@ static func encaixes(de: Vector2i, tam: Vector2i) -> Array[Vector2i]:
 static func serve(mapa: Node2D, tipo: String, tam: Vector2i, nivel: int, canto: Vector2i,
 		ocupadas: Dictionary, patios: Dictionary, chao: Dictionary = {}) -> bool:
 	for k in mapa.casas_da_area(canto, tam):
-		if _chao(mapa, chao, k) != CONSTROI or ocupadas.has(k) or patios.has(k):
+		var ch := _chao(mapa, chao, k)
+		if (ch != CONSTROI and ch != SO_CORPO) or ocupadas.has(k) or patios.has(k):
 			return false
 	for k in mapa.casas_patio(tipo, canto, nivel):
-		if _chao(mapa, chao, k) == NADA or ocupadas.has(k) or patios.has(k):
+		var ch := _chao(mapa, chao, k)
+		if ch == NADA or ch == SO_CORPO or ocupadas.has(k) or patios.has(k):
 			return false
 	return true
 
@@ -146,6 +154,7 @@ static func serve(mapa: Node2D, tipo: String, tam: Vector2i, nivel: int, canto: 
 const NADA := 0       ## fora da area ou agua: nem construcao nem patio
 const SO_PATIO := 1   ## caminho ou o lugar de nascer do heroi: so patio
 const CONSTROI := 2   ## serve para construir
+const SO_CORPO := 3   ## arvore ou pedra: o corpo pode (tira a natureza), o patio nao (so no lugar novo)
 
 
 ## O que cada casa da area aceita (NADA, SO_PATIO ou CONSTROI), sem contar construcoes,

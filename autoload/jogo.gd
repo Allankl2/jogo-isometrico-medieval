@@ -36,6 +36,10 @@ var personagem := {}
 ## Casas [x, y] das arvores e pedras da base que o jogador limpou (a base gera sempre os
 ## mesmos objetos pela semente; estes nao voltam).
 var removidos: Array = []
+## true quando um save de antes da v10 foi convertido e a base ainda nao abriu: ao abrir,
+## a base tira as arvores e pedras dos patios dos quarteis (com o quartel 3x3 o patio desceu
+## e podia pegar natureza) e volta para false. Fora da conversao, natureza no patio avisa.
+var limpar_patios := false
 ## Fila de treino do quartel: [{id, tipo, inicio, fim}] em ordem; um treina por vez, pela
 ## hora do sistema (o proximo comeca quando o anterior termina). Pronto vai para o exercito.
 var fila: Array = []
@@ -87,6 +91,7 @@ func novo_jogo() -> void:
 	batalhas_desde_ataque = 0
 	proximo_id = 1
 	removidos = []
+	limpar_patios = false
 	fila = []
 	exercito = {}
 	hora_maxima = agora()
@@ -566,7 +571,7 @@ func exportar_estado() -> Dictionary:
 		"heroi": heroi.duplicate(true), "modo_camera": modo_camera,
 		"cena_atual": cena_atual, "saque_saida": saque_saida,
 		"batalhas_desde_ataque": batalhas_desde_ataque, "proximo_id": proximo_id,
-		"hora_maxima": hora_maxima, "removidos": removidos.duplicate(true),
+		"hora_maxima": hora_maxima, "removidos": removidos.duplicate(true), "limpar_patios": limpar_patios,
 		"fila": fila.duplicate(true), "exercito": exercito.duplicate(),
 		"personagem": personagem.duplicate(true), "semente_rua": str(semente_rua),
 	}
@@ -585,6 +590,7 @@ func aplicar_estado(d: Dictionary) -> void:
 	proximo_id = d.proximo_id
 	hora_maxima = d.hora_maxima
 	removidos = d.get("removidos", [])
+	limpar_patios = bool(d.get("limpar_patios", false))
 	fila = d.get("fila", [])
 	exercito = d.get("exercito", {})
 	personagem = d.get("personagem", {"nome": "", "status": Status.iniciais(), "criado": false})

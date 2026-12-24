@@ -689,8 +689,8 @@ func _lugar_novo_segue_as_regras() -> void:
 		prob.is_empty() and plano.size() >= 20, "%s (%d no plano)" % [prob, plano.size()])
 	var quebras := {
 		"ignorar o caminho": ["if mapa.no_caminho(k) or k == mapa.casa_inicial_heroi():", "if k == mapa.casa_inicial_heroi():"],
-		"ignorar o patio dos outros": ["!= CONSTROI or ocupadas.has(k) or patios.has(k):", "!= CONSTROI or ocupadas.has(k):"],
-		"ignorar o patio do proprio quartel": ["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tif _chao(mapa, chao, k) == NADA or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""],
+		"ignorar o patio dos outros": ["!= SO_CORPO) or ocupadas.has(k) or patios.has(k):", "!= SO_CORPO) or ocupadas.has(k):"],
+		"ignorar o patio do proprio quartel": ["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tvar ch := _chao(mapa, chao, k)\n\t\tif ch == NADA or ch == SO_CORPO or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""],
 		"reorganizar tambem as guardadas": ["if bool(c.get(\"guardada\", false)):", "if false:"],
 	}
 	for nome in quebras:
@@ -792,7 +792,7 @@ func _grava_depois_de_reorganizar() -> void:
 	jogo.cena_atual = "base"
 	save.salvar()
 	var s := _copia_script("res://base/mapa_base.gd",
-		"\tif reorganizou:\n\t\tSave.salvar_agora()", "\tif reorganizou:\n\t\tpass")
+		"\tif reorganizou or limpou_patios:\n\t\tSave.salvar_agora()", "\tif reorganizou or limpou_patios:\n\t\tpass")
 	var sobreposto := false
 	if s != null:
 		var bq := await _abrir_base_com(s)

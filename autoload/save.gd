@@ -237,6 +237,9 @@ func _validar(d):
 		if not _casa(k):
 			return null
 		removidos.append([int(k[0]), int(k[1])])
+	var lp = d.get("limpar_patios", false)  # sem o campo: false (v10 de antes dele)
+	if not (lp is bool):
+		return null
 	var lista_fila = d.get("fila")
 	var dic_exercito = d.get("exercito")
 	if not (lista_fila is Array) or not (dic_exercito is Dictionary):
@@ -280,7 +283,7 @@ func _validar(d):
 		"cena_atual": d.cena_atual, "saque_saida": maxi(0, int(d.saque_saida)),
 		"modo_camera": d.modo_camera, "batalhas_desde_ataque": int(d.batalhas_desde_ataque),
 		"proximo_id": int(d.proximo_id), "hora_maxima": int(d.hora_maxima),
-		"removidos": removidos, "fila": fila, "exercito": exercito, "personagem": personagem,
+		"removidos": removidos, "limpar_patios": lp, "fila": fila, "exercito": exercito, "personagem": personagem,
 		"semente_rua": sr.to_int(),
 	}
 
@@ -367,6 +370,8 @@ func _converter(d: Dictionary) -> Dictionary:
 			for c in cs:
 				if c is Dictionary and c.get("tipo") == "castelo":
 					c["casa"] = [M.CANTO_CASTELO.x, M.CANTO_CASTELO.y]
+		# o patio do quartel 3x3 desceu: a base tira a natureza dos patios na primeira abertura
+		d["limpar_patios"] = true
 		d["versao"] = 10
 	return d
 

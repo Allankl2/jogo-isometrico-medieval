@@ -98,6 +98,10 @@ func rodar(executor, j: Node, m: Node2D, s: Node) -> void:
 	_espaco_do_nivel_1()
 	_um_de_cada_por_nivel()
 	await _tempo_97_empilhadas()
+	_patio_sem_natureza()
+	await _patio_na_conversao()
+	await _aviso_reorganizada()
+	_regras_do_desenho()
 	# volta a partida dos outros testes
 	jogo.relogio_teste = _relogio_antes
 	jogo.aplicar_estado(_guardado)
@@ -563,32 +567,59 @@ func _segurar_e_soltar() -> void:
 	r.checar("copia quebrada (canto pela casa do pe): soltar parado mudaria a casa, o teste REPROVA", s != null and not igual)
 
 
-## Topo e base da area do castelo nivel 2 na tela, com a camera em "olho".
-func _area_na_tela(olho: Vector2, zoom: Vector2) -> Vector2:
-	var tela := TELA
-	var k0 := Vector2i(mapa.inicio_area(), mapa.inicio_area())
-	var meia: float = (mapa.centro_da_casa(k0 + Vector2i(0, 1)).y - mapa.centro_da_casa(k0).y) / 2.0
-	var cima: float = mapa.centro_da_casa(k0).y - meia
-	var baixo: float = mapa.centro_da_casa(Vector2i(mapa.fim_area(), mapa.fim_area())).y + meia
-	return Vector2((cima - olho.y) * zoom.y + tela.y / 2.0, (baixo - olho.y) * zoom.y + tela.y / 2.0)
+## Topo e base (y na tela) da area do castelo nivel 2 com a camera de verdade da base b.
+func _area_na_tela(b: Node) -> Vector2:
+	var cam: Camera2D = b.camera
+	var tela: Vector2 = b.get_viewport().get_visible_rect().size
+	var olho := cam.get_screen_center_position()
+	var k0 := Vector2i(b.inicio_area(), b.inicio_area())
+	var meia: float = (b.centro_da_casa(k0 + Vector2i(0, 1)).y - b.centro_da_casa(k0).y) / 2.0
+	var cima: float = b.centro_da_casa(k0).y - meia
+	var baixo: float = b.centro_da_casa(Vector2i(b.fim_area(), b.fim_area())).y + meia
+	return Vector2((cima - olho.y) * cam.zoom.y + tela.y / 2.0, (baixo - olho.y) * cam.zoom.y + tela.y / 2.0)
 
 
-func _camera_da_torre() -> void:
-	jogo.aplicar_estado(_guardado)
-	jogo.relogio_teste = T0
-	_castelo(2)
+## Abre a base (com o script s, ou o de verdade), sobe para a torre e mede a area na tela
+## ((-1, -1) se o zoom nao for 1).
+func _medir_torre(s: GDScript) -> Vector2:
 	jogo.mudar_modo_camera("chao")
+	var b: Node = load("res://base/base.tscn").instantiate()
+	if s != null:
+		b.set_script(s)
+	r.root.add_child(b)
 	await r.process_frame
 	jogo.mudar_modo_camera("torre")
 	await r.process_frame
-	var cam: Camera2D = mapa.camera
-	var y := _area_na_tela(cam.get_screen_center_position(), cam.zoom)
-	r.checar("camera da torre (tela 1280x720, zoom 1): a area do castelo nivel 2 fica inteira entre y 48 e 720 (de %.0f a %.0f)" % [y.x, y.y],
-		cam.zoom == Vector2.ONE and y.x >= 48.0 and y.y <= 720.0)
-	var yq := _area_na_tela(mapa.castelo.position, cam.zoom)  # camera no pe do castelo
-	r.checar("copia quebrada (camera no pe do castelo): a area sairia da tela por cima (%.0f), o teste REPROVA" % yq.x,
-		yq.x < 48.0 or yq.y > 720.0)
+	await r.process_frame
+	var y := _area_na_tela(b)
+	var z: Vector2 = b.camera.zoom
+	_fechar_base(b)
+	return y if z == Vector2.ONE else Vector2(-1, -1)
+
+
+func _camera_da_torre() -> void:
+	var tam_antes: Vector2i = r.root.size
+	var cs_antes: Vector2i = r.root.content_scale_size
+	r.root.size = Vector2i(TELA)
+	r.root.content_scale_size = Vector2i(TELA)
+	jogo.aplicar_estado(_guardado)
+	jogo.relogio_teste = T0
+	_castelo(2)
+	var y: Vector2 = await _medir_torre(null)
+	r.checar("camera da torre (tela 1280x720 de verdade, zoom 1): a area do castelo nivel 2 fica inteira entre y 48 e 720 (de %.0f a %.0f)" % [y.x, y.y],
+		y.x >= 48.0 and y.y <= 720.0)
+	var s := _copia("res://base/mapa_base.gd", [["camera.recomecar(_meio_do_castelo())", "camera.recomecar(castelo.position)"]])
+	var yq := Vector2(48, 720)
+	if s != null:
+		yq = await _medir_torre(s)
+	r.checar("copia quebrada no codigo do jogo (camera no pe do castelo): a area sairia da tela (de %.0f a %.0f), o teste REPROVA" % [yq.x, yq.y],
+		s != null and (yq.x < 48.0 or yq.y > 720.0))
+	r.root.size = tam_antes
+	r.root.content_scale_size = cs_antes
 	_castelo(1)
+	jogo.mudar_modo_camera("chao")
+	mapa._aplicar_modo(jogo.modo_camera)
+	await r.process_frame
 
 
 func _previa_no_mesmo_ponto() -> void:
@@ -771,7 +802,7 @@ func _um_de_cada_por_nivel() -> void:
 	# copia quebrada: o lugar novo sem conferir o patio do proprio quartel
 	jogo.novo_jogo()
 	_castelo(3)
-	var s := _copia("res://base/reorganizar_base.gd", [["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tif _chao(mapa, chao, k) == NADA or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""]])
+	var s := _copia("res://base/reorganizar_base.gd", [["\tfor k in mapa.casas_patio(tipo, canto, nivel):\n\t\tvar ch := _chao(mapa, chao, k)\n\t\tif ch == NADA or ch == SO_CORPO or ocupadas.has(k) or patios.has(k):\n\t\t\treturn false\n", ""]])
 	var pq := []
 	if s != null:
 		# o quartel com o corpo num lugar bom e o patio 4x4 em cima da torre de comando
@@ -785,32 +816,303 @@ func _um_de_cada_por_nivel() -> void:
 	jogo.relogio_teste = T0
 
 
+# ---------------------------------------------------------------- correcoes do qa (C2)
+
+## Quartel que precisa sair (uma torre fixa no canto de baixo/direita do corpo) com o primeiro
+## encaixe livre, mas com arvore ou pedra no patio. Devolve a lista ([] se nao achou).
+func _quartel_com_natureza_no_encaixe() -> Array:
+	var Reorg := preload("res://base/reorganizar_base.gd")
+	var tq: Vector2i = jogo.ficha("quartel").tamanho
+	var oc := {}
+	for k in mapa.casas_da_area(mapa.CANTO_CASTELO, Vector2i(4, 4)) + [mapa.CASA_TORRE_COMANDO]:
+		oc[k] = true
+	for y in range(mapa.inicio_area() + 1, mapa.fim_area()):
+		for x in range(mapa.inicio_area() + 1, mapa.fim_area()):
+			var de := Vector2i(x, y)
+			var e := de - Vector2i(1, 0)  # o primeiro encaixe depois do canto de antes
+			var bloq := de + tq - Vector2i.ONE
+			if oc.has(bloq) or not mapa.dentro_da_area(bloq) or not Reorg.serve(mapa, "quartel", tq, 1, e, oc, {}):
+				continue
+			var com_natureza := false
+			for k in mapa.casas_patio("quartel", e, 1):
+				var o = mapa.ocupacao.get(k)
+				com_natureza = com_natureza or (o != null and o.get_meta("nome", "") in mapa.NATUREZA)
+			if com_natureza:
+				return [{"id_unico": 1, "tipo": "castelo", "casa": [mapa.CANTO_CASTELO.x, mapa.CANTO_CASTELO.y], "nivel": 3},
+					{"id_unico": 2, "tipo": "torre_comando", "casa": [mapa.CASA_TORRE_COMANDO.x, mapa.CASA_TORRE_COMANDO.y]},
+					{"id_unico": 3, "tipo": "torre_comando", "casa": [bloq.x, bloq.y]},
+					{"id_unico": 10, "tipo": "quartel", "casa": [de.x, de.y], "fim_obra": T0 - 1, "ultima_coleta": T0 - 1}]
+	return []
+
+
+## true se o patio do quartel 10 (com o plano) tem arvore ou pedra.
+func _natureza_no_patio(lista: Array, plano: Dictionary) -> bool:
+	var q: Dictionary = lista[3]
+	var c := Vector2i(q.casa[0], q.casa[1])
+	if plano.has(10) and plano[10].has("casa"):
+		c = Vector2i(plano[10].casa[0], plano[10].casa[1])
+	for k in mapa.casas_patio("quartel", c, 1):
+		var o = mapa.ocupacao.get(k)
+		if o != null and o.get_meta("nome", "") in mapa.NATUREZA:
+			return true
+	return false
+
+
+func _patio_sem_natureza() -> void:
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+	_castelo(3)
+	var lista := _quartel_com_natureza_no_encaixe()
+	var Reorg := preload("res://base/reorganizar_base.gd")
+	var plano: Dictionary = Reorg.planejar(mapa, lista) if not lista.is_empty() else {}
+	r.checar("quartel que muda de lugar nao vai para o encaixe com arvore no patio (achei o caso: teste valido)",
+		not lista.is_empty() and plano.has(10) and plano[10].has("casa") and not _natureza_no_patio(lista, plano), str(plano))
+	var s := _copia("res://base/reorganizar_base.gd", [["			chao_novo[k] = SO_CORPO\n", "			pass\n"]])
+	var pq: Dictionary = s.planejar(mapa, lista) if s != null and not lista.is_empty() else {}
+	r.checar("copia quebrada (lugar novo sem olhar a natureza no patio, como no C2): o patio cairia na arvore, o teste REPROVA",
+		s != null and _natureza_no_patio(lista, pq), str(pq))
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+
+
+## Save v9 do qa: semente_rua 777, castelo 2, quartel 2 em (28, 35) (o patio 3x3 pega a pedra
+## de (29, 40)).
+func _save_v9_quartel_777() -> Dictionary:
+	jogo.novo_jogo()
+	jogo.relogio_teste = T0
+	var d: Dictionary = jogo.exportar_estado()
+	for c in d.construcoes:
+		if c.tipo == "castelo":
+			c.casa = [mapa.CANTO_CASTELO_ANTIGO.x, mapa.CANTO_CASTELO_ANTIGO.y]
+			c["nivel"] = 2
+	d.construcoes.append(_c(100, "quartel", Vector2i(28, 35), {"nivel": 2}))
+	d.semente_rua = "777"
+	d.cena_atual = "base"
+	d.erase("limpar_patios")
+	d.versao = 9
+	return d
+
+
+## Natureza no patio dos quarteis (casas do patio no nivel de cada um) na base b.
+func _natureza_nos_patios(b: Node) -> Array:
+	var lista := []
+	for c in jogo.construcoes:
+		if c.tipo == "quartel" and not jogo.esta_guardada(c):
+			for k in b.casas_patio("quartel", Vector2i(c.casa[0], c.casa[1]), b.nivel_do_patio(c)):
+				var o = b.ocupacao.get(k)
+				if o != null and o.get_meta("nome", "") in b.NATUREZA:
+					lista.append(k)
+	return lista
+
+
+func _patio_na_conversao() -> void:
+	var d := _save_v9_quartel_777()
+	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	_gravar(d)
+	r.checar("QA C2: save v9 convertido fica marcado para limpar os patios", save.carregar() and jogo.limpar_patios)
+	for vez in [1, 2]:
+		var b := await _abrir_base()
+		var q: Dictionary = jogo.quartel()
+		var disco = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+		r.checar("QA C2: semente 777, castelo 2, quartel 2 em (28, 35), %d.a abertura: sem quartel sem patio, sem aviso, sem natureza no patio, a pedra de (29, 40) limpa e salva" % vez,
+			b.quarteis_sem_patio().is_empty() and not b.aviso_patio.visible and _natureza_nos_patios(b).is_empty()
+			and Vector2i(q.casa[0], q.casa[1]) == Vector2i(28, 35) and [29, 40] in jogo.removidos
+			and not jogo.limpar_patios and disco is Dictionary and disco.get("limpar_patios") == false
+			and [29.0, 40.0] in disco.get("removidos", []),
+			"%s %s %s" % [b.quarteis_sem_patio(), _natureza_nos_patios(b), q.casa])
+		_fechar_base(b)
+		save.carregar()
+	# fora da conversao a regra antiga continua: natureza no patio de um quartel que fica avisa
+	var bq := await _abrir_base()
+	r.checar("QA C2: sem ser conversao nao limpa (limpar_patios fica false e nada muda)", not bq.limpou_patios)
+	_fechar_base(bq)
+	# copia quebrada: a natureza sai so de baixo do corpo
+	_gravar(d)
+	save.carregar()
+	var s := _copia("res://base/mapa_base.gd", [["\t\tif Jogo.limpar_patios:\n\t\t\t_limpar_patios()\n", ""]])
+	var sp: Array = []
+	if s != null:
+		var b2: Node = load("res://base/base.tscn").instantiate()
+		b2.set_script(s)
+		r.root.add_child(b2)
+		await r.process_frame
+		sp = b2.quarteis_sem_patio()
+		_fechar_base(b2)
+	r.checar("QA C2: copia quebrada (a natureza so sai de baixo do corpo): o quartel ficaria sem patio, o teste REPROVA",
+		s != null and not sp.is_empty(), str(sp))
+	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+	jogo.relogio_teste = T0
+
+
+## Os controles visiveis do HUD (filhos da Raiz) que cruzam o aviso de reorganizada.
+func _cruza_o_aviso(b: Node) -> Array:
+	var raiz: Control = b.hud.get_node("Raiz")
+	var a: Rect2 = b.aviso_reorganizada.get_global_rect().grow(-0.5)
+	var lista := []
+	for c in raiz.get_children():
+		if c is Control and c != b.aviso_reorganizada and c.visible and c.get_global_rect().intersects(a):
+			lista.append(c.name)
+	return lista
+
+
+func _aviso_reorganizada() -> void:
+	var tam_antes: Vector2i = r.root.size
+	var cs_antes: Vector2i = r.root.content_scale_size
+	for tam in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		r.root.size = tam
+		r.root.content_scale_size = Vector2i(TELA)
+		DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+		_gravar(_base_v9())
+		save.carregar()
+		var b := await _abrir_base()
+		var av: Label = b.aviso_reorganizada
+		b.aviso_patio.show()  # os outros avisos a mostra, para ver se cruzam
+		b.hud.get_node("Raiz/Aviso").show()
+		await r.process_frame
+		var tela := Rect2(Vector2.ZERO, b.get_viewport().get_visible_rect().size)
+		r.checar("QA C2: base reorganizada (tela %dx%d): o aviso aparece, inteiro na tela, sem cruzar a barra nem outro aviso %s" % [tam.x, tam.y, str(_cruza_o_aviso(b)) if av else ""],
+			b.reorganizou and av != null and av.visible and av.text == b.TEXTO_AVISO_REORGANIZADA
+			and tela.encloses(av.get_global_rect()) and _cruza_o_aviso(b).is_empty())
+		_fechar_base(b)
+		save.carregar()
+		b = await _abrir_base()
+		r.checar("QA C2: 2.a abertura (tela %dx%d): nada mudou, nenhum aviso" % [tam.x, tam.y],
+			not b.reorganizou and b.aviso_reorganizada == null)
+		_fechar_base(b)
+		# copia quebrada: aviso toda vez que abre
+		var s := _copia("res://base/mapa_base.gd", [["\tif reorganizou:\n\t\t_mostrar_aviso_reorganizada()", "\tif true:\n\t\t_mostrar_aviso_reorganizada()"]])
+		var com_aviso := false
+		if s != null:
+			var b2: Node = load("res://base/base.tscn").instantiate()
+			b2.set_script(s)
+			r.root.add_child(b2)
+			await r.process_frame
+			com_aviso = b2.aviso_reorganizada != null
+			_fechar_base(b2)
+		r.checar("QA C2: copia quebrada (aviso a cada abertura): apareceria sem nada mudar, o teste REPROVA", s != null and com_aviso)
+	r.root.size = tam_antes
+	r.root.content_scale_size = cs_antes
+	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+	jogo.relogio_teste = T0
+
+
+## Caminhos dos desenhos de uma ficha que nao seguem a regra (4, _estagio{i+1}.png, pasta do tipo;
+## a torre de comando usa a da torre de arqueiros).
+func _erros_texturas(tipo: String, f: DadosConstrucao) -> Array:
+	var pasta := "torre_arqueiros" if tipo == "torre_comando" else tipo
+	var erros := []
+	if f.texturas_estagio.size() != 4:
+		erros.append("%s: %d desenhos" % [tipo, f.texturas_estagio.size()])
+	for i in f.texturas_estagio.size():
+		var t: Texture2D = f.texturas_estagio[i]
+		var p := t.resource_path if t != null else ""
+		if p != "res://assets/construcoes/topdown/%s/%s_estagio%d.png" % [pasta, pasta, i + 1]:
+			erros.append("%s[%d] = %s" % [tipo, i, p])
+	return erros
+
+
+## Desenho da previa de um posicionador (script s) para comecar(tipo) ou comecar_guardada(id).
+func _previa_de(s: GDScript, tipo: String, id := -1) -> Texture2D:
+	var p: Node2D = s.new()
+	mapa.add_child(p)
+	p.configurar(mapa)
+	if id >= 0:
+		p.comecar_guardada(id)
+	else:
+		p.comecar(tipo)
+	var t: Texture2D = p._previa.texture
+	mapa.remove_child(p)
+	p.free()
+	return t
+
+
+## Desenho do cartao da loja (script s) do tipo.
+func _cartao_de(s: GDScript, tipo: String) -> Texture2D:
+	var l: Control = s.new()
+	r.root.add_child(l)
+	l.atualizar()
+	var t: Texture2D = l._artes[tipo].texture
+	r.root.remove_child(l)
+	l.free()
+	return t
+
+
+func _regras_do_desenho() -> void:
+	var erros := []
+	for tipo in ["castelo", "torre_comando", "quartel", "serraria", "fazenda", "pedreira", "mina_de_ouro", "torre_arqueiros"]:
+		erros += _erros_texturas(tipo, jogo.ficha(tipo))
+	r.checar("QA C2: os 4 desenhos de cada ficha terminam em _estagio1..4.png e vem da pasta certa (torre de comando: a da torre de arqueiros)",
+		erros.is_empty(), str(erros))
+	var trocada: DadosConstrucao = jogo.ficha("quartel").duplicate()
+	var lista := trocada.texturas_estagio.duplicate()
+	lista.reverse()
+	trocada.texturas_estagio = lista
+	var torre: DadosConstrucao = jogo.ficha("torre_comando").duplicate()
+	torre.texturas_estagio = jogo.ficha("castelo").texturas_estagio.duplicate()
+	r.checar("QA C2: copia quebrada (desenhos fora de ordem e torre de comando com a pasta do castelo): o teste REPROVA",
+		_erros_texturas("quartel", trocada).size() == 4 and _erros_texturas("torre_comando", torre).size() == 4)
+	var pos_s: GDScript = load("res://construir/posicionador.gd")
+	var loja_s: GDScript = load("res://construir/loja.gd")
+	var fq: DadosConstrucao = jogo.ficha("quartel")
+	jogo.recursos = {"ouro": 99999, "madeira": 99999, "pedra": 99999, "comida": 0}
+	# quartel novo com o castelo 3: desenho 1
+	jogo.construcoes = _fixas(3)
+	r.checar("QA C2: quartel novo com o castelo 3: desenho 1 na loja e na previa",
+		_cartao_de(loja_s, "quartel") == fq.texturas_estagio[0] and _previa_de(pos_s, "quartel") == fq.texturas_estagio[0])
+	var pq := _copia("res://construir/posicionador.gd", [["Jogo.estagio_desenho(Jogo.construcao_por_id(id), t)", "Jogo.nivel_castelo()"]])
+	var lq := _copia("res://construir/loja.gd", [["Jogo.estagio_desenho(g[0] if n > 0 else {}, tipo))", "Jogo.nivel_castelo())"]])
+	r.checar("QA C2: copia quebrada (quartel novo pelo nivel do castelo): loja e previa mostrariam o desenho 3, o teste REPROVA",
+		pq != null and lq != null and _cartao_de(lq, "quartel") == fq.texturas_estagio[2] and _previa_de(pq, "quartel") == fq.texturas_estagio[2])
+	# quartel guardado nivel 2 e 3: o desenho do nivel dele
+	var pg := _copia("res://construir/posicionador.gd", [["Jogo.estagio_desenho(Jogo.construcao_por_id(id), t)", "Jogo.estagio_desenho({}, t)"]])
+	var lg := _copia("res://construir/loja.gd", [["Jogo.estagio_desenho(g[0] if n > 0 else {}, tipo))", "Jogo.estagio_desenho({}, tipo))"]])
+	for n in [2, 3]:
+		jogo.construcoes = _fixas(1) + [_c(10, "quartel", Vector2i(24, 24), {"nivel": n, "guardada": true, "guardada_em": T0 - 5})]
+		r.checar("QA C2: quartel guardado nivel %d: desenho %d na previa e no cartao da loja" % [n, n],
+			_previa_de(pos_s, "quartel", 10) == fq.texturas_estagio[n - 1] and _cartao_de(loja_s, "quartel") == fq.texturas_estagio[n - 1])
+		r.checar("QA C2: copia quebrada (guardado sem o nivel dele) nivel %d: previa e loja mostrariam o desenho 1, o teste REPROVA" % n,
+			pg != null and lg != null and _previa_de(pg, "quartel", 10) == fq.texturas_estagio[0] and _cartao_de(lg, "quartel") == fq.texturas_estagio[0])
+	jogo.aplicar_estado(_guardado)
+	jogo.construcoes = _originais
+
+
 # ---------------------------------------------------------------- tempo
 
 func _tempo_97_empilhadas() -> void:
-	jogo.novo_jogo()
-	jogo.relogio_teste = T0
-	_castelo(3)
-	var a := Vector2i(mapa.CENTRO_BASE + 2, mapa.CENTRO_BASE + 3)
-	var q: Dictionary = jogo.adicionar_construcao("quartel", a, true)
-	q["nivel"] = 3
-	var tipos := ["serraria", "pedreira", "mina_de_ouro", "fazenda", "torre_arqueiros"]
-	for i in 94:
-		jogo.adicionar_construcao(tipos[i % tipos.size()], a, true)
-	var total: int = jogo.construcoes.size()
-	jogo.cena_atual = "base"
-	save.salvar()
-	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
-	var grav: int = save.gravacoes
-	var t := Time.get_ticks_usec()
-	var b: Node = load("res://base/base.tscn").instantiate()
-	r.root.add_child(b)
-	var ms := (Time.get_ticks_usec() - t) / 1000.0
-	await r.process_frame
-	var guardadas: int = jogo.construcoes.filter(func(c): return jogo.esta_guardada(c)).size()
-	var prob := _problemas(jogo.construcoes)
-	r.checar("abrir a base com %d construcoes empilhadas (castelo 3): %.0f ms (no C1, 2x2: 183 ms), %d guardadas, nada em cima de nada, uma gravacao" % [total, ms, guardadas],
-		total == 97 and ms < 1500.0 and prob.is_empty() and save.gravacoes - grav == 1 and jogo.construcoes.size() == 97,
-		str(prob.slice(0, 3)))
-	_fechar_base(b)
-	DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	# abre 3 vezes (cada uma do zero, com tudo empilhado) e fica com o menor tempo
+	var menor := INF
+	var total := 0
+	var guardadas := 0
+	var prob := []
+	var uma_gravacao := true
+	for vez in 3:
+		jogo.novo_jogo()
+		jogo.relogio_teste = T0
+		_castelo(3)
+		var a := Vector2i(mapa.CENTRO_BASE + 2, mapa.CENTRO_BASE + 3)
+		var q: Dictionary = jogo.adicionar_construcao("quartel", a, true)
+		q["nivel"] = 3
+		var tipos := ["serraria", "pedreira", "mina_de_ouro", "fazenda", "torre_arqueiros"]
+		for i in 94:
+			jogo.adicionar_construcao(tipos[i % tipos.size()], a, true)
+		total = jogo.construcoes.size()
+		jogo.cena_atual = "base"
+		save.salvar()
+		DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+		var grav: int = save.gravacoes
+		var t := Time.get_ticks_usec()
+		var b: Node = load("res://base/base.tscn").instantiate()
+		r.root.add_child(b)
+		menor = minf(menor, (Time.get_ticks_usec() - t) / 1000.0)
+		await r.process_frame
+		guardadas = jogo.construcoes.filter(func(c): return jogo.esta_guardada(c)).size()
+		prob = _problemas(jogo.construcoes)
+		uma_gravacao = uma_gravacao and save.gravacoes - grav == 1 and jogo.construcoes.size() == 97
+		_fechar_base(b)
+		DirAccess.remove_absolute(save.caminho_antes_reorganizar())
+	r.checar("abrir a base com %d construcoes empilhadas (castelo 3), menor de 3 aberturas: %.0f ms (teto 800), %d guardadas, nada em cima de nada, uma gravacao" % [total, menor, guardadas],
+		total == 97 and menor < 800.0 and prob.is_empty() and uma_gravacao, str(prob.slice(0, 3)))
