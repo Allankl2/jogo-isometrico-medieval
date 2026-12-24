@@ -32,9 +32,9 @@ var destino_saida := ""
 
 var _rng := RandomNumberGenerator.new()
 var _saindo := false
-var _na_frente: Array = []  ## objetos deixados transparentes por cobrirem o heroi
+var _na_frente: Array = []  ## objetos deixados transparentes (cobrem algo ou estao levantados)
 var _variacoes := {}        ## fonte do TileSet -> quantos tiles (variacoes) ela tem
-var _corpos := {}           ## textura do quadro do heroi -> parte pintada (Rect2)
+var _corpos := {}           ## textura de um desenho -> pontos dele que caem em pixel pintado
 
 
 ## Pinta a casa com o chao da fonte (o tipo), numa variacao escolhida pela casa (sempre a
@@ -238,34 +238,80 @@ func _process(_delta: float) -> void:
 # ---------------------------------------------------------------- objeto na frente do heroi
 
 ## Deixa meio transparente (modulate.a = ALFA_NA_FRENTE) cada objeto do mapa (arvore, pedra,
-## construcao) desenhado na frente do heroi (y maior no y_sort) cujo desenho cobre o corpo
-## dele; os outros voltam ao normal. Com o heroi escondido (modo torre) nada fica
-## transparente. Chamado a cada quadro; so mexe na cor, nunca no estado.
+## construcao) desenhado na frente de algo que precisa ser visto (o heroi; na base tambem as
+## tropas, a previa e a construcao levantada: desenhos_cobertos) e cobrindo um pixel pintado
+## dele; os outros voltam ao normal. O mapa pode juntar outros (alfas_extras: a construcao
+## levantada), e o modulate.a de todos so e mexido aqui. Chamado a cada quadro e por quem
+## muda o que e visto (soltar, cancelar); so mexe na cor, nunca no estado.
 func atualizar_na_frente() -> void:
-	var novos := objetos_na_frente_do_heroi()
+	var alfas := {}
+	for n in objetos_na_frente():
+		alfas[n] = ALFA_NA_FRENTE
+	alfas_extras(alfas)
 	for n in _na_frente:
-		if is_instance_valid(n) and not n in novos:
+		if is_instance_valid(n) and not alfas.has(n):
 			n.modulate.a = 1.0
-	for n in novos:
-		n.modulate.a = ALFA_NA_FRENTE
-	_na_frente = novos
+	for n in alfas:
+		n.modulate.a = alfas[n]
+	_na_frente = alfas.keys()
+
+
+## Os desenhos que nao podem sumir atras de um objeto (aqui so o heroi, quando visivel).
+func desenhos_cobertos() -> Array:
+	return [heroi.sprite] if heroi != null and heroi.is_visible_in_tree() else []
+
+
+## Alfas a mais (objeto -> alfa), por cima dos da transparencia: o menor vale. Aqui nenhum.
+func alfas_extras(_alfas: Dictionary) -> void:
+	pass
 
 
 ## Objetos (Sprite2D com meta "casa") na frente do heroi que cobrem algum ponto do corpo dele.
 func objetos_na_frente_do_heroi() -> Array:
-	var lista := []
 	if heroi == null or not heroi.is_visible_in_tree():
+		return []
+	return objetos_cobrindo([heroi.sprite])
+
+
+## Objetos que cobrem algum dos desenhos_cobertos().
+func objetos_na_frente() -> Array:
+	return objetos_cobrindo(desenhos_cobertos())
+
+
+## Objetos (Sprite2D com meta "casa") desenhados na frente (y maior no y_sort) de algum dos
+## desenhos dados e cobrindo um ponto pintado dele com um pixel pintado deles.
+func objetos_cobrindo(desenhos: Array) -> Array:
+	var lista := []
+	if desenhos.is_empty():
 		return lista
-	var pontos := _pontos_do_corpo()
-	for n in objetos.get_children():
-		if not (n is Sprite2D and n.visible and n.has_meta("casa")):
-			continue
-		if n.global_position.y <= heroi.global_position.y:
-			continue  # atras do heroi (ou na mesma linha): o y_sort ja desenha o heroi por cima
-		var s: Sprite2D = n
+	var alvos := []  # [desenho, y do pe, pontos, retangulo dos pontos]
+	var todos := Rect2()  # retangulo de todos os pontos: objeto fora dele nao cobre nada
+	for d in desenhos:
+		var pontos := pontos_do_desenho(d, _corpos)
+		var ret := Rect2(pontos[0], Vector2.ZERO)
 		for p in pontos:
-			var local := s.to_local(p)
-			if s.get_rect().has_point(local) and s.is_pixel_opaque(local):
+			ret = ret.expand(p)
+		ret = ret.grow(0.5)
+		todos = ret if alvos.is_empty() else todos.merge(ret)
+		alvos.append([d, d.global_position.y, pontos, ret])
+	for n in objetos.get_children():
+		if not (n is Sprite2D and n.has_meta("casa") and n.visible):
+			continue
+		var s: Sprite2D = n
+		var rs := s.get_rect()
+		var ret_s := Rect2(s.global_position + rs.position, rs.size)
+		if not ret_s.intersects(todos):
+			continue
+		for a in alvos:
+			if a[0] == s or s.global_position.y <= a[1] or not ret_s.intersects(a[3]):
+				continue  # ele mesmo, atras (o y_sort ja desenha o outro por cima) ou longe
+			var cobre := false
+			for p in a[2]:
+				var local := s.to_local(p)
+				if s.get_rect().has_point(local) and s.is_pixel_opaque(local):
+					cobre = true
+					break
+			if cobre:
 				lista.append(s)
 				break
 	return lista
@@ -276,25 +322,53 @@ func _pontos_do_corpo() -> Array:
 	return pontos_do_corpo(heroi.sprite, _corpos)
 
 
-## Pontos (mundo) espalhados no corpo do sprite: so na parte pintada do quadro atual (o
-## quadro de 64x64 da visao de cima e quase todo vazio; o vazio nao conta). cache guarda a
-## parte pintada de cada textura, para a imagem so ser lida uma vez.
+## Pontos (mundo) do corpo do sprite do heroi (o mesmo que pontos_do_desenho).
 static func pontos_do_corpo(spr: AnimatedSprite2D, cache: Dictionary) -> Array:
+	return pontos_do_desenho(spr, cache)
+
+
+## Pontos (mundo) espalhados no desenho (Sprite2D ou AnimatedSprite2D, no quadro atual): uma
+## grade N x N dentro da parte pintada, e so os pontos que caem num pixel pintado (o quadro
+## de 64x64 da visao de cima e quase todo vazio, e o desenho tem buracos; o vazio nao conta).
+## cache guarda os pontos de cada textura, para a imagem so ser lida uma vez.
+static func pontos_do_desenho(spr: Node2D, cache: Dictionary) -> Array:
 	var tex: Texture2D = null
-	if spr.sprite_frames:
-		tex = spr.sprite_frames.get_frame_texture(spr.animation, spr.frame)
+	if spr is AnimatedSprite2D:
+		if spr.sprite_frames:
+			tex = spr.sprite_frames.get_frame_texture(spr.animation, spr.frame)
+	elif spr is Sprite2D:
+		tex = spr.texture
 	if tex == null:
 		return [spr.global_position]
 	if not cache.has(tex):
-		cache[tex] = parte_pintada(tex)
-	var corpo: Rect2 = cache[tex]
-	var canto := spr.offset - (tex.get_size() / 2.0 if spr.centered else Vector2.ZERO) + corpo.position
+		cache[tex] = pontos_pintados(tex)
+	var canto: Vector2 = spr.offset - (tex.get_size() / 2.0 if spr.centered else Vector2.ZERO)
 	var pontos := []
+	for p in cache[tex]:
+		pontos.append(spr.to_global(canto + p))
+	return pontos
+
+
+## Pontos (px da textura) da grade N x N dentro da parte pintada que caem num pixel pintado.
+## Nenhum pintado: o meio da parte pintada.
+static func pontos_pintados(tex: Texture2D) -> Array:
+	var img := tex.get_image()
+	var corpo := parte_pintada(tex)
+	var lista := []
 	for iy in PONTOS_CORPO:
 		for ix in PONTOS_CORPO:
 			var f := Vector2(ix + 1.0, iy + 1.0) / (PONTOS_CORPO + 1.0)
-			pontos.append(spr.to_global(canto + corpo.size * f))
-	return pontos
+			var p := corpo.position + corpo.size * f
+			if img == null or _pintado(img, p):
+				lista.append(p)
+	if lista.is_empty():
+		lista.append(corpo.get_center())
+	return lista
+
+
+static func _pintado(img: Image, p: Vector2) -> bool:
+	var k := Vector2i(clampi(int(p.x), 0, img.get_width() - 1), clampi(int(p.y), 0, img.get_height() - 1))
+	return img.get_pixelv(k).a > 0.5
 
 
 ## Parte pintada (pixels nao transparentes) de um quadro, em px do quadro.

@@ -576,7 +576,7 @@ func _cancelar_com_guardado() -> void:
 	r.checar("quartel guardado por 1000 s e cancelar o primeiro treino: os outros faltam 5 e 10 s (a conta usa a hora de guardar)",
 		certo == [5, 10], str(certo))
 	var s := _copia_script("res://autoload/jogo.gd",
-		"var a: int = int(q.guardada_em) if esta_guardada(q) else agora()", "var a: int = agora()")
+		"	var a := hora_da_fila()\n	var adianta", "	var a := agora()\n	var adianta")
 	var errado := []
 	if s != null:
 		var copia: Node = s.new()

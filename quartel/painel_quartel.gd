@@ -194,8 +194,9 @@ func _montar_fila() -> void:
 
 
 ## Segundos de cada item: o primeiro conta para baixo; os outros mostram o tempo inteiro.
+## Quartel guardado: a fila esta parada, e o tempo tambem (Jogo.hora_da_fila).
 func _atualizar_tempos() -> void:
-	var a := Jogo.agora()
+	var a := Jogo.hora_da_fila()
 	for i in mini(_tempos.size(), Jogo.fila.size()):
 		var t: Dictionary = Jogo.fila[i]
 		var faltam: int = maxi(0, int(t.fim) - maxi(a, int(t.inicio)))
