@@ -47,13 +47,17 @@ static func planejar(mapa: Node2D, construcoes: Array) -> Dictionary:
 	for c in fixas:  # nunca saem do lugar
 		for k in mapa.casas_da_area(_canto(c), Jogo.ficha(c.tipo).tamanho):
 			ocupadas[k] = true
+	# tipo e nivel que ja nao acharam lugar: a base so enche, entao o proximo igual tambem nao acha
+	var sem_lugar := {}
 	for c in outras:
 		var f: DadosConstrucao = Jogo.ficha(c.tipo)
 		var nivel: int = int(c.get("nivel", 1))
 		var canto := _canto(c)
 		if not serve(mapa, c.tipo, f.tamanho, nivel, canto, ocupadas, patios, chao_fica):
-			var novo = _procurar(mapa, c.tipo, f.tamanho, nivel, canto, ocupadas, patios, chao)
+			var chave := "%s/%d" % [c.tipo, nivel]
+			var novo = null if sem_lugar.has(chave) else _procurar(mapa, c.tipo, f.tamanho, nivel, canto, ocupadas, patios, chao)
 			if novo == null:
+				sem_lugar[chave] = true
 				plano[int(c.id_unico)] = {"guardada": true}
 				continue
 			canto = novo

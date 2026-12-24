@@ -73,7 +73,7 @@ func _c(id: int, tipo: String, casa: Vector2i, extra := {}) -> Dictionary:
 
 ## Castelo e torre de comando nos lugares de sempre (ids 1 e 2).
 func _fixas() -> Array:
-	return [_c(1, "castelo", Vector2i(mapa.CENTRO_BASE - 1, mapa.CENTRO_BASE - 1)),
+	return [_c(1, "castelo", mapa.CANTO_CASTELO),
 		_c(2, "torre_comando", mapa.CASA_TORRE_COMANDO)]
 
 
