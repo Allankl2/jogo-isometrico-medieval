@@ -14,6 +14,7 @@ func rodar(r, jogo: Node, save: Node) -> void:
 	_semente_rua(r, jogo, save)
 	_conversao_v6(r, jogo, save)
 	_conversao_v7(r, jogo, save)
+	_versao_mais_nova(r, jogo, save)
 	jogo.relogio_teste = -1
 	jogo.aplicar_estado(guardado)
 
@@ -393,3 +394,44 @@ func _problemas_v7(c: Node, jogo: Node, d: Dictionary, save: Node) -> Array:
 	if jogo.recursos.ouro != 77:
 		problemas.append("ouro %d" % jogo.recursos.ouro)
 	return problemas
+
+
+## QA (etapa 2): um save de versao mais nova que a do jogo (v9 com o jogo na v8, ex.: aberto
+## num APK mais velho) e recusado: o arquivo fica igual, salvar() nao grava por cima e a copia
+## .corrompido guarda o arquivo.
+func _versao_mais_nova(r, jogo: Node, save: Node) -> void:
+	jogo.novo_jogo()
+	var d := _estado_valido(jogo, save, {})
+	d["versao"] = save.VERSAO + 1
+	var texto := JSON.stringify(d)
+	var f := FileAccess.open(save.caminho, FileAccess.WRITE)
+	f.store_string(texto)
+	f.close()
+	var pasta: String = save.caminho.get_base_dir()
+	var prefixo: String = save.caminho.get_file().get_basename() + ".corrompido-"
+	var copias_antes := Array(DirAccess.get_files_at(pasta)).filter(func(a): return a.begins_with(prefixo))
+	var carregou: bool = save.carregar()
+	jogo.adicionar("ouro", 1)
+	var gravou: bool = save.salvar()
+	save.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	var novas := Array(DirAccess.get_files_at(pasta)).filter(func(a): return a.begins_with(prefixo) and not a in copias_antes)
+	var copia_igual := novas.size() == 1 and FileAccess.get_file_as_string(pasta.path_join(novas[0])) == texto
+	r.checar("save v%d (mais novo que o jogo) e recusado: o arquivo fica igual, salvar() nao grava por cima e a copia .corrompido existe" % (save.VERSAO + 1),
+		not carregou and save.estado_carga == "recusado" and save.bloqueado and not gravou
+		and FileAccess.get_file_as_string(save.caminho) == texto and copia_igual,
+		"carregou %s, estado %s, gravou %s, copias %s" % [carregou, save.estado_carga, gravou, novas])
+	var fonte := FileAccess.get_file_as_string("res://autoload/save.gd")
+	var aceita := GDScript.new()
+	aceita.source_code = fonte.replace("or int(d.versao) > VERSAO:", "or false:")
+	var outro: Node = null
+	if aceita.source_code != fonte and aceita.reload() == OK:
+		outro = aceita.new()
+	r.checar("copia quebrada (save aceitando versao mais nova): o teste REPROVA",
+		outro != null and outro._validar(d) != null and save._validar(d) == null)
+	if outro:
+		outro.free()
+	for c in novas:
+		DirAccess.remove_absolute(pasta.path_join(c))
+	DirAccess.remove_absolute(save.caminho)
+	save.bloqueado = false
+	jogo.novo_jogo()

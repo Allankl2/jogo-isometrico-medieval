@@ -50,6 +50,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	_direcao_reta_e_golpe()
 	_agua_4_direcoes()
 	_tropas_sem_trocar_de_lado()
+	_tropa_perto_de_45()
 
 
 ## Parte da rua (chamada com a rua aberta).
@@ -284,6 +285,32 @@ func _tropas_sem_trocar_de_lado() -> void:
 		"	if v.y >= 0.0:\n		return \"sudeste\" if v.x >= 0.0 else \"sudoeste\"\n	return \"nordeste\" if v.x >= 0.0 else \"noroeste\"")
 	r.checar("copia quebrada (a escolha de antes, sem folga): o teste da tremida REPROVA",
 		velha.source_code != fonte and velha.reload() == OK and _trocas(velha) > 0)
+
+
+## QA (etapa 2): tropa andando perto da diagonal (45 graus, tremendo 5 graus para cada lado)
+## nao fica trocando de lado; so troca quando a direcao passa de vez (60 graus).
+func _tropa_perto_de_45() -> void:
+	var Tropa := preload("res://tropas/tropa.gd")
+	r.checar("tropa andando perto de 45 graus: a arte fica (so troca uma vez, ao passar para 60 graus)",
+		_trocas_45(Tropa) == 1, str(_trocas_45(Tropa)))
+	var fonte := FileAccess.get_file_as_string("res://tropas/tropa.gd")
+	var sem_atual := GDScript.new()
+	sem_atual.source_code = fonte.replace('Direcoes.reta_de(v, Direcoes.DE_ISO.get(atual, ""))', 'Direcoes.reta_de(v, "")')
+	r.checar("copia quebrada (tropa sem levar em conta a arte de agora): o teste dos 45 graus REPROVA",
+		sem_atual.source_code != fonte and sem_atual.reload() == OK and _trocas_45(sem_atual) > 1)
+
+
+func _trocas_45(s: GDScript) -> int:
+	var atual := "sudeste"
+	var trocas := 0
+	for i in 120:
+		var novo: String = s.direcao_de(Vector2.from_angle(deg_to_rad(45.0 + (5.0 if i % 2 == 0 else -5.0))), atual)
+		if novo != atual:
+			trocas += 1
+			atual = novo
+	if s.direcao_de(Vector2.from_angle(deg_to_rad(60.0)), atual) != atual:
+		trocas += 1
+	return trocas
 
 
 func _trocas(s: GDScript) -> int:
