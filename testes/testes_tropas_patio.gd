@@ -6,6 +6,7 @@ extends RefCounted
 ## o quartel (painel e mover), e copias quebradas reprovam.
 ## Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save). Deixa a partida como achou.
 
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f2: copias da base pela cadeia (camada da vila)
 const T0 := 1_970_000_000
 const TropasPatio := preload("res://tropas/tropas_patio.gd")
 
@@ -321,15 +322,10 @@ func _reserva_na_melhoria() -> void:
 	r.checar("QA reserva: e as tropas continuam no 3x3 durante a obra",
 		_casas_tropas().all(func(k): return k in patio3) and _tropas().size() == 7)
 	# a copia que reserva so o patio do nivel em uso (3x3) durante a obra reprova
-	var fonte := FileAccess.get_file_as_string("res://base/mapa_base.gd")
 	var de := "static func nivel_do_patio(dados: Dictionary) -> int:\n	return int(dados.get(\"nivel\", 1))\n"
-	var copia: GDScript = null
-	if de in fonte:
-		copia = GDScript.new()
-		copia.source_code = fonte.replace(de, "static func nivel_do_patio(dados: Dictionary) -> int:\n"
-			+ "	return int(dados.get(\"nivel\", 1)) if Jogo.obra_pronta(dados) else maxi(1, int(dados.get(\"nivel\", 1)) - 1)\n")
-		if copia.reload() != OK:
-			copia = null
+	# M5f2: a regra mora na camada da vila (a copia vem pela cadeia)
+	var copia: GDScript = CopiaMapa.copia(CopiaMapa.BASE, de, "static func nivel_do_patio(dados: Dictionary) -> int:\n"
+		+ "	return int(dados.get(\"nivel\", 1)) if Jogo.obra_pronta(dados) else maxi(1, int(dados.get(\"nivel\", 1)) - 1)\n")
 	r.checar("copia quebrada (reserva so o 3x3 durante a obra): o teste da reserva REPROVA",
 		copia != null and not _reserva_ok(copia, q, extras))
 	_hora(int(q.fim_obra))

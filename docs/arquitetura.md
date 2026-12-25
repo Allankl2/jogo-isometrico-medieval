@@ -14,7 +14,7 @@ Jogo (autoload) ──recursos_mudaram──► HUD (ui/hud)
   ▼ lido por
 Telas (autoload) ── troca de cena: base ⇄ rua, com "Carregando…"
 
-Base (base/base.tscn) — mapa_base.gd herda de mundo/mapa_iso.gd
+Base (base/base.tscn) — mapa_base.gd herda de construcoes/mapa_vila.gd → mundo/mapa_iso.gd (desde o M5f2)
 ├── Chao        TileMapLayer iso (base/chao.tres): base 24x24 + divisa + fosso (casas 17..46)
 ├── Ponte       mundo/ponte.gd: ponte de madeira desenhada em código sobre o fosso
 ├── Selecao     quadrado da casa tocada (atrás dos objetos)
@@ -27,7 +27,7 @@ Base (base/base.tscn) — mapa_base.gd herda de mundo/mapa_iso.gd
     ├── Joystick  ui/joystick.tscn ──toque_rapido──► mapa_base.gd
     └── Desempenho  ui/desempenho.gd (contador, só na versão de teste)
 
-Rua (rua/rua.tscn) — mapa_rua.gd herda de combate/luta_no_mapa.gd → mundo/pedacos.gd → mundo/mapa_iso.gd (desde o M5f1)
+Rua (rua/rua.tscn) — mapa_rua.gd herda de combate/luta_no_mapa.gd → mundo/pedacos.gd → construcoes/mapa_vila.gd → mundo/mapa_iso.gd (M5f1 e M5f2)
 ├── Chao        48x48 (rua/chao_rua.tres), fosso nas colunas x = 0 e 1, tiles pelo nível
 ├── Ponte       volta para a base
 ├── Objetos     (y_sort) árvores, pedras, o Heroi, goblins (inimigos/goblin.tscn) e moedas
@@ -43,6 +43,7 @@ Rua (rua/rua.tscn) — mapa_rua.gd herda de combate/luta_no_mapa.gd → mundo/pe
 | Construção | `construcoes/construcao.gd` | Mostra uma construção: lê a entrada de `Jogo.construcoes` e a ficha. Fica meio transparente enquanto a obra não termina. |
 | Telas | `autoload/telas.gd` | **Toda troca de cena passa por aqui** (`Telas.ir_para("rua")`): avisa o `Jogo`, grava, mostra "Carregando…", carrega a cena em segundo plano e troca. Ao abrir o jogo, leva para a cena onde a partida foi salva. |
 | Mapa iso | `mundo/mapa_iso.gd` | O que a base e a rua têm em comum: grade de ocupação, tela ↔ casa, `pode_andar`, ponte, criar o herói e conferir se ele pisou no fim da ponte. |
+| Camada da vila | `construcoes/mapa_vila.gd` | As regras de construir que a base e o mundo grande usam iguais (lote M5f2): área pelo nível do castelo, onde cabe, pátio do quartel, não fechar a vila, construir, mover, pôr de volta, limpar, melhorar castelo e quartel, muro, e as ferramentas do modo torre. Cada mapa diz o que é dele pelos ganchos. |
 | Base | `base/mapa_base.gd` | Gera o chão (base, divisa, fosso), monta as construções a partir de `Jogo.construcoes`, coloca árvores e pedras, liga a ponte para a rua e reage ao toque. |
 | Rua | `rua/mapa_rua.gd` | Área de luta fora da base (48x48): chão, caminho, lagoas, árvores e pedras pelo nível de corrupção; ponte de volta; seta para a ponte. |
 | Golpes | `combate/golpes.gd` | Regras puras do combate: tabela dos golpes e quem a área acerta. |
@@ -619,10 +620,25 @@ Também atrás da chave (`Jogo.mundo_grande`): desligada, jogo e save são os de
   - o bando para (`gerador_goblins.definir_parados()`: ninguém anda, ataca, nasce ou fere);
   - a câmera livre (`base/camera_base.gd`) abre no meio do castelo, no zoom 1, presa ao 24x24;
   - tocar mostra o nome no balão (só na torre), coleta quem produz e abre o painel do quartel;
-  - Construir, mover, limpar, melhorar o castelo, muro e tropas ficam para o M5f2 (o HUD do mundo não mostra Construir).
+  - construir, mover, limpar, melhorar o castelo, muro e tropas vieram no M5f2 (ver a seção seguinte).
   O modo vai no save: reabrir na torre volta na torre. Sem vila, o mundo força o "chão".
 - **Zoom 1 sem chão faltando:** no zoom 1 a tela de 1600 px mostra 50 casas e a janela de 3x3 tem 48. Na prévia de fundar e na torre a janela cresce para 5x5 (80 casas), montada no mesmo orçamento de 2 ms por quadro, e o zoom 1 só entra quando ela fica pronta (`_pedir_longe()`). Fechar a prévia (Confirmar, Cancelar, Voltar, desmaiar) volta ao zoom 2 e à janela 3x3.
 - **Goblin fora da vista:** no mundo, `nascer()` pula as casas que aparecem na tela, com 2 casas de folga (`mapa_mundo.a_vista()`), em qualquer zoom.
+
+## Construir na vila do mundo grande (lote M5f2)
+
+Também atrás da chave (`Jogo.mundo_grande`): desligada, base, rua e save (versão 10) são os de hoje.
+
+- **Uma camada só para as regras:** o que era do `mapa_base` e vale igual no mundo foi para `construcoes/mapa_vila.gd`, sem cópia: área 14/18/24/24 pelo nível do castelo em volta do centro da vila, `motivo_casa_nao_serve()`, `motivo_nao_cabe()`, o pátio do quartel (3x3, 4x4 no nível 3), a regra de não fechar a vila (`fecharia_passagem()`), construir, pôr de volta a guardada, mover, limpar, melhorar o castelo e o quartel, o muro (em sequência e remover) e as ferramentas do modo torre (prévia, mover, área, aviso do pátio, balão de ação, tropas do pátio). A base e os pedaços herdam dela; o `mapa_base` ficou com o chão, a ponte, a natureza pela semente, a reorganização do save e os ganchos dele.
+- **Ganchos (cada mapa diz o seu):** `centro_da_vila()`, `entrada_da_vila()` (de onde sai a busca: base = chegada da ponte; mundo = o portão), `na_busca()` (o mundo fica no 24x24 e no anel), `casa_de_nascer_na_vila()` (o lugar do herói, reservado), `livre_para_obra()`, `chao_bloqueia()`, `pode_andar_na_vila()`, `natureza_na_casa()`, `nos_da_vila()`, `no_caminho()` e `casa_torre_comando()`.
+- **Vila maior que a janela de pedaços:** no mundo esses ganchos leem os dados do mundo (`objeto_da_casa()`, `chao_da_casa()`), não só o que está montado. Árvore de pedaço não montado conta para construir e para o pátio, e `pode_andar()` de uma casa sem chão montado vem dos dados (as tropas e a busca enxergam a vila inteira).
+- **Caminho:** no mundo não se constrói na cruz de terra nem nos caminhos do mundo que passam pela vila (`no_caminho()` dos pedaços).
+- **Limpar:** vai para `Jogo.removidos` e para `sem_objeto`; a árvore montada volta para a reserva de pedaços. Não volta ao desmontar nem ao reabrir. Quando o castelo cresce, as árvores da área nova ficam lá para o jogador limpar.
+- **Fundar:** limpa também as árvores e pedras da cruz de terra até o portão (`Fundacao.casas_da_vila()` = `casas_limpas()` + a cruz).
+- **Goblin embaixo:** construir, mover ou pôr de volta em cima de um goblin ou moeda manda ele para a casa livre mais perto (`_soltar_presos()`); a tropa o `tropas_patio` já manda.
+- **Dano:** o herói avisa `levou_dano`, e o mundo fecha o painel do quartel.
+- **HUD:** com a vila, o mundo mostra Construir na torre e Tropas no chão (Atacar continua só na base).
+- **Testes:** `testes/testes_construir_mundo.gd`. `testes/copia_mapa.gd` ganhou a cadeia da base (`[mapa_vila, mapa_base]`) e `copia_trocas()`; as cópias quebradas antigas do `mapa_base` passam pela cadeia.
 
 ## Medidor de lag (lote M0 do mapa novo)
 

@@ -33,6 +33,17 @@ extends "res://combate/luta_no_mapa.gd"
 ## - no zoom 1 (previa de fundar e torre) a janela de pedacos cresce para 5x5 (80 casas: a
 ##   tela de 1600 px mostra 50), montada no mesmo orcamento de 2 ms; o zoom 1 so entra quando
 ##   ela ficou pronta, para a tela nunca mostrar chao sem montar. Goblin nunca nasce a vista.
+## Lote M5f2: construir na vila do mundo, com as mesmas regras da base (construcoes/mapa_vila.gd,
+## a camada de baixo de pedacos.gd): loja e construir, por de volta a guardada, segurar e mover,
+## limpar arvore e pedra, melhorar o castelo e o quartel, o muro, as tropas no patio e o
+## treino. O que e do mundo grande fica nos ganchos daqui:
+## - a busca de "nao fechar a vila" sai do portao e fica no 24x24 e no anel em volta;
+## - chao, arvore e pedra de cada casa vem dos dados do mundo (objeto_da_casa, chao_da_casa), nao
+##   so do que esta montado: a vila pode ser maior que a janela de pedacos;
+## - limpar vai para Jogo.removidos (e sem_objeto): a arvore nao volta ao desmontar nem ao reabrir;
+## - construir, mover ou por de volta em cima de um goblin ou moeda manda ele para a casa livre
+##   mais perto (as tropas o tropas_patio ja manda);
+## - levar dano fecha o painel do quartel.
 
 const NOME_MUNDO := "mundo"      ## a mesma Jogo.CENA_MUNDO (posicao do heroi em Jogo.heroi.posicoes)
 const MARGEM_CAMERA := 0         ## casas alem do mundo que a camera pode mostrar
@@ -41,13 +52,10 @@ const TEXTO_DESMAIO_MUNDO := "Você desmaiou… e acordou no mesmo lugar"
 const Fundacao := preload("res://mundo/fundacao.gd")
 const PreviaFundar := preload("res://fundar/previa_fundar.gd")
 const MapaBase := preload("res://base/mapa_base.gd")
-const CENA_CONSTRUCAO := preload("res://construcoes/construcao.tscn")
-const VilaNoMapa := preload("res://construcoes/vila_no_mapa.gd")
-const Muro := preload("res://muralha/muro.gd")
-const TIPO_MURO := "muro"
 const JANELA_LONGE := 2          ## pedacos de cada lado no zoom 1: 5x5 = 80 casas (a tela mostra 50)
 const ZOOM_LONGE := 1.0          ## zoom da previa de fundar (a torre usa o ZOOM_INICIAL da camera, 1)
 const FOLGA_VISTA := 2           ## casas alem da borda da tela onde goblin tambem nao nasce
+const TAMANHO_BASE := MapaBase.TAMANHO_BASE  ## o 24x24 da vila (o desenho da area usa)
 
 @onready var camera: Camera2D = $Camera  ## camera livre do modo torre (base/camera_base.gd)
 @onready var balao: Label = $Balao       ## nome do que foi tocado (so na torre)
@@ -56,9 +64,6 @@ var limpas := {}              ## casas da vila sem arvore nem pedra (Fundacao.ca
 var construcoes_nos := {}     ## id_unico -> no da construcao
 var sem_objeto := {}          ## casas sem arvore nem pedra: as limpas, Jogo.removidos e as das construcoes
 var cruz := {}                ## casas da cruz de terra da vila (Fundacao.cruz_de_terra)
-var castelo: Node2D           ## no do castelo (a camera da torre olha para o meio dele)
-var muros := {}               ## casa -> no do muro (para achar os vizinhos)
-var _estagio_muros := 0
 var _perto_torre := false
 var _longe_pedido := ""       ## "previa" ou "torre": esperando a janela de 5x5 para o zoom 1
 var _tween_balao: Tween
@@ -88,6 +93,11 @@ func _ready() -> void:
 	atualizar_pedacos(onde, -1)  # monta a janela inteira ja (atras do "Carregando...")
 	trabalho_us = 0
 	_criar_heroi()
+	_criar_ferramentas_da_vila()  # previa de construir, mover, area e aviso do patio (mapa_vila)
+	_criar_tropas_do_patio()
+	atualizar_aviso_patio()
+	_criar_balao_acao()
+	heroi.levou_dano.connect(_ao_levar_dano)
 	hud.configurar_cena(NOME_MUNDO)
 	balao.hide()
 	camera.definir_livre(false)
@@ -183,13 +193,15 @@ func fundar_aqui() -> bool:
 			previa.atualizar(true)
 		return false
 	var portao := Fundacao.portao(mundo, lugar)
-	if not Jogo.fundar(lugar, portao, Fundacao.casas_limpas(mundo, lugar, portao)):
+	if not Jogo.fundar(lugar, portao, Fundacao.casas_da_vila(mundo, lugar, portao)):
 		return false
 	montar_vila()
 	_definir_area_camera()
 	_heroi_ao_lado_da_torre()
 	_soltar_presos()
 	fechar_previa()
+	hud.configurar_cena(NOME_MUNDO)  # com a vila: construir (na torre) e tropas (no chao)
+	atualizar_aviso_patio()
 	Save.salvar_agora()  # fundar e mudanca importante: grava na hora
 	return true
 
@@ -204,7 +216,7 @@ func montar_vila() -> void:
 	var c := Vector2i(int(v.centro[0]), int(v.centro[1]))
 	var p := Vector2i(int(v.portao[0]), int(v.portao[1]))
 	limpas.clear()
-	for k in Fundacao.casas_limpas(mundo, c, p):
+	for k in Fundacao.casas_da_vila(mundo, c, p):  # M5f2: com a cruz ate o portao
 		limpas[k] = true
 	sem_objeto = limpas.duplicate()
 	for k in Jogo.removidos:
@@ -272,7 +284,8 @@ func _heroi_ao_lado_da_torre() -> void:
 	Jogo.guardar_posicao_heroi(NOME_MUNDO, casa, heroi.direcao)
 
 
-## Goblins e moedas que ficaram embaixo do castelo ou da torre vao para a casa livre mais perto.
+## Goblins e moedas que ficaram embaixo de uma construcao (castelo e torre ao fundar; a nova,
+## movida ou posta de volta no M5f2) vao para a casa livre mais perto.
 func _soltar_presos() -> void:
 	if goblins == null:
 		return
@@ -316,6 +329,147 @@ func _meio_do_castelo() -> Vector2:
 	return VilaNoMapa.centro_da_area(self, castelo.dados_casa(), castelo.ficha.tamanho)
 
 
+# ---------------------------------------------------------------- construir na vila (M5f2)
+
+## Primeira casa do 24x24 da vila (o desenho da area usa).
+func inicio_base() -> Vector2i:
+	return Fundacao.area_base(Jogo.centro_vila).position
+
+
+## A busca de "nao fechar a vila" sai do portao. Sem vila: nenhuma entrada.
+func entrada_da_vila() -> Vector2i:
+	if not Jogo.vila_fundada():
+		return Vector2i(-1, -1)
+	return Vector2i(int(Jogo.vila.portao[0]), int(Jogo.vila.portao[1]))
+
+
+## A busca fica no 24x24 da vila e no anel em volta (onde esta o portao).
+func na_busca(casa: Vector2i) -> bool:
+	return Jogo.vila_fundada() and Fundacao.area_base(Jogo.centro_vila).grow(1).has_point(casa)
+
+
+## O lugar do heroi ao lado da torre (como na base) fica reservado.
+func casa_de_nascer_na_vila() -> Vector2i:
+	return MapaBase.no_centro_em(MapaBase.CASA_INICIAL_HEROI, Jogo.centro_vila)
+
+
+## Agua, fosso e fora do mundo: nada se constroi (pelos dados, montado ou nao).
+func chao_bloqueia(casa: Vector2i) -> bool:
+	return not mundo.dentro(casa) or chao_da_casa(casa) in [Dados.AGUA, Dados.FOSSO]
+
+
+## Livre para construir: chao bom, sem arvore nem pedra (pelos dados) e sem construcao.
+func livre_para_obra(casa: Vector2i) -> bool:
+	return not chao_bloqueia(casa) and objeto_da_casa(casa) == Dados.NADA and not ocupacao.has(casa)
+
+
+## Passo pelos dados (a busca da passagem e as tropas): chao bom, sem arvore nem pedra, e a
+## construcao da casa nao barra (o castelo libera as fileiras de tras).
+func pode_andar_na_vila(casa: Vector2i) -> bool:
+	if chao_bloqueia(casa) or objeto_da_casa(casa) != Dados.NADA:
+		return false
+	var dono = ocupacao.get(casa)
+	return dono == null or not bloqueia_passo(dono, casa)
+
+
+## Pedaco ainda nao montado (sem chao): o passo vem dos dados, para as tropas e a busca
+## enxergarem a vila inteira. Montado: como antes.
+func pode_andar(casa: Vector2i) -> bool:
+	if chao.get_cell_source_id(casa) == -1 and mundo != null and mundo.dentro(casa):
+		return pode_andar_na_vila(casa)
+	return super(casa)
+
+
+## "Árvore", "Pedra" ou "" na casa, pelos dados (conta tambem num pedaco nao montado).
+func natureza_na_casa(casa: Vector2i) -> String:
+	return Dados.NOMES_OBJETO[objeto_da_casa(casa)] if mundo.dentro(casa) else ""
+
+
+## As construcoes montadas da vila.
+func nos_da_vila() -> Array:
+	return construcoes_nos.values().filter(func(n): return is_instance_valid(n))
+
+
+## Construcao nova ou posta de volta: as casas dela ficam sem objeto (a arvore montada vai para
+## a reserva) e o no e o mesmo de montar_vila.
+func colocar_construcao(c: Dictionary) -> Node2D:
+	var f: DadosConstrucao = Jogo.ficha(c.tipo)
+	for k in casas_da_area(Vector2i(c.casa[0], c.casa[1]), f.tamanho):
+		sem_objeto[k] = true
+		_guardar_natureza(k)
+	return _colocar(c)
+
+
+## Arvore ou pedra limpa volta para a reserva de pedacos; construcao removida sai da lista.
+func _tirar_objeto(obj: Node2D) -> void:
+	if obj.has_meta("casa") and obj.get_meta("nome", "") in NATUREZA:
+		_guardar_natureza(obj.get_meta("casa"))
+		return
+	if "dados" in obj and obj.dados is Dictionary:
+		construcoes_nos.erase(obj.dados.get("id_unico"))
+	super(obj)
+
+
+## Tira da cena a arvore ou pedra montada na casa (vai para a reserva, como ao desmontar).
+func _guardar_natureza(casa: Vector2i) -> void:
+	var s = ocupacao.get(casa)
+	if not (s is Sprite2D) or not s.get_meta("nome", "") in NATUREZA:
+		return
+	var p := casa / Dados.LADO_PEDACO
+	if montados.has(p):
+		montados[p].erase(s)
+	ocupacao.erase(casa)
+	_na_frente.erase(s)
+	_clareados.erase(s)
+	objetos.remove_child(s)
+	_reserva.append(s)
+
+
+## Limpar: como na base (Jogo.removidos, render, grava) e a casa fica sem objeto.
+func limpar(obj: Node2D) -> int:
+	if obj == null or not is_instance_valid(obj) or not obj.has_meta("casa"):
+		return 0
+	var casa: Vector2i = obj.get_meta("casa")
+	var qtd := super(obj)
+	if qtd > 0:
+		sem_objeto[casa] = true
+	return qtd
+
+
+func construir(tipo: String, canto: Vector2i) -> bool:
+	if not super(tipo, canto):
+		return false
+	_soltar_presos()  # goblin ou moeda embaixo da construcao nova
+	return true
+
+
+func por_de_volta(id: int, canto: Vector2i) -> bool:
+	if not super(id, canto):
+		return false
+	_soltar_presos()  # goblin ou moeda embaixo da construcao guardada que voltou
+	return true
+
+
+func mover_construcao(n: Node2D, canto: Vector2i) -> bool:
+	if not super(n, canto):
+		return false
+	_soltar_presos()  # goblin ou moeda embaixo da construcao movida
+	return true
+
+
+## Levou dano (goblin): o painel do quartel fecha.
+func _ao_levar_dano() -> void:
+	hud.painel_quartel.fechar()
+
+
+## Um pedaco desmontou: o balao de Limpar some (a arvore dele pode ir para a reserva e voltar
+## em outra casa).
+func _desmontar_linha(p: Vector2i) -> void:
+	if balao_acao != null:
+		balao_acao.esconder()
+	super(p)
+
+
 # ---------------------------------------------------------------- modo torre (M5f1)
 
 ## true se a camera esta no modo torre (so com a vila fundada).
@@ -353,6 +507,10 @@ func _definir_area_camera() -> void:
 ## e a camera livre no meio do castelo no zoom 1 quando a janela de 5x5 ficar pronta.
 func _aplicar_modo(_modo: String) -> void:
 	balao.hide()
+	balao_acao.esconder()
+	if not na_torre():
+		posicionador.cancelar()  # construir e mover so na torre (como na base)
+		movedor.cancelar()
 	if na_torre():
 		fechar_previa()
 		heroi.definir_ativo(false)
@@ -419,13 +577,20 @@ func casa_do_foco() -> Vector2i:
 	return super()
 
 
-## Toque com a camera da torre (so vale no modo torre): quem produz coleta, o quartel abre o
-## painel, o resto mostra o nome no balao.
+## Toque com a camera da torre (so vale no modo torre): com a previa de construir aberta, ela
+## vai para o toque; arvore e pedra mostram Limpar, o muro Remover e o castelo Melhorar (M5f2);
+## quem produz coleta, o quartel abre o painel, o resto mostra o nome no balao.
 func _ao_tocar_torre(pos_mundo: Vector2) -> void:
 	if not na_torre() or hud.painel_aberto():
 		return
+	if posicionador.ativo:
+		posicionador.mover_para_ponto(pos_mundo)  # a previa de construir vai para o toque
+		return
 	balao.hide()
+	balao_acao.esconder()
 	var obj: Node = ocupacao.get(casa_tocada(pos_mundo))
+	if _acao_na_torre(obj):
+		return  # limpar, remover o muro e melhorar o castelo (mapa_vila)
 	if obj == null or VilaNoMapa.tocar_construcao(obj, hud, true):
 		return
 	var tem_ficha: bool = "ficha" in obj and obj.ficha != null

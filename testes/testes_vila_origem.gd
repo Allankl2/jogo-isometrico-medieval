@@ -6,6 +6,7 @@ extends RefCounted
 ## caminho das tropas e o lugar do heroi. Repete nas areas 14, 18 e 24 (castelo nivel 1, 2 e 3).
 ## As copias quebradas (patio ignorando a origem, castelo fixo em (30, 30)) precisam reprovar.
 
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f2: copias da base pela cadeia (camada da vila)
 const T0 := 1_950_000_000
 const MapaBase := preload("res://base/mapa_base.gd")
 const CENTRO_OUTRO := Vector2i(90, 70)
@@ -365,12 +366,12 @@ func _copia_patio_sem_origem() -> void:
 	_fechar_base(b1)
 	r.checar("patio: o de verdade da o mesmo patio deslocado (o teste passa)", _diferencas(reg0, reg1).is_empty(),
 		str(_diferencas(reg0, reg1)))
-	var fonte := FileAccess.get_file_as_string("res://base/mapa_base.gd")
 	var de := "return casas_da_area(canto + Vector2i(-sobra_esquerda, tam.y), Vector2i(lado, lado))"
-	var s := GDScript.new()
-	s.source_code = fonte.replace(de, "return casas_da_area(canto - deslocamento() + Vector2i(-sobra_esquerda, tam.y), Vector2i(lado, lado))")
+	# M5f2: casas_patio mora na camada da vila (a copia vem pela cadeia)
+	var s: GDScript = CopiaMapa.copia(CopiaMapa.BASE, de,
+		"return casas_da_area(canto - (centro_da_vila() - Vector2i(32, 32)) + Vector2i(-sobra_esquerda, tam.y), Vector2i(lado, lado))")
 	var reprova := false
-	if s.source_code != fonte and s.reload() == OK:
+	if s != null:
 		_cenario(CENTRO_OUTRO, 1, 1)
 		var bq := await _abrir_base(s)
 		reprova = not _diferencas(reg0, _registro_patio(bq, d)).is_empty()

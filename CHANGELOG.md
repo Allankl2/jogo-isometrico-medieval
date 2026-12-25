@@ -6,6 +6,14 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Mundo grande, lote M5f2: construir na vila do mundo, só com a chave do mundo grande ligada. Desligada, base, rua e save (versão 10) ficam iguais.
+  - **No mundo, com a vila fundada, como na base:** no modo torre, loja e construir, pôr de volta a guardada, segurar e mover, limpar árvore e pedra, melhorar o castelo, muro (em sequência e remover). "Melhorar quartel" pelo painel, com o pátio 3x3 (4x4 no nível 3). Tropas no pátio, treino e o contador do exército. O botão Tropas aparece no chão do mundo.
+  - **Regras:** área 14/18/24/24 pelo nível do castelo, em volta do centro da vila. Fora dela, na água, no caminho, na torre de comando, no lugar do herói ou num pátio, não se constrói (mesmo aviso da base). Nenhuma construção, movida ou pátio pode fechar a vila: a busca sai do portão e fica no 24x24 e no anel em volta.
+  - **Vila maior que a parte montada:** árvore e pedra contam mesmo num pedaço ainda não montado, para construir, para o pátio e para o caminho das tropas.
+  - **Limpar** vai para o save: a árvore não volta ao desmontar nem ao reabrir. Quando o castelo cresce, as árvores da área nova ficam para o jogador limpar. Fundar agora também limpa as árvores e pedras da cruz de terra até o portão.
+  - **Goblin** embaixo de uma construção nova, movida ou posta de volta vai para a casa livre mais perto. **Levar dano** fecha o painel do quartel. Toda ação grava na hora.
+  - **Código:** as regras de construir saíram do `mapa_base` para `construcoes/mapa_vila.gd`, que a base e o mundo usam (sem cópia). A base continua igual.
+  - **Testes:** novos em `testes/testes_construir_mundo.gd`, com cópias quebradas: cada ação no castelo 1 a 4 e no quartel 1 a 3, vila na divisa de pedaços, muro que fecharia o portão, reabrir, cruz limpa, dano fecha o painel, goblin embaixo, prévia na torre e desmaio na rua voltando para a base. Testes antigos que mudaram: as cópias quebradas do `mapa_base` em `testes_c2`, `testes_c3`, `testes_colisao`, `testes_muralha`, `testes_natureza`, `testes_reorganizar`, `testes_caminho`, `testes_tropas_patio` e `testes_vila_origem` passam pela cadeia nova (`testes/copia_mapa.gd`), porque o código mudou de arquivo; em `testes_vila_mundo`, o "nada do M5f2 na torre" virou "construir na torre", o balão do nome passou a ser testado na torre de comando (o castelo agora mostra Melhorar) e as casas limpas incluem a cruz.
 - Mundo grande, lote M5f1: a vila no mundo, só com a chave do mundo grande ligada. Desligada, nada muda no jogo nem no save.
   - **Chão:** a cruz de terra da base aparece no mundo, pelo 24x24, até o portão.
   - **Construções:** todas as do save aparecem no mundo, com obra, nível e coleta (o mesmo código da base) e os muros com a peça certa.

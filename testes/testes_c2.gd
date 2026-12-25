@@ -3,6 +3,7 @@ extends RefCounted
 ## 1x1), pe no meio da borda de baixo, save v10 e os ajustes do qa no plano. Cada teste tem
 ## a sua copia quebrada (o mesmo teste com o defeito tem de REPROVAR).
 
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f2: copias da base pela cadeia (camada da vila)
 const Reorganizar := preload("res://base/reorganizar_base.gd")
 const Movedor := preload("res://construir/movedor.gd")
 const CENA_CONSTRUCAO := preload("res://construcoes/construcao.tscn")
@@ -161,6 +162,8 @@ func _no(b: Node, id: int) -> Node2D:
 
 ## Copia de um script com as trocas dadas ([de, para], ...); null se alguma nao achou o trecho.
 func _copia(caminho: String, trocas: Array) -> GDScript:
+	if caminho == CopiaMapa.BASE:
+		return CopiaMapa.copia_trocas(caminho, trocas)  # parte das regras mora na camada da vila (M5f2)
 	var fonte := FileAccess.get_file_as_string(caminho)
 	for t in trocas:
 		if fonte.count(t[0]) != 1:

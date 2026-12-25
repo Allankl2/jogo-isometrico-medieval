@@ -190,14 +190,15 @@ func mostrar_em_breve() -> void:
 
 func _aplicar_modo(modo: String) -> void:
 	var na_base := _cena == "base"
-	var no_chao := modo == "chao" or not tem_torre()  # na rua (e no mundo sem vila) nao ha torre
+	var com_vila := tem_torre()  # a base, ou o mundo grande com a vila fundada (M5f2)
+	var no_chao := modo == "chao" or not com_vila  # na rua (e no mundo sem vila) nao ha torre
 	heroi_info.visible = no_chao
-	tropas.visible = no_chao and na_base
+	tropas.visible = no_chao and com_vila
 	atacar.visible = no_chao and na_base
 	subir.visible = no_chao and tem_torre() and _perto_torre
 	selo.visible = not no_chao
 	saque.visible = not na_base
-	construir.visible = not no_chao and na_base  # no mundo, construir vem no M5f2
+	construir.visible = not no_chao and com_vila
 	if nivel_castelo:
 		nivel_castelo.visible = na_base
 	if titulo_heroi:

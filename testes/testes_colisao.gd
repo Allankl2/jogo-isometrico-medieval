@@ -3,6 +3,7 @@ extends RefCounted
 ## para andar o castelo barra so as 2 fileiras da frente (fileiras_bloqueiam_passo na ficha);
 ## as 2 de tras sao telhado e o heroi passa por tras do desenho (meio transparente, regra do C3).
 
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f2: copias da base pela cadeia (camada da vila)
 const T0 := 1_950_000_000
 const FUNDO := 2  ## fileiras do castelo que barram o passo (ficha)
 
@@ -75,6 +76,8 @@ func _fechar(b: Node) -> void:
 
 
 func _copia(caminho: String, trocas: Array) -> GDScript:
+	if caminho == CopiaMapa.BASE:
+		return CopiaMapa.copia_trocas(caminho, trocas)  # parte das regras mora na camada da vila (M5f2)
 	var fonte := FileAccess.get_file_as_string(caminho)
 	for t in trocas:
 		if fonte.count(t[0]) != 1:

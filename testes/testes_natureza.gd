@@ -4,6 +4,7 @@ extends RefCounted
 ## ficando meio transparente pela regra do C3, o toque achando a casa certa e o tempo de
 ## quadro da base em cada nivel do castelo.
 
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f2: copias da base pela cadeia (camada da vila)
 const T0 := 1_950_000_000
 const PASTA := "res://assets/natureza/topdown/"
 ## Casas das 21 arvores e pedras da base (main 42d9357, antes da arte nova): sha256 da lista
@@ -75,6 +76,8 @@ func _fechar_base(b: Node) -> void:
 
 
 func _copia(caminho: String, trocas: Array) -> GDScript:
+	if caminho == CopiaMapa.BASE:
+		return CopiaMapa.copia_trocas(caminho, trocas)  # parte das regras mora na camada da vila (M5f2)
 	var fonte := FileAccess.get_file_as_string(caminho)
 	for t in trocas:
 		if fonte.count(t[0]) != 1:

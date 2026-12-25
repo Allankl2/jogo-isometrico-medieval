@@ -7,6 +7,7 @@ extends Node2D
 
 ## Vida chegou a 0 (na rua): o mapa mostra o desmaio e leva de volta para a base.
 signal desmaiou
+signal levou_dano  ## apanhou (fora da invencibilidade): o mundo fecha o painel do quartel
 
 ## Casas por segundo, medidas no chao (a Agilidade soma ate +20%: 2,04). Decisao do Allan
 ## na etapa 2 (antes 2,5).
@@ -235,7 +236,9 @@ func voltar_a_andar() -> void:
 func receber_dano(dano: int) -> bool:
 	if _invencivel > 0.0 or desmaiado or Jogo.heroi.get("vida", 0) <= 0:
 		return false
-	if Jogo.ferir_heroi(dano) <= 0:
+	var vida := Jogo.ferir_heroi(dano)
+	levou_dano.emit()
+	if vida <= 0:
 		desmaiar()
 		return true
 	_invencivel = INVENCIBILIDADE
