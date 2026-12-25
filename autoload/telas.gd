@@ -102,7 +102,9 @@ func ligar_medidor(pai: Node = null) -> Node:
 ## "ponte": atravessou a ponte (o Jogo poe o heroi na chegada e, na base, deposita o saque)
 ## e grava antes de sair. entrada = "desmaio": o heroi desmaiou na rua (perde o saque, vida
 ## cheia) e grava. entrada = "desmaio_mundo": desmaiou no mundo antes de fundar (acorda no
-## mesmo lugar, vida cheia, com o saque) e grava. entrada = "salvo": so abre a cena da
+## mesmo lugar, vida cheia, com o saque) e grava. entrada = "desmaio_vila" (lote M5g):
+## desmaiou no mundo com a vila (acorda ao lado da torre, vida cheia, sem o saque) e grava.
+## entrada = "salvo": so abre a cena da
 ## partida salva. Devolve false se ja estiver trocando ou se a cena nao existir.
 func ir_para(nome: String, entrada := "ponte") -> bool:
 	if trocando or not existe(nome):
@@ -116,6 +118,9 @@ func ir_para(nome: String, entrada := "ponte") -> bool:
 		Save.salvar_agora()
 	elif entrada == "desmaio_mundo":
 		Jogo.acordar_no_mundo()
+		Save.salvar_agora()
+	elif entrada == "desmaio_vila":
+		Jogo.acordar_na_vila()
 		Save.salvar_agora()
 	_nome = nome
 	_caminho = caminho_da_cena(nome)

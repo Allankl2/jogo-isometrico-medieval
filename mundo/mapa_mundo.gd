@@ -44,6 +44,15 @@ extends "res://combate/luta_no_mapa.gd"
 ## - construir, mover ou por de volta em cima de um goblin ou moeda manda ele para a casa livre
 ##   mais perto (as tropas o tropas_patio ja manda);
 ## - levar dano fecha o painel do quartel.
+## Lote M5g: caminho, saque e desmaio com a vila (sem a vila, tudo como antes).
+## - trilha de terra do portao ate o caminho do mundo mais perto (mundo/trilha.gd), pela regra
+##   como a cruz (nada novo no save); as arvores e pedras dela vao para Jogo.removidos sem
+##   render. Ao fundar a busca anda aos poucos (CASAS_TRILHA_POR_QUADRO) e a trilha aparece
+##   quando acaba; ao reabrir sai inteira atras do "Carregando...";
+## - o saque vira ouro quando o heroi esta no 24x24 da vila (conferir_saque), com "+N ouro";
+## - desmaiar perde o saque e acorda em casa_de_nascer_na_vila() (Jogo.acordar_na_vila, gravado
+##   ja no desmaio, antes de trocar a cena);
+## - goblin nao nasce no 26x26 da vila (nascer_proibido), mas pode seguir o heroi ate dentro.
 
 const NOME_MUNDO := "mundo"      ## a mesma Jogo.CENA_MUNDO (posicao do heroi em Jogo.heroi.posicoes)
 const MARGEM_CAMERA := 0         ## casas alem do mundo que a camera pode mostrar
@@ -56,6 +65,11 @@ const JANELA_LONGE := 2          ## pedacos de cada lado no zoom 1: 5x5 = 80 cas
 const ZOOM_LONGE := 1.0          ## zoom da previa de fundar (a torre usa o ZOOM_INICIAL da camera, 1)
 const FOLGA_VISTA := 2           ## casas alem da borda da tela onde goblin tambem nao nasce
 const TAMANHO_BASE := MapaBase.TAMANHO_BASE  ## o 24x24 da vila (o desenho da area usa)
+const Trilha := preload("res://mundo/trilha.gd")
+const MapaRua := preload("res://rua/mapa_rua.gd")
+const CASAS_TRILHA_POR_QUADRO := 500  ## casas que a busca da trilha olha por quadro (~1 ms; provisorio)
+const TEXTO_SAQUE := "+%d ouro"
+const ALTURA_TEXTO_SAQUE := -40.0     ## px acima do pe do heroi
 
 @onready var camera: Camera2D = $Camera  ## camera livre do modo torre (base/camera_base.gd)
 @onready var balao: Label = $Balao       ## nome do que foi tocado (so na torre)
@@ -64,6 +78,8 @@ var limpas := {}              ## casas da vila sem arvore nem pedra (Fundacao.ca
 var construcoes_nos := {}     ## id_unico -> no da construcao
 var sem_objeto := {}          ## casas sem arvore nem pedra: as limpas, Jogo.removidos e as das construcoes
 var cruz := {}                ## casas da cruz de terra da vila (Fundacao.cruz_de_terra)
+var trilha := {}              ## casas da trilha de terra do portao ate o caminho do mundo (M5g)
+var _busca_trilha: RefCounted = null  ## mundo/trilha.gd andando aos poucos (null = nenhuma)
 var _perto_torre := false
 var _longe_pedido := ""       ## "previa" ou "torre": esperando a janela de 5x5 para o zoom 1
 var _tween_balao: Tween
@@ -121,6 +137,9 @@ func _process(delta: float) -> void:
 		return
 	if _longe_pedido != "" and not ha_trabalho():
 		_aplicar_longe()
+	if _busca_trilha != null:
+		avancar_trilha(CASAS_TRILHA_POR_QUADRO)
+	conferir_saque()
 	var perto := perto_da_torre()
 	if perto != _perto_torre:
 		_perto_torre = perto
@@ -195,7 +214,7 @@ func fundar_aqui() -> bool:
 	var portao := Fundacao.portao(mundo, lugar)
 	if not Jogo.fundar(lugar, portao, Fundacao.casas_da_vila(mundo, lugar, portao)):
 		return false
-	montar_vila()
+	montar_vila(false)  # a trilha sai aos poucos, sem travar a tela
 	_definir_area_camera()
 	_heroi_ao_lado_da_torre()
 	_soltar_presos()
@@ -209,7 +228,9 @@ func fundar_aqui() -> bool:
 ## Poe a vila de Jogo.vila (se fundada): a cruz de terra no chao, sem as arvores e pedras das
 ## casas limpas, de Jogo.removidos e das construcoes (as ja montadas vao para a reserva), e
 ## monta as construcoes do save que ainda nao estao no mapa. Sem vila: nada.
-func montar_vila() -> void:
+## trilha_toda (M5g): true faz a trilha inteira agora (ao abrir, atras do "Carregando...");
+## false comeca a busca, que anda CASAS_TRILHA_POR_QUADRO por quadro (ao fundar).
+func montar_vila(trilha_toda := true) -> void:
 	if not Jogo.vila_fundada():
 		return
 	var v: Dictionary = Jogo.vila
@@ -248,6 +269,45 @@ func montar_vila() -> void:
 	for dados in Jogo.construcoes:
 		if not construcoes_nos.has(dados.id_unico) and not Jogo.esta_guardada(dados) and Jogo.ficha(dados.tipo) != null:
 			_colocar(dados)
+	trilha.clear()
+	_busca_trilha = Trilha.new(mundo, c, p)
+	if trilha_toda:
+		avancar_trilha(1 << 30)
+
+
+## Anda a busca da trilha ate "limite" casas; quando acaba poe a trilha (aplicar_trilha) e
+## grava. true se nao ha mais busca.
+func avancar_trilha(limite: int) -> bool:
+	if _busca_trilha == null:
+		return true
+	if not _busca_trilha.avancar(limite):
+		return false
+	var casas: Array[Vector2i] = _busca_trilha.casas
+	_busca_trilha = null
+	aplicar_trilha(casas)
+	return true
+
+
+## Poe a trilha: terra no chao (a parte ja montada agora; o resto ao montar, por chao_da_casa)
+## e as arvores e pedras dela vao para Jogo.removidos (sem render) e saem do mapa. Grava se
+## alguma casa nova foi para removidos.
+func aplicar_trilha(casas: Array[Vector2i]) -> void:
+	var com_objeto: Array[Vector2i] = []
+	for k in casas:
+		trilha[k] = true
+		if mundo.objeto_em(k) != Dados.NADA:
+			com_objeto.append(k)
+			sem_objeto[k] = true
+			_guardar_natureza(k)
+		if chao.get_cell_source_id(k) != -1:
+			pintar_chao(k, CAMINHO[mundo.nivel_em(k)])
+	if Jogo.marcar_removidas(com_objeto) > 0:
+		Save.salvar_agora()  # a trilha limpou: grava na hora (reabrir ja da o mesmo)
+
+
+## true quando a trilha ja saiu (ou nao ha vila).
+func trilha_pronta() -> bool:
+	return _busca_trilha == null
 
 
 ## Monta o no de uma construcao do Jogo: o mesmo no da base (construcoes/construcao.tscn, com
@@ -303,8 +363,10 @@ func objeto_da_casa(casa: Vector2i) -> int:
 	return Dados.NADA if sem_objeto.has(casa) else mundo.objeto_em(casa)
 
 
-## Chao da casa: a cruz de terra da vila por cima dos dados do mundo.
+## Chao da casa: a cruz de terra da vila e a trilha (M5g) por cima dos dados do mundo.
 func chao_da_casa(casa: Vector2i) -> int:
+	if trilha.has(casa):
+		return Dados.CAMINHO
 	return Dados.CAMINHO if cruz.has(casa) else mundo.chao_em(casa)
 
 
@@ -604,6 +666,11 @@ func _preparar_bando(g: Node) -> void:
 	g.parados = na_torre()
 
 
+## Goblin nao nasce no 26x26 da vila (M5g; nem o bando de abertura). Sem vila: em todo lugar.
+func nascer_proibido(casa: Vector2i) -> bool:
+	return Jogo.vila_fundada() and Fundacao.area(Jogo.centro_vila).has_point(casa)
+
+
 ## true se a casa aparece na tela agora (com FOLGA_VISTA casas a mais): goblin nao nasce ali.
 func a_vista(casa: Vector2i) -> bool:
 	var cam := get_viewport().get_camera_2d()
@@ -616,20 +683,41 @@ func a_vista(casa: Vector2i) -> bool:
 
 # ---------------------------------------------------------------- resto
 
-## Heroi com vida 0: fecha a previa e desmaia como na rua (luta_no_mapa).
+## Saque (M5g): com a vila, o heroi no 24x24 dela (em qualquer nivel do castelo) leva o saque
+## para o ouro, uma vez, com "+N ouro" em cima dele, e grava na hora. Devolve quanto (0 = nada).
+## O _process confere a cada quadro e o bando chama logo depois de pegar moeda.
+func conferir_saque() -> int:
+	if not Jogo.vila_fundada() or Jogo.saque_saida <= 0 or heroi == null or heroi.desmaiado:
+		return 0
+	if not Fundacao.area_base(Jogo.centro_vila).has_point(heroi.casa_de(heroi.pos_mapa)):
+		return 0
+	var qtd := Jogo.depositar_saque()
+	if qtd > 0:
+		_mostrar_ganho(heroi.position + Vector2(0, ALTURA_TEXTO_SAQUE), TEXTO_SAQUE % qtd)
+		Save.salvar_agora()  # o saque virou ouro: grava na hora
+	return qtd
+
+
+## Heroi com vida 0: fecha a previa e desmaia como na rua (luta_no_mapa). Com a vila (M5g) o
+## saque se perde e o heroi ja acorda ao lado da torre, gravado agora: fechar o app durante o
+## desmaio nao devolve o saque.
 func _ao_desmaiar() -> void:
 	fechar_previa()
 	super()
+	if Jogo.vila_fundada():
+		Jogo.acordar_na_vila()  # antes de trocar a cena (o Telas faz de novo, igual)
+		Save.salvar_agora()
 
 
+## Sem vila: acorda no mesmo lugar. Com a vila: o texto da rua (o saque se perdeu).
 func texto_desmaio() -> String:
-	return TEXTO_DESMAIO_MUNDO
+	return MapaRua.TEXTO_DESMAIO if Jogo.vila_fundada() else TEXTO_DESMAIO_MUNDO
 
 
-## Abre o mundo de novo pelo Telas ("desmaio_mundo": mesmo lugar, vida cheia, saque guardado,
-## bando novo).
+## Abre o mundo de novo pelo Telas, com um bando novo. Sem vila "desmaio_mundo" (mesmo lugar,
+## vida cheia, saque guardado); com a vila "desmaio_vila" (ao lado da torre, sem o saque).
 func _depois_do_desmaio() -> void:
-	Telas.ir_para(NOME_MUNDO, "desmaio_mundo")
+	Telas.ir_para(NOME_MUNDO, "desmaio_vila" if Jogo.vila_fundada() else "desmaio_mundo")
 
 
 func nome_cena() -> String:

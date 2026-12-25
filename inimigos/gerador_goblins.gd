@@ -10,6 +10,8 @@ extends Node
 ## quem ficou fora da parte montada e faz nascer o que falta para o tamanho sorteado ao abrir;
 ## depois do bando de abertura, so nasce a 14 casas ou mais do heroi. Ali o vencido nao
 ## renasce no lugar: so sai da lista, e a vaga e preenchida nessa conta de 2 s.
+## Lote M5g: com a vila do mundo fundada, nenhum nasce no 26x26 dela (mapa.nascer_proibido) e
+## a moeda pega la dentro vira ouro na hora (mapa.conferir_saque).
 ## Os tempos aqui sao de jogo (relogio proprio): nada disso fica salvo.
 
 const CENA_GOBLIN := preload("res://inimigos/goblin.tscn")
@@ -115,6 +117,8 @@ func _casa_para_nascer() -> Vector2i:
 			continue
 		if mapa.has_method("a_vista") and mapa.a_vista(c):
 			continue  # mundo grande: nunca nasce na tela
+		if mapa.has_method("nascer_proibido") and mapa.nascer_proibido(c):
+			continue  # mundo grande: nunca dentro da vila
 		if outros.any(func(g): return Vector2(c).distance_to(g.pos_mapa) < DISTANCIA_ENTRE_GOBLINS):
 			continue
 		return c
@@ -205,6 +209,8 @@ func _pegar_moedas() -> void:
 	if pegou > 0:
 		Jogo.somar_saque(pegou)
 		Save.salvar_agora()  # o saque e mudanca importante: grava na hora
+		if mapa.has_method("conferir_saque"):
+			mapa.conferir_saque()  # mundo grande: pegou dentro da vila, vira ouro ja
 		var n := NumeroDano.mostrar(mapa, heroi.position + Vector2(0, -26), pegou, COR_OURO)
 		n.text = "+%d ouro" % pegou
 

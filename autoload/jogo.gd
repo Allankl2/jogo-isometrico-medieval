@@ -856,6 +856,44 @@ func acordar_no_mundo() -> void:
 	estado_mudou.emit()
 
 
+## O heroi desmaiou no mundo grande com a vila fundada (lote M5g): perde o saque daquela saida
+## e acorda ao lado da torre (a mesma casa_de_nascer_na_vila do mapa), com a vida cheia, no
+## modo chao. Nao grava: quem chama (o mapa, ja no desmaio, e o Telas) grava logo depois.
+func acordar_na_vila() -> void:
+	saque_saida = 0
+	heroi["vida"] = vida_maxima_heroi()
+	var casa: Vector2i = Mapa.no_centro_em(Mapa.CASA_INICIAL_HEROI, centro_vila)
+	heroi.posicoes[CENA_MUNDO] = {"casa": [casa.x, casa.y], "direcao": "direita"}  # como voltar_desmaiado
+	cena_atual = CENA_MUNDO
+	modo_camera = "chao"
+	estado_mudou.emit()
+
+
+## O saque guardado vira ouro (lote M5g: o heroi esta no 24x24 da vila do mundo). Devolve
+## quanto entrou (0 = nada guardado). Nao grava: quem chama grava.
+func depositar_saque() -> int:
+	if saque_saida <= 0:
+		return 0
+	var qtd := saque_saida
+	saque_saida = 0
+	adicionar("ouro", qtd)
+	estado_mudou.emit()
+	return qtd
+
+
+## Casas cujas arvores e pedras sairam pela regra (lote M5g: a trilha da vila) entram em
+## removidos, sem repetir e sem render nada. Devolve quantas entraram agora.
+func marcar_removidas(casas: Array) -> int:
+	var novas := 0
+	for k in casas:
+		if not _removida(k):
+			removidos.append([k.x, k.y])
+			novas += 1
+	if novas > 0:
+		estado_mudou.emit()
+	return novas
+
+
 ## Vida cheia de novo.
 func curar_heroi() -> void:
 	heroi["vida"] = vida_maxima_heroi()
