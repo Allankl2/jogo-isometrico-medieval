@@ -789,7 +789,7 @@ func _desmaio() -> void:
 	var p: Array = _desmaio_no(null)
 	r.checar("desmaiar com a previa aberta fecha a previa; desmaiado nao abre a previa nem funda",
 		p.is_empty(), str(p))
-	var quebras := [["	fechar_previa()\n	joystick.definir_ativo(false)", "	joystick.definir_ativo(false)", "a previa continuou aberta", "desmaiar nao fecha a previa"],
+	var quebras := [["	fechar_previa()\n	super()", "	super()", "a previa continuou aberta", "desmaiar nao fecha a previa"],
 		["	if previa != null or Jogo.vila_fundada() or heroi == null or heroi.desmaiado:", "	if previa != null or Jogo.vila_fundada() or heroi == null:", "desmaiado abriu a previa", "desmaiado abre a previa"],
 		["	if Jogo.vila_fundada() or heroi == null or heroi.desmaiado:\n		return false", "	if Jogo.vila_fundada() or heroi == null:\n		return false", "desmaiado fundou", "desmaiado funda"]]
 	for q in quebras:
@@ -966,7 +966,7 @@ func _fundar_na_cena() -> void:
 		_fechar(m2)
 	r.checar("copia quebrada (reabrir o mundo sem montar a vila): o teste do salvar e reabrir REPROVA", quebrou)
 	# copia quebrada: castelo desenhado no canto, fora do pe
-	s = _copia(MUNDO, "	return o + ex * ((tamanho.x - 1) / 2.0) + ey * (tamanho.y - 0.5)", "	return o")
+	s = _copia(MUNDO, "	return VilaNoMapa.pe_da_area(self, canto, tamanho)", "	return centro_da_casa(canto)")
 	quebrou = false
 	if s:
 		var q: Array = await _fundar_pelo_botao(s)

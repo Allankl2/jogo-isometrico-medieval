@@ -396,7 +396,7 @@ func _cortados() -> void:
 	entrada.definir_ativo(true)
 	r._dedo(1, p, true)
 	r._dedo(1, p, false)
-	var fonte_rua := FileAccess.get_file_as_string("res://rua/mapa_rua.gd")
+	var fonte_rua := FileAccess.get_file_as_string("res://combate/luta_no_mapa.gd")  # M5f1: o desmaio da rua mora aqui
 	var desmaio := fonte_rua.substr(fonte_rua.find("func _ao_desmaiar"), 200)
 	r.checar("desmaio desliga a entrada de ataque: o toque apertado solta sem golpe e, ligada de novo, o toque funciona",
 		pedidos == [Mira.ESTOCADA] and "entrada_ataque.definir_ativo(false)" in desmaio, str(pedidos))

@@ -1,13 +1,11 @@
-extends "res://rua/mapa_rua.gd"
+extends "res://combate/luta_no_mapa.gd"
 ## O mundo grande (lote M5d, atras da chave Jogo.mundo_grande; o jogo de hoje nao abre esta
-## cena): 192x192 casas do gerador do M5b (mundo/mundo_grande.gd), com mar nos 4 lados e
-## ainda sem vila. So andar, bater nos goblins e pegar as moedas: nada de construir, tropas,
-## modo torre ou ataque a base (o botao "Fundar vila" vem no M5e).
+## cena): 192x192 casas do gerador do M5b (mundo/mundo_grande.gd), com mar nos 4 lados.
 ##
-## Herda da rua tudo o que ja serve sem mudar: os pedacos de 16x16 que seguem o heroi (3x3
-## montados, com reserva de nos), o chao e os objetos por nivel de corrupcao, a entrada de
-## ataque e o bando de goblins (que so nasce no nivel 2 da parte montada; aqui ele segue o
-## heroi: seguir_heroi). A rua continua igual. O que muda aqui:
+## Usa, como a rua, os pedacos de 16x16 que seguem o heroi (mundo/pedacos.gd: janela montada,
+## com reserva de nos, chao e objetos por nivel de corrupcao) e a luta (combate/luta_no_mapa.gd:
+## entrada de ataque, estocada do joystick, bando de goblins, desmaio). Aqui o bando segue o
+## heroi (seguir_heroi). O que muda da rua:
 ## - sem ponte e sem fosso: o mar da borda e agua (o heroi nao pisa) e nao ha saida;
 ## - o heroi nasce no lugar sorteado pelo gerador na faixa seca (DadosMundo.nascimento); com
 ##   posicao salva no mundo, volta onde estava;
@@ -19,10 +17,22 @@ extends "res://rua/mapa_rua.gd"
 ## que segue o heroi; com ela aberta ele anda, mas o toque nao ataca. Confirmar confere o lugar
 ## de novo e funda uma vez so (Jogo.fundar): castelo nivel 1 e torre de comando nos lugares da
 ## vila, o portao na ponta da cruz mais perto do caminho do mundo, sem as arvores e pedras do
-## 14x14 e as do trajeto do portao ate ele (mundo/fundacao.gd: casas_limpas, que sai pela
-## regra e volta igual ao reabrir), o saque vira ouro, o heroi vai para uma casa livre ao lado
-## da torre e o jogo grava. Castelo e torre aparecem e barram o passo (o castelo so nas 2
-## fileiras da frente, como na base); menu e modo torre ficam para o M5f.
+## 14x14 e as do trajeto do portao ate ele (mundo/fundacao.gd: casas_limpas), o saque vira
+## ouro, o heroi vai para uma casa livre ao lado da torre e o jogo grava.
+## Lote M5f1: a vila no mundo.
+## - chao como na base: a cruz de terra (2 casas de largura) pelo 24x24, ate o portao;
+## - todas as construcoes do save aparecem (obra, nivel e coleta sao do proprio no, como na
+##   base; muros com a peca dos vizinhos), e o que a base e o mundo fazem igual mora em
+##   construcoes/vila_no_mapa.gd;
+## - ao fundar, as casas limpas vao para Jogo.removidos (sem render nada): reabrir e
+##   Jogo.mudar_vila_para() mantem;
+## - toque no chao: quem produz coleta, o quartel abre o painel, no resto e a estocada;
+## - modo torre: "Subir na torre" perto dela, camera livre (base/camera_base.gd) presa ao 24x24,
+##   balao com o nome so na torre; la os goblins param, nao nascem e nao ferem. Construir,
+##   mover, limpar, melhorar o castelo, muro e tropas ficam para o M5f2;
+## - no zoom 1 (previa de fundar e torre) a janela de pedacos cresce para 5x5 (80 casas: a
+##   tela de 1600 px mostra 50), montada no mesmo orcamento de 2 ms; o zoom 1 so entra quando
+##   ela ficou pronta, para a tela nunca mostrar chao sem montar. Goblin nunca nasce a vista.
 
 const NOME_MUNDO := "mundo"      ## a mesma Jogo.CENA_MUNDO (posicao do heroi em Jogo.heroi.posicoes)
 const MARGEM_CAMERA := 0         ## casas alem do mundo que a camera pode mostrar
@@ -32,10 +42,26 @@ const Fundacao := preload("res://mundo/fundacao.gd")
 const PreviaFundar := preload("res://fundar/previa_fundar.gd")
 const MapaBase := preload("res://base/mapa_base.gd")
 const CENA_CONSTRUCAO := preload("res://construcoes/construcao.tscn")
+const VilaNoMapa := preload("res://construcoes/vila_no_mapa.gd")
+const Muro := preload("res://muralha/muro.gd")
+const TIPO_MURO := "muro"
+const JANELA_LONGE := 2          ## pedacos de cada lado no zoom 1: 5x5 = 80 casas (a tela mostra 50)
+const ZOOM_LONGE := 1.0          ## zoom da previa de fundar (a torre usa o ZOOM_INICIAL da camera, 1)
+const FOLGA_VISTA := 2           ## casas alem da borda da tela onde goblin tambem nao nasce
 
+@onready var camera: Camera2D = $Camera  ## camera livre do modo torre (base/camera_base.gd)
+@onready var balao: Label = $Balao       ## nome do que foi tocado (so na torre)
 var previa: Node2D = null     ## fundar/previa_fundar.gd aberta (null = fechada)
 var limpas := {}              ## casas da vila sem arvore nem pedra (Fundacao.casas_limpas)
-var construcoes_nos := {}     ## id_unico -> no da construcao (castelo e torre, lote M5e)
+var construcoes_nos := {}     ## id_unico -> no da construcao
+var sem_objeto := {}          ## casas sem arvore nem pedra: as limpas, Jogo.removidos e as das construcoes
+var cruz := {}                ## casas da cruz de terra da vila (Fundacao.cruz_de_terra)
+var castelo: Node2D           ## no do castelo (a camera da torre olha para o meio dele)
+var muros := {}               ## casa -> no do muro (para achar os vizinhos)
+var _estagio_muros := 0
+var _perto_torre := false
+var _longe_pedido := ""       ## "previa" ou "torre": esperando a janela de 5x5 para o zoom 1
+var _tween_balao: Tween
 
 
 func _ready() -> void:
@@ -53,28 +79,42 @@ func _ready() -> void:
 	if mundo.tabelas_fundar.is_empty():
 		Fundacao.preparar_tabelas(mundo)  # a previa de fundar nao pode pesar (o Telas ja faz)
 	montar_vila()  # antes dos pedacos (as arvores limpas nem aparecem) e do heroi (nasce livre)
+	if Jogo.modo_camera != "chao" and not Jogo.vila_fundada():
+		Jogo.mudar_modo_camera("chao")  # antes de fundar nao ha torre
+	if na_torre():
+		janela = JANELA_LONGE  # abriu na torre: a janela de 5x5 ja monta atras do "Carregando..."
+		camera.position = _meio_do_castelo()
+		onde = casa_da_posicao(camera.position)
 	atualizar_pedacos(onde, -1)  # monta a janela inteira ja (atras do "Carregando...")
 	trabalho_us = 0
 	_criar_heroi()
 	hud.configurar_cena(NOME_MUNDO)
-	if Jogo.modo_camera != "chao":
-		Jogo.mudar_modo_camera("chao")  # antes de fundar nao ha torre
+	balao.hide()
+	camera.definir_livre(false)
+	camera.toque_no_mundo.connect(_ao_tocar_torre)
+	_definir_area_camera()
 	heroi.camera.make_current()
 	heroi.camera.reset_smoothing()
-	entrada_ataque = preload("res://ui/entrada_ataque.gd").new()
-	entrada_ataque.name = "EntradaAtaque"
-	entrada_ataque.joystick = joystick
-	hud.get_node("Raiz").add_child(entrada_ataque)
-	entrada_ataque.golpe_pedido.connect(pedir_golpe)
-	entrada_ataque.carga_mudou.connect(heroi.mostrar_carga)
-	joystick.toque_rapido.connect(_ao_toque_rapido)
-	heroi.desmaiou.connect(_ao_desmaiar)
+	_ligar_luta(true)  # o bando segue o heroi pelo mundo
 	hud.fundar_pedido.connect(abrir_previa)
-	goblins = preload("res://inimigos/gerador_goblins.gd").new()
-	goblins.name = "Goblins"
-	add_child(goblins)
-	goblins.seguir_heroi = true  # o bando segue o heroi pelo mundo (antes do configurar)
-	goblins.configurar(self, heroi)
+	Jogo.modo_camera_mudou.connect(_aplicar_modo)
+	Jogo.segundo_passou.connect(conferir_estagio_muros)
+	conferir_estagio_muros()
+	_aplicar_modo(Jogo.modo_camera)
+	_perto_torre = perto_da_torre()
+	hud.mostrar_subir(_perto_torre)
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if heroi == null:
+		return
+	if _longe_pedido != "" and not ha_trabalho():
+		_aplicar_longe()
+	var perto := perto_da_torre()
+	if perto != _perto_torre:
+		_perto_torre = perto
+		hud.mostrar_subir(perto)
 
 
 ## Toque rapido do joystick: a estocada (como na rua), menos com a previa de fundar aberta.
@@ -83,9 +123,26 @@ func _ao_toque_rapido(pos_tela: Vector2) -> void:
 		pedir_golpe(Mira.ESTOCADA, pos_tela)
 
 
+## Toque no chao (entrada de ataque ou joystick): numa construcao que produz, coleta; no
+## quartel, abre o painel; no resto, o golpe. Coletar nao golpeia.
+func pedir_golpe(golpe: String, ponto_tela: Vector2) -> bool:
+	if golpe == Mira.ESTOCADA and tocar_na_vila(get_viewport().get_canvas_transform().affine_inverse() * ponto_tela):
+		return false
+	return super(golpe, ponto_tela)
+
+
+## O toque no chao em "pos_mundo" caiu numa construcao da vila que coleta ou no quartel: faz
+## isso e devolve true (sem golpe). Senao false.
+func tocar_na_vila(pos_mundo: Vector2) -> bool:
+	if not Jogo.vila_fundada():
+		return false
+	return VilaNoMapa.tocar_construcao(ocupacao.get(casa_tocada(pos_mundo)), hud, true)
+
+
 # ---------------------------------------------------------------- fundar a vila (M5e)
 
 ## Abre a previa de fundar (botao "Fundar vila"). Ja fundada, desmaiado ou ja aberta: nada.
+## A camera vai para o zoom 1 quando a janela de 5x5 ficar pronta.
 func abrir_previa() -> void:
 	if previa != null or Jogo.vila_fundada() or heroi == null or heroi.desmaiado:
 		return
@@ -98,9 +155,11 @@ func abrir_previa() -> void:
 	previa.cancelou.connect(fechar_previa)
 	entrada_ataque.definir_ativo(false)  # com a previa o toque nao ataca (o joystick anda)
 	hud.mostrar_previa(true)
+	_pedir_longe("previa")
 
 
-## Fecha a previa (Cancelar, Voltar do Android ou depois de fundar): o toque volta a atacar.
+## Fecha a previa (Cancelar, Voltar do Android, depois de fundar ou ao desmaiar): o toque volta
+## a atacar e a camera volta ao zoom 2.
 func fechar_previa() -> void:
 	if previa == null:
 		return
@@ -110,6 +169,7 @@ func fechar_previa() -> void:
 	if heroi != null and not heroi.desmaiado:
 		entrada_ataque.definir_ativo(true)
 	hud.mostrar_previa(false)
+	_voltar_de_perto()
 
 
 ## Confirmar: confere de novo a casa do heroi e funda ali, uma vez so. false se nao fundou
@@ -122,9 +182,11 @@ func fundar_aqui() -> bool:
 		if previa != null:
 			previa.atualizar(true)
 		return false
-	if not Jogo.fundar(lugar, Fundacao.portao(mundo, lugar)):
+	var portao := Fundacao.portao(mundo, lugar)
+	if not Jogo.fundar(lugar, portao, Fundacao.casas_limpas(mundo, lugar, portao)):
 		return false
 	montar_vila()
+	_definir_area_camera()
 	_heroi_ao_lado_da_torre()
 	_soltar_presos()
 	fechar_previa()
@@ -132,8 +194,9 @@ func fundar_aqui() -> bool:
 	return true
 
 
-## Poe a vila de Jogo.vila (se fundada): tira as arvores e pedras das casas limpas (as ja
-## montadas vao para a reserva) e monta o castelo e a torre. Sem vila: nada.
+## Poe a vila de Jogo.vila (se fundada): a cruz de terra no chao, sem as arvores e pedras das
+## casas limpas, de Jogo.removidos e das construcoes (as ja montadas vao para a reserva), e
+## monta as construcoes do save que ainda nao estao no mapa. Sem vila: nada.
 func montar_vila() -> void:
 	if not Jogo.vila_fundada():
 		return
@@ -143,11 +206,25 @@ func montar_vila() -> void:
 	limpas.clear()
 	for k in Fundacao.casas_limpas(mundo, c, p):
 		limpas[k] = true
+	sem_objeto = limpas.duplicate()
+	for k in Jogo.removidos:
+		sem_objeto[Vector2i(int(k[0]), int(k[1]))] = true
+	for dados in Jogo.construcoes:
+		if not Jogo.esta_guardada(dados):
+			var f: DadosConstrucao = Jogo.ficha(dados.tipo)
+			if f != null:
+				for k in casas_da_area(Vector2i(dados.casa[0], dados.casa[1]), f.tamanho):
+					sem_objeto[k] = true
+	cruz.clear()
+	for k in Fundacao.cruz_de_terra(c, p):
+		cruz[k] = true
+		if chao.get_cell_source_id(k) != -1:
+			pintar_chao(k, CAMINHO[mundo.nivel_em(k)])  # a parte ja montada ganha a terra agora
 	for pedaco in montados:
 		var ficam: Array = []
 		for s: Sprite2D in montados[pedaco]:
 			var casa: Vector2i = s.get_meta("casa")
-			if not limpas.has(casa):
+			if not sem_objeto.has(casa):
 				ficam.append(s)
 				continue
 			ocupacao.erase(casa)
@@ -157,20 +234,32 @@ func montar_vila() -> void:
 			_reserva.append(s)
 		montados[pedaco] = ficam
 	for dados in Jogo.construcoes:
-		if not construcoes_nos.has(dados.id_unico) and not Jogo.esta_guardada(dados):
+		if not construcoes_nos.has(dados.id_unico) and not Jogo.esta_guardada(dados) and Jogo.ficha(dados.tipo) != null:
 			_colocar(dados)
 
 
-## Monta o no de uma construcao do Jogo (castelo e torre, por enquanto sem menu).
+## Monta o no de uma construcao do Jogo: o mesmo no da base (construcoes/construcao.tscn, com
+## obra, nivel e coleta; o muro e muralha/muro.gd, com a peca pelos vizinhos).
 func _colocar(dados: Dictionary) -> Node2D:
 	var f: DadosConstrucao = Jogo.ficha(dados.tipo)
-	var n: Node2D = CENA_CONSTRUCAO.instantiate()
+	var n: Node2D = Muro.new() if dados.tipo == TIPO_MURO else CENA_CONSTRUCAO.instantiate()
 	n.configurar(dados, f, self)
 	objetos.add_child(n)
-	for k in casas_da_area(Vector2i(dados.casa[0], dados.casa[1]), f.tamanho):
+	var casa := Vector2i(dados.casa[0], dados.casa[1])
+	for k in casas_da_area(casa, f.tamanho):
 		ocupacao[k] = n
 	construcoes_nos[dados.id_unico] = n
+	if dados.tipo == "castelo":
+		castelo = n
+	if dados.tipo == TIPO_MURO:
+		muros[casa] = n
+		VilaNoMapa.atualizar_muros_perto(muros, casa)
 	return n
+
+
+## Tique de 1 s: se o nivel do castelo mudou, os muros trocam de estagio (como na base).
+func conferir_estagio_muros() -> void:
+	_estagio_muros = VilaNoMapa.conferir_estagio_muros(muros, _estagio_muros)
 
 
 ## Depois de fundar o heroi (que estava no centro, embaixo do castelo) vai para a casa livre
@@ -196,60 +285,186 @@ func _soltar_presos() -> void:
 		n.position = mundo_de(n.pos_mapa)
 
 
-## Arvore e pedra da casa, menos nas casas limpas da vila.
+## Arvore e pedra da casa, menos nas casas da vila sem objeto (limpas, removidas, construcoes).
 func objeto_da_casa(casa: Vector2i) -> int:
-	return Dados.NADA if limpas.has(casa) else mundo.objeto_em(casa)
+	return Dados.NADA if sem_objeto.has(casa) else mundo.objeto_em(casa)
+
+
+## Chao da casa: a cruz de terra da vila por cima dos dados do mundo.
+func chao_da_casa(casa: Vector2i) -> int:
+	return Dados.CAMINHO if cruz.has(casa) else mundo.chao_em(casa)
 
 
 ## Como na base: o castelo so barra o passo nas fileiras da frente (o heroi passa atras dele).
 func bloqueia_passo(dono: Node, casa: Vector2i) -> bool:
-	if not ("ficha" in dono) or dono.ficha == null or dono.ficha.fileiras_bloqueiam_passo <= 0:
-		return true
-	var canto := Vector2i(dono.dados.casa[0], dono.dados.casa[1])
-	return casa.y >= canto.y + dono.ficha.tamanho.y - dono.ficha.fileiras_bloqueiam_passo
+	return VilaNoMapa.bloqueia_passo(dono, casa)
 
 
 ## Pe de uma construcao (o meio da borda de baixo da area), como no mapa_base.
 func pe_da_area(canto: Vector2i, tamanho: Vector2i) -> Vector2:
-	var o := centro_da_casa(canto)
-	var ex := centro_da_casa(canto + Vector2i(1, 0)) - o
-	var ey := centro_da_casa(canto + Vector2i(0, 1)) - o
-	return o + ex * ((tamanho.x - 1) / 2.0) + ey * (tamanho.y - 0.5)
+	return VilaNoMapa.pe_da_area(self, canto, tamanho)
 
 
 func casas_da_area(canto: Vector2i, tamanho: Vector2i) -> Array[Vector2i]:
-	var casas: Array[Vector2i] = []
-	for dx in tamanho.x:
-		for dy in tamanho.y:
-			casas.append(canto + Vector2i(dx, dy))
-	return casas
+	return VilaNoMapa.casas_da_area(canto, tamanho)
 
 
-## Heroi com vida 0 antes de fundar: escurece, mostra o aviso e abre o mundo de novo pelo
-## Telas ("desmaio_mundo": mesmo lugar, vida cheia, saque guardado, bando novo).
+## Meio da area do castelo: a camera da torre olha para ele (como na base).
+func _meio_do_castelo() -> Vector2:
+	if castelo == null:
+		return heroi.position if heroi != null else Vector2.ZERO
+	return VilaNoMapa.centro_da_area(self, castelo.dados_casa(), castelo.ficha.tamanho)
+
+
+# ---------------------------------------------------------------- modo torre (M5f1)
+
+## true se a camera esta no modo torre (so com a vila fundada).
+func na_torre() -> bool:
+	return Jogo.modo_camera == "torre" and Jogo.vila_fundada()
+
+
+## Casa da torre de comando desta vila.
+func casa_torre_comando() -> Vector2i:
+	return MapaBase.no_centro_em(MapaBase.CASA_TORRE_COMANDO, Jogo.centro_vila)
+
+
+## true se o heroi esta perto da torre de comando (aparece "Subir na torre"). Sem vila: false.
+func perto_da_torre() -> bool:
+	return Jogo.vila_fundada() and heroi != null and VilaNoMapa.perto_da_torre(heroi, casa_torre_comando())
+
+
+## Retangulo (pixels do mundo) das casas "r".
+func _retangulo_das_casas(r: Rect2i) -> Rect2:
+	var meio := Vector2(chao.tile_set.tile_size) / 2.0
+	var a := Rect2(centro_da_casa(r.position) - meio, Vector2.ZERO)
+	return a.expand(centro_da_casa(r.end - Vector2i.ONE) + meio)
+
+
+## A camera da torre fica presa ao 24x24 da vila (sem vila: o mundo todo).
+func _definir_area_camera() -> void:
+	if Jogo.vila_fundada():
+		camera.definir_area(_retangulo_das_casas(Fundacao.area_base(Jogo.centro_vila)))
+	else:
+		camera.definir_area(_area_do_mundo())
+
+
+## Modo "chao": camera do heroi (zoom 2), heroi, joystick e toque andam e atacam, goblins
+## soltos. Modo "torre": heroi escondido e parado, joystick e ataque desligados, goblins parados,
+## e a camera livre no meio do castelo no zoom 1 quando a janela de 5x5 ficar pronta.
+func _aplicar_modo(_modo: String) -> void:
+	balao.hide()
+	if na_torre():
+		fechar_previa()
+		heroi.definir_ativo(false)
+		joystick.definir_ativo(false)
+		entrada_ataque.definir_ativo(false)
+		goblins.definir_parados(true)
+		camera.position = _meio_do_castelo()
+		_pedir_longe("torre")
+		return
+	if _longe_pedido == "torre":
+		_longe_pedido = ""
+	camera.definir_livre(false)
+	var de_pe: bool = not heroi.desmaiado
+	heroi.definir_ativo(de_pe)
+	heroi.visible = true
+	joystick.definir_ativo(de_pe)
+	entrada_ataque.definir_ativo(de_pe and previa == null)
+	goblins.definir_parados(false)
+	if previa == null:
+		janela = JANELA
+		heroi.camera.zoom = Vector2.ONE * heroi.ZOOM_CAMERA
+	heroi.camera.make_current()
+	heroi.camera.reset_smoothing()
+
+
+## Pede o zoom 1 ("previa" ou "torre"): a janela cresce para 5x5 e o zoom so entra quando ela
+## ficar pronta (montada no orcamento de cada quadro).
+func _pedir_longe(qual: String) -> void:
+	janela = JANELA_LONGE
+	_longe_pedido = qual
+	_seguir(casa_do_foco())
+	if not ha_trabalho():
+		_aplicar_longe()
+
+
+## A janela de 5x5 ficou pronta: entra o zoom 1 pedido.
+func _aplicar_longe() -> void:
+	var qual := _longe_pedido
+	_longe_pedido = ""
+	if qual == "previa" and previa != null:
+		heroi.camera.zoom = Vector2.ONE * ZOOM_LONGE
+	elif qual == "torre" and na_torre():
+		heroi.visible = false
+		camera.recomecar(_meio_do_castelo())
+		camera.make_current()
+		camera.definir_livre(true)
+
+
+## A previa fechou: volta ao zoom 2 e a janela de 3x3 (na torre fica como esta).
+func _voltar_de_perto() -> void:
+	if _longe_pedido == "previa":
+		_longe_pedido = ""
+	if na_torre():
+		return
+	janela = JANELA
+	if heroi != null:
+		heroi.camera.zoom = Vector2.ONE * heroi.ZOOM_CAMERA
+
+
+## Na torre a janela segue a camera; no chao, o heroi.
+func casa_do_foco() -> Vector2i:
+	if na_torre():
+		return casa_da_posicao(camera.position)
+	return super()
+
+
+## Toque com a camera da torre (so vale no modo torre): quem produz coleta, o quartel abre o
+## painel, o resto mostra o nome no balao.
+func _ao_tocar_torre(pos_mundo: Vector2) -> void:
+	if not na_torre() or hud.painel_aberto():
+		return
+	balao.hide()
+	var obj: Node = ocupacao.get(casa_tocada(pos_mundo))
+	if obj == null or VilaNoMapa.tocar_construcao(obj, hud, true):
+		return
+	var tem_ficha: bool = "ficha" in obj and obj.ficha != null
+	var nome: String = obj.ficha.nome if tem_ficha else str(obj.get_meta("nome", ""))
+	var ponto: Vector2 = obj.global_position + (Vector2(0, obj.topo) if "topo" in obj else Vector2(0, -44))
+	_tween_balao = VilaNoMapa.mostrar_balao(balao, nome, ponto, _tween_balao)
+
+
+## Antes de o bando nascer: na torre ele ja comeca parado (nao nasce ninguem).
+func _preparar_bando(g: Node) -> void:
+	g.parados = na_torre()
+
+
+## true se a casa aparece na tela agora (com FOLGA_VISTA casas a mais): goblin nao nasce ali.
+func a_vista(casa: Vector2i) -> bool:
+	var cam := get_viewport().get_camera_2d()
+	if cam == null:
+		return false
+	var tam: Vector2 = get_viewport_rect().size / cam.zoom
+	var folga := FOLGA_VISTA * float(chao.tile_set.tile_size.x)
+	return Rect2(cam.get_screen_center_position() - tam / 2.0, tam).grow(folga).has_point(centro_da_casa(casa))
+
+
+# ---------------------------------------------------------------- resto
+
+## Heroi com vida 0: fecha a previa e desmaia como na rua (luta_no_mapa).
 func _ao_desmaiar() -> void:
 	fechar_previa()
-	joystick.definir_ativo(false)
-	entrada_ataque.definir_ativo(false)
-	tela_desmaio = ColorRect.new()
-	tela_desmaio.name = "TelaDesmaio"
-	tela_desmaio.color = Color(0, 0, 0, 0)
-	tela_desmaio.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud.add_child(tela_desmaio)
-	tela_desmaio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var texto := Label.new()
-	texto.text = TEXTO_DESMAIO_MUNDO
-	texto.add_theme_font_size_override("font_size", 26)
-	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	texto.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	texto.modulate.a = 0.0
-	tela_desmaio.add_child(texto)
-	texto.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var t := create_tween()
-	t.tween_property(tela_desmaio, "color:a", ESCURO, TEMPO_ESCURECER)
-	t.tween_property(texto, "modulate:a", 1.0, 0.3)
-	t.tween_interval(TEMPO_DESMAIO - TEMPO_ESCURECER - 0.3)
-	t.tween_callback(func(): Telas.ir_para(NOME_MUNDO, "desmaio_mundo"))
+	super()
+
+
+func texto_desmaio() -> String:
+	return TEXTO_DESMAIO_MUNDO
+
+
+## Abre o mundo de novo pelo Telas ("desmaio_mundo": mesmo lugar, vida cheia, saque guardado,
+## bando novo).
+func _depois_do_desmaio() -> void:
+	Telas.ir_para(NOME_MUNDO, "desmaio_mundo")
 
 
 func nome_cena() -> String:

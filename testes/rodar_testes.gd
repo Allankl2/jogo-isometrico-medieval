@@ -189,6 +189,8 @@ func _rodar() -> void:
 	await _testes_casa_ocupada()
 	_titulo("MUNDO GRANDE: FUNDAR A VILA (lote M5e)")
 	await _script_de_teste("testes_fundar").new().rodar(self, jogo, root.get_node("Save"))
+	_titulo("MUNDO GRANDE: A VILA NO MUNDO (lote M5f1: cruz, construcoes, toque, torre, zoom 1)")
+	await _script_de_teste("testes_vila_mundo").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: CENA DO MUNDO SEM VILA (lote M5d; troca de cena de verdade, por ultimo)")
 	await _script_de_teste("testes_mundo_cena").new().rodar(self, jogo, root.get_node("Save"))
 

@@ -457,7 +457,9 @@ func _goblin_atras_da_copa(m: Node) -> void:
 	r.checar("lote 4: goblin 1 casa atras da arvore, heroi longe: a copa fica meio transparente",
 		g in m.goblins.vivos() and is_equal_approx(arv.modulate.a, m.ALFA_NA_FRENTE), str(arv.modulate.a))
 	# copia quebrada: a rua sem a lista dela (so o heroi)
-	var copia := _copia("res://rua/mapa_rua.gd", [["	var lista := super.desenhos_cobertos()\n	if goblins != null:", "	var lista := super.desenhos_cobertos()\n	if false:"]])
+	# M5f1: a lista dos goblins mora em combate/luta_no_mapa.gd (a rua herda)
+	var copia := preload("res://testes/copia_mapa.gd").copia("res://rua/mapa_rua.gd",
+		"	var lista := super.desenhos_cobertos()\n	if goblins != null:", "	var lista := super.desenhos_cobertos()\n	if false:")
 	var clareia := true
 	if copia != null:
 		var falsa: Node2D = copia.new()

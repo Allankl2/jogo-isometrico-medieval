@@ -223,7 +223,7 @@ func _ao_mudar_quadro() -> void:
 
 ## Tenta ferir o heroi (quadro de dano do ataque). true se acertou.
 func golpear_heroi() -> bool:
-	if estado != Estado.ATACAR or not _heroi_de_pe():
+	if estado != Estado.ATACAR or not _heroi_de_pe() or (bando != null and bando.parados):
 		return false
 	if pos_mapa.distance_to(heroi.pos_mapa) > FICHA.alcance + FOLGA_ALCANCE:
 		return false

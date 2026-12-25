@@ -6,6 +6,17 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Mundo grande, lote M5f1: a vila no mundo, só com a chave do mundo grande ligada. Desligada, nada muda no jogo nem no save.
+  - **Chão:** a cruz de terra da base aparece no mundo, pelo 24x24, até o portão.
+  - **Construções:** todas as do save aparecem no mundo, com obra, nível e coleta (o mesmo código da base) e os muros com a peça certa.
+  - **Toque no chão:** numa construção que produz, coleta sem golpear; no quartel abre o painel; no resto é a estocada.
+  - **Modo torre:** "Subir na torre" perto da torre de comando. Lá a câmera é livre, no zoom 1, presa ao 24x24, e tocar mostra o nome no balão. Os goblins param, não nascem e não ferem. Construir, mover, limpar, melhorar o castelo, muro e tropas vêm no M5f2. Fechar o jogo na torre e abrir de novo volta na torre.
+  - **Prévia de fundar no zoom 1:** volta ao zoom 2 ao confirmar, cancelar, no Voltar e ao desmaiar.
+  - **Zoom 1 sem buraco:** na prévia e na torre a parte montada do mundo cresce (5x5 pedaços), aos poucos, e o zoom só entra quando ela fica pronta. A tela nunca mostra chão sem montar, e goblin nunca nasce na tela.
+  - **Casas limpas no save:** ao fundar, as casas sem árvore nem pedra vão para `Jogo.removidos`, sem repetir e sem render nada. Reabrir e mudar a vila de lugar mantêm.
+  - **Código:** os pedaços (`mundo/pedacos.gd`) e a luta (`combate/luta_no_mapa.gd`) saíram da rua, e a rua e o mundo usam os dois. O que a base e o mundo fazem igual mora em `construcoes/vila_no_mapa.gd`.
+  - **GDD:** não se funda na água, no mar, na corrupção forte nem colado na borda.
+  - **Testes:** novos com cópias quebradas para cada item, em 1280x720 e 1600x720, e com o save fechado e reaberto na torre (`testes/testes_vila_mundo.gd`). Os testes antigos da rua e do mundo que copiavam a rua passaram a usar `testes/copia_mapa.gd`, porque o código mudou de arquivo.
 - Mundo grande, lote M5e: fundar a vila, só com a chave do mundo grande ligada. Desligada, que é como o jogo fica, nada muda: o jogo e o save (versão 10) são os de hoje.
   - **Botão e título:** no mundo, antes de fundar, aparece o botão "Fundar vila" embaixo à direita, e ao lado do nome do herói o título "Sobrevivente".
   - **Prévia:** o botão abre uma prévia que segue o herói. Ela mostra um quadrado de 14x14, verde onde dá para fundar e vermelho onde não dá, com o motivo escrito (borda do mundo, mar, água ou corrupção forte), e o contorno de 24x24, até onde a vila cresce. Com a prévia aberta o herói anda, mas o toque não ataca.

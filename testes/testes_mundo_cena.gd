@@ -79,6 +79,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	jogo.mundo_grande = false
 	for arq in _arquivos:
 		DirAccess.remove_absolute(arq)
+	preload("res://testes/copia_mapa.gd").apagar()  # copias das camadas (M5f1)
 	DirAccess.remove_absolute(save.caminho_anterior())
 	if texto_save != "":
 		var f := FileAccess.open(save.caminho, FileAccess.WRITE)
@@ -101,20 +102,8 @@ func _copia(caminho: String, de: String, para: String) -> GDScript:
 ## Copia do mundo em cima de uma copia quebrada da rua (os pedacos, o chao e a reserva sao
 ## da rua): a rua quebrada vai para um arquivo em user:// e o mundo passa a herdar dele.
 func _mundo_com_rua(de: String, para: String) -> GDScript:
-	var fonte_rua := FileAccess.get_file_as_string(RUA)
-	var linha := 'extends "%s"' % RUA
-	var fonte := FileAccess.get_file_as_string(MUNDO)
-	if fonte_rua.count(de) != 1 or fonte.count(linha) != 1:
-		return null
-	_copias += 1
-	var arq := "user://teste_m5d_rua_%d.gd" % _copias
-	var f := FileAccess.open(arq, FileAccess.WRITE)
-	f.store_string(fonte_rua.replace(de, para))
-	f.close()
-	_arquivos.append(arq)
-	var s := GDScript.new()
-	s.source_code = fonte.replace(linha, 'extends "%s"' % arq)
-	return s if s.reload() == OK else null
+	# M5f1: o que era da rua (pedacos, luta) mora em camadas que a rua e o mundo herdam
+	return preload("res://testes/copia_mapa.gd").copia(MUNDO, de, para)
 
 
 ## Partida nova do mundo (chave ligada, sem vila) na semente 2027. posicao: casa salva no
@@ -352,7 +341,7 @@ func _bando() -> void:
 	var p := _bando_andando(null)
 	r.checar("o bando segue o heroi: 0 no nascimento; em (20, 30) e (160, 30) nascem 3 a 5, na parte montada, no nivel 2, a 14 casas ou mais; de volta ao seco com 2 vencidos, 0 vivos e lista vazia",
 		p.is_empty(), str(p))
-	var s := _copia(MUNDO, "goblins.seguir_heroi = true", "goblins.seguir_heroi = false")
+	var s := _copia(MUNDO, "_ligar_luta(true)", "_ligar_luta(false)")  # M5f1: seguir_heroi vai pelo _ligar_luta
 	var quebrou := false
 	if s:
 		quebrou = not _bando_andando(s).is_empty()

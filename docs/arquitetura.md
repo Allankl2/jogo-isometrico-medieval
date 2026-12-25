@@ -27,7 +27,7 @@ Base (base/base.tscn) — mapa_base.gd herda de mundo/mapa_iso.gd
     ├── Joystick  ui/joystick.tscn ──toque_rapido──► mapa_base.gd
     └── Desempenho  ui/desempenho.gd (contador, só na versão de teste)
 
-Rua (rua/rua.tscn) — mapa_rua.gd herda de mundo/mapa_iso.gd
+Rua (rua/rua.tscn) — mapa_rua.gd herda de combate/luta_no_mapa.gd → mundo/pedacos.gd → mundo/mapa_iso.gd (desde o M5f1)
 ├── Chao        48x48 (rua/chao_rua.tres), fosso nas colunas x = 0 e 1, tiles pelo nível
 ├── Ponte       volta para a base
 ├── Objetos     (y_sort) árvores, pedras, o Heroi, goblins (inimigos/goblin.tscn) e moedas
@@ -575,7 +575,7 @@ Ainda **não é usado pelo jogo**: só dados, sem cena. A chave `Jogo.MUNDO_GRAN
 
 Também fica **atrás da chave** (`Jogo.mundo_grande`). Com ela desligada, que é como o jogo fica, o `Telas` não conhece a cena `"mundo"` (`Telas.existe`), o save recusa a cena `"mundo"` (`Jogo.cenas()` = base e rua) e o Novo jogo é o de hoje. Jogo e save ficam iguais.
 
-- **Cena:** `mundo/mundo.tscn`, com o script `mundo/mapa_mundo.gd`. Ele herda da rua (`rua/mapa_rua.gd`) o que já servia sem mudar: os pedaços de 16x16 que seguem o herói (3x3 montados, reserva de nós, até 2 ms por quadro), o chão e os objetos por nível de corrupção, a entrada de ataque e o bando de goblins. A rua não mudou. Ficou diferente do plano: `mundo/pedacos.gd` e `combate/luta_no_mapa.gd` não foram separados agora, para não mexer na rua nem nos testes dela. Isso fica para quando a vila entrar no mundo (M5f).
+- **Cena:** `mundo/mundo.tscn`, com o script `mundo/mapa_mundo.gd`. (Desde o M5f1 ele herda de `combate/luta_no_mapa.gd`, e não mais da rua: ver "A vila no mundo grande".) No M5d ele herdava da rua (`rua/mapa_rua.gd`) o que já servia sem mudar: os pedaços de 16x16 que seguem o herói (3x3 montados, reserva de nós, até 2 ms por quadro), o chão e os objetos por nível de corrupção, a entrada de ataque e o bando de goblins. A rua não mudou. Ficou diferente do plano: `mundo/pedacos.gd` e `combate/luta_no_mapa.gd` não foram separados agora, para não mexer na rua nem nos testes dela. Isso fica para quando a vila entrar no mundo (M5f).
 - **O que muda em relação à rua:** sem ponte, sem fosso e sem saída. O mar da borda é água, e ninguém pisa nela. A câmera para na borda do mundo (`MARGEM_CAMERA` = 0; a rua deixa 2 casas a mais).
 - **Nascimento:** sem posição salva no mundo, o herói nasce no lugar sorteado pelo gerador na faixa seca (`DadosMundo.nascimento`), virado para baixo. Com posição salva (`Jogo.heroi.posicoes.mundo`), volta onde estava. Uma casa salva fora do mundo é jogada fora, e o herói nasce no sorteado.
 - **Sem vila:** só andar, bater e pegar as moedas. O HUD é o da rua: sem Construir, Tropas, Atacar, Subir na torre e nível do castelo, com vida e saque. O modo da câmera fica sempre "chão". O contador de batalhas não anda. O botão "Fundar vila" vem no M5e.
@@ -601,6 +601,28 @@ Também fica **atrás da chave** (`Jogo.mundo_grande`). Com ela desligada, `Jogo
 - **Portão** (`Fundacao.portao()`): fica numa casa do anel em volta do 24x24, no fim de um braço da cruz de terra (na linha centro − 1). Vale a ponta mais perto, em linha reta, de uma casa de caminho do mundo fora da base 24x24. No empate, ou sem caminho, a ordem é direita, baixo, esquerda, cima.
 - **Casas limpas** (`Fundacao.casas_limpas()`): somem as árvores e pedras do 14x14 e as do trajeto do portão até ele que tira menos objetos (`Fundacao.passagem()`, só por terra e dentro do 26x26). Isso sai pela regra, a partir da vila e dos dados do mundo, sem ir para o save, e reabrir o save dá as mesmas casas. Na cena, `mapa_rua.objeto_da_casa()` (a rua lê dos dados como antes) é trocado no mundo para não pôr nada nessas casas.
 - **Castelo e torre no mundo:** são nós `construcoes/construcao.tscn`, montados pelo `mapa_mundo.montar_vila()` ao abrir e ao fundar. Ocupam as casas deles e barram o herói, e o castelo, como na base, só barra nas 2 fileiras da frente. Ainda não têm menu nem modo torre, que ficam para o M5f.
+
+## A vila no mundo grande (lote M5f1)
+
+Também atrás da chave (`Jogo.mundo_grande`): desligada, jogo e save são os de hoje.
+
+- **Camadas (o que saiu da rua):** `mundo/pedacos.gd` (pedaços de 16x16 que seguem um foco, reserva de nós, chão e objetos por nível) herda de `mundo/mapa_iso.gd`; `combate/luta_no_mapa.gd` (entrada de ataque, estocada do joystick, bando de goblins, desmaio) herda dos pedaços. A rua (`rua/mapa_rua.gd`) e o mundo (`mundo/mapa_mundo.gd`) herdam da luta. A rua continua igual: só diz o tamanho, o fosso, a ponte, o texto do desmaio e para onde vai depois dele.
+  - Ganchos: `chao_da_casa()` (tipo do chão da casa; o mundo põe a cruz de terra por cima), `casa_do_foco()` (o herói; na torre, a câmera), `janela` (pedaços de cada lado: 1 = 3x3; o mundo usa 2 = 5x5 no zoom 1), `texto_desmaio()` e `_depois_do_desmaio()`, `_preparar_bando()`.
+  - Testes: `testes/copia_mapa.gd` faz a cópia quebrada na camada onde o trecho está e liga as camadas de cima a ela.
+- **Código da vila igual na base e no mundo:** `construcoes/vila_no_mapa.gd` (funções estáticas): pé e casas de uma área, o castelo só barrando nas fileiras da frente, peça e estágio dos muros, perto da torre, o toque numa construção (quartel abre o painel; quem tem `coletar` coleta) e o balão do nome. A base chama essas funções no lugar do código que tinha.
+- **Chão:** a cruz de terra (`Fundacao.cruz_de_terra()`): colunas `centro.x - 1` e `centro.x` e linhas `centro.y - 1` e `centro.y` pelo 24x24, mais as 2 casas do anel no braço do portão. Sai da vila, sem ir para o save. Ao fundar, o chão já montado da cruz é pintado na hora.
+- **Construções:** toda construção do save (menos as guardadas) vira nó ao abrir e ao fundar: `construcoes/construcao.tscn` (obra, nível, produção e coleta são do próprio nó, como na base) e `muralha/muro.gd` para o muro (peça pelos vizinhos e estágio pelo castelo, conferido a cada 1 s). Não nasce árvore nem pedra nas casas delas, nas casas limpas nem em `Jogo.removidos`.
+- **Casas limpas no save:** `Jogo.fundar(centro, portao, limpas)` põe as casas limpas em `removidos`, sem repetir e sem render nada. Assim reabrir e `mudar_vila_para()` (que anda os removidos junto) mantêm.
+- **Toque no chão** (`mapa_mundo.pedir_golpe()`): a estocada numa construção que produz coleta (e não golpeia); no quartel abre o painel; no resto é o golpe de sempre.
+- **Modo torre:** com a vila fundada, "Subir na torre" aparece a até 1,5 casa da torre de comando (`hud.tem_torre()`). Na torre:
+  - o herói some e para, o joystick e a entrada de ataque desligam;
+  - o bando para (`gerador_goblins.definir_parados()`: ninguém anda, ataca, nasce ou fere);
+  - a câmera livre (`base/camera_base.gd`) abre no meio do castelo, no zoom 1, presa ao 24x24;
+  - tocar mostra o nome no balão (só na torre), coleta quem produz e abre o painel do quartel;
+  - Construir, mover, limpar, melhorar o castelo, muro e tropas ficam para o M5f2 (o HUD do mundo não mostra Construir).
+  O modo vai no save: reabrir na torre volta na torre. Sem vila, o mundo força o "chão".
+- **Zoom 1 sem chão faltando:** no zoom 1 a tela de 1600 px mostra 50 casas e a janela de 3x3 tem 48. Na prévia de fundar e na torre a janela cresce para 5x5 (80 casas), montada no mesmo orçamento de 2 ms por quadro, e o zoom 1 só entra quando ela fica pronta (`_pedir_longe()`). Fechar a prévia (Confirmar, Cancelar, Voltar, desmaiar) volta ao zoom 2 e à janela 3x3.
+- **Goblin fora da vista:** no mundo, `nascer()` pula as casas que aparecem na tela, com 2 casas de folga (`mapa_mundo.a_vista()`), em qualquer zoom.
 
 ## Medidor de lag (lote M0 do mapa novo)
 
