@@ -217,6 +217,23 @@ static func ponta_da_cruz(centro: Vector2i, ponta: String) -> Vector2i:
 	return Vector2i(centro.x - 1, ini.y)
 
 
+## Casas da cruz de terra da vila (lote M5f1, como na base): os dois caminhos de 2 casas de
+## largura (colunas centro.x - 1 e centro.x, linhas centro.y - 1 e centro.y) pelo 24x24 inteiro,
+## e o braco do portao ate o portao (as 2 casas do anel na ponta dele).
+static func cruz_de_terra(centro: Vector2i, casa_portao: Vector2i) -> Array[Vector2i]:
+	var base := area_base(centro)
+	var lista: Array[Vector2i] = []
+	for y in range(base.position.y, base.end.y):
+		for x in range(base.position.x, base.end.x):
+			if x == centro.x - 1 or x == centro.x or y == centro.y - 1 or y == centro.y:
+				lista.append(Vector2i(x, y))
+	if casa_portao.x < base.position.x or casa_portao.x >= base.end.x:
+		lista.append_array([Vector2i(casa_portao.x, centro.y - 1), Vector2i(casa_portao.x, centro.y)])
+	else:
+		lista.append_array([Vector2i(centro.x - 1, casa_portao.y), Vector2i(centro.x, casa_portao.y)])
+	return lista
+
+
 ## Portao da vila: a ponta da cruz mais perto do caminho do mundo (casas de caminho fora da
 ## base 24x24; distancia em linha reta). Empate: direita, baixo, esquerda, cima. Mundo sem
 ## caminho fora da vila: direita.

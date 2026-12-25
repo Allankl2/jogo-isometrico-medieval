@@ -49,8 +49,9 @@ const CASA_INICIAL_HEROI := CASA_TORRE_COMANDO + Vector2i(-1, 1)
 const PISO_FIM_X := 3
 const PISO_FIM_Y := 2
 ## Distancia (em casas, do pe do heroi ao centro da torre) em que aparece "Subir na
-## torre". Valor provisorio (o GDD nao define).
-const DISTANCIA_SUBIR_TORRE := 1.5
+## torre". Valor provisorio (o GDD nao define). Mora em construcoes/vila_no_mapa.gd (M5f1).
+const VilaNoMapa := preload("res://construcoes/vila_no_mapa.gd")
+const DISTANCIA_SUBIR_TORRE := VilaNoMapa.DISTANCIA_SUBIR_TORRE
 ## Ponte: na linha do caminho de cima da cruz (a de baixo passa pela torre), saindo
 ## pela direita-baixo da tela, atravessando as 2 casas do fosso.
 const LINHA_PONTE := CENTRO_BASE - 1
@@ -384,7 +385,7 @@ func no_caminho(casa: Vector2i) -> bool:
 
 ## true se o heroi esta a ate DISTANCIA_SUBIR_TORRE casas da torre de comando.
 func perto_da_torre() -> bool:
-	return heroi.pos_mapa.distance_to(Vector2(casa_torre_comando())) <= DISTANCIA_SUBIR_TORRE
+	return VilaNoMapa.perto_da_torre(heroi, casa_torre_comando())
 
 
 func casa_inicial_heroi() -> Vector2i:
@@ -394,13 +395,14 @@ func casa_inicial_heroi() -> Vector2i:
 ## Casas que uma construcao de "tamanho" ocupa com o canto (menor x e y) em "canto".
 ## Pe de uma construcao (lote C2): o meio da borda de BAIXO da area, em pixels do mundo.
 ## O no da construcao, a previa e o mover ficam nele; o y_sort ordena por ele.
+## As contas da area moram em construcoes/vila_no_mapa.gd (o mundo grande usa as mesmas).
 func pe_da_area(canto: Vector2i, tamanho: Vector2i) -> Vector2:
-	return _ponto_da_area(canto, Vector2((tamanho.x - 1) / 2.0, tamanho.y - 0.5))
+	return VilaNoMapa.pe_da_area(self, canto, tamanho)
 
 
 ## Meio da area, em pixels do mundo (a camera da torre olha para o meio do castelo).
 func centro_da_area(canto: Vector2i, tamanho: Vector2i) -> Vector2:
-	return _ponto_da_area(canto, Vector2(tamanho - Vector2i.ONE) / 2.0)
+	return VilaNoMapa.centro_da_area(self, canto, tamanho)
 
 
 ## Canto (menor x e y) da area de tamanho "tamanho" cujo pe fica mais perto de "pe" (o
@@ -409,19 +411,8 @@ func canto_pelo_pe(pe: Vector2, tamanho: Vector2i) -> Vector2i:
 	return casa_da_posicao(pe - (pe_da_area(Vector2i.ZERO, tamanho) - centro_da_casa(Vector2i.ZERO)))
 
 
-func _ponto_da_area(canto: Vector2i, casas: Vector2) -> Vector2:
-	var o := centro_da_casa(canto)
-	var ex := centro_da_casa(canto + Vector2i(1, 0)) - o
-	var ey := centro_da_casa(canto + Vector2i(0, 1)) - o
-	return o + ex * casas.x + ey * casas.y
-
-
 func casas_da_area(canto: Vector2i, tamanho: Vector2i) -> Array[Vector2i]:
-	var casas: Array[Vector2i] = []
-	for dx in tamanho.x:
-		for dy in tamanho.y:
-			casas.append(canto + Vector2i(dx, dy))
-	return casas
+	return VilaNoMapa.casas_da_area(canto, tamanho)
 
 
 ## Por que essa casa nao serve para construir ("" = serve): precisa estar dentro da base,
@@ -604,17 +595,11 @@ static func _texto_custo(custo: Dictionary) -> String:
 
 ## Mostra de novo a peca dos muros na casa e nas 4 do lado (um muro entrou ou saiu ali).
 func _atualizar_muros_perto(casa: Vector2i) -> void:
-	_mostrar_muro_em(casa)
-	for v in VIZINHOS:
-		_mostrar_muro_em(casa + v)
+	VilaNoMapa.atualizar_muros_perto(muros, casa)
 
 
 func _mostrar_muro_em(casa: Vector2i) -> void:
-	var n = muros.get(casa)
-	if n == null or not is_instance_valid(n):
-		return
-	n.mostrar(muros.has(casa + Vector2i.UP), muros.has(casa + Vector2i.DOWN),
-		muros.has(casa + Vector2i.LEFT), muros.has(casa + Vector2i.RIGHT), Jogo.estagio_desenho(n.dados))
+	VilaNoMapa.mostrar_muro_em(muros, casa)
 
 
 ## Chamado no tique de 1 s: se o nivel do castelo mudou (a melhoria terminou, ate com o jogo
@@ -624,8 +609,7 @@ func conferir_estagio_muros() -> void:
 	if e == _estagio_muros:
 		return
 	_estagio_muros = e
-	for casa in muros:
-		_mostrar_muro_em(casa)
+	VilaNoMapa.mostrar_todos_os_muros(muros)
 
 
 ## Casas do patio de uma construcao (so o quartel tem): na frente da face da porta (y
@@ -1190,8 +1174,7 @@ func alfas_extras(alfas: Dictionary) -> void:
 func bloqueia_passo(dono: Node, casa: Vector2i) -> bool:
 	if not ("ficha" in dono) or dono.ficha == null or dono.ficha.fileiras_bloqueiam_passo <= 0:
 		return true
-	var canto := Vector2i(dono.dados.casa[0], dono.dados.casa[1])
-	return casa.y >= canto.y + dono.ficha.tamanho.y - dono.ficha.fileiras_bloqueiam_passo
+	return VilaNoMapa.bloqueia_passo(dono, casa)
 
 
 ## Meio da area do castelo: a camera da torre comeca olhando para ele (o no fica no pe,
@@ -1237,25 +1220,13 @@ func _ao_tocar(pos_mundo: Vector2) -> void:
 			_mostrar_balao(obj.ficha.nome, ponto)
 	elif obj and obj == castelo and na_torre:
 		_mostrar_balao_castelo()
-	elif obj and "ficha" in obj and obj.ficha != null and obj.ficha.id == "quartel":
-		hud.painel_quartel.abrir()  # treinar vale nas duas visoes, como coletar
-	elif obj and obj.has_method("coletar"):
-		obj.coletar()  # coletar vale nas duas visoes (chao e torre)
+	else:
+		VilaNoMapa.tocar_construcao(obj, hud)  # quartel abre o painel; o resto coleta (chao e torre)
 
 
 ## Balaozinho temporario (so teste; a coleta vem na etapa 2).
 func _mostrar_balao(texto: String, pos_mundo: Vector2) -> void:
-	balao.text = texto
-	balao.reset_size()
-	balao.position = (pos_mundo - Vector2(balao.size.x * balao.scale.x / 2.0, balao.size.y * balao.scale.y)).round()
-	balao.modulate.a = 1.0
-	balao.show()
-	if _tween_balao:
-		_tween_balao.kill()
-	_tween_balao = create_tween()
-	_tween_balao.tween_interval(1.4)
-	_tween_balao.tween_property(balao, "modulate:a", 0.0, 0.3)
-	_tween_balao.tween_callback(balao.hide)
+	_tween_balao = VilaNoMapa.mostrar_balao(balao, texto, pos_mundo, _tween_balao)
 
 
 # ---------------------------------------------------------------- demo (gravacao)

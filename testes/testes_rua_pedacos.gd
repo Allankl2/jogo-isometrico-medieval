@@ -11,6 +11,7 @@ extends RefCounted
 const Gerador := preload("res://mundo/gerador_mundo.gd")
 const Dados := preload("res://mundo/dados_mundo.gd")
 const ResumoMapa := preload("res://medidor/resumo_mapa.gd")
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f1: os pedacos sairam da rua
 ## Tetos no PC (provisorios): montar um pedaco e chamar o preparar_mundo.
 const TETO_MS_PEDACO := 8.0
 const TETO_MS_PEDIR := 30.0
@@ -141,14 +142,9 @@ func _ida_e_volta(s: GDScript) -> Array:
 
 
 func _sem_ready(caminho_de: String = "", para: String = "") -> GDScript:
-	var fonte := FileAccess.get_file_as_string("res://rua/mapa_rua.gd")
-	var s := GDScript.new()
-	s.source_code = fonte.replace("func _ready() -> void:", "func _ready_desligado() -> void:")
-	if caminho_de != "":
-		if not caminho_de in s.source_code:
-			return null
-		s.source_code = s.source_code.replace(caminho_de, para)
-	return s if s.reload() == OK else null
+	# a troca vai na camada da rua onde o trecho esta (rua, luta ou pedacos: testes/copia_mapa.gd)
+	return CopiaMapa.copia("res://rua/mapa_rua.gd", caminho_de, para,
+		[["func _ready() -> void:", "func _ready_desligado() -> void:"]])
 
 
 func _reserva() -> void:

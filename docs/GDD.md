@@ -189,9 +189,9 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 
 #### Começo do jogo (modo rei)
 - O personagem começa sozinho no mapa como sobrevivente (ainda não é rei), anda livre e escolhe onde fundar a vila. Ver "Começo do jogo: história, floresta e dia e noite" abaixo.
-- Pode fundar em qualquer lugar, menos em cima da água. Vai ter pontos bons marcados e dicas de onde é melhor.
+- Pode fundar em qualquer lugar, menos na água, no mar, na corrupção forte ou colado na borda do mapa. Vai ter pontos bons marcados e dicas de onde é melhor.
 - Fundar perto de uma cabana de goblins é permitido, mas os goblins atacam o tempo todo.
-- Fundar colado na borda do mapa é permitido: a vila perde espaço e cresce a partir do canto.
+- Fundar colado na borda do mapa não é permitido: a vila precisa de espaço em volta para crescer.
 - Sugestão em debate: confirmar antes de fundar e mostrar no chão o contorno do tamanho da vila.
 
 #### Fosso

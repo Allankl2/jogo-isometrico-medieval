@@ -1,9 +1,27 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://mundo/mapa_mundo.gd" id="1_mapa"]
 [ext_resource type="TileSet" path="res://rua/chao_rua.tres" id="2_chao"]
 [ext_resource type="Script" path="res://mundo/ponte.gd" id="3_ponte"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="4_hud"]
+[ext_resource type="Theme" path="res://ui/tema.tres" id="5_tema"]
+[ext_resource type="Script" path="res://base/camera_base.gd" id="6_camera"]
+
+[sub_resource type="StyleBoxFlat" id="fundo_balao"]
+content_margin_left = 4.0
+content_margin_top = 1.0
+content_margin_right = 4.0
+content_margin_bottom = 2.0
+bg_color = Color(0.13, 0.1, 0.1, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.85, 0.29, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
 
 [node name="Mundo" type="Node2D"]
 script = ExtResource("1_mapa")
@@ -16,5 +34,18 @@ script = ExtResource("3_ponte")
 
 [node name="Objetos" type="Node2D" parent="."]
 y_sort_enabled = true
+
+[node name="Balao" type="Label" parent="."]
+visible = false
+z_index = 100
+offset_right = 40.0
+offset_bottom = 23.0
+theme = ExtResource("5_tema")
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 8
+theme_override_styles/normal = SubResource("fundo_balao")
+
+[node name="Camera" type="Camera2D" parent="."]
+script = ExtResource("6_camera")
 
 [node name="HUD" parent="." instance=ExtResource("4_hud")]

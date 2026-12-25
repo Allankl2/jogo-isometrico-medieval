@@ -168,7 +168,12 @@ func painel_aberto() -> bool:
 ## O mapa chama quando o heroi chega perto da torre de comando ou se afasta.
 func mostrar_subir(perto: bool) -> void:
 	_perto_torre = perto
-	subir.visible = perto and Jogo.modo_camera == "chao" and _cena == "base"
+	subir.visible = perto and Jogo.modo_camera == "chao" and tem_torre()
+
+
+## true se esta cena tem modo torre: a base, e o mundo grande depois de fundar (lote M5f1).
+func tem_torre() -> bool:
+	return _cena == "base" or (_cena == Jogo.CENA_MUNDO and Jogo.vila_fundada())
 
 
 ## Aviso rapido "Em breve" no meio da tela (funcoes que ainda nao existem).
@@ -185,14 +190,14 @@ func mostrar_em_breve() -> void:
 
 func _aplicar_modo(modo: String) -> void:
 	var na_base := _cena == "base"
-	var no_chao := modo == "chao" or not na_base  # na rua nao ha torre
+	var no_chao := modo == "chao" or not tem_torre()  # na rua (e no mundo sem vila) nao ha torre
 	heroi_info.visible = no_chao
 	tropas.visible = no_chao and na_base
 	atacar.visible = no_chao and na_base
-	subir.visible = no_chao and na_base and _perto_torre
+	subir.visible = no_chao and tem_torre() and _perto_torre
 	selo.visible = not no_chao
 	saque.visible = not na_base
-	construir.visible = not no_chao
+	construir.visible = not no_chao and na_base  # no mundo, construir vem no M5f2
 	if nivel_castelo:
 		nivel_castelo.visible = na_base
 	if titulo_heroi:

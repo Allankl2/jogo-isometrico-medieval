@@ -42,6 +42,7 @@ var atacantes: Array = []       ## goblins com a vez de atacar
 var moedas: Array = []
 var renascer_em: Array = []     ## relogio em que cada morto renasce
 var seguir_heroi := false      ## mundo grande: o bando segue o heroi (a rua fica false)
+var parados := false           ## mundo grande no modo torre: ninguem anda, nasce ou fere
 var tamanho_bando := 0         ## sorteado ao abrir (3 a 5)
 var distancia_heroi := DISTANCIA_MINIMA_HEROI  ## nascer a pelo menos tantas casas do heroi
 var _proxima_conferida := 0.0  ## relogio da proxima conferida do bando (seguir_heroi)
@@ -67,6 +68,8 @@ func configurar(m: Node2D, h: Node2D, semente := 0) -> void:
 
 
 func _process(delta: float) -> void:
+	if parados:
+		return
 	relogio += delta
 	_pegar_moedas()
 	_sumir_moedas()
@@ -84,7 +87,7 @@ func vivos() -> Array:
 ## Faz nascer um goblin numa casa boa (ou na casa dada). null se nao achou lugar ou
 ## se ja ha o maximo vivo.
 func nascer(casa := Vector2i(-1, -1)) -> Node2D:
-	if vivos().size() >= MAXIMO_VIVOS:
+	if parados or vivos().size() >= MAXIMO_VIVOS:
 		return null
 	if casa.x < 0:
 		casa = _casa_para_nascer()
@@ -110,10 +113,22 @@ func _casa_para_nascer() -> Vector2i:
 			continue
 		if heroi != null and Vector2(c).distance_to(heroi.pos_mapa) < distancia_heroi:
 			continue
+		if mapa.has_method("a_vista") and mapa.a_vista(c):
+			continue  # mundo grande: nunca nasce na tela
 		if outros.any(func(g): return Vector2(c).distance_to(g.pos_mapa) < DISTANCIA_ENTRE_GOBLINS):
 			continue
 		return c
 	return Vector2i(-1, -1)
+
+
+## Para (true) ou solta (false) o bando inteiro (modo torre do mundo grande): parado, ninguem
+## anda, ataca (a animacao para junto, entao o quadro do dano nao chega), nasce nem renasce.
+func definir_parados(valor: bool) -> void:
+	parados = valor
+	for g in vivos():
+		g.process_mode = Node.PROCESS_MODE_DISABLED if valor else Node.PROCESS_MODE_INHERIT
+		if valor:
+			soltar_vez(g)
 
 
 ## Tira todos os goblins e moedas (sem moedas nem renascer). Usado pelos testes.

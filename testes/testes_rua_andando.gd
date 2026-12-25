@@ -10,6 +10,7 @@ const MapaRua := preload("res://rua/mapa_rua.gd")
 const LADO := 8                ## pedacos de lado da rua de prova
 const PASSO := 0.04            ## casas por quadro (2,5 casas/s a 60 quadros)
 const RegraTempo := preload("res://testes/testes_tempo_regra.gd")
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f1: os pedacos sairam da rua
 
 var r
 var _mundo: RefCounted
@@ -27,15 +28,10 @@ func rodar(executor, jogo: Node, mapa_rua: Node) -> void:
 	await r.process_frame
 
 
-func _fonte(s: String, de := "", para := "") -> GDScript:
-	var fonte := FileAccess.get_file_as_string("res://rua/mapa_rua.gd")
-	var g := GDScript.new()
-	g.source_code = fonte.replace("func _ready() -> void:", "func _ready_desligado() -> void:")
-	if de != "":
-		if not de in g.source_code:
-			return null
-		g.source_code = g.source_code.replace(de, para)
-	return g if g.reload() == OK else null
+func _fonte(_s: String, de := "", para := "") -> GDScript:
+	# a troca vai na camada da rua onde o trecho esta (rua, luta ou pedacos: testes/copia_mapa.gd)
+	return CopiaMapa.copia("res://rua/mapa_rua.gd", de, para,
+		[["func _ready() -> void:", "func _ready_desligado() -> void:"]])
 
 
 ## Rua de prova (sem o _ready: nada de heroi, goblins nem camera; sem heroi o _process nao
@@ -101,8 +97,8 @@ func _janela() -> void:
 	var p := _rodar_janela(_fonte(""))
 	r.checar("rua 8x8 pedacos: com o heroi em 5 lugares (ponte, meio, cantos), monta so os 3x3 em volta dele (puxados para dentro na borda); fora da janela nao tem chao nem se anda",
 		p.is_empty(), str(p.slice(0, 4)))
-	var q := _fonte("", "	return absi(p.x - centro.x) <= JANELA and absi(p.y - centro.y) <= JANELA",
-		"	return absi(p.x - centro.x) <= JANELA + 1 and absi(p.y - centro.y) <= JANELA + 1")
+	var q := _fonte("", "	return absi(p.x - centro.x) <= janela and absi(p.y - centro.y) <= janela",
+		"	return absi(p.x - centro.x) <= janela + 1 and absi(p.y - centro.y) <= janela + 1")
 	r.checar("copia quebrada (janela 5x5): o teste da janela REPROVA", q != null and not _rodar_janela(q).is_empty())
 
 

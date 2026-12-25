@@ -173,9 +173,14 @@ func titulo_heroi() -> String:
 ## portao, fundada_em}, castelo nivel 1 e torre de comando prontos nos lugares dessa vila, sem
 ## cobrar nada, e o saque guardado vira ouro. Quem chama (o mapa do mundo) ja conferiu o lugar
 ## (mundo/fundacao.gd), poe o heroi numa casa livre e grava logo depois. false se nao fundou.
-func fundar(centro: Vector2i, portao: Vector2i) -> bool:
+## limpas (lote M5f1): as casas que a fundacao limpou (Fundacao.casas_limpas) entram em
+## removidos, sem repetir e sem render nada (nao e o limpar do jogador).
+func fundar(centro: Vector2i, portao: Vector2i, limpas: Array = []) -> bool:
 	if not mundo_grande or vila_fundada() or cena_atual != CENA_MUNDO:
 		return false
+	for k in limpas:
+		if not _removida(k):
+			removidos.append([k.x, k.y])
 	centro_vila = centro
 	vila = {"centro": [centro.x, centro.y], "portao": [portao.x, portao.y], "fundada_em": agora()}
 	adicionar_construcao("castelo", Mapa.no_centro_em(Mapa.CANTO_CASTELO, centro), true)
@@ -751,6 +756,14 @@ static func deslocar_vila(d: Dictionary, dif: Vector2i) -> Dictionary:
 		v["centro"] = [int(v.centro[0]) + dif.x, int(v.centro[1]) + dif.y]
 		v["portao"] = [int(v.portao[0]) + dif.x, int(v.portao[1]) + dif.y]
 	return n
+
+
+## true se a casa ja esta em removidos (o save traz os numeros como float).
+func _removida(casa: Vector2i) -> bool:
+	for k in removidos:
+		if int(k[0]) == casa.x and int(k[1]) == casa.y:
+			return true
+	return false
 
 
 ## Muda a vila inteira para o centro "centro" do mundo (lote M5c; quem chama e o mundo grande,
