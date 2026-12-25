@@ -25,6 +25,7 @@ const Mira := preload("res://combate/mira.gd")
 const RUA := "res://rua/mapa_rua.gd"
 const MUNDO := "res://mundo/mapa_mundo.gd"
 const CENA_MUNDO := "res://mundo/mundo.tscn"
+const GERADOR := "res://inimigos/gerador_goblins.gd"
 
 # numeros escritos a mao (semente 2027 do mundo grande: retrato do M5b)
 const SEMENTE := 2027
@@ -303,10 +304,14 @@ func _casa_fora_e_torre() -> void:
 
 ## Abre o mundo (ou a copia "s") e leva o heroi pelos lugares de nivel 2 e de volta ao seco.
 ## Devolve o que deu errado.
-func _bando_andando(s: GDScript) -> Array:
+func _bando_andando(s: GDScript, gerador: GDScript = null) -> Array:
 	_partida_no_mundo()
 	var m := _abrir(s)
 	var bando: Node = m.goblins
+	if gerador != null:  # copia do gerador: troca o script e liga de novo (sem vivos no nascimento)
+		bando.set_script(gerador)
+		bando.seguir_heroi = true
+		bando.configurar(m, m.heroi)
 	var p := []
 	if bando.vivos().size() != 0:
 		p.append("nascimento: %d vivos" % bando.vivos().size())
@@ -323,29 +328,46 @@ func _bando_andando(s: GDScript) -> Array:
 		if v.size() < 3 or v.size() > 5 or v.size() != bando.tamanho_bando or not errados.is_empty():
 			p.append("%s: %d vivos (bando %d), %d fora da regra" % [casa, v.size(), bando.tamanho_bando, errados.size()])
 	var vencer: Array = bando.vivos()
-	if vencer.size() >= 2:
+	if vencer.size() >= 3:
 		vencer[0].morrer()
 		vencer[1].morrer()
+		# M5f1: os 2 vencidos nao renascem antes dos 120 s (nem a vaga e preenchida)
+		bando._process(bando.TEMPO_RENASCER - 1.0)
+		if bando.vivos().size() != vencer.size() - 2 or bando.renascer_em.size() != 2:
+			p.append("antes dos %d s: %d vivos (eram %d - 2), %d na lista" % [int(bando.TEMPO_RENASCER), bando.vivos().size(),
+				vencer.size(), bando.renascer_em.size()])
+		# M5f1: quem sai do bando (fora da parte montada) com a vez de atacar a devolve
+		bando.pedir_vez(vencer[2])
 	else:
-		p.append("sem 2 goblins para vencer")
+		p.append("sem 3 goblins para vencer")
 	_pisar(m, NASCIMENTO_2027)
 	m.atualizar_pedacos(NASCIMENTO_2027, -1)
 	bando._process(bando.TEMPO_RENASCER + 1.0)
 	if bando.vivos().size() != 0 or not bando.renascer_em.is_empty():
 		p.append("de volta ao seco: %d vivos, %d na lista" % [bando.vivos().size(), bando.renascer_em.size()])
+	if not bando.atacantes.is_empty():
+		p.append("de volta ao seco: %d com a vez de atacar" % bando.atacantes.size())
 	_fechar(m)
 	return p
 
 
 func _bando() -> void:
 	var p := _bando_andando(null)
-	r.checar("o bando segue o heroi: 0 no nascimento; em (20, 30) e (160, 30) nascem 3 a 5, na parte montada, no nivel 2, a 14 casas ou mais; de volta ao seco com 2 vencidos, 0 vivos e lista vazia",
+	r.checar("o bando segue o heroi: 0 no nascimento; em (20, 30) e (160, 30) nascem 3 a 5, na parte montada, no nivel 2, a 14 casas ou mais; de volta ao seco com 2 vencidos, 0 vivos e lista vazia (M5f1: os vencidos nao renascem antes dos 120 s e quem sai do bando devolve a vez de atacar)",
 		p.is_empty(), str(p))
 	var s := _copia(MUNDO, "_ligar_luta(true)", "_ligar_luta(false)")  # M5f1: seguir_heroi vai pelo _ligar_luta
 	var quebrou := false
 	if s:
 		quebrou = not _bando_andando(s).is_empty()
 	r.checar("copia quebrada (o bando do mundo nao segue o heroi): o teste do bando REPROVA", quebrou)
+	# M5f1: 2 vencidos nao renascem antes dos 120 s; quem sai do bando devolve a vez de atacar
+	for q in [["\tvar falta := tamanho_bando - vivos().size() - renascer_em.size()", "\tvar falta := tamanho_bando - vivos().size()",
+			"antes dos", "a vaga do vencido e preenchida na hora"],
+			["\t\t\tsoltar_vez(g)\n\t\t\tg.remove_from_group(\"inimigos\")", "\t\t\tg.remove_from_group(\"inimigos\")",
+			"de volta ao seco: 1 com a vez", "quem sai do bando fica com a vez de atacar"]]:
+		var g := _copia(GERADOR, q[0], q[1])
+		quebrou = g != null and _bando_andando(null, g).any(func(x): return x.begins_with(q[2]))
+		r.checar("copia quebrada do gerador (%s): o teste do bando REPROVA" % q[3], quebrou)
 
 
 # ---------------------------------------------------------------- pedacos ao andar

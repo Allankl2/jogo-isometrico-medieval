@@ -15,6 +15,10 @@ extends RefCounted
 ##    mudar_vila_para() mantem;
 ## i) GDD: nao se funda na agua, no mar, na corrupcao forte nem colado na borda;
 ## e o save fechado e reaberto na torre volta na torre.
+## Correcao do qa (M5f1): produtora vazia vira estocada; subir vale a 1,4 casa e nao a 1,6;
+## a_vista na borda e 1 casa depois (5 depois nao); descer volta a janela e prende a camera;
+## muros trocam de estagio no tique; tem_torre() falso na rua; arvore removida depois de
+## fundar nao volta. A base aberta por baixo fica desligada de modo_camera_mudou (rodar).
 ## Abre o mundo fora do Telas (como os testes do M5d e do M5e).
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
@@ -57,6 +61,10 @@ const ZOOM_CHAO := 2.0
 const ZOOM_LONGE := 1.0
 const QUADROS_PARADO := 30                  ## quadros olhando o bando parado na torre
 const NASCIMENTOS := 40                     ## tentativas de nascer goblin com a previa aberta
+const PERTO_TORRE := 1.4                    ## casas da torre: "Subir na torre" aparece
+const LONGE_TORRE := 1.6                    ## casas da torre: nao aparece
+const NIVEL_CASTELO_MUROS := 3              ## nivel do castelo no teste dos muros no tique
+const CENA_RUA := "res://rua/rua.tscn"
 
 var r
 var jogo: Node
@@ -73,12 +81,16 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var texto_save := FileAccess.get_file_as_string(save.caminho)
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
+	# a base aberta por baixo (a do executor) tambem ouve modo_camera_mudou e tomaria a camera
+	# do mundo ao subir na torre: fica desligada durante estes testes e e religada no fim
+	var da_base := _desligar_base()
 	for parte in [_camadas, _cruz_nos_dados, _removidos_no_jogo, _gdd]:
 		parte.call()
 		_sair()
-	for parte in [_cruz_na_cena, _construcoes_do_save, _toque_no_chao, _subir_na_torre, _torre, _balao,
-			_goblins_na_torre, _nada_do_m5f2, _zoom_da_previa, _chao_montado, _nascer_fora_da_vista,
-			_removidos_na_cena, _reabrir_na_torre]:
+	for parte in [_cruz_na_cena, _construcoes_do_save, _toque_no_chao, _subir_na_torre, _distancia_subir,
+			_torre, _descer, _balao, _goblins_na_torre, _nada_do_m5f2, _torre_na_rua, _zoom_da_previa,
+			_chao_montado, _a_vista, _nascer_fora_da_vista, _muros_no_tique, _removidos_na_cena,
+			_removido_depois, _reabrir_na_torre]:
 		await parte.call()
 		_sair()
 	r.root.size = tam_antes
@@ -92,9 +104,31 @@ func rodar(executor, j: Node, s: Node) -> void:
 	save.carregar()
 	jogo.modo_camera = modo
 	jogo.relogio_teste = relogio
+	_religar_base(da_base)
 
 
 # ---------------------------------------------------------------- ajudantes
+
+## Desliga de modo_camera_mudou o _aplicar_modo de quem ja estava aberto (a base do executor
+## e o HUD dela). Devolve as ligacoes tiradas, para _religar_base.
+func _desligar_base() -> Array:
+	var tiradas := []
+	for l in jogo.modo_camera_mudou.get_connections():
+		var c: Callable = l.callable
+		if c.get_method() == "_aplicar_modo" and is_instance_valid(c.get_object()):
+			jogo.modo_camera_mudou.disconnect(c)
+			tiradas.append(l)
+	return tiradas
+
+
+## Religa o que _desligar_base tirou e poe a base de volta no modo de agora (camera dela).
+func _religar_base(tiradas: Array) -> void:
+	for l in tiradas:
+		var c: Callable = l.callable
+		if c.is_valid() and not jogo.modo_camera_mudou.is_connected(c):
+			jogo.modo_camera_mudou.connect(c, l.flags)
+			c.call(jogo.modo_camera)
+
 
 ## Depois de cada parte: chave desligada, camera no chao, relogio parado de novo.
 func _sair() -> void:
@@ -166,18 +200,20 @@ func _esperar_janela(m: Node) -> bool:
 	return false
 
 
-## Retangulo do mundo (pixels) que a camera atual mostra.
+## Retangulo do mundo (pixels) que a tela mostra agora (pela transformacao do canvas: vale
+## para qualquer camera e qualquer zoom).
 func _na_tela(m: Node) -> Rect2:
-	var cam: Camera2D = m.get_viewport().get_camera_2d()
-	var tam: Vector2 = m.get_viewport_rect().size / cam.zoom
-	return Rect2(cam.get_screen_center_position() - tam / 2.0, tam)
+	var vp: Viewport = m.get_viewport()
+	var inv: Transform2D = vp.get_canvas_transform().affine_inverse()
+	var tam: Vector2 = vp.get_visible_rect().size
+	return Rect2(inv * Vector2.ZERO, Vector2.ZERO).expand(inv * tam)
 
 
 ## Casas do mundo que aparecem na tela e ainda nao tem chao montado.
 func _sem_chao(m: Node) -> Array:
 	var ret := _na_tela(m)
 	var a: Vector2i = m.casa_da_posicao(ret.position)
-	var b: Vector2i = m.casa_da_posicao(ret.end)
+	var b: Vector2i = m.casa_da_posicao(ret.end - Vector2.ONE)  # ultimo pixel da tela, nao o seguinte
 	var faltam := []
 	for y in range(a.y, b.y + 1):
 		for x in range(a.x, b.x + 1):
@@ -318,6 +354,7 @@ func _cruz_na_cena() -> void:
 ## Funda, poe serraria pronta (produzindo 1 h), quartel, fazenda em obra e 2 muros no Jogo,
 ## grava e reabre (o mundo ou a copia "s"). Devolve o mapa.
 func _vila_cheia(s: GDScript = null, hud: GDScript = null) -> Node:
+	jogo.relogio_teste = T0  # a parte anterior pode ter deixado o relogio andado
 	var m: Node = await _vila()
 	if m == null:
 		return null
@@ -387,14 +424,13 @@ func _construcoes_do_save() -> void:
 		quebrou = not _erros_construcoes(q).is_empty()
 		_fechar(q)
 	r.checar("M5f1 c: copia quebrada (so castelo e torre aparecem, como no M5e): o teste REPROVA", quebrou)
-	s = CopiaMapa.copia(MUNDO, "\tvar n: Node2D = Muro.new() if dados.tipo == TIPO_MURO else CENA_CONSTRUCAO.instantiate()",
-		"\tvar n: Node2D = CENA_CONSTRUCAO.instantiate()")
+	s = CopiaMapa.copia(MUNDO, "muros[casa] = n", "pass")
 	quebrou = false
 	if s != null:
 		var q: Node = await _vila_cheia(s)
 		quebrou = not _erros_construcoes(q).is_empty()
 		_fechar(q)
-	r.checar("M5f1 c: copia quebrada (muro como construcao comum, sem a peca): o teste REPROVA", quebrou)
+	r.checar("M5f1 c: copia quebrada (o muro nao entra na lista dos muros, sem a peca dos vizinhos): o teste REPROVA", quebrou)
 
 
 # ---------------------------------------------------------------- d) toque no chao
@@ -413,17 +449,28 @@ func _erros_toque(m: Node) -> Array:
 		p.append("tocar na serraria golpeou")
 	if jogo.recursos.madeira <= madeira or jogo.producao_acumulada(serraria.dados) > 0:
 		p.append("a serraria nao coletou (%d -> %d)" % [madeira, jogo.recursos.madeira])
+	# acabou de coletar: a serraria esta vazia e o toque nela vira estocada
+	if not m.pedir_golpe(Mira.ESTOCADA, _tela_de(m, m.centro_da_casa(c + SERRARIA_EM + no_meio))):
+		p.append("a serraria vazia nao golpeou")
 	saiu = m.pedir_golpe(Mira.ESTOCADA, _tela_de(m, m.centro_da_casa(c + QUARTEL_EM + no_meio)))
 	if saiu or not m.hud.painel_quartel.visible:
 		p.append("o quartel nao abriu o painel")
 	m.hud.painel_quartel.hide()
-	await r.process_frame
+	await _esperar_espada(m)
 	var vazio: Vector2 = m.heroi.global_position + Vector2(40, 0)
 	if m.ocupacao.has(m.casa_tocada(vazio)):
 		p.append("casa do lado do heroi ocupada")
 	elif not m.pedir_golpe(Mira.ESTOCADA, _tela_de(m, vazio)):
 		p.append("no chao vazio a estocada nao saiu")
 	return p
+
+
+## Espera a espada poder golpear de novo (o golpe anterior acabou).
+func _esperar_espada(m: Node) -> void:
+	for i in QUADROS_MAX:
+		if m.heroi.espada.pode_atacar():
+			return
+		await r.process_frame
 
 
 func _toque_no_chao() -> void:
@@ -439,15 +486,21 @@ func _toque_no_chao() -> void:
 		quebrou = not (await _erros_toque(q)).is_empty()
 		_fechar(q)
 	r.checar("M5f1 d: copia quebrada (o toque so golpeia, como no M5e): o teste REPROVA", quebrou)
-	s = _copia(VILA, "\t\tif so_quem_produz and not (\"ficha\" in obj and obj.ficha != null and obj.ficha.produz()):\n\t\t\treturn false\n", "")
-	quebrou = false
-	if s != null:
-		var q: Node = await _vila_cheia()
-		var castelo := _no(q, "castelo")
-		var vila: GDScript = load(VILA)
-		quebrou = s.tocar_construcao(castelo, q.hud, true) and not vila.tocar_construcao(castelo, q.hud, true)
-		_fechar(q)
-	r.checar("M5f1 d: copia quebrada (o castelo, que nao produz, engole o toque): o teste REPROVA", quebrou)
+	# o mundo chama VilaNoMapa (preload): a copia quebrada e chamada direto, com a serraria
+	# vazia (acabou de coletar), e o de verdade tem que deixar o toque virar estocada
+	var vila: GDScript = load(VILA)
+	var q: Node = await _vila_cheia()
+	var serraria := _no(q, "serraria")
+	var vazia_ok := false
+	if serraria != null:
+		vila.tocar_construcao(serraria, q.hud, true)  # coleta o que tinha
+		vazia_ok = not vila.tocar_construcao(serraria, q.hud, true) \
+			and not vila.tocar_construcao(_no(q, "castelo"), q.hud, true)
+	r.checar("M5f1 d: a serraria vazia e o castelo (que nao produz) nao gastam o toque no mundo", vazia_ok)
+	s = _copia(VILA, "\t\treturn coletou > 0 or not so_quem_produz", "\t\treturn true")
+	quebrou = s != null and serraria != null and s.tocar_construcao(serraria, q.hud, true)
+	_fechar(q)
+	r.checar("M5f1 d: copia quebrada (\"return true\" no fim: a serraria vazia engole o toque): o teste REPROVA", quebrou)
 
 
 # ---------------------------------------------------------------- e) modo torre
@@ -486,6 +539,35 @@ func _subir_na_torre() -> void:
 	_fechar(m)
 
 
+## Pe do heroi a "dist" casas da torre (para cima dela), no mapa "m".
+func _a_casas_da_torre(m: Node, dist: float) -> void:
+	m.heroi.pos_mapa = Vector2(m.casa_torre_comando()) + Vector2(0.0, -dist)
+	m.heroi.position = m.heroi.mundo_de(m.heroi.pos_mapa)
+
+
+func _distancia_subir() -> void:
+	var m: Node = await _vila()
+	var p := []
+	if m == null:
+		p.append("nao fundou")
+	else:
+		for caso in [[PERTO_TORRE, true], [LONGE_TORRE, false]]:
+			_a_casas_da_torre(m, caso[0])
+			await r.process_frame
+			if m.perto_da_torre() != caso[1] or m.hud.subir.visible != caso[1]:
+				p.append("a %.1f casa: perto %s, botao %s" % [caso[0], m.perto_da_torre(), m.hud.subir.visible])
+	r.checar("M5f1 e: \"Subir na torre\" vale a %.1f casa da torre e nao a %.1f" % [PERTO_TORRE, LONGE_TORRE],
+		p.is_empty(), str(p))
+	# copia quebrada: o mundo chama VilaNoMapa (preload), entao a copia e chamada direto
+	var s := _copia(VILA, "const DISTANCIA_SUBIR_TORRE := 1.5", "const DISTANCIA_SUBIR_TORRE := 1.7")
+	var quebrou := false
+	if s != null and m != null:
+		_a_casas_da_torre(m, LONGE_TORRE)
+		quebrou = s.perto_da_torre(m.heroi, m.casa_torre_comando()) and not m.perto_da_torre()
+	r.checar("M5f1 e: copia quebrada (sobe a 1,7 casa): o teste REPROVA", quebrou)
+	_fechar(m)
+
+
 ## Sobe na torre (no mundo ou na copia) na tela "tela". Devolve [mapa, problemas].
 func _torre_no(s: GDScript, tela: Vector2i) -> Array:
 	var m: Node = await _vila(s, tela)
@@ -509,14 +591,19 @@ func _torre_no(s: GDScript, tela: Vector2i) -> Array:
 		p.append("camera da torre nao entrou")
 	if m.heroi.visible or m.heroi.ativo or m.joystick.ativo or m.entrada_ataque.ativo or not m.goblins.parados:
 		p.append("heroi %s joystick %s ataque %s" % [m.heroi.visible, m.joystick.ativo, m.entrada_ataque.ativo])
+	# a tela e mais larga que o 24x24: em x a camera fica no meio da area; em y vai ate a meia
+	# tela da borda, em cima e embaixo (arrastada para muito longe dos dois lados)
 	var area: Rect2 = m._retangulo_das_casas(Fundacao.area_base(_centro()))
-	m.camera.position = area.position - Vector2(5000, 5000)
-	m.camera._prender()
-	var meia: Vector2 = m.get_viewport_rect().size / 2.0
-	var ok_area: bool = is_equal_approx(m.camera.limit_left, area.position.x) and is_equal_approx(m.camera.limit_bottom, area.end.y) \
-		and (m.camera.position.x >= area.position.x + meia.x - 1.0 or is_equal_approx(m.camera.position.x, area.get_center().x))
-	if not ok_area:
-		p.append("camera solta fora do 24x24 (%s, area %s)" % [m.camera.position, area])
+	var meia: Vector2 = m.camera._tamanho_tela() / 2.0 / m.camera.zoom.x
+	var erros_area := []
+	for lado in [[area.position - Vector2(5000, 5000), area.position.y + meia.y],
+			[area.end + Vector2(5000, 5000), area.end.y - meia.y]]:
+		m.camera.position = lado[0]
+		m.camera._prender()
+		if absf(m.camera.position.x - area.get_center().x) > 1.0 or absf(m.camera.position.y - lado[1]) > 1.0:
+			erros_area.append("%s (esperado x %.0f, y %.0f)" % [m.camera.position, area.get_center().x, lado[1]])
+	if not erros_area.is_empty():
+		p.append("camera solta fora do 24x24 (area %s): %s" % [area, erros_area])
 	return [m, p]
 
 
@@ -542,6 +629,50 @@ func _torre() -> void:
 			_fechar(res[0])
 			_sair()
 		r.checar("M5f1 e/g: copia quebrada (%s): o teste da torre REPROVA" % q[3], quebrou)
+
+
+## Sobe, desce, e sobe e desce seguido (sem esperar a janela), no mundo ou na copia. Problemas.
+func _descer_no(s: GDScript) -> Array:
+	var m: Node = await _vila(s)
+	if m == null:
+		return ["nao fundou"]
+	if not await _subir(m):
+		_fechar(m)
+		return ["nao subiu"]
+	var p := []
+	jogo.mudar_modo_camera("chao")
+	await r.process_frame
+	if m.janela != m.JANELA or m.camera.livre:
+		p.append("descer deixou janela %d, camera livre %s" % [m.janela, m.camera.livre])
+	jogo.mudar_modo_camera("torre")
+	jogo.mudar_modo_camera("chao")
+	if m._longe_pedido != "":
+		p.append("subir e descer seguido deixou o pedido \"%s\"" % m._longe_pedido)
+	for i in QUADROS_PARADO:
+		await r.process_frame
+	if m._longe_pedido != "" or m.janela != m.JANELA or m.camera.livre \
+			or m.get_viewport().get_camera_2d() != m.heroi.camera or not is_equal_approx(m.heroi.camera.zoom.x, ZOOM_CHAO):
+		p.append("depois de subir e descer seguido: pedido \"%s\", janela %d, zoom %.1f" % [m._longe_pedido, m.janela, m.heroi.camera.zoom.x])
+	_fechar(m)
+	return p
+
+
+func _descer() -> void:
+	var p: Array = await _descer_no(null)
+	r.checar("M5f1 e: descer volta a janela a JANELA e prende a camera da torre; subir e descer seguido nao deixa o zoom 1 pedido",
+		p.is_empty(), str(p))
+	var quebras := [
+		["\tif _longe_pedido == \"torre\":\n\t\t_longe_pedido = \"\"\n\tcamera.definir_livre(false)", "\tcamera.definir_livre(false)", "descer sem esquecer o pedido"],
+		["\tcamera.definir_livre(false)\n\tvar de_pe", "\tvar de_pe", "descer com a camera da torre solta"],
+		["\tif previa == null:\n\t\tjanela = JANELA\n", "\tif previa == null:\n", "descer com a janela de 5x5"],
+	]
+	for q in quebras:
+		var s := CopiaMapa.copia(MUNDO, q[0], q[1])
+		var quebrou := false
+		if s != null:
+			quebrou = not (await _descer_no(s)).is_empty()
+			_sair()
+		r.checar("M5f1 e: copia quebrada (%s): o teste REPROVA" % q[2], quebrou)
 
 
 func _balao_no(s: GDScript) -> Array:
@@ -602,11 +733,14 @@ func _parados_no(s: GDScript, gerador: GDScript, goblin: GDScript) -> Array:
 		return ["nao subiu"]
 	var onde: Vector2 = g.pos_mapa
 	var relogio: float = m.goblins.relogio
+	var relogio_goblin: float = g._relogio
 	for i in QUADROS_PARADO:
 		await r.process_frame
-	if not g.pos_mapa.is_equal_approx(onde) or not is_equal_approx(m.goblins.relogio, relogio):
+	if not g.pos_mapa.is_equal_approx(onde) or not is_equal_approx(m.goblins.relogio, relogio) \
+			or not is_equal_approx(g._relogio, relogio_goblin):
 		p.append("o bando andou")
-	if m.goblins.nascer() != null:
+	# na casa dada (2 abaixo do goblin, sem corrupcao forte): so o "parados" impede
+	if m.goblins.nascer(casa + Vector2i(0, 2)) != null:
 		p.append("nasceu goblin")
 	var vida: int = int(jogo.heroi.get("vida", 0))
 	g.estado = g.Estado.ATACAR
@@ -671,6 +805,33 @@ func _nada_do_m5f2() -> void:
 	if s != null:
 		quebrou = (await _m5f2_no(s)).has("construir na torre do mundo")
 	r.checar("M5f1 e: copia quebrada (o HUD mostra construir na torre do mundo): o teste REPROVA", quebrou)
+
+
+## Funda no mundo e abre a rua (com o HUD "hud", copia). true se a rua acha que tem torre.
+func _rua_com_torre(hud: GDScript) -> bool:
+	var m: Node = await _vila()
+	if m == null:
+		return true
+	_fechar(m)
+	var rua: Node = load(CENA_RUA).instantiate()
+	if hud != null:
+		rua.get_node("HUD").set_script(hud)
+	r.root.add_child(rua)
+	await r.process_frame
+	var tem: bool = rua.hud.tem_torre() or rua.hud.subir.visible
+	_fechar(rua)
+	return tem
+
+
+func _torre_na_rua() -> void:
+	r.checar("M5f1 e: na rua, com a vila fundada no mundo, hud.tem_torre() e falso (sem \"Subir na torre\")",
+		not await _rua_com_torre(null))
+	var s := _copia(HUD, "\treturn _cena == \"base\" or (_cena == Jogo.CENA_MUNDO and Jogo.vila_fundada())",
+		"\treturn _cena == \"base\" or Jogo.vila_fundada()")
+	var quebrou := false
+	if s != null:
+		quebrou = await _rua_com_torre(s)
+	r.checar("M5f1 e: copia quebrada (tem torre em qualquer cena com vila): o teste REPROVA", quebrou)
 
 
 # ---------------------------------------------------------------- f) zoom da previa
@@ -771,6 +932,36 @@ func _chao_montado() -> void:
 			quebrou = (await _chao_no(s, TELAS[1])).any(func(x): return x.begins_with("chao sem montar"))
 			_sair()
 		r.checar("M5f1 g: copia quebrada (%s): o teste do chao montado REPROVA" % q[2], quebrou)
+
+
+## a_vista na borda da tela (direita e esquerda) e 1 e 5 casas depois, no mundo ou na copia.
+func _a_vista_no(s: GDScript) -> Array:
+	var m: Node = await _vila(s)
+	if m == null:
+		return ["nao fundou"]
+	var p := []
+	var ret := _na_tela(m)
+	var y := ret.get_center().y
+	var direita: Vector2i = m.casa_da_posicao(Vector2(ret.end.x - 1.0, y))
+	var esquerda: Vector2i = m.casa_da_posicao(Vector2(ret.position.x, y))
+	for caso in [[0, true], [1, true], [5, false]]:
+		for lado in [[direita, Vector2i(1, 0)], [esquerda, Vector2i(-1, 0)]]:
+			var k: Vector2i = lado[0] + lado[1] * caso[0]
+			if m.a_vista(k) != caso[1]:
+				p.append("%d casa(s) depois da borda %s: a_vista %s" % [caso[0], lado[0], m.a_vista(k)])
+	_fechar(m)
+	return p
+
+
+func _a_vista() -> void:
+	var p: Array = await _a_vista_no(null)
+	r.checar("M5f1 g: a_vista vale na borda da tela e 1 casa depois; 5 casas depois, nao", p.is_empty(), str(p))
+	for q in [["const FOLGA_VISTA := 6 ", "folga de 6 casas"], ["const FOLGA_VISTA := 0 ", "sem folga"]]:
+		var s := CopiaMapa.copia(MUNDO, "const FOLGA_VISTA := 2 ", q[0])
+		var quebrou := false
+		if s != null:
+			quebrou = not (await _a_vista_no(s)).is_empty()
+		r.checar("M5f1 g: copia quebrada (%s): o teste do a_vista REPROVA" % q[1], quebrou)
 
 
 ## Com a previa aberta (zoom 1), nasce goblin NASCIMENTOS vezes (no mundo ou com o gerador
@@ -905,6 +1096,83 @@ func _removidos_na_cena() -> void:
 	esperado.sort()
 	r.checar("M5f1 h: mudar_vila_para() leva as casas limpas junto com a vila, sem perder nenhuma",
 		depois == esperado, "%d -> %d" % [antes.size(), depois.size()])
+
+
+# ---------------------------------------------------------------- muros no tique
+
+## Com a vila cheia (2 muros), o castelo vai ao nivel 3 e passa um segundo. Problemas.
+func _muros_no(s: GDScript) -> Array:
+	var m: Node = await _vila_cheia(s)
+	if m == null:
+		return ["nao fundou"]
+	var p := []
+	var antes: Array = m.muros.values().map(func(x): return x.estagio)
+	if antes.size() != MUROS_EM.size() or not antes.all(func(e): return e == 1):
+		p.append("antes: estagios %s" % [antes])
+	jogo.castelo()["nivel"] = NIVEL_CASTELO_MUROS
+	jogo.segundo_passou.emit()
+	var depois: Array = m.muros.values().map(func(x): return x.estagio)
+	if depois.size() != MUROS_EM.size() or not depois.all(func(e): return e == NIVEL_CASTELO_MUROS):
+		p.append("depois do tique: estagios %s" % [depois])
+	_fechar(m)
+	return p
+
+
+func _muros_no_tique() -> void:
+	var p: Array = await _muros_no(null)
+	r.checar("M5f1 c: com o castelo no nivel %d, os muros do mundo trocam de estagio no segundo_passou" % NIVEL_CASTELO_MUROS,
+		p.is_empty(), str(p))
+	var s := CopiaMapa.copia(MUNDO, "\tJogo.segundo_passou.connect(conferir_estagio_muros)\n", "")
+	var quebrou := false
+	if s != null:
+		quebrou = not (await _muros_no(s)).is_empty()
+	r.checar("M5f1 c: copia quebrada (o mundo nao ouve o tique): o teste dos muros REPROVA", quebrou)
+
+
+# ---------------------------------------------------------------- arvore removida depois de fundar
+
+## Funda, poe em Jogo.removidos a arvore montada mais perto do heroi, grava e reabre (o mundo
+## ou a copia). Problemas.
+func _removido_depois_no(s: GDScript) -> Array:
+	var m: Node = await _vila()
+	if m == null:
+		return ["nao fundou"]
+	var alvo := Vector2i(-1, -1)
+	var melhor := INF
+	for k: Vector2i in m.ocupacao:
+		var o = m.ocupacao[k]  # sem tipo: pode ser um no ja solto
+		if is_instance_valid(o) and o.get_meta("nome", "") == "Árvore":
+			var d: float = Vector2(k).distance_to(m.heroi.pos_mapa)
+			if d < melhor:
+				melhor = d
+				alvo = k
+	if alvo.x < 0:
+		_fechar(m)
+		return ["sem arvore montada perto do heroi"]
+	jogo.removidos.append([alvo.x, alvo.y])
+	save.salvar_agora()
+	_fechar(m)
+	save.carregar()
+	m = _abrir(s)
+	await r.process_frame
+	var p := []
+	if m.chao.get_cell_source_id(alvo) == -1:
+		p.append("a casa %s nao foi montada" % alvo)
+	var o = m.ocupacao.get(alvo)
+	if is_instance_valid(o) and o.get_meta("nome", "") == "Árvore":
+		p.append("a arvore de %s voltou" % alvo)
+	_fechar(m)
+	return p
+
+
+func _removido_depois() -> void:
+	var p: Array = await _removido_depois_no(null)
+	r.checar("M5f1 h: arvore posta em Jogo.removidos depois de fundar nao volta ao reabrir", p.is_empty(), str(p))
+	var s := CopiaMapa.copia(MUNDO, "\tfor k in Jogo.removidos:\n\t\tsem_objeto[Vector2i(int(k[0]), int(k[1]))] = true\n", "")
+	var quebrou := false
+	if s != null:
+		quebrou = (await _removido_depois_no(s)).any(func(x): return x.ends_with("voltou"))
+	r.checar("M5f1 h: copia quebrada (o mundo ignora Jogo.removidos): o teste REPROVA", quebrou)
 
 
 # ---------------------------------------------------------------- i) GDD

@@ -86,7 +86,8 @@ static func perto_da_torre(heroi: Node2D, casa_torre: Vector2i) -> bool:
 
 
 ## Toque numa construcao: o quartel abre o painel do quartel; quem coleta, coleta (so_quem_produz:
-## so as que produzem, como no mundo grande, onde o resto vira estocada). true se fez algo.
+## so conta quando coletou algo, como no mundo grande, onde o resto vira estocada). true se
+## gastou o toque.
 static func tocar_construcao(obj: Node, hud: CanvasLayer, so_quem_produz := false) -> bool:
 	if obj == null:
 		return false
@@ -94,10 +95,10 @@ static func tocar_construcao(obj: Node, hud: CanvasLayer, so_quem_produz := fals
 		hud.painel_quartel.abrir()  # treinar vale nas duas visoes, como coletar
 		return true
 	if obj.has_method("coletar"):
-		if so_quem_produz and not ("ficha" in obj and obj.ficha != null and obj.ficha.produz()):
-			return false
-		obj.coletar()  # coletar vale nas duas visoes (chao e torre)
-		return true
+		# coletar vale nas duas visoes (chao e torre); no mundo grande, produtora vazia ou em
+		# obra (ou quem nao produz) nao gasta o toque: vira estocada
+		var coletou: int = obj.coletar()
+		return coletou > 0 or not so_quem_produz
 	return false
 
 
