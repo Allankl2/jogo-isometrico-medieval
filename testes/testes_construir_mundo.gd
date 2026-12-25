@@ -19,7 +19,13 @@ extends RefCounted
 ## h) levar dano fecha o painel do quartel;
 ## i) goblin embaixo de uma construcao nova vai para a casa livre mais perto;
 ## j) previa de construir e mover no modo torre do mundo (loja -> previa; descer cancela);
-## k) desmaio na rua volta para a base (a rua tambem herda a camada, sem as ferramentas dela).
+## k) desmaio na rua volta para a base (a rua tambem herda a camada, sem as ferramentas dela);
+## Correcao do qa (M5f2): logo depois de fundar, Tropas no chao e Atacar nao (Tropas abre o
+## quartel tambem longe da vila); lugar do heroi, agua e caminho do mundo recusam construir; o
+## passo atras do castelo e nao pela frente; goblin embaixo tambem ao mover e ao por de volta;
+## arvore limpa sai dos montados e vai para a reserva; descer larga a construcao levantada e
+## esconde os baloes; desmontar uma linha esconde o balao; rota refeita no meio do passo nao
+## faz a tropa voltar.
 ## So confere se compila no lote; quem roda e o qa.
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
@@ -44,7 +50,6 @@ const TELA := Vector2i(1280, 720)
 const T0 := 1_800_000_000
 const QUADROS_MAX := 900
 const MUITO := 5000                               ## de cada recurso, para nada faltar
-const DO_HEROI := Vector2i(-6, 2)                 ## a partir do centro: casa do heroi cercado
 const LONGE_DA_VILA := 30                         ## casas a direita do centro: so metade da vila montada
 const PROCURA_DIVISA := 40                        ## casas em volta do nascimento para achar a vila na divisa
 const SOLDADOS := 3
@@ -69,7 +74,9 @@ func rodar(executor, j: Node, s: Node) -> void:
 		parte.call()
 		_sair()
 	for parte in [_castelo_por_nivel, _quartel_por_nivel, _portao, _janela_de_pedacos, _reabrir,
-			_cruz_limpa, _dano_fecha_painel, _goblin_embaixo, _previa_na_torre]:
+			_cruz_limpa, _dano_fecha_painel, _goblin_embaixo, _previa_na_torre, _botoes_ao_fundar,
+			_casas_recusadas, _passo_do_castelo, _limpar_vai_para_reserva, _descer_larga,
+			_desmontar_esconde_balao, _rota_no_meio_do_passo]:
 		await parte.call()
 		_sair()
 	r.root.size = tam_antes
@@ -444,16 +451,17 @@ func _cercar_no(s: GDScript) -> Array:
 		return ["nao fundou"]
 	_rico()
 	var c := _centro()
-	var h := c + DO_HEROI
-	var ultimo := h + Vector2i.UP  # do lado da cruz: o caminho do heroi ate o portao
-	var outros: Array[Vector2i] = [h + Vector2i.DOWN, h + Vector2i.LEFT, h + Vector2i.RIGHT]
+	var h := _casa_para_cercar(m)
+	if h.x < 0:
+		_fechar(m)
+		return ["sem casa para cercar o heroi"]
+	var ultimo := _vizinha_do_caminho(m, h)  # a que segue ligada ao portao com as outras 3 fechadas
+	var outros: Array[Vector2i] = []
+	for v in m.VIZINHOS:
+		if h + v != ultimo:
+			outros.append(h + v)
 	_pisar(m, h)
 	var p := []
-	for k in [h, ultimo, ultimo + Vector2i.UP] + outros:
-		if m.natureza_na_casa(k) != "":
-			var o = m.ocupacao.get(k)
-			if o != null:
-				m.limpar(o)
 	for k in outros:
 		if not m.construir("muro", k):
 			p.append("muro em %s: %s" % [k, m.motivo_nao_cabe("muro", k)])
@@ -466,6 +474,42 @@ func _cercar_no(s: GDScript) -> Array:
 		p.append("a busca sai do 24x24 e do anel")
 	_fechar(m)
 	return p
+
+
+## Primeira casa da area em que ela e as 4 vizinhas servem para construir (e, com a busca de
+## verdade, chegam ao portao). (-1, -1) se nenhuma.
+func _casa_para_cercar(m: Node) -> Vector2i:
+	var antes: Dictionary = m.alcancaveis()
+	var a: Vector2i = m.canto_area()
+	var b: Vector2i = m.ultima_da_area()
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			var h := Vector2i(x, y)
+			if m.motivo_casa_nao_serve(h) != "" or (not antes.is_empty() and not antes.has(h)):
+				continue
+			var serve := true
+			for v in m.VIZINHOS:
+				if m.motivo_casa_nao_serve(h + v) != "":
+					serve = false
+					break
+			if serve:
+				return h
+	return Vector2i(-1, -1)
+
+
+## Vizinha de h que deixa h ligada ao portao com as outras 3 fechadas (com a busca quebrada,
+## sem entrada, a primeira).
+func _vizinha_do_caminho(m: Node, h: Vector2i) -> Vector2i:
+	if m.alcancaveis().is_empty():
+		return h + m.VIZINHOS[0]
+	for u in m.VIZINHOS:
+		var fechadas := {}
+		for v in m.VIZINHOS:
+			if v != u:
+				fechadas[h + v] = true
+		if m.alcancaveis(fechadas).has(h):
+			return h + u
+	return h + m.VIZINHOS[0]
 
 
 func _portao() -> void:
@@ -678,8 +722,9 @@ func _dano_fecha_painel() -> void:
 
 # ---------------------------------------------------------------- i) goblin embaixo da construcao
 
-## Goblin numa casa livre da area; a serraria nova cobre essa casa. Problemas.
-func _goblin_no(s: GDScript) -> Array:
+## Goblin numa casa livre da area; a serraria ("como": construida, movida ou posta de volta)
+## cai em cima dessa casa. Problemas.
+func _goblin_no(s: GDScript, como := "construir") -> Array:
 	var m: Node = await _vila(s)
 	if m == null:
 		return ["nao fundou"]
@@ -688,6 +733,16 @@ func _goblin_no(s: GDScript) -> Array:
 	if lugar.x < 0:
 		_fechar(m)
 		return ["sem lugar"]
+	var serraria: Node = null
+	if como != "construir":
+		var de := _lugar(m, "serraria", 1, null, lugar)
+		if de.x < 0 or not m.construir("serraria", de):
+			_fechar(m)
+			return ["sem a serraria de antes"]
+		serraria = m.ocupacao.get(de)
+		if como == "por_de_volta":
+			jogo.guardar_construcao(serraria.dados)
+			m._tirar_objeto(serraria)
 	m.goblins.limpar()
 	await r.process_frame
 	var g: Node2D = m.goblins.nascer(lugar + Vector2i.ONE)
@@ -695,8 +750,15 @@ func _goblin_no(s: GDScript) -> Array:
 		_fechar(m)
 		return ["goblin nao nasceu"]
 	var p := []
-	if not m.construir("serraria", lugar):
-		p.append("nao construiu em cima do goblin")
+	var foi := false
+	if como == "construir":
+		foi = m.construir("serraria", lugar)
+	elif como == "mover":
+		foi = m.mover_construcao(serraria, lugar)
+	else:
+		foi = m.por_de_volta(int(serraria.dados.id_unico), lugar)
+	if not foi:
+		p.append("nao fez %s em cima do goblin" % como)
 	var casa: Vector2i = m.heroi.casa_de(g.pos_mapa)
 	if m.ocupacao.has(casa) or not m.cabe(g.pos_mapa, m.heroi.RAIO_PE):
 		p.append("goblin ficou preso em %s" % casa)
@@ -705,13 +767,19 @@ func _goblin_no(s: GDScript) -> Array:
 
 
 func _goblin_embaixo() -> void:
-	var p: Array = await _goblin_no(null)
-	r.checar("M5f2 i: goblin embaixo da construcao nova vai para a casa livre mais perto", p.is_empty(), str(p))
-	var s := CopiaMapa.copia(MUNDO, "\t_soltar_presos()  # goblin ou moeda embaixo da construcao nova\n", "")
-	var quebrou := false
-	if s != null:
-		quebrou = (await _goblin_no(s)).any(func(x): return x.begins_with("goblin ficou preso"))
-	r.checar("M5f2 i: copia quebrada (o goblin fica embaixo): o teste REPROVA", quebrou)
+	var trechos := {
+		"construir": "\t_soltar_presos()  # goblin ou moeda embaixo da construcao nova\n",
+		"mover": "\t_soltar_presos()  # goblin ou moeda embaixo da construcao movida\n",
+		"por_de_volta": "\t_soltar_presos()  # goblin ou moeda embaixo da construcao guardada que voltou\n",
+	}
+	for como in trechos:
+		var p: Array = await _goblin_no(null, como)
+		r.checar("M5f2 i: goblin embaixo da construcao (%s) vai para a casa livre mais perto" % como, p.is_empty(), str(p))
+		var s := CopiaMapa.copia(MUNDO, trechos[como], "")
+		var quebrou := false
+		if s != null:
+			quebrou = (await _goblin_no(s, como)).any(func(x): return x.begins_with("goblin ficou preso"))
+		r.checar("M5f2 i: copia quebrada (%s: o goblin fica embaixo): o teste REPROVA" % como, quebrou)
 
 
 # ---------------------------------------------------------------- j) previa e mover na torre
@@ -731,9 +799,9 @@ func _previa_no(s: GDScript) -> Array:
 	m.hud.construcao_escolhida.emit("serraria")  # escolher na loja
 	if not m.posicionador.ativo:
 		p.append("a loja nao abriu a previa")
-	var antes: Vector2 = m.posicionador.position
+	var antes: Vector2i = m.posicionador.canto
 	m.camera.toque_no_mundo.emit(m.centro_da_casa(_centro() + Vector2i(-6, -6)))
-	if m.posicionador.position == antes:
+	if m.posicionador.canto == antes:
 		p.append("o toque nao levou a previa")
 	jogo.mudar_modo_camera("chao")
 	await r.process_frame
@@ -776,3 +844,324 @@ func _desmaio_na_rua_volta_a_base() -> void:
 	_fechar(rua)
 	r.checar("M5f2 k: a rua herda a camada da vila mas nao cria as ferramentas de construir", sem_ferramentas)
 	jogo.mundo_grande = false
+
+
+# ---------------------------------------------------------------- correcao do qa (M5f2)
+
+## Logo depois de fundar (no chao): Tropas aparece e Atacar nao; Tropas abre o quartel tambem
+## longe da vila. Problemas.
+func _botoes_no(hud: GDScript) -> Array:
+	_partida_no_mundo()
+	r.root.size = TELA
+	r.root.content_scale_size = TELA
+	var m: Node = load(CENA_MUNDO).instantiate()
+	if hud != null:
+		m.get_node("HUD").set_script(hud)
+	r.root.add_child(m)
+	_pisar(m, NASCIMENTO_2027)
+	var p := []
+	if not m.fundar_aqui():
+		_fechar(m)
+		return ["nao fundou"]
+	if not m.hud.tropas.is_visible_in_tree():
+		p.append("sem Tropas no chao logo depois de fundar")
+	if m.hud.atacar.is_visible_in_tree():
+		p.append("Atacar no chao do mundo")
+	_pisar(m, _centro() + Vector2i(LONGE_DA_VILA * 2, 0))
+	m.hud.tropas.pressed.emit()
+	if not m.hud.painel_quartel.visible:
+		p.append("Tropas longe da vila nao abriu o quartel")
+	_fechar(m)
+	return p
+
+
+func _botoes_ao_fundar() -> void:
+	var p: Array = _botoes_no(null)
+	r.checar("M5f2 qa: logo depois de fundar, Tropas aparece no chao (abre o quartel tambem longe da vila) e Atacar nao",
+		p.is_empty(), str(p))
+	var s := _copia("res://ui/hud.gd", "\ttropas.visible = no_chao and com_vila", "\ttropas.visible = no_chao and na_base")
+	r.checar("M5f2 qa: copia quebrada (Tropas so na base): o teste REPROVA",
+		s != null and _botoes_no(s).has("sem Tropas no chao logo depois de fundar"))
+
+
+## Lugar do heroi (com ele longe), agua e caminho do mundo recusam construir. Agua e caminho
+## sao postos a mao nos dados (a vila nao tem agua) e voltam no fim. Problemas.
+func _recusas_no(s: GDScript) -> Array:
+	var m: Node = await _vila(s)
+	if m == null:
+		return ["nao fundou"]
+	_nivel_castelo(3)
+	_pisar(m, _centro() + Vector2i(LONGE_DA_VILA * 2, 0))  # o heroi sai do lugar dele
+	var p := []
+	var lugar: Vector2i = m.casa_de_nascer_na_vila()
+	if m.motivo_casa_nao_serve(lugar) != m.MOTIVO_RESERVADA:
+		p.append("constroi no lugar do heroi (%s)" % m.motivo_casa_nao_serve(lugar))
+	var livres := []
+	var a: Vector2i = m.canto_area()
+	for y in range(a.y, a.y + m.lado_area()):
+		for x in range(a.x, a.x + m.lado_area()):
+			var k := Vector2i(x, y)
+			if livres.size() < 2 and m.motivo_casa_nao_serve(k) == "":
+				livres.append(k)
+	if livres.size() < 2:
+		_fechar(m)
+		return ["sem casas livres"]
+	var agua: Vector2i = livres[0]
+	var estrada: Vector2i = livres[1]
+	var i_agua: int = m.mundo.indice(agua)
+	var i_estrada: int = m.mundo.indice(estrada)
+	var antes_agua: int = m.mundo.chao[i_agua]
+	var antes_estrada: int = m.mundo.chao[i_estrada]
+	m.mundo.chao[i_agua] = Dados.AGUA
+	m.mundo.chao[i_estrada] = Dados.CAMINHO
+	if m.motivo_casa_nao_serve(agua) != m.MOTIVO_OCUPADA:
+		p.append("constroi na agua")
+	if m.motivo_casa_nao_serve(estrada) != m.MOTIVO_CAMINHO:
+		p.append("constroi no caminho do mundo")
+	m.mundo.chao[i_agua] = antes_agua
+	m.mundo.chao[i_estrada] = antes_estrada
+	_fechar(m)
+	return p
+
+
+func _casas_recusadas() -> void:
+	var p: Array = await _recusas_no(null)
+	r.checar("M5f2 qa: no mundo, o lugar do heroi, a agua e o caminho do mundo recusam construir", p.is_empty(), str(p))
+	var copias := [
+		[CopiaMapa.copia(MUNDO, "\tif casa == casa_de_nascer_na_vila() or (heroi != null and casa in casas_do_heroi()):",
+			"\tif (heroi != null and casa in casas_do_heroi()):"), "constroi no lugar do heroi"],
+		[CopiaMapa.copia(MUNDO, "\treturn not mundo.dentro(casa) or chao_da_casa(casa) in [Dados.AGUA, Dados.FOSSO]",
+			"\treturn not mundo.dentro(casa)"), "constroi na agua"],
+		[CopiaMapa.copia(MUNDO, "\treturn mundo != null and mundo.dentro(casa) and chao_da_casa(casa) == Dados.CAMINHO",
+			"\treturn false"), "constroi no caminho do mundo"],
+	]
+	for c in copias:
+		var quebrou := false
+		if c[0] != null:
+			quebrou = (await _recusas_no(c[0])).any(func(x): return x.begins_with(c[1]))
+		r.checar("M5f2 qa: copia quebrada (%s): o teste REPROVA" % c[1], quebrou)
+
+
+## pode_andar_na_vila: passa nas fileiras de tras do castelo, nao nas da frente. Problemas.
+func _castelo_no(s: GDScript) -> Array:
+	var m: Node = await _vila(s)
+	if m == null:
+		return ["nao fundou"]
+	var castelo := _no(m, "castelo")
+	var canto: Vector2i = castelo.dados_casa()
+	var tam: Vector2i = castelo.ficha.tamanho
+	var p := []
+	if not m.pode_andar_na_vila(canto + Vector2i(1, 0)):
+		p.append("nao passa atras do castelo")
+	if m.pode_andar_na_vila(canto + Vector2i(1, tam.y - 1)):
+		p.append("passa pela frente do castelo")
+	_fechar(m)
+	return p
+
+
+func _passo_do_castelo() -> void:
+	var p: Array = await _castelo_no(null)
+	r.checar("M5f2 qa: no mundo, o passo (pode_andar_na_vila) vai por tras do castelo e nao pela frente", p.is_empty(), str(p))
+	var s := CopiaMapa.copia(MUNDO, "\treturn dono == null or not bloqueia_passo(dono, casa)", "\treturn dono == null")
+	var quebrou := false
+	if s != null:
+		quebrou = (await _castelo_no(s)).has("nao passa atras do castelo")
+	r.checar("M5f2 qa: copia quebrada (o castelo barra inteiro): o teste REPROVA", quebrou)
+
+
+## Arvore limpa sai dos montados do pedaco e vai para a reserva (fora da cena). Problemas.
+func _reserva_no(s: GDScript) -> Array:
+	var m: Node = await _vila(s)
+	if m == null:
+		return ["nao fundou"]
+	_nivel_castelo(2)
+	var arvore := _arvore_na_area(m)
+	if arvore == null:
+		_fechar(m)
+		return ["sem arvore na area"]
+	var casa: Vector2i = arvore.get_meta("casa")
+	var pedaco: Vector2i = casa / Dados.LADO_PEDACO
+	var p := []
+	if not arvore in m.montados.get(pedaco, []):
+		p.append("a arvore nao estava nos montados")
+	if m.limpar(arvore) <= 0:
+		p.append("nao limpou")
+	if arvore in m.montados.get(pedaco, []):
+		p.append("a arvore ficou nos montados")
+	if not arvore in m._reserva or arvore.is_inside_tree():
+		p.append("a arvore nao foi para a reserva")
+	_fechar(m)
+	return p
+
+
+func _limpar_vai_para_reserva() -> void:
+	var p: Array = await _reserva_no(null)
+	r.checar("M5f2 qa: arvore limpa sai dos montados do pedaco e vai para a reserva", p.is_empty(), str(p))
+	var s := CopiaMapa.copia(MUNDO, "\tif montados.has(p):\n\t\tmontados[p].erase(s)\n", "")
+	var quebrou := false
+	if s != null:
+		quebrou = (await _reserva_no(s)).has("a arvore ficou nos montados")
+	r.checar("M5f2 qa: copia quebrada (a arvore limpa fica nos montados): o teste REPROVA", quebrou)
+
+
+## Na torre: levanta uma serraria e mostra os baloes; descer larga a serraria no lugar dela e
+## esconde os baloes. Problemas.
+func _descer_no(s: GDScript) -> Array:
+	var m: Node = await _vila(s)
+	if m == null:
+		return ["nao fundou"]
+	_rico()
+	var lugar := _lugar(m, "serraria")
+	if lugar.x < 0 or not m.construir("serraria", lugar):
+		_fechar(m)
+		return ["sem serraria"]
+	var serraria: Node = m.ocupacao.get(lugar)
+	if not await _subir(m):
+		_fechar(m)
+		return ["nao subiu"]
+	m.movedor.alvo = serraria
+	m.movedor._inicio_tela = _tela_de(m, serraria.global_position)
+	m.movedor._levantar()
+	if not m.movedor.movendo:
+		_fechar(m)
+		return ["nao levantou"]
+	serraria.position += Vector2(40, 40)  # arrastando
+	m._mostrar_balao_castelo()
+	m.balao.show()
+	jogo.mudar_modo_camera("chao")
+	await r.process_frame
+	var p := []
+	if m.movedor.movendo or serraria.position != m.pe_da_area(lugar, serraria.ficha.tamanho):
+		p.append("descer nao largou a serraria")
+	if m.balao_acao.visible:
+		p.append("o balao de acao ficou")
+	if m.balao.visible:
+		p.append("o balao do nome ficou")
+	_fechar(m)
+	return p
+
+
+func _tela_de(m: Node, pos: Vector2) -> Vector2:
+	return m.get_viewport().get_canvas_transform() * pos
+
+
+func _descer_larga() -> void:
+	var p: Array = await _descer_no(null)
+	r.checar("M5f2 qa: descer da torre larga a construcao levantada (volta ao lugar) e esconde os baloes", p.is_empty(), str(p))
+	var copias := [
+		[CopiaMapa.copia(MUNDO, "\t\tposicionador.cancelar()  # construir e mover so na torre (como na base)\n\t\tmovedor.cancelar()\n",
+			"\t\tposicionador.cancelar()  # construir e mover so na torre (como na base)\n"), "descer nao largou a serraria"],
+		[CopiaMapa.copia(MUNDO, "\tbalao_acao.esconder()\n\tif not na_torre():", "\tif not na_torre():"), "o balao de acao ficou"],
+	]
+	for c in copias:
+		var quebrou := false
+		if c[0] != null:
+			quebrou = (await _descer_no(c[0])).has(c[1])
+		r.checar("M5f2 qa: copia quebrada (%s): o teste REPROVA" % c[1], quebrou)
+
+
+## Com o balao de acao aberto, desmontar uma linha de pedaco esconde o balao. Problemas.
+func _desmontar_no(s: GDScript) -> Array:
+	var m: Node = await _vila(s)
+	if m == null:
+		return ["nao fundou"]
+	m._mostrar_balao_castelo()
+	if not m.balao_acao.visible:
+		_fechar(m)
+		return ["o balao nao abriu"]
+	if m._linhas.is_empty():
+		_fechar(m)
+		return ["sem pedaco montado"]
+	m._desmontar_linha(m._linhas.keys()[0])
+	var p := []
+	if m.balao_acao.visible:
+		p.append("o balao ficou depois de desmontar")
+	_fechar(m)
+	return p
+
+
+func _desmontar_esconde_balao() -> void:
+	var p: Array = await _desmontar_no(null)
+	r.checar("M5f2 qa: desmontar uma linha de pedaco esconde o balao de acao (a arvore dele pode voltar em outra casa)",
+		p.is_empty(), str(p))
+	var s := CopiaMapa.copia(MUNDO, "\tif balao_acao != null:\n\t\tbalao_acao.esconder()\n\tsuper(p)", "\tsuper(p)")
+	var quebrou := false
+	if s != null:
+		quebrou = (await _desmontar_no(s)).has("o balao ficou depois de desmontar")
+	r.checar("M5f2 qa: copia quebrada (o balao fica): o teste REPROVA", quebrou)
+
+
+## Quartel com 1 soldado saindo da porta (as tropas do patio com o script "tropas", copia).
+## Quando ele acaba de sair de uma casa da rota, a rota e refeita (como ao montar um pedaco):
+## ele nao pode voltar para o meio da casa de onde saiu. Problemas.
+func _rota_no(tropas: GDScript) -> Array:
+	var m: Node = await _vila()
+	if m == null:
+		return ["nao fundou"]
+	_nivel_castelo(3)
+	_rico()
+	if tropas != null:
+		var velho: Node = m.tropas_patio
+		m.remove_child(velho)
+		velho.free()
+		var novo := Node.new()
+		novo.set_script(tropas)
+		novo.name = "TropasPatio"
+		m.add_child(novo)
+		novo.configurar(m)
+		m.tropas_patio = novo
+	var lugar := _lugar(m, "quartel", 3)
+	if lugar.x < 0 or not m.construir("quartel", lugar):
+		_fechar(m)
+		return ["sem quartel"]
+	jogo.quartel().fim_obra = jogo.agora() - 1
+	jogo.exercito = {"soldado": 1}
+	jogo.estado_mudou.emit()
+	m.tropas_patio.atualizar()
+	var lista: Array = m.tropas_patio.tropas()
+	if lista.is_empty():
+		_fechar(m)
+		return ["sem tropa"]
+	var t: Node = lista[0]
+	var achou := false
+	for i in 2000:
+		if not t.has_meta("rota"):
+			break
+		var rota: Array = t.get_meta("rota")
+		var passo: int = t.get_meta("passo")
+		if passo >= 1 and passo < rota.size():
+			var de := Vector2(rota[passo - 1])
+			var d: float = m.tropas_patio.pos_de(t).distance_to(de)
+			if d > 0.05 and d < 0.4:
+				achou = true
+				break
+		m.tropas_patio.passar(0.02)
+	if not achou:
+		_fechar(m)
+		return ["a tropa nao andou entre duas casas"]
+	var rota0: Array = t.get_meta("rota")
+	var saiu_de := Vector2(rota0[int(t.get_meta("passo")) - 1])
+	var antes: float = m.tropas_patio.pos_de(t).distance_to(saiu_de)
+	t.set_meta("versao", -1)  # a grade mudou: refaz a rota no proximo passo
+	m.tropas_patio.passar(0.02)
+	var depois: float = m.tropas_patio.pos_de(t).distance_to(saiu_de)
+	var p := []
+	if depois < antes - 0.001:
+		p.append("a tropa voltou para a casa de onde saiu")
+	_fechar(m)
+	return p
+
+
+func _rota_no_meio_do_passo() -> void:
+	var p: Array = await _rota_no(null)
+	r.checar("M5f2 qa: rota refeita no meio do passo (pedaco montou): a tropa segue e nao volta para o meio da casa",
+		p.is_empty(), str(p))
+	var fonte := FileAccess.get_file_as_string("res://tropas/tropas_patio.gd")
+	var de := "\tt.set_meta(\"passo\", 1 if ja_passou else 0)\n"
+	var quebrou := false
+	if fonte.count(de) == 1:
+		var s := GDScript.new()
+		s.source_code = fonte.replace(de, "\tt.set_meta(\"passo\", 0)\n")
+		if s.reload() == OK:
+			quebrou = (await _rota_no(s)).has("a tropa voltou para a casa de onde saiu")
+	r.checar("M5f2 qa: copia quebrada (a rota refeita comeca do passo 0): o teste REPROVA", quebrou)
