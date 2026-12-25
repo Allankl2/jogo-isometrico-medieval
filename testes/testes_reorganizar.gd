@@ -2,6 +2,7 @@ extends RefCounted
 ## Lote C1: reorganizar a base (save antigo com construcoes sobrepostas) e construcoes
 ## guardadas (sem lugar: ficam na loja e voltam de graca). Com os ajustes do qa no plano.
 
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f2: copias da base pela cadeia (camada da vila)
 const Reorganizar := preload("res://base/reorganizar_base.gd")
 const UiCabe := preload("res://testes/ui_cabe.gd")
 const T0 := 1_950_000_000  ## hora simulada (Jogo.relogio_teste)
@@ -544,6 +545,8 @@ func _tempo_base_lotada() -> void:
 
 ## Copia de um script com a troca dada (devolve null se a troca nao achou o trecho).
 func _copia_script(caminho: String, de: String, para: String) -> GDScript:
+	if caminho == CopiaMapa.BASE:
+		return CopiaMapa.copia(caminho, de, para)  # parte das regras mora na camada da vila (M5f2)
 	var fonte := FileAccess.get_file_as_string(caminho)
 	if fonte.count(de) != 1:
 		return null

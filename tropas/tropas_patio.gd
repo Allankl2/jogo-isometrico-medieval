@@ -196,7 +196,10 @@ func _mandar(t: AnimatedSprite2D, casa: Vector2i) -> void:
 		_parar(t)
 		return
 	t.set_meta("rota", r)
-	t.set_meta("passo", 0)
+	# rota refeita no meio do passo (um pedaco montou, a grade mudou): se a tropa ja saiu da
+	# primeira casa em direcao a segunda, segue para a segunda em vez de voltar ao meio da casa
+	var ja_passou: bool = r.size() > 1 and pos.distance_to(Vector2(r[1])) < Vector2(r[0]).distance_to(Vector2(r[1]))
+	t.set_meta("passo", 1 if ja_passou else 0)
 	t.set_meta("versao", caminho.refeitas)
 	t.estado = "andar"
 	t.tocar()

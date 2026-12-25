@@ -7,7 +7,8 @@ extends RefCounted
 ## c) toda construcao do save aparece (obra, nivel e coleta do proprio no; muro com a peca);
 ## d) toque no chao: quem produz coleta (sem golpe), o quartel abre o painel, o resto e golpe;
 ## e) modo torre: "Subir na torre" perto dela, camera livre presa ao 24x24, balao so na torre,
-##    goblins parados, sem nascer e sem ferir; nada do M5f2 (construir) aparece;
+##    goblins parados, sem nascer e sem ferir; (M5f2: construir aparece na torre do mundo, tropas
+##    e atacar nao, e o castelo mostra Melhorar);
 ## f) previa de fundar no zoom 1, voltando ao 2 em confirmar, cancelar, Voltar e desmaiar;
 ## g) no zoom 1 a tela nunca mostra chao sem montar (1280x720 e 1600x720), a janela cresce
 ##    aos poucos (orcamento) e goblin nunca nasce a vista;
@@ -19,6 +20,8 @@ extends RefCounted
 ## a_vista na borda e 1 casa depois (5 depois nao); descer volta a janela e prende a camera;
 ## muros trocam de estagio no tique; tem_torre() falso na rua; arvore removida depois de
 ## fundar nao volta. A base aberta por baixo fica desligada de modo_camera_mudou (rodar).
+## M5f2 (dois testes daqui mudaram): fundar tambem limpa a cruz ate o portao, entao as casas
+## limpas sao Fundacao.casas_da_vila; e o "nada do M5f2 na torre" virou "construir na torre".
 ## Abre o mundo fora do Telas (como os testes do M5d e do M5e).
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
@@ -88,7 +91,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 		parte.call()
 		_sair()
 	for parte in [_cruz_na_cena, _construcoes_do_save, _toque_no_chao, _subir_na_torre, _distancia_subir,
-			_torre, _descer, _balao, _goblins_na_torre, _nada_do_m5f2, _torre_na_rua, _zoom_da_previa,
+			_torre, _descer, _balao, _goblins_na_torre, _construir_na_torre, _torre_na_rua, _zoom_da_previa,
 			_chao_montado, _a_vista, _nascer_fora_da_vista, _muros_no_tique, _removidos_na_cena,
 			_removido_depois, _reabrir_na_torre]:
 		await parte.call()
@@ -680,14 +683,15 @@ func _balao_no(s: GDScript) -> Array:
 	if m == null:
 		return ["nao fundou"]
 	var p := []
-	var castelo := _no(m, "castelo")
-	var ponto: Vector2 = m.centro_da_casa(castelo.dados_casa() + Vector2i.ONE)
+	# M5f2: o castelo na torre mostra Melhorar (como na base); o nome vem na torre de comando
+	var torre := _no(m, "torre_comando")
+	var ponto: Vector2 = m.centro_da_casa(torre.dados_casa())
 	m.camera.toque_no_mundo.emit(ponto)
 	if m.balao.visible:
 		p.append("balao no chao")
 	if await _subir(m):
 		m.camera.toque_no_mundo.emit(ponto)
-		if not m.balao.visible or m.balao.text != castelo.ficha.nome:
+		if not m.balao.visible or m.balao.text != torre.ficha.nome:
 			p.append("sem balao na torre (%s)" % m.balao.text)
 		jogo.mudar_modo_camera("chao")
 		await r.process_frame
@@ -701,7 +705,7 @@ func _balao_no(s: GDScript) -> Array:
 
 func _balao() -> void:
 	var p: Array = await _balao_no(null)
-	r.checar("M5f1 e: o balao com o nome so aparece na torre (tocar o castelo mostra o nome; no chao, nada)", p.is_empty(), str(p))
+	r.checar("M5f1 e: o balao com o nome so aparece na torre (tocar a torre de comando mostra o nome; no chao, nada)", p.is_empty(), str(p))
 	var s := CopiaMapa.copia(MUNDO, "\tif not na_torre() or hud.painel_aberto():", "\tif hud.painel_aberto():")
 	var quebrou := false
 	if s != null:
@@ -782,7 +786,9 @@ func _m5f2_no(hud: GDScript) -> Array:
 		_fechar(m)
 		return ["nao subiu"]
 	var h: CanvasLayer = m.hud
-	for nome in ["construir", "tropas", "atacar"]:
+	if not h.construir.is_visible_in_tree():
+		p.append("sem construir na torre do mundo")
+	for nome in ["tropas", "atacar"]:
 		var b: Control = h.get(nome)
 		if b != null and b.is_visible_in_tree():
 			p.append("%s na torre do mundo" % nome)
@@ -792,19 +798,21 @@ func _m5f2_no(hud: GDScript) -> Array:
 	m.camera.toque_no_mundo.emit(m.centro_da_casa(castelo.dados_casa() + Vector2i.ONE))
 	if h.painel_aberto():
 		p.append("abriu painel no castelo")
+	if not m.balao_acao.visible:
+		p.append("o castelo nao mostrou Melhorar")
 	_fechar(m)
 	return p
 
 
-func _nada_do_m5f2() -> void:
+func _construir_na_torre() -> void:
 	var p: Array = await _m5f2_no(null)
-	r.checar("M5f1 e: na torre do mundo nao aparecem construir, tropas, atacar nem painel do castelo (M5f2); o botao de descer aparece",
+	r.checar("M5f2: na torre do mundo aparece construir (tropas e atacar nao), o castelo mostra Melhorar sem abrir painel e o botao de descer aparece",
 		p.is_empty(), str(p))
-	var s := _copia(HUD, "\tconstruir.visible = not no_chao and na_base", "\tconstruir.visible = not no_chao")
+	var s := _copia(HUD, "\tconstruir.visible = not no_chao and com_vila", "\tconstruir.visible = not no_chao and na_base")
 	var quebrou := false
 	if s != null:
-		quebrou = (await _m5f2_no(s)).has("construir na torre do mundo")
-	r.checar("M5f1 e: copia quebrada (o HUD mostra construir na torre do mundo): o teste REPROVA", quebrou)
+		quebrou = (await _m5f2_no(s)).has("sem construir na torre do mundo")
+	r.checar("M5f2: copia quebrada (o HUD so mostra construir na base): o teste REPROVA", quebrou)
 
 
 ## Funda no mundo e abre a rua (com o HUD "hud", copia). true se a rua acha que tem torre.
@@ -1059,8 +1067,8 @@ func _removidos_no_jogo() -> void:
 ## As casas limpas da vila aberta agora, como lista ordenada.
 func _limpas_agora(m: Node) -> Array:
 	var v: Dictionary = jogo.vila
-	var l: Array = Fundacao.casas_limpas(m.mundo, Vector2i(int(v.centro[0]), int(v.centro[1])),
-		Vector2i(int(v.portao[0]), int(v.portao[1])))
+	var l: Array = Fundacao.casas_da_vila(m.mundo, Vector2i(int(v.centro[0]), int(v.centro[1])),
+		Vector2i(int(v.portao[0]), int(v.portao[1])))  # M5f2: com a cruz ate o portao
 	l.sort()
 	return l
 

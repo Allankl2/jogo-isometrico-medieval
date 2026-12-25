@@ -5,6 +5,7 @@ extends RefCounted
 ## vai no caminho, nao fecha a vila, sai devolvendo os 5 de pedra e da para por varios em
 ## sequencia. Cada regra tem a sua copia quebrada, que precisa reprovar.
 
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f2: copias da base pela cadeia (camada da vila)
 const T0 := 1_950_000_000
 const Muro := preload("res://muralha/muro.gd")
 const MapaBase := preload("res://base/mapa_base.gd")
@@ -111,6 +112,8 @@ func _fechar(b: Node) -> void:
 
 
 func _copia(caminho: String, trocas: Array) -> GDScript:
+	if caminho == CopiaMapa.BASE:
+		return CopiaMapa.copia_trocas(caminho, trocas)  # parte das regras mora na camada da vila (M5f2)
 	var fonte := FileAccess.get_file_as_string(caminho)
 	for t in trocas:
 		if fonte.count(t[0]) != 1:

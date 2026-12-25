@@ -1,4 +1,4 @@
-extends "res://mundo/mapa_iso.gd"
+extends "res://construcoes/mapa_vila.gd"
 ## Mapa feito de pedacos de 16x16 casas lidos dos dados do mundo (mundo/dados_mundo.gd), que a
 ## rua e o mundo grande usam (lote M5f1: saiu da rua, que ficou igual).
 ## Lote M4: ficam montados os pedacos em volta do heroi (janela de 3x3; perto da borda a janela

@@ -280,6 +280,20 @@ static func casas_limpas(mundo: RefCounted, centro: Vector2i, casa_portao: Vecto
 	return lista
 
 
+## Casas que fundar limpa (lote M5f2): as de casas_limpas (o 14x14 e a passagem ate o portao)
+## e as da cruz de terra ate o portao que tem arvore ou pedra (a cruz e caminho: fica limpa).
+static func casas_da_vila(mundo: RefCounted, centro: Vector2i, casa_portao: Vector2i) -> Array[Vector2i]:
+	var lista := casas_limpas(mundo, centro, casa_portao)
+	var ja := {}
+	for c in lista:
+		ja[c] = true
+	for c in cruz_de_terra(centro, casa_portao):
+		if not ja.has(c) and mundo.dentro(c) and mundo.objeto_em(c) != Dados.NADA:
+			ja[c] = true
+			lista.append(c)
+	return lista
+
+
 ## Trajeto do portao ate a primeira casa do 14x14 que passa por menos arvores e pedras (casa
 ## com objeto custa 1, sem objeto 0; com o mesmo custo, o mais curto, em ondas: cada onda e um
 ## numero de objetos), so por terra e dentro dos 26x26. [] se o portao nao e terra ou nao chega.

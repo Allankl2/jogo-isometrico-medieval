@@ -7,6 +7,7 @@ extends RefCounted
 ## refaz a rota; sem saida ela aparece na casa; 10 tropas andando sem pesar.
 ## Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save). Deixa a partida como achou.
 
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f2: copias da base pela cadeia (camada da vila)
 const T0 := 1_980_000_000
 const CaminhoBase := preload("res://caminho/caminho_base.gd")
 const DT := 1.0 / 30.0                ## um quadro a 30 fps
@@ -330,14 +331,8 @@ func _cruz_de_terra() -> void:
 			cruz.all(_nada_cabe_na_cruz) and jogo.recursos.madeira == madeira)
 	_nivel_castelo(1)
 	# copia quebrada do mapa da base sem a regra da cruz: uma base nova com o script trocado
-	var fonte := FileAccess.get_file_as_string("res://base/mapa_base.gd")
 	var de := "	if no_caminho(casa):\n		return MOTIVO_CAMINHO\n"
-	var s: GDScript = null
-	if de in fonte:
-		s = GDScript.new()
-		s.source_code = fonte.replace(de, "")
-		if s.reload() != OK:
-			s = null
+	var s: GDScript = CopiaMapa.copia(CopiaMapa.BASE, de, "")  # M5f2: a regra mora na camada da vila
 	r.checar("copia quebrada do mapa (sem a regra da cruz) montada", s != null)
 	if s == null:
 		return

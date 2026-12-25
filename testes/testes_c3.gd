@@ -4,6 +4,7 @@ extends RefCounted
 ## levantada; so contam os pontos em pixel pintado; o toque continua como estava. Tambem: o
 ## painel do quartel guardado mostra o tempo parado. Cada teste tem a sua copia quebrada.
 
+const CopiaMapa := preload("res://testes/copia_mapa.gd")  ## M5f2: copias da base pela cadeia (camada da vila)
 const T0 := 1_950_000_000
 const MapaIso := preload("res://mundo/mapa_iso.gd")
 const Movedor := preload("res://construir/movedor.gd")
@@ -86,6 +87,8 @@ func _no(b: Node, id: int) -> Node2D:
 
 
 func _copia(caminho: String, trocas: Array) -> GDScript:
+	if caminho == CopiaMapa.BASE:
+		return CopiaMapa.copia_trocas(caminho, trocas)  # parte das regras mora na camada da vila (M5f2)
 	var fonte := FileAccess.get_file_as_string(caminho)
 	for t in trocas:
 		if fonte.count(t[0]) != 1:
