@@ -734,12 +734,14 @@ func _goblin_no(s: GDScript, como := "construir") -> Array:
 		_fechar(m)
 		return ["sem lugar"]
 	var serraria: Node = null
+	var id := -1
 	if como != "construir":
 		var de := _lugar(m, "serraria", 1, null, lugar)
 		if de.x < 0 or not m.construir("serraria", de):
 			_fechar(m)
 			return ["sem a serraria de antes"]
 		serraria = m.ocupacao.get(de)
+		id = int(serraria.dados.id_unico)
 		if como == "por_de_volta":
 			jogo.guardar_construcao(serraria.dados)
 			m._tirar_objeto(serraria)
@@ -756,7 +758,7 @@ func _goblin_no(s: GDScript, como := "construir") -> Array:
 	elif como == "mover":
 		foi = m.mover_construcao(serraria, lugar)
 	else:
-		foi = m.por_de_volta(int(serraria.dados.id_unico), lugar)
+		foi = m.por_de_volta(id, lugar)
 	if not foi:
 		p.append("nao fez %s em cima do goblin" % como)
 	var casa: Vector2i = m.heroi.casa_de(g.pos_mapa)
@@ -1029,7 +1031,6 @@ func _descer_no(s: GDScript) -> Array:
 	m._mostrar_balao_castelo()
 	m.balao.show()
 	jogo.mudar_modo_camera("chao")
-	await r.process_frame
 	var p := []
 	if m.movedor.movendo or serraria.position != m.pe_da_area(lugar, serraria.ficha.tamanho):
 		p.append("descer nao largou a serraria")
