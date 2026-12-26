@@ -10,7 +10,9 @@ extends RefCounted
 ##    com o foco; no mundo de verdade: loja, painel do quartel, "Carregando", foco, pausa e
 ##    desmaio param; a previa de fundar e o modo torre nao; fechado o mundo, nao anda; o
 ##    _process anda sozinho e para com a loja;
-## e) perder o foco marca o que andou (e o Save grava ao fechar);
+## e) perder o foco marca o que andou (e o Save grava ao fechar); fechar no PC e o Voltar do
+##    Android tambem marcam, sem mexer no foco (9,75 s sem marca: fecha e reabre na mesma hora);
+##    a marca e o sinal relogio_marcou (ouvido so pelo Save), nunca estado_mudou;
 ## f) save v12: jogo novo no dia 1 de manha; vai e volta; a v11 abre no dia 1, de manha, sem
 ##    perder nada e sem copia de antes do mundo; valor estranho se conserta; chave desligada:
 ##    v10 sem os campos.
@@ -201,8 +203,16 @@ func _numero_da_noite() -> void:
 func _erros_avancar(s: GDScript) -> Array:
 	var p := []
 	var j := _jogo_de(s)
+	if not j.relogio_do_dia_no_process:
+		p.append("o relogio nasce sem andar no _process")
+	j.dia = 5
+	j.hora_do_dia = 300.0
+	j.noite_resolvida = 5
+	j.novo_jogo()  # tem que zerar o relogio
 	var marcas := [0]
-	j.estado_mudou.connect(func(): marcas[0] += 1)
+	var outras := [0]
+	j.relogio_marcou.connect(func(): marcas[0] += 1)
+	j.estado_mudou.connect(func(): outras[0] += 1)
 	if j.dia != 1 or j.hora_do_dia != 0.0 or j.noite_resolvida != 0:
 		p.append("jogo novo no dia %d, hora %.1f, noite %d" % [j.dia, j.hora_do_dia, j.noite_resolvida])
 	# passo de no maximo 0,25 s (um travamento nao pula nada)
@@ -231,6 +241,13 @@ func _erros_avancar(s: GDScript) -> Array:
 	j.avancar_relogio(0.2)
 	if j.dia != 2 or absf(j.hora_do_dia - 0.1) > 0.001 or j.fase() != "dia" or marcas[0] != 3:
 		p.append("virada: dia %d, hora %.2f, fase %s, marcas %d" % [j.dia, j.hora_do_dia, j.fase(), marcas[0]])
+	# 599,75 + 0,25 = 600 em ponto: ja e a manha do dia 3
+	j.hora_do_dia = 599.75
+	j.avancar_relogio(PASSO)
+	if j.dia != 3 or j.hora_do_dia != 0.0:
+		p.append("600 em ponto: dia %d, hora %.2f (era 3, 0)" % [j.dia, j.hora_do_dia])
+	if outras[0] != 0:
+		p.append("estado_mudou: o relogio emitiu %d vezes" % outras[0])
 	j.free()
 	return p
 
@@ -244,6 +261,10 @@ func _avancar() -> void:
 		["\t\tdia += 1  # o dia vira quando a manha comeca", "\t\tpass", "virada", "o dia nao vira"],
 		[" or _desde_marca >= MARCAR_DIA_A_CADA", "", "nao marcou aos 10 s", "sem a marca de 10 s"],
 		["\tif fase() != antes or ", "\tif ", "entardecer", "sem a marca na troca de fase"],
+		["var relogio_do_dia_no_process := true", "var relogio_do_dia_no_process := false", "o relogio nasce", "nasce sem andar no _process"],
+		["\tdia = 1\n\thora_do_dia = 0.0\n\tnoite_resolvida = 0\n", "", "jogo novo", "o jogo novo nao zera o relogio"],
+		["\tif hora_do_dia >= DURACAO_DIA_TOTAL:", "\tif hora_do_dia > DURACAO_DIA_TOTAL:", "600 em ponto", "600 em ponto ainda e noite"],
+		["\trelogio_marcou.emit()\n", "\trelogio_marcou.emit()\n\testado_mudou.emit()\n", "estado_mudou", "a marca tambem emite estado_mudou"],
 	]
 	for c in copias:
 		var s := _copia(JOGO, c[0], c[1])
@@ -284,7 +305,7 @@ func _erros_foco(s: GDScript) -> Array:
 	var p := []
 	var j := _jogo_de(s)
 	var marcas := [0]
-	j.estado_mudou.connect(func(): marcas[0] += 1)
+	j.relogio_marcou.connect(func(): marcas[0] += 1)
 	j.avancar_relogio(PASSO)
 	for par in [[Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_IN, "FOCUS_OUT"],
 			[Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_APPLICATION_RESUMED, "PAUSED"],
@@ -329,6 +350,83 @@ func _foco_marca() -> void:
 	r.root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	r.checar("D1 e: perder o foco no jogo de verdade: o Save grava a hora do dia (123 s)",
 		save.gravacoes == g + 1 and int(disco.get("hora_do_dia", -1)) == 123, "gravou %d, hora %s" % [save.gravacoes - g, disco.get("hora_do_dia")])
+	_fechar_marca()
+
+
+## Jogo "s": 9,75 s sem marca, depois fechar (PC) e Voltar (Android). Problemas.
+func _erros_fechar(s: GDScript) -> Array:
+	var p := []
+	var j := _jogo_de(s)
+	var marcas := [0]
+	j.relogio_marcou.connect(func(): marcas[0] += 1)
+	for par in [[Node.NOTIFICATION_WM_CLOSE_REQUEST, "fechar"], [Node.NOTIFICATION_WM_GO_BACK_REQUEST, "voltar"]]:
+		marcas[0] = 0
+		for i in 39:
+			j.avancar_relogio(PASSO)
+		if marcas[0] != 0:
+			p.append("%s: marcou antes (%d)" % [par[1], marcas[0]])
+		j.notification(par[0])
+		if marcas[0] != 1:
+			p.append("%s: marcas %d (era 1)" % [par[1], marcas[0]])
+		if not j._com_foco:
+			p.append("%s: mexeu no foco" % par[1])
+		j.notification(par[0])
+		if marcas[0] != 1:
+			p.append("%s de novo, sem andar: marcou outra vez" % par[1])
+	j.free()
+	return p
+
+
+func _fechar_marca() -> void:
+	var p := _erros_fechar(load(JOGO))
+	r.checar("D1 e: fechar no PC e o Voltar do Android marcam o que o relogio andou (9,75 s sem marca), uma vez, sem mexer no foco",
+		p.is_empty(), str(p))
+	var copias := [
+		["\t\tif _desde_marca > 0.0:  # fechar: so marca, o Save grava em seguida\n\t\t\t_marcar_relogio()\n", "\t\tpass\n", "fechar: marcas", "fechar nao marca"],
+		["\t\tif _desde_marca > 0.0:  # fechar: so marca, o Save grava em seguida\n", "\t\t_com_foco = false\n\t\tif _desde_marca > 0.0:\n", "fechar: mexeu no foco", "fechar tira o foco"],
+	]
+	for c in copias:
+		var s := _copia(JOGO, c[0], c[1])
+		r.checar("D1 e: copia quebrada (%s): o teste REPROVA" % c[3],
+			s != null and _erros_fechar(s).any(func(x): return x.begins_with(c[2])))
+	# de verdade: 9,75 s sem marca, fecha (o Jogo marca, o Save grava) e reabre na mesma hora
+	var pr := _fechar_de_verdade(save)
+	r.checar("D1 e: 9,75 s sem marca, fechar e reabrir: volta no mesmo dia e na mesma hora (109 s)", pr.is_empty(), str(pr))
+	var ss := _copia(SAVE, "\tJogo.relogio_marcou.connect(_marcar)  # lote D1: o relogio do dia tem sinal proprio\n", "")
+	var quebrou := false
+	if ss != null:
+		save.salvar()
+		var n: Node = ss.new()
+		n.caminho = save.caminho
+		n._ready()  # fora da arvore: liga os sinais do Jogo de verdade (soltos no free)
+		quebrou = not _fechar_de_verdade(n).is_empty()
+		n.free()
+		save.salvar()
+	r.checar("D1 e: copia quebrada (o Save nao ouve relogio_marcou): o teste REPROVA", quebrou)
+
+
+## O relogio anda 9,75 s a partir de 100 s do dia 4, o app fecha e abre de novo pelo Save "s".
+func _fechar_de_verdade(s: Node) -> Array:
+	jogo.mundo_grande = true
+	jogo.novo_jogo()
+	jogo.comecar_no_mundo()
+	jogo.dia = 4
+	jogo.hora_do_dia = 100.0
+	s.salvar()
+	for i in 39:
+		jogo.avancar_relogio(PASSO)
+	var p := []
+	if s.tem_mudanca():
+		p.append("marcou antes de fechar")
+	jogo.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	s.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	var disco := _no_disco()
+	jogo.novo_jogo()
+	if not s.carregar():
+		return p + ["nao abriu"]
+	if int(disco.get("hora_do_dia", -1)) != 109 or jogo.dia != 4 or jogo.hora_do_dia != 109.0:
+		p.append("abriu no dia %d, hora %.2f (disco %s)" % [jogo.dia, jogo.hora_do_dia, disco.get("hora_do_dia")])
+	return p
 
 
 # ---------------------------------------------------------------- f) save v12
@@ -436,7 +534,7 @@ func _erros_estranhos(s: Node) -> Array:
 	bom["versao"] = V12
 	# [dia, hora, noite] gravados -> [dia, hora, noite] esperados
 	var casos := [
-		[[-3, -1, -1], [1, 0, 0]], [["x", "a", "b"], [1, 0, 0]], [[1e12, 600, 99], [1_000_000_000, 0, 99]],
+		[[-3, -1, -1], [1, 0, 0]], [["x", "a", "b"], [1, 0, 0]], [[0, 10, 0], [1, 10, 0]], [[1e12, 600, 99], [1_000_000_000, 0, 99]],
 		[[2.7, 1000, 5], [2, 0, 2]], [[4, 599.9, 4], [4, 599, 4]], [[null, null, null], [1, 0, 0]],
 	]
 	var p := []

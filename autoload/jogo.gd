@@ -8,6 +8,10 @@ extends Node
 
 signal recursos_mudaram  ## so quando algum valor muda de verdade
 signal estado_mudou      ## algo da foto mudou (o Save usa para saber que ha o que gravar)
+## O relogio do dia andou o bastante para gravar (lote D1): a cada MARCAR_DIA_A_CADA s, na troca
+## de fase e ao perder o foco, pausar ou fechar. Sinal proprio (nao estado_mudou, que avisa a
+## tela de outras mudancas): quem ouve e so o Save._marcar.
+signal relogio_marcou
 signal segundo_passou    ## 1 vez por segundo, do unico Timer do jogo (HUD, construcoes)
 signal modo_camera_mudou(modo: String)  ## "chao" ou "torre"; o mapa troca camera, heroi e joystick
 
@@ -1233,7 +1237,7 @@ func avancar_relogio(seg: float) -> void:
 
 func _marcar_relogio() -> void:
 	_desde_marca = 0.0
-	estado_mudou.emit()
+	relogio_marcou.emit()
 
 
 func _process(delta: float) -> void:
@@ -1242,7 +1246,8 @@ func _process(delta: float) -> void:
 
 
 ## Perder o foco ou pausar para o relogio do dia e marca o que ele andou desde a ultima marca
-## (o Jogo vem antes do Save na arvore: o Save ja ve a mudanca e grava ao fechar).
+## (o Jogo vem antes do Save na arvore: o Save ja ve a mudanca e grava ao fechar). Fechar no
+## PC ou o Voltar do Android so marcam (o foco fica como esta: o Voltar pode nao fechar).
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT,
 			NOTIFICATION_APPLICATION_PAUSED]:
@@ -1252,3 +1257,6 @@ func _notification(what: int) -> void:
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN,
 			NOTIFICATION_APPLICATION_RESUMED]:
 		_com_foco = true
+	elif what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST]:
+		if _desde_marca > 0.0:  # fechar: so marca, o Save grava em seguida
+			_marcar_relogio()

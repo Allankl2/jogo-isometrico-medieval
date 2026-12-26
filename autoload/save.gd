@@ -52,6 +52,7 @@ var _ultima_gravacao_ms := -1000000
 func _ready() -> void:
 	carregar()
 	Jogo.estado_mudou.connect(_marcar)
+	Jogo.relogio_marcou.connect(_marcar)  # lote D1: o relogio do dia tem sinal proprio
 	Jogo.segundo_passou.connect(_a_cada_segundo)
 
 
