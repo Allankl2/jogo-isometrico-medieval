@@ -343,7 +343,7 @@ func _cruz_na_cena() -> void:
 		quebrou = not _erros_cruz(q).is_empty()
 		_fechar(q)
 	r.checar("M5f1 b: copia quebrada (os pedacos esquecem a cruz): o teste do reabrir REPROVA", quebrou)
-	s = CopiaMapa.copia(MUNDO, "\t\t\tpintar_chao(k, CAMINHO[mundo.nivel_em(k)])", "\t\t\tpass")
+	s = CopiaMapa.copia(MUNDO, "pintar_chao(k, CAMINHO[mundo.nivel_em(k)])  # a parte ja montada", "pass  #")
 	quebrou = false
 	if s != null:
 		var q: Node = await _vila(s)
@@ -1052,7 +1052,7 @@ func _removidos_no_jogo() -> void:
 	var p := _removidos_em(jogo)
 	r.checar("M5f1 h: fundar poe as casas limpas em Jogo.removidos, sem repetir a que ja estava e sem render nada",
 		p.is_empty(), str(p))
-	var quebras := [["\t\tif not _removida(k):\n\t\t\tremovidos.append([k.x, k.y])", "\t\tremovidos.append([k.x, k.y])", "repetiu", "repete as casas"],
+	var quebras := [["\tfor k in limpas:\n\t\tif not _removida(k):\n\t\t\tremovidos.append([k.x, k.y])", "\tfor k in limpas:\n\t\tremovidos.append([k.x, k.y])", "repetiu", "repete as casas"],
 		["\tfor k in limpas:\n\t\tif not _removida(k):", "\tfor k in []:\n\t\tif not _removida(k):", "removidos", "nao guarda as casas"]]
 	for q in quebras:
 		var s := _copia(JOGO, q[0], q[1])
@@ -1067,8 +1067,12 @@ func _removidos_no_jogo() -> void:
 ## As casas limpas da vila aberta agora, como lista ordenada.
 func _limpas_agora(m: Node) -> Array:
 	var v: Dictionary = jogo.vila
-	var l: Array = Fundacao.casas_da_vila(m.mundo, Vector2i(int(v.centro[0]), int(v.centro[1])),
-		Vector2i(int(v.portao[0]), int(v.portao[1])))  # M5f2: com a cruz ate o portao
+	var centro := Vector2i(int(v.centro[0]), int(v.centro[1]))
+	var portao := Vector2i(int(v.portao[0]), int(v.portao[1]))
+	var l: Array = Fundacao.casas_da_vila(m.mundo, centro, portao)  # M5f2: com a cruz ate o portao
+	for k in m.Trilha.calcular(m.mundo, centro, portao):  # M5g: as arvores e pedras da trilha
+		if m.mundo.objeto_em(k) != Dados.NADA and not l.has(k):
+			l.append(k)
 	l.sort()
 	return l
 
@@ -1083,6 +1087,8 @@ func _removidos_ordenados() -> Array:
 
 func _removidos_na_cena() -> void:
 	var m: Node = await _vila()
+	while m != null and not m.trilha_pronta():
+		await r.process_frame
 	var antes := _removidos_ordenados()
 	var limpas: Array = [] if m == null else _limpas_agora(m)
 	r.checar("M5f1 h: fundar na cena guarda as %d casas limpas em Jogo.removidos" % limpas.size(),

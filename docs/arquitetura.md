@@ -640,6 +640,19 @@ Também atrás da chave (`Jogo.mundo_grande`): desligada, base, rua e save (vers
 - **HUD:** com a vila, o mundo mostra Construir na torre e Tropas no chão (Atacar continua só na base).
 - **Testes:** `testes/testes_construir_mundo.gd`. `testes/copia_mapa.gd` ganhou a cadeia da base (`[mapa_vila, mapa_base]`) e `copia_trocas()`; as cópias quebradas antigas do `mapa_base` passam pela cadeia.
 
+## Trilha, saque, desmaio e goblins com a vila (lote M5g)
+
+Também atrás da chave (`Jogo.mundo_grande`): desligada, o jogo e o save (versão 10) são os de hoje. Antes de fundar, o mundo faz o mesmo que no M5d.
+
+- **Trilha** (`mundo/trilha.gd`): busca em largura do portão até a primeira casa de caminho do mundo, só por terra (terra ou caminho; nada de água ou fosso), pelos lados, sem entrar no 24x24 da vila. A ordem dos vizinhos é fixa (direita, baixo, esquerda, cima), então a mesma vila dá sempre a mesma trilha. Sai pela regra (dados do mundo, centro e portão), como a cruz de terra, sem campo no save. O portão já em cima do caminho, sem caminho no mundo ou sem rota em terra: trilha vazia.
+  - A busca anda aos poucos: `avancar(limite)` olha até `limite` casas por chamada. O resultado não depende do limite. No pior caso (sem caminho) ela olha o mundo todo, cerca de 90 ms no PC.
+  - Ao fundar, `montar_vila(false)` só começa a busca; o `_process` do mundo anda `CASAS_TRILHA_POR_QUADRO` (500) por quadro e, quando acaba, `aplicar_trilha()` pinta a terra na parte montada, tira as árvores e pedras (para a reserva de pedaços e `sem_objeto`), põe essas casas em `Jogo.removidos` (`Jogo.marcar_removidas()`, sem render) e grava. Ao abrir a cena, `montar_vila()` faz a trilha inteira de uma vez, atrás do "Carregando...".
+  - `chao_da_casa()` devolve caminho para a cruz e para a trilha, então os pedaços montados depois já vêm com a terra.
+- **Saque:** `conferir_saque()` roda a cada quadro e logo depois de o bando pegar moeda. Com a vila e o herói no 24x24 (`Fundacao.area_base`, o mesmo em todos os níveis do castelo), `Jogo.depositar_saque()` passa o saque para o ouro, aparece "+N ouro" em cima do herói e o jogo grava. Depois o saque é 0: sair e voltar não dá ouro em dobro.
+- **Desmaio:** com a vila, `_ao_desmaiar()` chama `Jogo.acordar_na_vila()` (saque 0, vida cheia, chão, o herói em `casa_de_nascer_na_vila()`) e grava já no começo do desmaio. Depois o mundo pede `Telas.ir_para("mundo", "desmaio_vila")`, que faz o mesmo de novo, grava e abre a cena com um bando novo. O aviso é o da rua (`MapaRua.TEXTO_DESMAIO`). Sem vila continua o `"desmaio_mundo"` (mesmo lugar, com o saque).
+- **Goblins:** `_casa_para_nascer()` do bando pergunta ao mapa `nascer_proibido(casa)`; o mundo responde sim no 26x26 da vila (`Fundacao.area`). Vale também para o bando de abertura. Nascer numa casa dada (`nascer(casa)`) e andar até o herói não mudam: o goblin pode seguir o herói até dentro da vila. A rua não tem esse gancho.
+- **Testes:** `testes/testes_trilha_saque.gd`.
+
 ## Medidor de lag (lote M0 do mapa novo)
 
 Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).
