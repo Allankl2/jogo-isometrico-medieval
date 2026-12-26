@@ -35,8 +35,8 @@ O saque das batalhas paga as construções novas, que liberam tropas mais fortes
 
 O jogo tem três lugares: a base do jogador, o mapa do reino e o acampamento inimigo onde acontece a batalha.
 
-- **Base:** grade isométrica de 24 x 24 tiles. Começa com o castelo no centro e árvores e pedras em volta, que o jogador limpa para ter espaço (e ganha madeira e pedra com isso).
-- **Fora da base:** é a rua, a área de luta. A base é cercada por um fosso de água; o herói sai atravessando a ponte (troca de cena) e enfrenta monstros. Começa com 3 a 5 goblins, que renascem com o tempo e soltam ouro ao morrer. O chão muda com a distância da ponte: perto é terra seca com árvores secas, depois vem uma faixa de transição e, mais longe, a corrupção roxa (estilo Terraria). Dentro da base continua a grama verde.
+- **Base:** Até 26/12/2026; hoje o jogo é o mundo de 192 x 192, visto de cima. Grade isométrica de 24 x 24 tiles. Começa com o castelo no centro e árvores e pedras em volta, que o jogador limpa para ter espaço (e ganha madeira e pedra com isso).
+- **Fora da base:** Até 26/12/2026; hoje o jogo é o mundo de 192 x 192, visto de cima. É a rua, a área de luta. A base é cercada por um fosso de água; o herói sai atravessando a ponte (troca de cena) e enfrenta monstros. Começa com 3 a 5 goblins, que renascem com o tempo e soltam ouro ao morrer. O chão muda com a distância da ponte: perto é terra seca com árvores secas, depois vem uma faixa de transição e, mais longe, a corrupção roxa (estilo Terraria). Dentro da base continua a grama verde.
 - **Mapa do reino:** tela simples com 5 acampamentos em ordem de dificuldade. Toca num acampamento para atacar.
 - **Acampamento:** mapa de batalha com as construções e defesas dos monstros. O jogador vence se destruir o totem central em até 3 minutos.
 - **Tile:** 32 x 16 pixels no chão (proporção 2:1, padrão do isométrico em pixel art).
@@ -176,7 +176,7 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 
 ## Ideias novas (debate de 19/12/2026)
 
-> **Nada aqui está sendo feito agora.** As ideias estão divididas em duas partes:
+> **Já vale no jogo (26/12/2026):** o mundo de 192 x 192 com mar em volta, fundar com contorno e confirmação, a vila de 14/18/24 e os 4 estágios (marcados como "Decidido" abaixo). O resto ainda não está sendo feito. As ideias estão divididas em duas partes:
 > - **Dá para fazer (partes simples):** evolução das construções, começo com o rei, fosso e o porteiro numa versão simples.
 > - **Para depois (partes complexas):** personagens com começos diferentes, acampamentos de goblins, traidores e a parte política.
 
@@ -185,14 +185,16 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 #### Evolução das construções
 - Todas as construções evoluem aos poucos, de palha/madeira até a versão final, incluindo as muralhas (começa com estaca e vai evoluindo) e o castelo central.
 - O castelo/base começa pequeno (uma cabaninha) e vai ocupando mais espaço no mapa conforme cresce.
-- Sugestão em debate: 4 estágios (palha e estaca, madeira, pedra, fortificado), com o castelo limitando o estágio das outras construções.
+- Decidido: 4 estágios (palha e estaca, madeira, pedra, fortificado), com o castelo limitando o estágio das outras construções.
+- Decidido: a área da vila cresce com o nível do castelo: 14 x 14 no nível 1, 18 x 18 no nível 2 e 24 x 24 nos níveis 3 e 4, em volta do centro da vila.
 
 #### Começo do jogo (modo rei)
+- Decidido: o mapa é um mundo de 192 x 192 casas, com mar em volta (nos 4 lados).
 - O personagem começa sozinho no mapa como sobrevivente (ainda não é rei), anda livre e escolhe onde fundar a vila. Ver "Começo do jogo: história, floresta e dia e noite" abaixo.
 - Pode fundar em qualquer lugar, menos na água, no mar, na corrupção forte ou colado na borda do mapa. Vai ter pontos bons marcados e dicas de onde é melhor.
 - Fundar perto de uma cabana de goblins é permitido, mas os goblins atacam o tempo todo.
 - Fundar colado na borda do mapa não é permitido: a vila precisa de espaço em volta para crescer.
-- Sugestão em debate: confirmar antes de fundar e mostrar no chão o contorno do tamanho da vila.
+- Decidido: antes de fundar, o chão mostra o contorno do tamanho da vila, e o jogador confirma.
 
 #### Fosso
 - Construção feita depois de fundar a vila, em volta dela.

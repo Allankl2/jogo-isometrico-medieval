@@ -29,7 +29,8 @@ const TEXTO_COMECAR := "Começar"
 const TEXTO_FALTA := "Escreva pelo menos 2 letras."
 const TEXTO_PODE := "Seu nome vai aparecer no alto da tela."
 const TEXTO_CONFIRMADO := "Nome guardado. A noite vai cair."
-const TEXTO_SEM_COPIA := "Não deu para guardar o jogo antigo. Nada foi apagado."  ## lote M5h1
+## Lote M5h1 (o fim e do M5h2): sem espaco para a copia do jogo antigo, em duas linhas.
+const TEXTO_SEM_COPIA := "Não deu para guardar o jogo antigo. Nada foi apagado.\nLibere espaço no celular e tente de novo."
 const TEXTO_TITULO_PLACA := "Sobrevivente"
 const TEXTO_SEM_NOME := "???"
 const TEXTO_CONTAGEM := "%d/%d"
@@ -46,6 +47,7 @@ const COR_LARANJA := Color("C8602E")
 const COR_OURO := Color("E8B04A")
 const COR_AZUL := Color("3B7BD9")
 const COR_DESLIGADO := Color("2E2836")
+const COR_AVISO := Color(1.0, 0.6, 0.5)  ## cor de aviso do jogo (a do aviso do patio e do posicionador)
 const COR_PLACA := Color(5 / 255.0, 4 / 255.0, 7 / 255.0, 0.8)
 const MARGEM_TELA := 40.0
 const LARGURA_PAINEL := 640.0
@@ -128,6 +130,7 @@ func comecar() -> void:
 		campo.editable = true
 		if Telas.sem_copia_anterior:
 			dica.text = TEXTO_SEM_COPIA  # sem espaco para a copia do jogo antigo: nada foi apagado
+			dica.add_theme_color_override("font_color", COR_AVISO)  # M5h2: aviso, nao a cor da dica
 
 
 ## Voltar: volta para a tela de status, sem gravar nada (o save antigo fica intacto).
@@ -148,6 +151,7 @@ func atualizar() -> void:
 	botao.text = TEXTO_COMECAR if confirmado else TEXTO_CONFIRMAR
 	botao.disabled = not ok or _comecou
 	dica.text = TEXTO_CONFIRMADO if confirmado else (TEXTO_PODE if ok else TEXTO_FALTA)
+	dica.add_theme_color_override("font_color", COR_TEXTO_2)  # a dica de sempre (o aviso sai)
 	contagem.text = TEXTO_CONTAGEM % [campo.text.length(), Nome.MAXIMO]
 	_posicionar()  # a placa muda de largura com o nome: centraliza de novo
 

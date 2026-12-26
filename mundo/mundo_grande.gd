@@ -1,7 +1,7 @@
 extends RefCounted
 ## Gerador do mundo grande (lote M5b do mundo grande): 192x192 casas (12x12 pedacos de 16x16),
 ## sem fosso e sem ponte, com mar nos 4 lados. So dados (mundo/dados_mundo.gd), sem nenhum
-## no; o jogo ainda nao usa (fica atras da chave Jogo.MUNDO_GRANDE, desligada).
+## no; o jogo usa desde o M5h2 (chave Jogo.MUNDO_GRANDE ligada).
 ## Mesma semente = mesmo mundo, em qualquer aparelho: cada etapa tem o proprio sorteio.
 ##
 ## Ordem: mar > centro seco (sorteado) > caminho > lagoas (nunca perto do centro) > nivel de

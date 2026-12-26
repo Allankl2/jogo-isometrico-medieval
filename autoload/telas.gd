@@ -20,8 +20,8 @@ const NOME_EXIBIDO := "Hollowstone"   ## titulo da janela (o nome do projeto nao
 const MARCA_MEDIDOR := "medidor"
 const CAMINHO_MEDIDOR := "res://medidor/medidor.gd"
 const GeradorMundo := preload("res://mundo/gerador_mundo.gd")
-## Mundo grande (lote M5d, atras da chave Jogo.mundo_grande): a cena so existe com a chave
-## ligada; o mundo de 192x192 sai do gerador do M5b, numa thread, como o da rua.
+## Mundo grande (lote M5d; a chave Jogo.mundo_grande ligada desde o M5h2): a cena so existe
+## com a chave ligada; o mundo de 192x192 sai do gerador do M5b, numa thread, como o da rua.
 const MundoGrande := preload("res://mundo/mundo_grande.gd")
 const Fundacao := preload("res://mundo/fundacao.gd")
 const CAMINHO_MUNDO := "res://mundo/mundo.tscn"

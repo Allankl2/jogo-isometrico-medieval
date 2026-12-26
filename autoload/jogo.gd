@@ -17,9 +17,9 @@ const MapaRua := preload("res://rua/mapa_rua.gd")
 const CENAS := ["base", "rua"]
 ## Cena do mundo grande (lote M5d): so existe com a chave ligada (ver cenas()).
 const CENA_MUNDO := "mundo"
-## Chave do mundo grande (lote M5 do plano): desligada, o jogo continua com base e rua.
-## Os lotes M5c a M5g ficam atras dela; so o M5h liga de vez.
-const MUNDO_GRANDE := false
+## Chave do mundo grande (lote M5 do plano): ligada de vez no M5h2, o jogo abre no mundo
+## grande (a base e a rua antigas so com ela desligada, como nos testes delas).
+const MUNDO_GRANDE := true
 ## A chave em uso (lote M5c): comeca em MUNDO_GRANDE. So os testes mudam (o jogo nao).
 ## Ligada, o save grava e abre a v11 (semente_mundo, vila e a marca mudar_para_mundo).
 var mundo_grande := MUNDO_GRANDE
@@ -65,7 +65,7 @@ var semente_rua := SEMENTE_ANTIGA_RUA
 const SEMENTE_ANTIGA_RUA := 2027
 ## Centro da vila (lote M5a): o mapa da base tira dele o lugar do castelo, da torre, da area,
 ## da ponte e do chao, ao abrir. Vem de vila.centro (lote M5c): o aplicar_estado() le do save
-## antes de a cena abrir. Com a chave do mundo grande desligada o save e v10, sem a vila, e o
+## antes de a cena abrir. Com a chave do mundo grande desligada (so nos testes) o save e v10, sem a vila, e o
 ## centro e sempre o padrao (Mapa.CENTRO_PADRAO). Muda tambem pelo novo_jogo(centro) (testes)
 ## e pelo mudar_vila_para().
 var centro_vila := Mapa.CENTRO_PADRAO
@@ -789,6 +789,8 @@ func mudar_vila_para(centro: Vector2i, plano := {}) -> bool:
 			guardar_construcao(c)
 		else:
 			mover_construcao(c, Vector2i(int(arrumar[id].casa[0]), int(arrumar[id].casa[1])))
+	if not arrumar.is_empty():
+		avisar_reorganizada = true  # M5h2: o mundo mostra "Sua base foi reorganizada" uma vez
 	var d := exportar_estado()
 	d["vila"] = vila if not vila.is_empty() else vila_em(centro_vila, 0)
 	d = deslocar_vila(d, centro - centro_vila)
@@ -829,7 +831,7 @@ func _foto_da_vila() -> Dictionary:
 	return {"recursos": recursos.duplicate(true), "construcoes": construcoes.duplicate(true),
 		"heroi": heroi.duplicate(true), "removidos": removidos.duplicate(true), "vila": vila.duplicate(true),
 		"centro_vila": centro_vila, "mudar_para_mundo": mudar_para_mundo, "cena_atual": cena_atual,
-		"modo_camera": modo_camera}
+		"modo_camera": modo_camera, "avisar_reorganizada": avisar_reorganizada}
 
 
 func _voltar_foto(f: Dictionary) -> void:
@@ -842,6 +844,7 @@ func _voltar_foto(f: Dictionary) -> void:
 	mudar_para_mundo = f.mudar_para_mundo
 	cena_atual = f.cena_atual
 	modo_camera = f.modo_camera
+	avisar_reorganizada = f.avisar_reorganizada
 	recursos_mudaram.emit()
 	estado_mudou.emit()
 

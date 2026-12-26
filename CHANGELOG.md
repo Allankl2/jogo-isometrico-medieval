@@ -6,6 +6,12 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Mundo grande, lote M5h2 (parte do código): a chave do mundo grande fica ligada. O jogo abre no mundo de 192 x 192: o Novo jogo começa no mundo, sem vila, e o Continuar de um save da base ou da rua leva a vila antiga para o mundo (lote M5h1). O save passa a ser o da versão 11.
+  - **Aviso no mundo:** quando a vila antiga chega arrumada (alguma construção mudou de lugar ou foi guardada), o mundo mostra uma vez "Sua base foi reorganizada", como o aviso da base: some só depois de aparecer inteiro, e o tempo para com a loja ou o painel do quartel abertos e com o jogo fora da tela. Se há construção guardada, uma segunda linha diz que ela está na loja, de graça.
+  - **Cópia de antes do mundo:** se ela não saiu ao abrir um save antigo (sem espaço), a próxima gravação tenta de novo antes de gravar a versão 11 por cima. Se falhar de novo, grava como antes.
+  - **Tela de nome:** o aviso de quando não deu para guardar o jogo antigo fica na cor de aviso e termina com "Libere espaço no celular e tente de novo."
+  - **GDD:** o que já vale (mundo 192 x 192 com mar em volta, fundar com contorno e confirmação, vila 14/18/24, 4 estágios) entrou no lugar das sugestões em debate.
+  - **Testes:** os testes da base e da rua antigas desligam a chave por conta própria antes de rodar. O teste "a chave nasce desligada" (`testes/testes_mundo_grande.gd`) virou "a chave nasce ligada". Ainda sem APK e sem versão nova.
 - Mundo grande, lote M5h1: a vila antiga vai para o mundo, só com a chave do mundo grande ligada (nos testes; o jogo segue com ela desligada). Desligada, o jogo e o save (versão 10) ficam iguais.
   - **Continuar:** um save na base ou na rua abre o mundo. Se o save é de antes do mundo (a marca `mudar_para_mundo`), a vila muda de lugar antes de a cena abrir, atrás do "Carregando...".
   - **Lugar:** o centro válido pela fundação mais perto do centro seco do mundo, sem caminho do mundo no 24x24. Se não há nenhum assim, o válido mais perto. O portão é o da regra (a ponta da cruz mais perto do caminho), não o deslocado.

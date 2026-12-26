@@ -1,6 +1,6 @@
 extends RefCounted
 ## Regras de fundar a vila no mundo grande (lote M5b), sem cena: so le os dados do mundo
-## (mundo/dados_mundo.gd). Ainda nao e usado pelo jogo (chave Jogo.MUNDO_GRANDE desligada).
+## (mundo/dados_mundo.gd). O jogo usa desde o M5h2 (chave Jogo.MUNDO_GRANDE ligada).
 ##
 ## Da para fundar com o centro da vila numa casa quando toda a area de 26x26 em volta dela
 ## (a base de 24x24, como no mapa_base, mais o anel de 1 casa) esta:

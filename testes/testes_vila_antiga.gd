@@ -15,6 +15,9 @@ extends RefCounted
 ##    errado se recalcula;
 ## g) Novo jogo so apaga com a copia save.anterior.json inteira;
 ## h) Continuar com save na base ou na rua abre o mundo; chave desligada nao muda nada.
+## Lote M5h2 (pedido do qa): salva no modo torre chega "chao"; sem lugar chega guardada; patio do
+## nivel do quartel (4x4 no 3); muro que fecha so a torre, so o heroi ou so o patio; muro
+## guardado nao conta; nada sobre arvore ou pedra depois de arrumar; a marca do aviso.
 ## So confere se compila no lote; quem roda e o qa.
 
 const Fundacao := preload("res://mundo/fundacao.gd")
@@ -75,6 +78,18 @@ const ARVORE_ANEL := Vector2i(27, 30)
 # c) muros que fecham o lado direito do castelo (torre, heroi e o quartel); so a ponta direita
 # da cruz abre, e o anel em volta tem arvores (menos o braco do portao, a esquerda)
 const QUARTEL_FECHADO := Vector2i(45, 34)  ## patio nivel 1 em (45, 37)
+# M5h2, no mundo feito a mao (torre em (43, 40), heroi em (42, 41), castelo de 38 a 41)
+const ARVORE_PATIO_4 := Vector2i(32, 50)   ## so no patio 4x4 (quartel nivel 3) do QUARTEL_MAO
+const MUROS_TORRE: Array[Vector2i] = [Vector2i(44, 40), Vector2i(43, 41), Vector2i(42, 40), Vector2i(43, 39)]
+const MUROS_HEROI: Array[Vector2i] = [Vector2i(43, 41), Vector2i(42, 42), Vector2i(42, 40)]
+const MURO_HEROI_GUARDADO := Vector2i(42, 42)
+const QUARTEL_GRUPO := Vector2i(46, 30)    ## patio nivel 1 (3x3) em (46, 33)
+const MUROS_PATIO: Array[Vector2i] = [Vector2i(45, 33), Vector2i(45, 34), Vector2i(45, 35),
+	Vector2i(49, 33), Vector2i(49, 34), Vector2i(49, 35),
+	Vector2i(45, 36), Vector2i(46, 36), Vector2i(47, 36), Vector2i(48, 36), Vector2i(49, 36)]
+# M5h2, na base (castelo 3, area 24x24 de 20 a 43): a serraria em cima do quartel muda para fora do 14x14
+const QUARTEL_ALTO := Vector2i(21, 21)
+const SERRARIA_ALTA := Vector2i(22, 22)
 
 var r
 var jogo: Node
@@ -94,6 +109,10 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
 	for parte in [_lugar, _removidas, _muros_a_mao, _validar_mundo, _novo_jogo_copia, _continuar, _chave_desligada]:
+		parte.call()
+		_sair()
+	for parte in [_patio_do_nivel, _muro_por_grupo, _muro_guardado, _modo_torre, _sem_lugar, _marca_do_aviso,
+			_arrumar_sem_natureza]:
 		parte.call()
 		_sair()
 	for parte in [_muros_levar, _levar, _arrumar, _copias_levar, _reabrir, _falhas]:
@@ -663,6 +682,9 @@ func _arrumar() -> void:
 	var p := _erros_arrumada(ids)
 	r.checar("M5h1 d: vila torta no castelo 1 (serraria em cima do quartel, fazenda fora da area, muro na cruz): no mundo nada fica sobreposto, fora do 14x14 ou na cruz, e nada some",
 		foi and jogo.centro_vila == LUGAR_2027 and p.is_empty(), "gravou %s %s" % [foi, p.slice(0, 4)])
+	var nat := _sobre_natureza(_mundo_2027())
+	r.checar("M5h2 f: vila torta arrumada no mundo 2027: nenhuma construcao nem patio fica sobre arvore ou pedra",
+		foi and nat.is_empty(), str(nat.slice(0, 4)))
 	# copia quebrada: levar sem a arrumacao da base
 	var s := _copia(VILA_ANTIGA, "\tvar plano := arrumar()\n", "\tvar plano := {}\n")
 	var quebrou := false
@@ -742,6 +764,276 @@ func _muros_levar() -> void:
 		quebrou = j.recursos.pedra == int(antes.recursos.pedra)
 		j.free()
 	r.checar("M5h1 c: copia quebrada (o muro sai sem devolver a pedra): o teste REPROVA", quebrou)
+
+
+# ---------------------------------------------------------------- M5h2 (pedido do qa)
+
+func _castelo_e_torre_mao() -> Array:
+	return [_cons(1, "castelo", Mapa.no_centro_em(Mapa.CANTO_CASTELO, CENTRO_MAO)),
+		_cons(2, "torre_comando", Mapa.no_centro_em(Mapa.CASA_TORRE_COMANDO, CENTRO_MAO))]
+
+
+## Arvore em cada casa do patio de um quartel nivel 1, 2 e 3 (e na casa so do 4x4): as do patio
+## do nivel saem; a do 4x4 so sai no nivel 3 (no 1 e no 2 o patio e 3x3). Problemas.
+func _erros_patio_nivel(s: GDScript) -> Array:
+	var p := []
+	for n in [1, 2, 3]:
+		var m := _mundo_a_mao()
+		var q := _cons(4, "quartel", QUARTEL_MAO, {"nivel": n})
+		for k in _patio(q):
+			_arvore(m, k)
+		_arvore(m, ARVORE_PATIO_4)
+		var cs := _castelo_e_torre_mao() + [q]
+		var tiradas: Array = s.removidas(m, CENTRO_MAO, Fundacao.portao(m, CENTRO_MAO), cs)
+		var ficou := _patio(q).filter(func(k): return not tiradas.has(k))
+		if not ficou.is_empty():
+			p.append("quartel %d: ficou arvore no patio %s" % [n, ficou.slice(0, 3)])
+		if n < 3 and tiradas.has(ARVORE_PATIO_4):
+			p.append("quartel %d: tirou a arvore fora do patio 3x3" % n)
+	return p
+
+
+func _patio_do_nivel() -> void:
+	var p := _erros_patio_nivel(VilaAntiga)
+	r.checar("M5h2 2c: quartel 2 e 3: as arvores do patio do nivel saem (3x3 no 2, 4x4 no 3); a do 4x4 fica no 1 e no 2",
+		p.is_empty(), str(p))
+	var s := _copia(VILA_ANTIGA, "\tvar nivel: int = mv.nivel_do_patio(c)\n", "\tvar nivel: int = 1\n")
+	r.checar("M5h2 2c: copia quebrada (o patio sempre do nivel 1): o teste REPROVA",
+		s != null and _erros_patio_nivel(s).any(func(x): return x.begins_with("quartel 3")))
+
+
+## Castelo e torre do mundo a mao, o quartel (se "quartel") e os muros (o "guardado" fica guardado).
+func _cs_grupo(muros: Array, quartel: bool, guardado := Vector2i(-1, -1)) -> Array:
+	var cs := _castelo_e_torre_mao()
+	if quartel:
+		cs.append(_cons(3, "quartel", QUARTEL_GRUPO, {"nivel": 1}))
+	var id := 100
+	for k in muros:
+		cs.append(_cons(id, "muro", k, {"guardada": true, "guardada_em": T0} if k == guardado else {}))
+		id += 1
+	return cs
+
+
+## Muros "cs" no mundo a mao sem arvores: antes fecham so "fecha"; depois (script "s") tudo passa,
+## tirando um muro por alvo fechado. Problemas.
+func _erros_grupo(s: GDScript, cs: Array, fecha: Array) -> Array:
+	var m := _mundo_a_mao()
+	var portao := Fundacao.portao(m, CENTRO_MAO)
+	var rem: Array = VilaAntiga.removidas(m, CENTRO_MAO, portao, cs)
+	var p := []
+	var antes := _sem_passagem(m, cs, rem)
+	if portao != PORTAO_MAO or antes != fecha:
+		p.append("cenario errado (portao %s, fecha %s)" % [portao, antes])
+	var ids: Array = s.muros_a_tirar(m, CENTRO_MAO, portao, cs, rem)
+	var ficam := cs.filter(func(c): return not ids.has(int(c.id_unico)))
+	var falta := _sem_passagem(m, ficam, rem)
+	if not falta.is_empty():
+		p.append("sem passagem %s" % [falta])
+	if ids.size() != fecha.size():
+		p.append("tirou %d muros (eram %d)" % [ids.size(), fecha.size()])
+	return p
+
+
+func _muro_por_grupo() -> void:
+	var casos := [
+		["torre", MUROS_TORRE, false, "\tgrupos.append(LADOS.map(func(v): return torre + v))\n", "\tgrupos.append([torre])\n"],
+		["heroi", MUROS_HEROI, false, "\tgrupos.append([Mapa.no_centro_em(Mapa.CASA_INICIAL_HEROI, centro)])\n", ""],
+		["patio", MUROS_PATIO, true, "\t\tgrupos.append(casas_patio(q))\n", "\t\tpass\n"],
+	]
+	for c in casos:
+		var cs := _cs_grupo(c[1], c[2])
+		var p := _erros_grupo(VilaAntiga, cs, [c[0]])
+		r.checar("M5h2 2d: muros fecham so %s: sai 1 muro e tudo chega ao portao" % c[0], p.is_empty(), str(p))
+		var s := _copia(VILA_ANTIGA, c[3], c[4])
+		r.checar("M5h2 2d: copia quebrada (nao abre passagem para %s): o teste REPROVA" % c[0],
+			s != null and _erros_grupo(s, cs, [c[0]]).any(func(x): return x.begins_with("sem passagem")))
+
+
+func _muro_guardado() -> void:
+	var cs := _cs_grupo(MUROS_HEROI, false, MURO_HEROI_GUARDADO)
+	var p := _erros_grupo(VilaAntiga, cs, [])
+	r.checar("M5h2 2e: muro guardado nao conta (nao fecha a passagem e nao sai): nenhum muro sai", p.is_empty(), str(p))
+	var s := _copia(VILA_ANTIGA, "\t\t\tcontinue\n\t\tfor k in casas_de(c):\n\t\t\tif c.tipo == TIPO_MURO:",
+		"\t\t\tpass\n\t\tfor k in casas_de(c):\n\t\t\tif c.tipo == TIPO_MURO:")
+	r.checar("M5h2 2e: copia quebrada (o muro guardado conta): o teste REPROVA",
+		s != null and _erros_grupo(s, cs, []).any(func(x): return x.begins_with("tirou")))
+
+
+## Copia do Jogo "s" com a foto "antes" (e a marca): muda para o mundo 2027 com o plano do levar
+## e a arrumacao "arrumar" ("torre": no modo torre). Devolve a copia (quem chama libera).
+func _mudar_na_copia(s: GDScript, antes: Dictionary, torre := false, arrumar := {}) -> Node:
+	var j: Node = s.new()
+	j.mundo_grande = true
+	j.aplicar_estado(antes.duplicate(true))
+	j.mudar_para_mundo = true
+	if torre:
+		j.modo_camera = "torre"
+	var plano := _plano(j)
+	j.mudar_vila_para(plano[0], plano[1].merged({"arrumar": arrumar}))
+	return j
+
+
+func _modo_torre() -> void:
+	var a := _save_antigo(1, 1, "base", true)
+	var s := _copia(JOGO, "\t\tcena_atual = CENA_MUNDO\n\t\tmodo_camera = \"chao\"\n", "\t\tcena_atual = CENA_MUNDO\n")
+	var quebrou := false
+	if s != null:
+		var j := _mudar_na_copia(s, a[0], true)
+		quebrou = j.modo_camera == "torre"
+		j.free()
+	jogo.modo_camera = "torre"
+	var foi: bool = VilaAntiga.levar(_mundo_2027())
+	r.checar("M5h2 2a: vila antiga no modo torre: chega no mundo no modo \"chao\"",
+		foi and jogo.modo_camera == "chao" and jogo.cena_atual == "mundo", "gravou %s, modo %s" % [foi, jogo.modo_camera])
+	r.checar("M5h2 2a: copia quebrada (chega no modo torre): o teste REPROVA", quebrou)
+
+
+## Save antigo (castelo 1) com muros em todo o 14x14 que serve (fora da cruz, do castelo, da
+## torre e da casa de nascer) e uma fazenda fora da area: sem lugar para ela. Devolve o id dela.
+func _save_cheio() -> int:
+	jogo.mundo_grande = false
+	jogo.relogio_teste = T0
+	jogo.novo_jogo()
+	jogo.semente_mundo = SEMENTE
+	var c := Mapa.CENTRO_PADRAO
+	var limpa := Fundacao.area_limpa(c)
+	var castelo := Rect2i(Mapa.CANTO_CASTELO, jogo.ficha("castelo").tamanho)
+	for y in range(limpa.position.y, limpa.end.y):
+		for x in range(limpa.position.x, limpa.end.x):
+			var k := Vector2i(x, y)
+			if x in [c.x - 1, c.x] or y in [c.y - 1, c.y] or castelo.has_point(k) \
+					or k == Mapa.CASA_TORRE_COMANDO or k == Mapa.CASA_INICIAL_HEROI:
+				continue
+			jogo.adicionar_construcao("muro", k, true)
+	var f: Dictionary = jogo.adicionar_construcao("fazenda", FAZENDA_TORTA, true)
+	jogo.cena_atual = "base"
+	_apagar_copias()
+	save.salvar()
+	jogo.mundo_grande = true
+	save.carregar()
+	return int(f.id_unico)
+
+
+func _sem_lugar() -> void:
+	var fid := _save_cheio()
+	var plano := VilaAntiga.arrumar()
+	var antes: Dictionary = jogo.exportar_estado()
+	var s := _copia(JOGO, "\t\tif arrumar[id].has(\"guardada\"):\n\t\t\tguardar_construcao(c)\n",
+		"\t\tif arrumar[id].has(\"guardada\"):\n\t\t\tpass\n")
+	var quebrou := false
+	if s != null:
+		var j := _mudar_na_copia(s, antes, false, plano)
+		quebrou = not bool(j.construcao_por_id(fid).get("guardada", false))
+		j.free()
+	var foi: bool = VilaAntiga.levar(_mundo_2027())
+	var f: Dictionary = jogo.construcao_por_id(fid)
+	r.checar("M5h2 2b: vila antiga sem lugar para a fazenda (o 14x14 cheio de muros): ela chega guardada no mundo",
+		plano.get(fid, {}).has("guardada") and foi and bool(f.get("guardada", false)),
+		"plano %s, gravou %s, fazenda %s" % [plano.get(fid), foi, f])
+	r.checar("M5h2 2b: copia quebrada (a sem lugar nao fica guardada): o teste REPROVA", quebrou)
+
+
+func _marca_do_aviso() -> void:
+	# sem nada a arrumar: a marca nao liga
+	_save_antigo(1, 1, "base", true)
+	jogo.avisar_reorganizada = false
+	var nada: bool = VilaAntiga.arrumar().is_empty()
+	var foi: bool = VilaAntiga.levar(_mundo_2027())
+	r.checar("M5h2 3b: levar() sem nada a arrumar nao liga a marca do aviso",
+		nada and foi and not jogo.avisar_reorganizada)
+	# a vila torta: sem gravar a marca volta a false; gravando, liga (e fica no disco)
+	_save_torto()
+	jogo.avisar_reorganizada = false
+	var plano := VilaAntiga.arrumar()
+	var antes: Dictionary = jogo.exportar_estado()
+	var s1 := _copia(JOGO, "\t\tavisar_reorganizada = true  # M5h2", "\t\tpass  # M5h2")
+	var s2 := _copia(JOGO, "\tavisar_reorganizada = f.avisar_reorganizada\n", "")
+	var sem_ligar := false
+	var sem_voltar := false
+	if s1 != null:
+		var j := _mudar_na_copia(s1, antes, false, plano)
+		sem_ligar = not j.avisar_reorganizada
+		j.free()
+	save.bloqueado = true
+	if s2 != null:
+		var j := _mudar_na_copia(s2, antes, false, plano)
+		sem_voltar = j.avisar_reorganizada
+		j.free()
+	var sem_gravar: bool = VilaAntiga.levar(_mundo_2027())
+	save.bloqueado = false
+	r.checar("M5h2 3b: levar() que arruma, sem gravar (save.bloqueado): a marca do aviso volta a false",
+		not plano.is_empty() and not sem_gravar and not jogo.avisar_reorganizada)
+	foi = VilaAntiga.levar(_mundo_2027())
+	var disco = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
+	r.checar("M5h2 3b: levar() que arruma liga a marca do aviso e grava com ela",
+		foi and jogo.avisar_reorganizada and disco is Dictionary and disco.get("avisar_reorganizada") == true)
+	r.checar("M5h2 3b: copia quebrada (arruma sem ligar a marca): o teste REPROVA", sem_ligar)
+	r.checar("M5h2 3b: copia quebrada (sem gravar, a marca fica ligada): o teste REPROVA", sem_voltar)
+
+
+## Construcoes de pe (e patios) sobre arvore ou pedra do mundo "d" que nao saiu (Jogo.removidos).
+func _sobre_natureza(d: RefCounted) -> Array:
+	var rem := {}
+	for k in jogo.removidos:
+		rem[Vector2i(int(k[0]), int(k[1]))] = true
+	var p := []
+	for c in jogo.construcoes:
+		if c.get("guardada", false):
+			continue
+		for k in _casas(c) + _patio(c):
+			if d.dentro(k) and d.objeto_em(k) != Dados.NADA and not rem.has(k):
+				p.append("%s#%d sobre arvore ou pedra em %s" % [c.tipo, int(c.id_unico), k])
+				break
+	return p
+
+
+## Mundo a mao com arvore em todo o 26x26 da vila.
+func _mundo_de_arvores() -> RefCounted:
+	var m := _mundo_a_mao()
+	var a := Fundacao.area(CENTRO_MAO)
+	for y in range(a.position.y, a.end.y):
+		for x in range(a.position.x, a.end.x):
+			_arvore(m, Vector2i(x, y))
+	return m
+
+
+## Save antigo (castelo 3) com a serraria em cima do quartel, os dois fora do 14x14.
+func _save_torto_alto() -> void:
+	jogo.mundo_grande = false
+	jogo.relogio_teste = T0
+	jogo.novo_jogo()
+	var c: Dictionary = jogo.castelo()
+	c["nivel"] = 3
+	c["fim_obra"] = T0 - 1
+	var q: Dictionary = jogo.adicionar_construcao("quartel", QUARTEL_ALTO, true)
+	q["nivel"] = 1
+	jogo.adicionar_construcao("serraria", SERRARIA_ALTA, true)
+	jogo.cena_atual = "base"
+	_apagar_copias()
+	save.salvar()
+	jogo.mundo_grande = true
+	save.carregar()
+
+
+func _arrumar_sem_natureza() -> void:
+	_save_torto_alto()
+	var plano := VilaAntiga.arrumar()
+	var fora := false  # a serraria muda para fora do 14x14 (onde so a arrumacao tira as arvores)
+	for k in jogo.construcoes:
+		if k.tipo == "serraria" and plano.get(int(k.id_unico), {}).has("casa"):
+			var nova := _cons(0, "serraria", Vector2i(int(plano[int(k.id_unico)].casa[0]), int(plano[int(k.id_unico)].casa[1])) + DIF_MAO)
+			fora = _casas(nova).any(func(x): return not Fundacao.area_limpa(CENTRO_MAO).has_point(x))
+	var foi: bool = VilaAntiga.levar(_mundo_de_arvores())
+	var p := _sobre_natureza(_mundo_de_arvores())
+	r.checar("M5h2 f: vila torta no castelo 3 (a serraria sai de cima do quartel para fora do 14x14), no mundo cheio de arvores: nada fica sobre arvore ou pedra",
+		fora and foi and jogo.centro_vila == CENTRO_MAO and p.is_empty(),
+		"fora %s, gravou %s, centro %s %s" % [fora, foi, jogo.centro_vila, p.slice(0, 3)])
+	var s := _copia(VILA_ANTIGA, "\t\tc.merge(plano.get(int(c.id_unico), {}), true)  # a vila ja arrumada, como a base abriria\n", "\t\tpass\n")
+	var quebrou := false
+	if s != null:
+		_save_torto_alto()
+		quebrou = s.levar(_mundo_de_arvores()) and not _sobre_natureza(_mundo_de_arvores()).is_empty()
+	r.checar("M5h2 f: copia quebrada (levar() tira as arvores das casas de antes da arrumacao): o teste REPROVA", quebrou)
 
 
 # ---------------------------------------------------------------- d) reabrir

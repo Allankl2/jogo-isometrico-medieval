@@ -1,6 +1,6 @@
 extends RefCounted
-## A vila antiga vai para o mundo grande (lote M5h1, atras da chave Jogo.mundo_grande; so o
-## M5h2 liga). Um save de antes do mundo (base e rua, com a marca Jogo.mudar_para_mundo) abre
+## A vila antiga vai para o mundo grande (lote M5h1; a chave Jogo.mundo_grande
+## ligada desde o M5h2). Um save de antes do mundo (base e rua, com a marca Jogo.mudar_para_mundo) abre
 ## no mundo: o Telas, com os dados do mundo prontos e antes de trocar a cena, chama levar().
 ## Sem cena: so le os dados do mundo (mundo/dados_mundo.gd) e a foto do Jogo.
 ##

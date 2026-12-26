@@ -93,6 +93,7 @@ func _rodar() -> void:
 	for arq in DirAccess.get_files_at("user://"):
 		if arq.begins_with("save_teste.corrompido"):
 			DirAccess.remove_absolute("user://" + arq)
+	root.get_node("Jogo").mundo_grande = false  # M5h2: os testes da base e da rua antigas, sem o mundo
 	root.get_node("Jogo").novo_jogo()
 	mapa = load("res://base/base.tscn").instantiate()
 	root.add_child(mapa)
@@ -156,12 +157,16 @@ func _rodar() -> void:
 	_titulo("SAVE V11 ATRAS DA CHAVE DO MUNDO GRANDE (lote M5c)")
 	await _script_de_teste("testes_save_v11").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("QUARTEL E TREINO (lote T1)")
+	_base_antiga()
 	await _script_de_teste("testes_quartel").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("TROPAS NO PATIO (lote T2)")
+	_base_antiga()
 	await _script_de_teste("testes_tropas_patio").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("CAMINHO DAS TROPAS (lote T3)")
+	_base_antiga()
 	await _script_de_teste("testes_caminho").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("GRADE QUADRADA NA BASE (lote 3 da etapa 2)")
+	_base_antiga()
 	await _script_de_teste("testes_grade_quadrada").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("GERADOR DO MUNDO POR SEMENTE (lote M1)")
 	_script_de_teste("testes_gerador_mundo").new().rodar(self)
@@ -174,18 +179,25 @@ func _rodar() -> void:
 	_titulo("VISAO DE CIMA: CENA DE CIMA NO APK MEDIDOR (T3 da visao de cima)")
 	await _script_de_teste("testes_visao_cima").new().rodar_apk(self)
 	_titulo("LUTA DAS TROPAS NA ARENA (lote T4)")
+	_base_antiga()
 	await _script_de_teste("testes_luta_tropas").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("CRIACAO: ABERTURA E TELA DE NOME (lote P4)")
+	_base_antiga()
 	await _script_de_teste("testes_criacao").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("TELA INICIAL")
+	_base_antiga()
 	await _script_de_teste("testes_tela_inicial").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("PONTE E RUA (troca de cena de verdade; por ultimo)")
+	_base_antiga()
 	await _testes_ponte()
 	_titulo("NOVO JOGO > APAGAR > VOLTAR (troca de cena de verdade)")
+	_base_antiga()
 	await _testes_criacao_de_verdade()
 	_titulo("CRIACAO INTEIRA: STATUS > ABERTURA > NOME > BASE (troca de cena de verdade, lote P4)")
+	_base_antiga()
 	await _testes_p4_de_verdade()
 	_titulo("CASA DE NASCER OCUPADA POR UMA CONSTRUCAO (troca de cena de verdade)")
+	_base_antiga()
 	await _testes_casa_ocupada()
 	_titulo("MUNDO GRANDE: FUNDAR A VILA (lote M5e)")
 	await _script_de_teste("testes_fundar").new().rodar(self, jogo, root.get_node("Save"))
@@ -197,6 +209,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_trilha_saque").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: A VILA ANTIGA VAI PARA O MUNDO (lote M5h1; troca de cena de verdade)")
 	await _script_de_teste("testes_vila_antiga").new().rodar(self, jogo, root.get_node("Save"))
+	_titulo("MUNDO GRANDE: A CHAVE LIGADA (lote M5h2: aviso da vila arrumada, copia de antes do mundo, tela de nome)")
+	await _script_de_teste("testes_ligar").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: CENA DO MUNDO SEM VILA (lote M5d; troca de cena de verdade, por ultimo)")
 	await _script_de_teste("testes_mundo_cena").new().rodar(self, jogo, root.get_node("Save"))
 
@@ -227,6 +241,12 @@ func _conferir_scripts() -> void:
 		if arq.begins_with("testes_") and arq.ends_with(".gd"):
 			var s: GDScript = load("res://testes/" + arq)
 			checar("compila: " + arq, s != null and s.can_instantiate())
+
+
+## Lote M5h2: a chave do mundo grande nasce ligada. Os testes da base e da rua antigas
+## desligam ela por conta propria antes de rodar (os do mundo ligam e desligam a deles).
+func _base_antiga() -> void:
+	jogo.mundo_grande = false
 
 
 ## Script de teste carregado na hora (e nao preload): se nao compilar, so ele falha.
