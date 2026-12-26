@@ -315,6 +315,11 @@ func _erros_a_mao(s: GDScript) -> Array:
 	var fechado := _mundo_a_mao(true, true, false)
 	if not _trilha_por(s, fechado, CENTRO_MAO, Fundacao.portao(fechado, CENTRO_MAO)).is_empty():
 		p.append("trilha sem rota em terra")
+	var reto := _mundo_a_mao(true, false, false)
+	var pr: Vector2i = Fundacao.portao(reto, CENTRO_MAO)
+	var curta: Array[Vector2i] = _trilha_por(s, reto, CENTRO_MAO, pr)
+	if curta.size() != COLUNA_CAMINHO - pr.x - 1:
+		p.append("trilha nao e a mais curta (%d casas, a mais curta tem %d)" % [curta.size(), COLUNA_CAMINHO - pr.x - 1])
 	return p
 
 
@@ -327,6 +332,8 @@ func _trilha_a_mao() -> void:
 			"agua na trilha", "passa pela agua"],
 		[_copia(TRILHA, "\t\ti = _veio[i]\n", "\t\ti = _veio[_veio[i]] if _veio[i] != _inicio else _inicio\n"),
 			"trilha cortada", "pula casas"],
+		[_copia(TRILHA, "\t\tvar k := _fila[_i]\n\t\t_i += 1\n", "\t\tvar k := _fila[-1]\n\t\t_fila.remove_at(_fila.size() - 1)\n"),
+			"trilha nao e a mais curta", "tira do fim da fila"],
 	]
 	for c in copias:
 		var quebrou := false
@@ -446,8 +453,10 @@ func _sem_caminho_no(s: GDScript) -> Array:
 	if not m.fundar_aqui():
 		p.append("sem caminho nao fundou")
 	else:
+		for i in 10:
+			await r.process_frame
 		if m.trilha_pronta():
-			p.append("a busca travou a tela (acabou no quadro de fundar)")
+			p.append("a busca travou a tela (acabou em 10 quadros)")
 		if not await _esperar_trilha(m):
 			p.append("a busca nao acabou")
 		elif not m.trilha.is_empty():
@@ -495,6 +504,9 @@ func _saque_no(s: GDScript, n: int) -> Array:
 	var ouro: int = jogo.recursos.ouro
 	if m.conferir_saque() != 0 or jogo.saque_saida != SAQUE:
 		p.append("virou ouro fora da vila")
+	_pisar(m, Fundacao.area(c).position)  # no anel do 26x26, fora do 24x24
+	if m.conferir_saque() != 0 or jogo.saque_saida != SAQUE:
+		p.append("virou ouro no anel, fora do 24x24")
 	_pisar(m, dentro)
 	var g: int = save.gravacoes
 	var q: int = m.conferir_saque()
@@ -569,6 +581,10 @@ func _moeda_no(bando: GDScript) -> Array:
 	var quanto: int = 2 * b.OURO_POR_MOEDA
 	if jogo.saque_saida != 0 or jogo.recursos.ouro != ouro + quanto:
 		p.append("moeda pega dentro da vila nao virou ouro na hora (saque %d)" % jogo.saque_saida)
+	var texto := "+%d ouro" % quanto
+	var avisos := m.find_children("*", "Label", true, false).filter(func(l): return l.text == texto)
+	if avisos.size() != 1:
+		p.append("%d avisos \"%s\" (tem que ser 1)" % [avisos.size(), texto])
 	_fechar(m)
 	return p
 
@@ -576,7 +592,8 @@ func _moeda_no(bando: GDScript) -> Array:
 func _moeda_dentro() -> void:
 	var p: Array = await _moeda_no(load(GERADOR))
 	r.checar("M5g c: moeda pega dentro da vila vira ouro na hora", p.is_empty(), str(p))
-	var s := _copia(GERADOR, "\t\tif mapa.has_method(\"conferir_saque\"):\n\t\t\tmapa.conferir_saque()", "\t\tpass")
+	var s := _copia(GERADOR, "\t\tif mapa.has_method(\"conferir_saque\") and mapa.conferir_saque() > 0:\n\t\t\treturn",
+		"\t\tif false:\n\t\t\treturn")
 	r.checar("M5g c: copia quebrada (a moeda so vira ouro no quadro seguinte): o teste REPROVA",
 		s != null and not (await _moeda_no(s)).is_empty())
 

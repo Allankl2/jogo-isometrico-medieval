@@ -209,8 +209,8 @@ func _pegar_moedas() -> void:
 	if pegou > 0:
 		Jogo.somar_saque(pegou)
 		Save.salvar_agora()  # o saque e mudanca importante: grava na hora
-		if mapa.has_method("conferir_saque"):
-			mapa.conferir_saque()  # mundo grande: pegou dentro da vila, vira ouro ja
+		if mapa.has_method("conferir_saque") and mapa.conferir_saque() > 0:
+			return  # mundo grande: pegou dentro da vila, ja virou ouro (o mapa mostra o "+N ouro")
 		var n := NumeroDano.mostrar(mapa, heroi.position + Vector2(0, -26), pegou, COR_OURO)
 		n.text = "+%d ouro" % pegou
 
