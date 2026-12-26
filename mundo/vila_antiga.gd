@@ -16,6 +16,9 @@ extends RefCounted
 ##   cada quartel, dentro do 26x26) sai e devolve o custo (5 de pedra). Por grupo, o trajeto que
 ##   passa por menos muros; sai so o muro desse trajeto. Bloqueio de outra construcao nao se
 ##   resolve aqui (nada mais sai);
+## - arrumar(): a arrumacao que a base faz ao abrir (base/reorganizar_base.gd), pela regra da
+##   base (sem olhar o chao dela): construcao sobreposta, fora da area ou no caminho muda de
+##   lugar ou fica guardada, antes de a vila ir para o mundo;
 ## - levar(): so com o save lido "ok"; chama Jogo.mudar_vila_para() com tudo isso (heroi ao
 ##   lado da torre, no mundo). Devolve se gravou; se nao, tudo fica como era.
 
@@ -23,11 +26,29 @@ const Dados := preload("res://mundo/dados_mundo.gd")
 const Fundacao := preload("res://mundo/fundacao.gd")
 const Trilha := preload("res://mundo/trilha.gd")
 const Mapa := preload("res://base/mapa_base.gd")
+const Reorganizar := preload("res://base/reorganizar_base.gd")
 const CAMINHO_MAPA_VILA := "res://construcoes/mapa_vila.gd"  ## patio do quartel (carregado so na hora)
 const LADOS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const NENHUM := Vector2i(-1, -1)
 const TIPO_MURO := "muro"
 const TIPO_QUARTEL := "quartel"
+
+
+## A base so pela regra (area, caminho, patios, lugar do heroi), sem o chao da cena: nada de
+## agua ou rocha da base antiga conta, porque a vila vai para o mundo.
+class BaseDaRegra extends "res://base/mapa_base.gd":
+	func chao_bloqueia(_c: Vector2i) -> bool:
+		return false
+
+
+## Plano da arrumacao da base (Reorganizar.planejar) para a vila de hoje do Jogo, nas casas
+## de hoje: id_unico -> {"casa": [x, y]} ou {"guardada": true}. Vazio = nada muda.
+static func arrumar() -> Dictionary:
+	var base := BaseDaRegra.new()
+	base.centro_vila = Jogo.centro_vila
+	var plano := Reorganizar.planejar(base, Jogo.construcoes)
+	base.free()
+	return plano
 
 
 ## Leva a vila antiga para o mundo "mundo" (dados do mundo grande). true se gravou.
@@ -38,12 +59,15 @@ static func levar(mundo: RefCounted) -> bool:
 	if centro == NENHUM:
 		return false
 	var portao := Fundacao.portao(mundo, centro)
+	var plano := arrumar()
 	var foto: Dictionary = Jogo.exportar_estado()
 	foto["vila"] = Jogo.vila if not Jogo.vila.is_empty() else Jogo.vila_em(Jogo.centro_vila, 0)
+	for c in foto.construcoes:
+		c.merge(plano.get(int(c.id_unico), {}), true)  # a vila ja arrumada, como a base abriria
 	var cs: Array = Jogo.deslocar_vila(foto, centro - Jogo.centro_vila).construcoes
 	var rem := removidas(mundo, centro, portao, cs)
 	var tirar := muros_a_tirar(mundo, centro, portao, cs, rem)
-	return Jogo.mudar_vila_para(centro, {"portao": portao, "removidos": rem, "tirar": tirar, "no_mundo": true})
+	return Jogo.mudar_vila_para(centro, {"portao": portao, "removidos": rem, "tirar": tirar, "no_mundo": true}.merged({"arrumar": plano}))
 
 
 ## Centro da vila antiga no mundo (ver o topo). NENHUM se nao ha lugar valido.

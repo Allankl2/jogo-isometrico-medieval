@@ -42,10 +42,17 @@ const SAQUE := 40
 const OURO := 777
 const QUADROS_MAX := 1200
 # a vila antiga, em casas da base (centro padrao (32, 32))
-const QUARTEL_BASE := Vector2i(22, 22)   ## 3x3; o patio (ate 4x4) fica embaixo, em (22, 25)
-const SERRARIA_BASE := Vector2i(36, 22)  ## em obra
-const FAZENDA_BASE := Vector2i(26, 36)   ## guardada
-const MUROS_BASE: Array[Vector2i] = [Vector2i(40, 26), Vector2i(41, 26)]
+# (validas ja no castelo 1, area 14x14 de 25 a 38: a arrumacao da base nao muda nada)
+const QUARTEL_BASE := Vector2i(25, 25)   ## 3x3; o patio (ate 4x4) fica embaixo, em (25, 28)
+const SERRARIA_BASE := Vector2i(34, 25)  ## em obra
+const FAZENDA_BASE := Vector2i(25, 35)   ## guardada
+const MUROS_BASE: Array[Vector2i] = [Vector2i(38, 26), Vector2i(38, 27)]
+# vila antiga que a base arrumaria ao abrir (castelo 1): a serraria em cima do quartel, a
+# fazenda fora do 14x14 e o muro na cruz
+const QUARTEL_TORTO := Vector2i(26, 26)
+const SERRARIA_TORTA := Vector2i(27, 27)
+const FAZENDA_TORTA := Vector2i(20, 36)
+const MURO_TORTO := Vector2i(31, 37)
 const REMOVIDO_BASE := [25, 40]          ## arvore limpa da base (natureza da base: nao vai)
 const HEROI_RUA := [10, 12]
 # mundo feito a mao: 80x80 de terra, caminho na coluna 5, centro seco em (40, 40)
@@ -89,7 +96,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	for parte in [_lugar, _removidas, _muros_a_mao, _validar_mundo, _novo_jogo_copia, _continuar, _chave_desligada]:
 		parte.call()
 		_sair()
-	for parte in [_muros_levar, _levar, _copias_levar, _reabrir, _falhas]:
+	for parte in [_muros_levar, _levar, _arrumar, _copias_levar, _reabrir, _falhas]:
 		await parte.call()
 		_sair()
 	await _pelo_telas()
@@ -592,6 +599,79 @@ func _levar() -> void:
 			% [caso[0], caso[1], caso[2], LUGAR_2027], p.is_empty(), str(p.slice(0, 4)))
 
 
+## Save antigo (v10, castelo 1) que a base arrumaria ao abrir; aberto com a chave ligada.
+func _save_torto() -> void:
+	jogo.mundo_grande = false
+	jogo.relogio_teste = T0
+	jogo.novo_jogo()
+	jogo.semente_mundo = SEMENTE
+	var q: Dictionary = jogo.adicionar_construcao("quartel", QUARTEL_TORTO, true)
+	q["nivel"] = 1
+	jogo.adicionar_construcao("serraria", SERRARIA_TORTA, true)
+	jogo.adicionar_construcao("fazenda", FAZENDA_TORTA, true)
+	jogo.adicionar_construcao("muro", MURO_TORTO, true)
+	jogo.cena_atual = "base"
+	_apagar_copias()
+	save.salvar()
+	jogo.mundo_grande = true
+	save.carregar()
+
+
+## Problemas da vila no mundo depois de levar o save torto: sobreposta (patio conta), fora do
+## 14x14, muro na cruz ou construcao que sumiu (ids de "ids").
+func _erros_arrumada(ids: Array) -> Array:
+	var p := []
+	var c: Vector2i = jogo.centro_vila
+	var limpa := Fundacao.area_limpa(c)
+	var ocupada := {}
+	var agora := []
+	for k in jogo.construcoes:
+		agora.append(int(k.id_unico))
+		if k.get("guardada", false):
+			continue
+		for casa in _casas(k) + _patio(k):
+			if ocupada.has(casa):
+				p.append("%s sobre %s em %s" % [k.tipo, ocupada[casa], casa])
+			ocupada[casa] = k.tipo
+		for casa in _casas(k):
+			if not limpa.has_point(casa):
+				p.append("%s fora do 14x14 em %s" % [k.tipo, casa])
+				break
+		if k.tipo == "muro":
+			var m := Vector2i(int(k.casa[0]), int(k.casa[1]))
+			if m.x in [c.x - 1, c.x] or m.y in [c.y - 1, c.y]:
+				p.append("muro na cruz em %s" % m)
+	agora.sort()
+	if agora != ids:
+		p.append("ids %s (eram %s)" % [agora, ids])
+	return p
+
+
+func _arrumar() -> void:
+	_save_torto()
+	var ids := []
+	for k in jogo.construcoes:
+		ids.append(int(k.id_unico))
+	ids.sort()
+	var antes: Array = jogo.construcoes.duplicate(true)
+	save.bloqueado = true
+	var sem_gravar: bool = VilaAntiga.levar(_mundo_2027())
+	save.bloqueado = false
+	r.checar("M5h1 d: vila torta, sem gravar: as construcoes ficam como eram (nem a arrumacao fica)",
+		not sem_gravar and jogo.construcoes == antes)
+	var foi: bool = VilaAntiga.levar(_mundo_2027())
+	var p := _erros_arrumada(ids)
+	r.checar("M5h1 d: vila torta no castelo 1 (serraria em cima do quartel, fazenda fora da area, muro na cruz): no mundo nada fica sobreposto, fora do 14x14 ou na cruz, e nada some",
+		foi and jogo.centro_vila == LUGAR_2027 and p.is_empty(), "gravou %s %s" % [foi, p.slice(0, 4)])
+	# copia quebrada: levar sem a arrumacao da base
+	var s := _copia(VILA_ANTIGA, "\tvar plano := arrumar()\n", "\tvar plano := {}\n")
+	var quebrou := false
+	if s != null:
+		_save_torto()
+		quebrou = s.levar(_mundo_2027()) and not _erros_arrumada(ids).is_empty()
+	r.checar("M5h1 d: copia quebrada (leva sem a arrumacao da base): o teste REPROVA", quebrou)
+
+
 ## A vila antiga numa copia de mundo/vila_antiga.gd ("de" -> "para"): problemas.
 func _erros_copia_levar(de: String, para: String) -> Array:
 	var s := _copia(VILA_ANTIGA, de, para)
@@ -620,6 +700,9 @@ func _muros_levar() -> void:
 	jogo.mundo_grande = true
 	jogo.relogio_teste = T0
 	jogo.novo_jogo()
+	var castelo: Dictionary = jogo.castelo()
+	castelo["nivel"] = 3  # area 24x24: os muros (de 34 a 43 na base) ficam dentro
+	castelo["fim_obra"] = T0 - 1
 	for k in _muros_fechando():
 		jogo.adicionar_construcao("muro", k - DIF_MAO, true)
 	var q: Dictionary = jogo.adicionar_construcao("quartel", QUARTEL_FECHADO - DIF_MAO, true)
@@ -630,6 +713,12 @@ func _muros_levar() -> void:
 	save.carregar()
 	var antes: Dictionary = jogo.exportar_estado()
 	var m := _mundo_fechado()
+	# sem gravar: nada muda, nem a pedra do muro fica
+	save.bloqueado = true
+	var sem_gravar: bool = VilaAntiga.levar(m)
+	save.bloqueado = false
+	r.checar("M5h1 c: sem gravar, o muro nao sai e a pedra dele nao fica (o Jogo todo como antes)",
+		not sem_gravar and jogo.exportar_estado() == antes)
 	var foi: bool = VilaAntiga.levar(m)
 	var muros: int = jogo.construcoes.filter(func(c): return c.tipo == "muro").size()
 	var custo: int = int(jogo.ficha("muro").custo.get("pedra", 0))
@@ -1018,6 +1107,10 @@ func _novo_jogo_copia() -> void:
 		corte != null and not foi and ficou and avisou and aviso_na_tela, "%s %s %s" % [foi, ficou, avisou])
 	if corte != null:
 		corte.free()
+	# uma copia anterior velha (de outro jogo) no lugar: a nova tem que entrar no lugar dela
+	var velha := FileAccess.open(save.caminho_anterior(), FileAccess.WRITE)
+	velha.store_string("{}")
+	velha.close()
 	var destino := _comecar(telas, null)
 	r.checar("M5h1 g: com espaco, o Comecar guarda a copia inteira, apaga e comeca do zero",
 		destino != "" and not telas.sem_copia_anterior and FileAccess.get_file_as_bytes(save.caminho_anterior()) == a[1]

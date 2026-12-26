@@ -780,6 +780,15 @@ func mudar_vila_para(centro: Vector2i, plano := {}) -> bool:
 	if not Save.copiar_antes_do_mundo():
 		return false  # sem a copia de antes inteira, nada muda
 	var foto := _foto_da_vila()
+	var arrumar: Dictionary = plano.get("arrumar", {})
+	for id in arrumar:  # a arrumacao da base (Reorganizar.planejar), nas casas de antes
+		var c: Dictionary = construcao_por_id(int(id))
+		if c.is_empty():
+			continue
+		if arrumar[id].has("guardada"):
+			guardar_construcao(c)
+		else:
+			mover_construcao(c, Vector2i(int(arrumar[id].casa[0]), int(arrumar[id].casa[1])))
 	var d := exportar_estado()
 	d["vila"] = vila if not vila.is_empty() else vila_em(centro_vila, 0)
 	d = deslocar_vila(d, centro - centro_vila)
