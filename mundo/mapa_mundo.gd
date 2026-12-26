@@ -1,6 +1,6 @@
 extends "res://combate/luta_no_mapa.gd"
-## O mundo grande (lote M5d, atras da chave Jogo.mundo_grande; o jogo de hoje nao abre esta
-## cena): 192x192 casas do gerador do M5b (mundo/mundo_grande.gd), com mar nos 4 lados.
+## O mundo grande (lote M5d; o jogo abre esta cena desde o M5h2, com a chave
+## Jogo.mundo_grande ligada): 192x192 casas do gerador do M5b (mundo/mundo_grande.gd), com mar nos 4 lados.
 ##
 ## Usa, como a rua, os pedacos de 16x16 que seguem o heroi (mundo/pedacos.gd: janela montada,
 ## com reserva de nos, chao e objetos por nivel de corrupcao) e a luta (combate/luta_no_mapa.gd:
@@ -70,6 +70,12 @@ const MapaRua := preload("res://rua/mapa_rua.gd")
 const CASAS_TRILHA_POR_QUADRO := 500  ## casas que a busca da trilha olha por quadro (~1 ms; provisorio)
 const TEXTO_SAQUE := "+%d ouro"
 const ALTURA_TEXTO_SAQUE := -40.0     ## px acima do pe do heroi
+## Lote M5h2: a vila antiga chegou arrumada (Jogo.avisar_reorganizada). Como o da base: uma
+## vez, embaixo do aviso do patio, e some so depois de aparecer inteiro.
+const TEXTO_AVISO_REORGANIZADA := "Sua base foi reorganizada"
+const TEXTO_AVISO_NA_LOJA := "O que ficou guardado está na loja, de graça"
+const Y_AVISO_REORGANIZADA := MapaBase.Y_AVISO_REORGANIZADA
+const TEMPO_AVISO_REORGANIZADA := MapaBase.TEMPO_AVISO_REORGANIZADA
 
 @onready var camera: Camera2D = $Camera  ## camera livre do modo torre (base/camera_base.gd)
 @onready var balao: Label = $Balao       ## nome do que foi tocado (so na torre)
@@ -83,6 +89,9 @@ var _busca_trilha: RefCounted = null  ## mundo/trilha.gd andando aos poucos (nul
 var _perto_torre := false
 var _longe_pedido := ""       ## "previa" ou "torre": esperando a janela de 5x5 para o zoom 1
 var _tween_balao: Tween
+var aviso_reorganizada: Label = null  ## "sua base foi reorganizada" (null = nao mostrou)
+var _tween_aviso: Tween
+var _sem_foco := false  ## fora da janela/pausado: o tempo do aviso nao conta
 
 
 func _ready() -> void:
@@ -112,6 +121,8 @@ func _ready() -> void:
 	_criar_ferramentas_da_vila()  # previa de construir, mover, area e aviso do patio (mapa_vila)
 	_criar_tropas_do_patio()
 	atualizar_aviso_patio()
+	if Jogo.avisar_reorganizada and Jogo.vila_fundada():
+		_mostrar_aviso_reorganizada()
 	_criar_balao_acao()
 	heroi.levou_dano.connect(_ao_levar_dano)
 	hud.configurar_cena(NOME_MUNDO)
@@ -744,3 +755,69 @@ func _area_do_mundo() -> Rect2:
 	var meio_tile := Vector2(chao.tile_set.tile_size) / 2.0
 	var a := Rect2(chao.to_global(chao.map_to_local(r.position) - meio_tile), Vector2.ZERO)
 	return a.expand(chao.to_global(chao.map_to_local(r.end - Vector2i.ONE) + meio_tile))
+
+
+# ---------------------------------------------------------------- aviso da vila arrumada (M5h2)
+
+## Texto do aviso: com alguma construcao guardada, diz tambem que ela esta na loja, de graca.
+static func texto_aviso_reorganizada(construcoes: Array) -> String:
+	for c in construcoes:
+		if bool(c.get("guardada", false)):
+			return "%s\n%s" % [TEXTO_AVISO_REORGANIZADA, TEXTO_AVISO_NA_LOJA]
+	return TEXTO_AVISO_REORGANIZADA
+
+
+## Aviso de uma vez embaixo dos outros avisos do topo; some sozinho depois de um tempo.
+func _mostrar_aviso_reorganizada() -> void:
+	aviso_reorganizada = Label.new()
+	aviso_reorganizada.name = "AvisoReorganizada"
+	aviso_reorganizada.text = texto_aviso_reorganizada(Jogo.construcoes)
+	aviso_reorganizada.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	aviso_reorganizada.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_faixa_no_topo(aviso_reorganizada, Y_AVISO_REORGANIZADA)
+	aviso_reorganizada.offset_bottom = Y_AVISO_REORGANIZADA + ALTURA_AVISO * aviso_reorganizada.get_line_count()
+	hud.get_node("Raiz").add_child(aviso_reorganizada)
+	# some enquanto a loja ou o painel do quartel esta aberto (o tempo para junto)
+	for p in [hud.loja, hud.painel_quartel]:
+		if p != null:
+			p.visibility_changed.connect(_atualizar_aviso_reorganizada)
+	var t := aviso_reorganizada.create_tween()
+	t.tween_interval(TEMPO_AVISO_REORGANIZADA)
+	t.tween_property(aviso_reorganizada, "modulate:a", 0.0, 0.5)
+	t.tween_callback(_aviso_reorganizada_visto)
+	_tween_aviso = t
+	_sem_foco = MapaBase.sem_foco_ao_abrir(OS.has_feature("mobile"), DisplayServer.get_name() == "headless",
+		get_window().has_focus())
+	_atualizar_aviso_reorganizada()
+
+
+## Como na base: aparece so sem a loja e o painel do quartel abertos; escondido ou fora da
+## janela, o tempo dele para.
+func _atualizar_aviso_reorganizada() -> void:
+	if aviso_reorganizada == null or not Jogo.avisar_reorganizada:
+		return
+	var pode: bool = not hud.painel_aberto()
+	aviso_reorganizada.visible = pode
+	if _tween_aviso != null and _tween_aviso.is_valid():
+		if pode and not _sem_foco:
+			_tween_aviso.play()
+		else:
+			_tween_aviso.pause()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT,
+			NOTIFICATION_APPLICATION_PAUSED]:
+		_sem_foco = true
+		_atualizar_aviso_reorganizada()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN,
+			NOTIFICATION_APPLICATION_RESUMED]:
+		_sem_foco = false
+		_atualizar_aviso_reorganizada()
+
+
+## O aviso apareceu inteiro: some e nao volta (grava junto com a proxima gravacao).
+func _aviso_reorganizada_visto() -> void:
+	aviso_reorganizada.hide()
+	Jogo.avisar_reorganizada = false
+	Jogo.marcar_mudanca()

@@ -13,15 +13,15 @@ extends Node
 ## 1: Etapa 2A. 2: cena atual, saque da saida, vida e posicao do heroi por cena.
 ## 9: construcao guardada (lote C1). 10: castelo 4x4 em (30, 30) e as areas novas (lote C2).
 ## 11: mundo grande (lote M5c): semente_mundo, vila {centro, portao, fundada_em} e a marca
-## mudar_para_mundo. So com a chave do mundo grande ligada (Jogo.mundo_grande); desligada, o
-## jogo grava e abre a v10 como antes e recusa a v11 (sem gravar por cima dela).
+## mudar_para_mundo. Com a chave do mundo grande ligada (Jogo.mundo_grande, o jogo desde o
+## M5h2); desligada (so nos testes), grava e abre a v10 e recusa a v11 (sem gravar por cima).
 const Direcoes := preload("res://heroi/direcoes.gd")
 ## Lote M5h1: a vila do save v11 precisa caber no mundo grande (o 26x26 dela dentro do mundo e
 ## fora do mar) e ter o castelo no lugar do centro; o portao errado se recalcula.
 const Fundacao := preload("res://mundo/fundacao.gd")
 const MundoGrande := preload("res://mundo/mundo_grande.gd")
 const DadosMundo := preload("res://mundo/dados_mundo.gd")
-const VERSAO := 10        ## versao gravada com a chave do mundo grande desligada (o jogo de hoje)
+const VERSAO := 10        ## versao gravada com a chave do mundo grande desligada (so nos testes)
 const VERSAO_MUNDO := 11  ## versao gravada com a chave ligada
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
@@ -36,6 +36,10 @@ var estado_carga := "sem_save"
 var bloqueado := false
 
 var _sujo := false
+## Lote M5h2: o save aberto era de antes da v11 e a copia de antes do mundo nao saiu (sem
+## espaco). A proxima gravacao tenta de novo antes de gravar a v11 por cima; depois de uma
+## gravacao, o save.json ja e outro e a copia nao sai mais dele.
+var falta_copia_do_mundo := false
 var _ultima_gravacao_ms := -1000000
 
 
@@ -79,6 +83,8 @@ func salvar_agora() -> bool:
 func salvar() -> bool:
 	if bloqueado:
 		return false  # arquivo recusado: nao grava por cima ate o Novo jogo
+	if falta_copia_do_mundo and copiar_antes_do_mundo():
+		falta_copia_do_mundo = false  # saiu agora, antes de a v11 gravar por cima
 	var dados: Dictionary = Jogo.exportar_estado()
 	dados["versao"] = versao()
 	var tmp := caminho.get_basename() + ".tmp"
@@ -101,6 +107,7 @@ func salvar() -> bool:
 	gravacoes += 1
 	_sujo = false
 	_ultima_gravacao_ms = Time.get_ticks_msec()
+	falta_copia_do_mundo = false  # gravou (com ou sem a copia): o save.json ja e outro
 	return true
 
 
@@ -109,6 +116,7 @@ func salvar() -> bool:
 ## (caminho_copia_corrompida), comeca um jogo novo na memoria, registra um aviso e BLOQUEIA
 ## a gravacao (o save.json fica como estava) ate o jogador escolher Novo jogo.
 func carregar() -> bool:
+	falta_copia_do_mundo = false
 	if not FileAccess.file_exists(caminho):
 		estado_carga = "sem_save"
 		bloqueado = false
@@ -130,6 +138,7 @@ func carregar() -> bool:
 	if Jogo.mundo_grande and int(dados.versao) < VERSAO_MUNDO:
 		# save de antes do mundo grande: copia do arquivo como esta, antes de a v11 gravar por cima
 		copiar_antes_do_mundo()
+		falta_copia_do_mundo = not FileAccess.file_exists(caminho_antes_do_mundo())  # M5h2: tenta de novo ao gravar
 	Jogo.aplicar_estado(limpo)
 	Jogo.verificar_relogio()
 	estado_carga = "ok"
@@ -165,6 +174,7 @@ func apagar_e_recomecar() -> bool:
 		pasta.remove(caminho.get_file())
 	bloqueado = false
 	estado_carga = "sem_save"
+	falta_copia_do_mundo = false
 	Jogo.novo_jogo()
 	if Jogo.mundo_grande:
 		Jogo.comecar_no_mundo()  # lote M5d: no mundo grande, sem vila (o jogador funda)
