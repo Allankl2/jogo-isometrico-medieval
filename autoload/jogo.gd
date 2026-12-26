@@ -770,8 +770,16 @@ func _removida(casa: Vector2i) -> bool:
 ## no M5h): antes guarda a copia do save de antes do mundo, depois anda tudo a mesma diferenca
 ## (deslocar_vila), tira a marca mudar_para_mundo e grava. A base tem que estar fechada (o
 ## mapa le o centro ao abrir).
-func mudar_vila_para(centro: Vector2i) -> void:
-	Save.copiar_antes_do_mundo()
+## Lote M5h1: devolve true so se gravou. Sem a copia de antes do mundo inteira nada muda; se
+## gravar falha, tudo volta como era (a marca fica: tenta de novo na proxima). plano (a vila
+## antiga indo para o mundo, mundo/vila_antiga.gd): "portao" (casa: o da regra, nao o
+## deslocado), "removidos" (casas: trocam os da base, que eram da natureza da base), "tirar"
+## (id_unico dos muros que saem, devolvendo o custo) e "no_mundo" (true: o heroi acorda ao lado
+## da torre, no mundo, no modo chao).
+func mudar_vila_para(centro: Vector2i, plano := {}) -> bool:
+	if not Save.copiar_antes_do_mundo():
+		return false  # sem a copia de antes inteira, nada muda
+	var foto := _foto_da_vila()
 	var d := exportar_estado()
 	d["vila"] = vila if not vila.is_empty() else vila_em(centro_vila, 0)
 	d = deslocar_vila(d, centro - centro_vila)
@@ -780,9 +788,53 @@ func mudar_vila_para(centro: Vector2i) -> void:
 	removidos = d.removidos
 	vila = d.vila
 	centro_vila = centro
+	if plano.has("portao"):
+		vila["portao"] = [plano.portao.x, plano.portao.y]
+	if plano.has("removidos"):
+		removidos = []
+		for k in plano.removidos:
+			removidos.append([k.x, k.y])
+	for id in plano.get("tirar", []):
+		for c in construcoes.duplicate():
+			if int(c.id_unico) == int(id) and c.tipo == TIPO_MURO_VILA:
+				remover_construcao(c)  # devolve o custo do muro (5 de pedra)
+	if plano.get("no_mundo", false):
+		var casa: Vector2i = Mapa.no_centro_em(Mapa.CASA_INICIAL_HEROI, centro)  # ao lado da torre
+		heroi.posicoes[CENA_MUNDO] = {"casa": [casa.x, casa.y], "direcao": "direita"}
+		cena_atual = CENA_MUNDO
+		modo_camera = "chao"
 	mudar_para_mundo = false
 	estado_mudou.emit()
-	Save.salvar_agora()
+	if Save.salvar_agora():
+		return true
+	_voltar_foto(foto)  # nao gravou: tudo volta como era
+	return false
+
+
+## Tipo do muro (lote M5h1: so muro sai pela regra da passagem).
+const TIPO_MURO_VILA := "muro"
+
+
+## O que mudar_vila_para() muda, copiado (para voltar se nao gravar).
+func _foto_da_vila() -> Dictionary:
+	return {"recursos": recursos.duplicate(true), "construcoes": construcoes.duplicate(true),
+		"heroi": heroi.duplicate(true), "removidos": removidos.duplicate(true), "vila": vila.duplicate(true),
+		"centro_vila": centro_vila, "mudar_para_mundo": mudar_para_mundo, "cena_atual": cena_atual,
+		"modo_camera": modo_camera}
+
+
+func _voltar_foto(f: Dictionary) -> void:
+	recursos = f.recursos
+	construcoes = f.construcoes
+	heroi = f.heroi
+	removidos = f.removidos
+	vila = f.vila
+	centro_vila = f.centro_vila
+	mudar_para_mundo = f.mudar_para_mundo
+	cena_atual = f.cena_atual
+	modo_camera = f.modo_camera
+	recursos_mudaram.emit()
+	estado_mudou.emit()
 
 
 ## Semente nova para a rua de uma partida nova: numero grande e positivo (ate 2^63).

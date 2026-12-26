@@ -16,6 +16,11 @@ extends Node
 ## mudar_para_mundo. So com a chave do mundo grande ligada (Jogo.mundo_grande); desligada, o
 ## jogo grava e abre a v10 como antes e recusa a v11 (sem gravar por cima dela).
 const Direcoes := preload("res://heroi/direcoes.gd")
+## Lote M5h1: a vila do save v11 precisa caber no mundo grande (o 26x26 dela dentro do mundo e
+## fora do mar) e ter o castelo no lugar do centro; o portao errado se recalcula.
+const Fundacao := preload("res://mundo/fundacao.gd")
+const MundoGrande := preload("res://mundo/mundo_grande.gd")
+const DadosMundo := preload("res://mundo/dados_mundo.gd")
 const VERSAO := 10        ## versao gravada com a chave do mundo grande desligada (o jogo de hoje)
 const VERSAO_MUNDO := 11  ## versao gravada com a chave ligada
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
@@ -147,12 +152,16 @@ func caminho_copia_corrompida() -> String:
 
 
 ## Novo jogo: guarda uma copia do save atual em save.anterior.json (por garantia), apaga o
-## save.json, libera a gravacao e comeca um jogo novo. Devolve true se havia save.
+## save.json, libera a gravacao e comeca um jogo novo. Devolve true se comecou (havendo save ou
+## nao). Lote M5h1: so apaga se a copia saiu inteira (copiar_anterior); se nao, avisa, nao
+## apaga, nao comeca nada e devolve false (o save.json fica como estava).
 func apagar_e_recomecar() -> bool:
 	var havia := FileAccess.file_exists(caminho)
+	if not copiar_anterior():
+		push_warning("Save: a copia %s nao saiu inteira (sem espaco?); nada foi apagado" % caminho_anterior())
+		return false
 	var pasta := DirAccess.open(caminho.get_base_dir())
 	if havia and pasta:
-		pasta.copy(caminho, caminho_anterior())
 		pasta.remove(caminho.get_file())
 	bloqueado = false
 	estado_carga = "sem_save"
@@ -160,7 +169,18 @@ func apagar_e_recomecar() -> bool:
 	if Jogo.mundo_grande:
 		Jogo.comecar_no_mundo()  # lote M5d: no mundo grande, sem vila (o jogador funda)
 	_sujo = false
-	return havia
+	return true
+
+
+## Guarda o save.json em save.anterior.json, inteira (lote M5h1, antes do Novo jogo apagar):
+## true se nao ha save, se a copia ja e igual ao save ou se a copia saiu inteira agora.
+func copiar_anterior() -> bool:
+	if not FileAccess.file_exists(caminho):
+		return true
+	var destino := caminho_anterior()
+	if FileAccess.file_exists(destino) and FileAccess.get_file_as_bytes(destino) == FileAccess.get_file_as_bytes(caminho):
+		return true
+	return _copiar_inteiro(destino)
 
 
 ## Copia do save de antes da primeira reorganizacao da base (lote C1).
@@ -369,9 +389,43 @@ func _validar_mundo(d: Dictionary) -> Dictionary:
 	if not v.is_empty():
 		if not _casa(v.get("centro")) or not _casa(v.get("portao")) or not _numero(v.get("fundada_em")):
 			return {}
-		vila = {"centro": [int(v.centro[0]), int(v.centro[1])], "portao": [int(v.portao[0]), int(v.portao[1])],
-			"fundada_em": int(v.fundada_em)}
+		var centro := Vector2i(int(v.centro[0]), int(v.centro[1]))
+		if not vila_cabe_no_mundo(centro) or not _castelo_no_centro(d.get("construcoes"), centro):
+			return {}
+		var portao := Vector2i(int(v.portao[0]), int(v.portao[1]))
+		if not portao in portoes_da_vila(centro):
+			# portao que nao e ponta da cruz: recalcula pela regra (gera o mundo so neste caso raro)
+			portao = Fundacao.portao(MundoGrande.gerar(sm.to_int()), centro)
+		vila = {"centro": [centro.x, centro.y], "portao": [portao.x, portao.y], "fundada_em": int(v.fundada_em)}
 	return {"semente_mundo": sm.to_int(), "vila": vila, "mudar_para_mundo": marca}
+
+
+## true se o 26x26 da vila com o centro em "centro" fica dentro do mundo grande (192 de lado)
+## e fora do mar da borda (lote M5h1).
+static func vila_cabe_no_mundo(centro: Vector2i) -> bool:
+	var lado: int = MundoGrande.PEDACOS_DE_LADO * DadosMundo.LADO_PEDACO
+	var mar: int = MundoGrande.BORDA_MAR
+	var a := Fundacao.area(centro)
+	return a.position.x >= mar and a.position.y >= mar and a.end.x <= lado - mar and a.end.y <= lado - mar
+
+
+## As 4 pontas da cruz da vila (onde o portao pode estar).
+static func portoes_da_vila(centro: Vector2i) -> Array[Vector2i]:
+	var l: Array[Vector2i] = []
+	for ponta in Fundacao.PONTAS:
+		l.append(Fundacao.ponta_da_cruz(centro, ponta))
+	return l
+
+
+## true se a lista crua de construcoes tem o castelo no canto do centro (centro - (2, 2)).
+func _castelo_no_centro(lista, centro: Vector2i) -> bool:
+	if not (lista is Array):
+		return false
+	var canto: Vector2i = Jogo.Mapa.no_centro_em(Jogo.Mapa.CANTO_CASTELO, centro)
+	for c in lista:
+		if c is Dictionary and c.get("tipo") == "castelo" and _casa(c.get("casa")):
+			return Vector2i(int(c.casa[0]), int(c.casa[1])) == canto
+	return false
 
 
 ## Converte um save de versao antiga para a atual (passo a passo, versao por versao).

@@ -108,6 +108,7 @@ func continuar() -> void:
 	if Save.estado_carga != "ok":
 		return
 	var destino: String = Jogo.cena_atual if Telas.existe(Jogo.cena_atual) else "base"
+	destino = Telas.destino_do_continuar(destino)  # M5h1: com a chave, base e rua abrem o mundo
 	match Jogo.falta_na_criacao():
 		"status":
 			_ir("status", destino)  # save antigo: status e nome uma vez (sem abertura)

@@ -653,6 +653,22 @@ Também atrás da chave (`Jogo.mundo_grande`): desligada, o jogo e o save (vers�
 - **Goblins:** `_casa_para_nascer()` do bando pergunta ao mapa `nascer_proibido(casa)`; o mundo responde sim no 26x26 da vila (`Fundacao.area`). Vale também para o bando de abertura. Nascer numa casa dada (`nascer(casa)`) e andar até o herói não mudam: o goblin pode seguir o herói até dentro da vila. A rua não tem esse gancho.
 - **Testes:** `testes/testes_trilha_saque.gd`.
 
+## A vila antiga vai para o mundo (lote M5h1)
+
+Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). Desligada, o jogo e o save (versão 10) são os de hoje.
+
+- **Continuar:** a tela inicial pergunta `Telas.destino_do_continuar(cena)`. Com a chave, base e rua viram `"mundo"`.
+- **Quando muda:** no `_process` do Telas, com a cena do mundo carregada e os dados do mundo prontos, se `Jogo.mudar_para_mundo` está marcado, `levar_vila_antiga()` chama `mundo/vila_antiga.gd` (`levar`). Se ele devolve false, o Telas abre a base (a vila antiga, como era) e a marca fica para o próximo Continuar.
+- **`mundo/vila_antiga.gd`** (sem cena, só os dados do mundo e a foto do Jogo):
+  - `lugar()`: varre o mundo pelas tabelas da fundação (`Fundacao.motivo_pela_tabela`) e uma tabela de somas do caminho. Fica o centro válido mais perto (em linha reta) do centro seco (`origem_corrupcao`) sem caminho no 24x24; empate, menor y e depois menor x. Sem nenhum assim, o válido mais perto. Cerca de 70 ms no PC.
+  - `removidas()`: as casas com árvore ou pedra de `Fundacao.casas_da_vila` (14x14, passagem e cruz), da trilha (`Trilha.calcular`) e debaixo das construções e dos pátios dos quartéis (a guardada não conta). Os removidos antigos da base saem.
+  - `muros_a_tirar()`: no 26x26, para cada grupo (os 4 lados da torre, a casa do herói e o pátio de cada quartel), uma busca 0-1 do portão novo: muro de pé custa 1, o resto 0, e outra construção, água ou árvore que fica bloqueiam. Saem os muros do trajeto mais barato de cada grupo. O que outra construção fecha não se resolve aqui.
+  - `levar()`: só com `Save.estado_carga == "ok"`; chama `Jogo.mudar_vila_para(centro, plano)`.
+- **`Jogo.mudar_vila_para(centro, plano := {})` → bool:** sem `Save.copiar_antes_do_mundo()` não muda nada. Guarda uma foto do que muda, desloca a vila, aplica o plano ("portao" da regra, "removidos" novos, "tirar" os muros devolvendo o custo por `remover_construcao`, "no_mundo": herói ao lado da torre, cena do mundo, modo chão), tira a marca e grava. Se `Save.salvar_agora()` falha, a foto volta. Sem plano, faz o mesmo de antes (o deslocamento do M5c) e devolve se gravou.
+- **Save:** `_validar_mundo` recusa a vila cujo 26x26 sai do mundo de 192 ou entra no mar (`vila_cabe_no_mundo`) e a que não tem o castelo em `centro - (2, 2)`. O portão que não é uma das 4 pontas da cruz (`portoes_da_vila`) é recalculado por `Fundacao.portao` num mundo gerado só para isso (caso raro, cerca de 0,5 s). Um portão numa ponta da cruz fica como está.
+- **Novo jogo:** `Save.copiar_anterior()` copia o save inteiro (`_copiar_inteiro`) para `save.anterior.json`, ou vê que a cópia já é igual. O `apagar_e_recomecar()` só apaga com ela e devolve false se não deu. O `Telas.concluir_nome()` confere antes; se falha, marca `sem_copia_anterior`, devolve "" e a tela de nome mostra o aviso. Vale com a chave desligada também.
+- **Testes:** `testes/testes_vila_antiga.gd`.
+
 ## Medidor de lag (lote M0 do mapa novo)
 
 Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).

@@ -6,6 +6,16 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Mundo grande, lote M5h1: a vila antiga vai para o mundo, só com a chave do mundo grande ligada (nos testes; o jogo segue com ela desligada). Desligada, o jogo e o save (versão 10) ficam iguais.
+  - **Continuar:** um save na base ou na rua abre o mundo. Se o save é de antes do mundo (a marca `mudar_para_mundo`), a vila muda de lugar antes de a cena abrir, atrás do "Carregando...".
+  - **Lugar:** o centro válido pela fundação mais perto do centro seco do mundo, sem caminho do mundo no 24x24. Se não há nenhum assim, o válido mais perto. O portão é o da regra (a ponta da cruz mais perto do caminho), não o deslocado.
+  - **Árvores e pedras:** vão para `Jogo.removidos`, sem render, as do 14x14, da cruz, da trilha e as debaixo das construções, dos pátios e dos muros. O resto fica. As árvores limpas da base antiga não vão: eram da natureza da base, não do mundo.
+  - **Muros:** o muro que fecha a passagem até o portão novo (para a torre, o herói e o pátio de cada quartel) sai e devolve a pedra dele. Sai só o do caminho que passa por menos muros.
+  - **Nada se perde:** recursos, obras, tropas, construções guardadas e o saque ficam. O herói acorda ao lado da torre, no mundo.
+  - **Segurança:** a vila só muda com o save lido inteiro e a cópia de antes do mundo inteira. `Jogo.mudar_vila_para()` agora diz se gravou; se não gravou, tudo volta como era, abre a base antiga e tenta de novo no próximo Continuar. Fechar o app no meio não perde nada.
+  - **Save da vila:** o 26x26 da vila tem que caber no mundo e ficar fora do mar, e o castelo tem que estar no canto do centro. Senão o save é recusado. O portão fora das pontas da cruz é recalculado pela regra, sem recusar o save.
+  - **Novo jogo:** só apaga o save se a cópia `save.anterior.json` saiu inteira. Se não saiu, a tela de nome avisa e nada é apagado. Isso vale também com a chave desligada.
+  - **Testes:** novos em `testes/testes_vila_antiga.gd`, com cópias quebradas. Um teste antigo mudou: o "v11 vai e volta igual" (`testes/testes_save_v11.gd`) usava o portão (95, 60), que não é ponta da cruz e agora seria recalculado; passou para a ponta de baixo (89, 82), ainda fora do padrão.
 - Mundo grande, lote M5g: trilha, saque, desmaio e goblins com a vila, só com a chave do mundo grande ligada. Desligada, o jogo e o save (versão 10) ficam iguais. Antes de fundar, tudo como antes.
   - **Trilha:** ao fundar, uma trilha de terra sai do portão até a casa de caminho do mundo mais perto, pela rota mais curta em terra (sem água e sem entrar no 24x24). Ela sai pela regra, como a cruz, sem nada novo no save. As árvores e pedras dela vão para `Jogo.removidos`, sem render. Sem caminho do mundo, ou sem rota em terra até ele, não há trilha e a vila funda igual. A busca anda aos poucos (500 casas por quadro), para não travar a tela: a trilha aparece quando ela acaba (no pior caso, cerca de 1 s). Ao reabrir, a trilha sai inteira atrás do "Carregando...".
   - **Saque:** com a vila, as moedas vão para o saque e viram ouro quando o herói está no 24x24 da vila, em qualquer nível do castelo. A moeda pega lá dentro vira ouro na hora. Entra uma vez só, com o aviso "+N ouro" em cima do herói, e grava na hora.

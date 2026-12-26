@@ -532,7 +532,7 @@ func _ida_e_volta_v11() -> void:
 	jogo.mundo_grande = true
 	jogo.novo_jogo(CENTRO_OUTRO)
 	jogo.relogio_teste = T0
-	var vila := {"centro": [90, 70], "portao": [95, 60], "fundada_em": T0 - 1234}
+	var vila := {"centro": [90, 70], "portao": [89, 82], "fundada_em": T0 - 1234}  # M5h1: portao numa ponta da cruz (baixo)
 	jogo.vila = vila.duplicate(true)
 	jogo.semente_rua = SEMENTE
 	jogo.semente_mundo = 555

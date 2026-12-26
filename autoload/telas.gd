@@ -25,6 +25,8 @@ const GeradorMundo := preload("res://mundo/gerador_mundo.gd")
 const MundoGrande := preload("res://mundo/mundo_grande.gd")
 const Fundacao := preload("res://mundo/fundacao.gd")
 const CAMINHO_MUNDO := "res://mundo/mundo.tscn"
+## Lote M5h1: a vila antiga indo para o mundo (carregada so na hora, quando a marca pede).
+const CAMINHO_VILA_ANTIGA := "res://mundo/vila_antiga.gd"
 const CHAVE_GRANDE := -1  ## no lugar do lado em pedacos, na chave do mundo grande
 
 var trocando := false  ## true do pedido ate a cena nova entrar
@@ -40,6 +42,9 @@ var _destino_criacao := "base"  ## para onde vai quando a criacao do personagem 
 ## Novo jogo esperando o Comecar da tela de nome: so entao o save antigo e apagado
 ## (guardando save.anterior.json). Voltar e fechar o jogo antes disso deixam o save antigo intacto.
 var novo_pendente := false
+## true quando o ultimo Comecar de um Novo jogo parou porque a copia save.anterior.json nao saiu
+## inteira (lote M5h1): o save antigo fica e a tela de nome avisa.
+var sem_copia_anterior := false
 ## true do comeco da criacao (tela de status) ate o Comecar ou a desistencia.
 var criando := false
 ## Status do Seguir da tela de status, guardados ate o Comecar (nada grava antes).
@@ -156,6 +161,21 @@ func destino_da_criacao(destino: String, novo: bool) -> String:
 	return destino if existe(destino) else "base"
 
 
+## Para onde o Continuar leva, com "destino" a cena da partida salva (lote M5h1): com a chave
+## do mundo grande ligada, um save na base ou na rua abre o mundo (la a vila antiga muda de
+## lugar, se a marca Jogo.mudar_para_mundo pede). Desligada, o proprio destino.
+func destino_do_continuar(destino: String) -> String:
+	if Jogo.mundo_grande and destino in Jogo.CENAS:
+		return Jogo.CENA_MUNDO
+	return destino
+
+
+## Lote M5h1: com os dados do mundo prontos e antes de abrir a cena, leva a vila antiga para o
+## mundo (mundo/vila_antiga.gd). true se gravou; false deixa tudo como era.
+func levar_vila_antiga() -> bool:
+	return load(CAMINHO_VILA_ANTIGA).levar(mundo_grande_de(Jogo.semente_mundo))
+
+
 ## A tela inicial abre o jogo: a partida salva so e aberta pelo Continuar (o mapa nao
 ## redireciona mais sozinho).
 func marcar_abertura() -> void:
@@ -210,6 +230,9 @@ func terminou_abertura() -> bool:
 func concluir_nome(nome: String) -> String:
 	if not Jogo.Nome.valido(nome) or not Jogo.Status.validos(status_escolhido):
 		return ""
+	sem_copia_anterior = novo_pendente and not Save.copiar_anterior()
+	if sem_copia_anterior:
+		return ""  # lote M5h1: a copia save.anterior.json nao saiu inteira: nada apaga nem grava
 	if novo_pendente:
 		Save.apagar_e_recomecar()
 		novo_pendente = false
@@ -378,7 +401,15 @@ func _process(_delta: float) -> void:
 		return
 	set_process(false)
 	var cena: PackedScene
-	if estado == ResourceLoader.THREAD_LOAD_LOADED:
+	if _nome == Jogo.CENA_MUNDO and Jogo.mudar_para_mundo and not levar_vila_antiga():
+		# a vila antiga nao mudou (nada gravou): abre a base antiga como era; tenta de novo no
+		# proximo Continuar
+		if estado == ResourceLoader.THREAD_LOAD_LOADED:
+			ResourceLoader.load_threaded_get(_caminho)
+		_nome = "base"
+		_caminho = CENAS["base"]
+		cena = load(_caminho)
+	elif estado == ResourceLoader.THREAD_LOAD_LOADED:
 		cena = ResourceLoader.load_threaded_get(_caminho)
 	else:
 		push_warning("Telas: carregamento de %s falhou; carregando direto" % _caminho)

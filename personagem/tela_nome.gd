@@ -29,6 +29,7 @@ const TEXTO_COMECAR := "Começar"
 const TEXTO_FALTA := "Escreva pelo menos 2 letras."
 const TEXTO_PODE := "Seu nome vai aparecer no alto da tela."
 const TEXTO_CONFIRMADO := "Nome guardado. A noite vai cair."
+const TEXTO_SEM_COPIA := "Não deu para guardar o jogo antigo. Nada foi apagado."  ## lote M5h1
 const TEXTO_TITULO_PLACA := "Sobrevivente"
 const TEXTO_SEM_NOME := "???"
 const TEXTO_CONTAGEM := "%d/%d"
@@ -125,6 +126,8 @@ func comecar() -> void:
 		_comecou = false  # nao deu (nao deveria acontecer): deixa tentar de novo
 		botao.disabled = false
 		campo.editable = true
+		if Telas.sem_copia_anterior:
+			dica.text = TEXTO_SEM_COPIA  # sem espaco para a copia do jogo antigo: nada foi apagado
 
 
 ## Voltar: volta para a tela de status, sem gravar nada (o save antigo fica intacto).
