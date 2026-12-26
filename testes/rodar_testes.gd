@@ -94,6 +94,9 @@ func _rodar() -> void:
 		if arq.begins_with("save_teste.corrompido"):
 			DirAccess.remove_absolute("user://" + arq)
 	root.get_node("Jogo").mundo_grande = false  # M5h2: os testes da base e da rua antigas, sem o mundo
+	# D1: o relogio do dia nao anda sozinho nos testes (a hora do dia mudaria entre gravar e abrir);
+	# quem testa o relogio liga e desliga
+	root.get_node("Jogo").relogio_do_dia_no_process = false
 	root.get_node("Jogo").novo_jogo()
 	mapa = load("res://base/base.tscn").instantiate()
 	root.add_child(mapa)
@@ -211,6 +214,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_vila_antiga").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: A CHAVE LIGADA (lote M5h2: aviso da vila arrumada, copia de antes do mundo, tela de nome)")
 	await _script_de_teste("testes_ligar").new().rodar(self, jogo, root.get_node("Save"))
+	_titulo("DIA E NOITE: RELOGIO DO DIA E SAVE V12 (lote D1)")
+	await _script_de_teste("testes_relogio_dia").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: CENA DO MUNDO SEM VILA (lote M5d; troca de cena de verdade, por ultimo)")
 	await _script_de_teste("testes_mundo_cena").new().rodar(self, jogo, root.get_node("Save"))
 

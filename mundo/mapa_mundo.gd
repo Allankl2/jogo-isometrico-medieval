@@ -97,6 +97,8 @@ var _sem_foco := false  ## fora da janela/pausado: o tempo do aviso nao conta
 func _ready() -> void:
 	if Telas.abrir_cena_salva(NOME_MUNDO):
 		return
+	Jogo.mapa_do_dia = self  # lote D1: o relogio do dia so anda com o mundo aberto
+	tree_exiting.connect(_sair_do_relogio)
 	semente = Jogo.semente_mundo
 	usar_mundo(Telas.mundo_grande_de(semente))
 	var salva: Dictionary = Jogo.posicao_heroi(NOME_MUNDO)
@@ -814,6 +816,17 @@ func _notification(what: int) -> void:
 			NOTIFICATION_APPLICATION_RESUMED]:
 		_sem_foco = false
 		_atualizar_aviso_reorganizada()
+
+
+## Lote D1: o relogio do dia para com a loja ou o painel do quartel aberto e no desmaio
+## (a previa de fundar nao para: o heroi anda com ela).
+func relogio_parado() -> bool:
+	return (hud != null and hud.painel_aberto()) or tela_desmaio != null or (heroi != null and heroi.desmaiado)
+
+
+func _sair_do_relogio() -> void:
+	if Jogo.mapa_do_dia == self:
+		Jogo.mapa_do_dia = null
 
 
 ## O aviso apareceu inteiro: some e nao volta (grava junto com a proxima gravacao).
