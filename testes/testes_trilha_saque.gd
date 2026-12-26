@@ -15,6 +15,9 @@ extends RefCounted
 ##    save ja diz isso antes de trocar a cena (reabrir no meio nao devolve o saque);
 ## e) goblin nao nasce no 26x26 da vila (nem o bando de abertura), mas pode estar la dentro;
 ## f) chave desligada: save v10, sem a cena do mundo, a rua como antes.
+## Lote M5h2 (pedido do qa): o portao ja no caminho do mundo (trilha vazia), caminho do mundo
+## na cruz (nao conta), marcar_removidas sem repetir e sem render, moeda pega fora da vila
+## (fica no saque, com 1 aviso) e o aviso nao dobra dentro da vila.
 ## So confere se compila no lote; quem roda e o qa.
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
@@ -26,6 +29,7 @@ const MapaRua := preload("res://rua/mapa_rua.gd")
 const MUNDO := "res://mundo/mapa_mundo.gd"
 const RUA := "res://rua/mapa_rua.gd"
 const TRILHA := "res://mundo/trilha.gd"
+const JOGO := "res://autoload/jogo.gd"
 const GERADOR := "res://inimigos/gerador_goblins.gd"
 const CENA_MUNDO := "res://mundo/mundo.tscn"
 const CENA_RUA := "res://rua/rua.tscn"
@@ -68,7 +72,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
 	var da_base := _desligar_base()
-	for parte in [_trilha_nos_dados, _trilha_a_mao, _chave_desligada]:
+	for parte in [_trilha_nos_dados, _trilha_a_mao, _marcar_removidas, _chave_desligada]:
 		parte.call()
 		_sair()
 	for parte in [_trilha_na_cena, _sem_caminho, _saque, _moeda_dentro, _saque_antes_de_fundar,
@@ -320,12 +324,27 @@ func _erros_a_mao(s: GDScript) -> Array:
 	var curta: Array[Vector2i] = _trilha_por(s, reto, CENTRO_MAO, pr)
 	if curta.size() != COLUNA_CAMINHO - pr.x - 1:
 		p.append("trilha nao e a mais curta (%d casas, a mais curta tem %d)" % [curta.size(), COLUNA_CAMINHO - pr.x - 1])
+	# M5h2: o portao ja e caminho do mundo: nada a abrir (trilha vazia, o fim e o portao)
+	var no_portao := _mundo_a_mao(true, false, false)
+	no_portao.chao[no_portao.indice(pr)] = Dados.CAMINHO
+	var tp = s.new(no_portao, CENTRO_MAO, pr)
+	tp.avancar(1 << 30)
+	if not tp.casas.is_empty() or tp.fim != pr:
+		p.append("portao no caminho deu trilha (%d casas, fim %s)" % [tp.casas.size(), tp.fim])
+	# M5h2: caminho do mundo na cruz (logo abaixo do portao) nao conta: a trilha vai ate a coluna
+	var na_cruz := _mundo_a_mao(true, false, false)
+	na_cruz.chao[na_cruz.indice(pr + Vector2i(0, 1))] = Dados.CAMINHO
+	var tc = s.new(na_cruz, CENTRO_MAO, pr)
+	tc.avancar(1 << 30)
+	if tc.casas.size() != COLUNA_CAMINHO - pr.x - 1 or tc.fim.x != COLUNA_CAMINHO:
+		p.append("caminho na cruz contou (%d casas, fim %s; eram %d ate a coluna %d)"
+			% [tc.casas.size(), tc.fim, COLUNA_CAMINHO - pr.x - 1, COLUNA_CAMINHO])
 	return p
 
 
 func _trilha_a_mao() -> void:
 	var p := _erros_a_mao(Trilha)
-	r.checar("M5g a: mundo feito a mao: a trilha da a volta pela fresta da agua; sem caminho ou sem rota, nenhuma",
+	r.checar("M5g a: mundo feito a mao: a trilha da a volta pela fresta da agua; sem caminho ou sem rota, nenhuma; M5h2: portao no caminho, trilha vazia; caminho na cruz nao conta",
 		p.is_empty(), str(p))
 	var copias := [
 		[_copia(TRILHA, "\t\t\tif t != Dados.TERRA and t != Dados.CAMINHO:\n\t\t\t\tcontinue  # agua (lagoa, mar) e fosso\n", ""),
@@ -334,12 +353,42 @@ func _trilha_a_mao() -> void:
 			"trilha cortada", "pula casas"],
 		[_copia(TRILHA, "\t\tvar k := _fila[_i]\n\t\t_i += 1\n", "\t\tvar k := _fila[-1]\n\t\t_fila.remove_at(_fila.size() - 1)\n"),
 			"trilha nao e a mais curta", "tira do fim da fila"],
+		[_copia(TRILHA, "\tif m.chao_em(portao) == Dados.CAMINHO:", "\tif false:"),
+			"portao no caminho deu trilha", "M5h2: abre trilha com o portao ja no caminho"],
+		[_copia(TRILHA, " and not _cruz.has(c)", ""),
+			"caminho na cruz contou", "M5h2: o caminho do mundo na cruz conta como fim"],
 	]
 	for c in copias:
 		var quebrou := false
 		if c[0] != null:
 			quebrou = _erros_a_mao(c[0]).any(func(x): return x.begins_with(c[1]))
 		r.checar("M5g a: copia quebrada (a trilha %s): o teste REPROVA" % c[2], quebrou)
+
+
+## Lote M5h2: marcar_removidas num Jogo novo do script "s" (o de verdade ou uma copia): a casa
+## repetida entra uma vez e nada rende recurso. Problemas.
+func _erros_marcar(s: GDScript) -> Array:
+	var j: Node = s.new()
+	j.relogio_teste = T0
+	j.novo_jogo()
+	var antes: Dictionary = j.recursos.duplicate()
+	var n: int = j.marcar_removidas([Vector2i(5, 5), Vector2i(5, 5), Vector2i(6, 5)])
+	var p := []
+	if n != 2 or j.removidos.size() != 2:
+		p.append("devolveu %d, removidos %d (eram 2)" % [n, j.removidos.size()])
+	if j.recursos != antes:
+		p.append("rendeu recurso %s (era %s)" % [j.recursos, antes])
+	j.free()
+	return p
+
+
+func _marcar_removidas() -> void:
+	var p := _erros_marcar(load(JOGO))
+	r.checar("M5h2: marcar_removidas([(5,5), (5,5), (6,5)]) devolve 2, removidos fica com 2 e os recursos nao mudam",
+		p.is_empty(), str(p))
+	var s := _copia(JOGO, "\t\t\tnovas += 1\n", "\t\t\tnovas += 1\n\t\t\tadicionar(\"madeira\", 1)\n")
+	r.checar("M5h2: copia quebrada (cada casa removida rende madeira): o teste REPROVA",
+		s != null and _erros_marcar(s).any(func(x): return x.begins_with("rendeu recurso")))
 
 
 # ---------------------------------------------------------------- b) trilha na cena
@@ -559,12 +608,12 @@ func _saque() -> void:
 
 
 ## Heroi dentro da vila pega moedas (bando com o script "bando"): viram ouro ja, sem esperar
-## o quadro. Problemas.
-func _moeda_no(bando: GDScript) -> Array:
+## o quadro. "fora" (M5h2): o heroi longe da vila, as moedas ficam no saque. Problemas.
+func _moeda_no(bando: GDScript, fora := false) -> Array:
 	var m: Node = await _vila()
 	if m == null:
 		return ["nao fundou"]
-	_pisar(m, m.casa_de_nascer_na_vila())
+	_pisar(m, _centro() + Vector2i(LONGE, 0) if fora else m.casa_de_nascer_na_vila())
 	jogo.saque_saida = 0
 	var ouro: int = jogo.recursos.ouro
 	var b := Node.new()
@@ -579,7 +628,10 @@ func _moeda_no(bando: GDScript) -> Array:
 	b._pegar_moedas()
 	var p := []
 	var quanto: int = 2 * b.OURO_POR_MOEDA
-	if jogo.saque_saida != 0 or jogo.recursos.ouro != ouro + quanto:
+	if fora:
+		if jogo.saque_saida != quanto or jogo.recursos.ouro != ouro:
+			p.append("moeda pega fora da vila nao ficou no saque (saque %d, ouro %d -> %d)" % [jogo.saque_saida, ouro, jogo.recursos.ouro])
+	elif jogo.saque_saida != 0 or jogo.recursos.ouro != ouro + quanto:
 		p.append("moeda pega dentro da vila nao virou ouro na hora (saque %d)" % jogo.saque_saida)
 	var texto := "+%d ouro" % quanto
 	var avisos := m.find_children("*", "Label", true, false).filter(func(l): return l.text == texto)
@@ -596,6 +648,16 @@ func _moeda_dentro() -> void:
 		"\t\tif false:\n\t\t\treturn")
 	r.checar("M5g c: copia quebrada (a moeda so vira ouro no quadro seguinte): o teste REPROVA",
 		s != null and not (await _moeda_no(s)).is_empty())
+	# M5h2: fora da vila a moeda fica no saque, com 1 aviso "+N ouro" (o do bando)
+	p = await _moeda_no(load(GERADOR), true)
+	r.checar("M5h2: moeda pega fora da vila fica no saque (o ouro nao muda), com 1 aviso \"+N ouro\"", p.is_empty(), str(p))
+	s = _copia(GERADOR, "\t\tn.text = \"+%d ouro\" % pegou\n", "\t\tn.text = \"\"\n")
+	r.checar("M5h2: copia quebrada (o aviso do bando sem texto): o teste REPROVA",
+		s != null and (await _moeda_no(s, true)).any(func(x): return "avisos" in x))
+	# M5h2: dentro da vila so o aviso do mapa (o do bando nao vem junto)
+	s = _copia(GERADOR, "\t\t\treturn  # mundo grande: pegou dentro da vila", "\t\t\tpass  # mundo grande: pegou dentro da vila")
+	r.checar("M5h2: copia quebrada (dentro da vila o bando mostra o aviso tambem: dobrado): o teste REPROVA",
+		s != null and (await _moeda_no(s)).any(func(x): return "avisos" in x))
 
 
 ## Antes de fundar o saque fica guardado onde o heroi estiver (como hoje). Problemas.

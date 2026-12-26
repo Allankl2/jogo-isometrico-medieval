@@ -1,5 +1,5 @@
 extends Node2D
-## Previa de fundar a vila no mundo grande (lote M5e, atras da chave Jogo.mundo_grande). Abre
+## Previa de fundar a vila no mundo grande (lote M5e, Jogo.mundo_grande). Abre
 ## pelo botao "Fundar vila" do HUD e segue o heroi: o centro da vila e a casa onde ele esta.
 ## - quadrado cheio de 14x14 (a vila nivel 1): verde se da para fundar ali, vermelho se nao;
 ## - contorno fino do 24x24 (ate onde a vila cresce);

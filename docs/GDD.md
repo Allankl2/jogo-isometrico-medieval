@@ -35,8 +35,8 @@ O saque das batalhas paga as construções novas, que liberam tropas mais fortes
 
 O jogo tem três lugares: a base do jogador, o mapa do reino e o acampamento inimigo onde acontece a batalha.
 
-- **Base:** grade isométrica de 24 x 24 tiles. Começa com o castelo no centro e árvores e pedras em volta, que o jogador limpa para ter espaço (e ganha madeira e pedra com isso).
-- **Fora da base:** é a rua, a área de luta. A base é cercada por um fosso de água; o herói sai atravessando a ponte (troca de cena) e enfrenta monstros. Começa com 3 a 5 goblins, que renascem com o tempo e soltam ouro ao morrer. O chão muda com a distância da ponte: perto é terra seca com árvores secas, depois vem uma faixa de transição e, mais longe, a corrupção roxa (estilo Terraria). Dentro da base continua a grama verde.
+- **Base:** Até 26/12/2026; hoje o jogo é o mundo de 192 x 192, visto de cima. Grade isométrica de 24 x 24 tiles. Começa com o castelo no centro e árvores e pedras em volta, que o jogador limpa para ter espaço (e ganha madeira e pedra com isso).
+- **Fora da base:** Até 26/12/2026; hoje o jogo é o mundo de 192 x 192, visto de cima. É a rua, a área de luta. A base é cercada por um fosso de água; o herói sai atravessando a ponte (troca de cena) e enfrenta monstros. Começa com 3 a 5 goblins, que renascem com o tempo e soltam ouro ao morrer. O chão muda com a distância da ponte: perto é terra seca com árvores secas, depois vem uma faixa de transição e, mais longe, a corrupção roxa (estilo Terraria). Dentro da base continua a grama verde.
 - **Mapa do reino:** tela simples com 5 acampamentos em ordem de dificuldade. Toca num acampamento para atacar.
 - **Acampamento:** mapa de batalha com as construções e defesas dos monstros. O jogador vence se destruir o totem central em até 3 minutos.
 - **Tile:** 32 x 16 pixels no chão (proporção 2:1, padrão do isométrico em pixel art).
