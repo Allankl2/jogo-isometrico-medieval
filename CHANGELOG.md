@@ -6,6 +6,11 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Dia e noite, lote D1: o relógio do dia e o save, ainda sem nada novo na tela. Só no mundo grande; a base e a rua antigas (save v10) ficam iguais.
+  - **Relógio:** um dia tem 10 minutos: 7 de dia (os últimos 30 s são o entardecer) e 3 de noite (os últimos 30 s são o amanhecer). O dia vira quando a manhã começa. Os números são provisórios.
+  - **Quando anda:** só com o mundo aberto. Para com a loja ou o painel do quartel abertos, no desmaio, no "Carregando..." e com o app fora da tela. Com a prévia de fundar e no modo torre ele anda. Mexer no relógio do celular não muda nada.
+  - **Save versão 12:** guarda o dia, a hora do dia e a última noite resolvida. O save v11 abre no dia 1, de manhã, sem perder nada. Valor estranho no save é consertado, não recusado. A cópia de antes do mundo continua com o nome da v11 e não é feita de novo.
+  - **Testes:** novos em `testes/testes_relogio_dia.gd`, com cópias quebradas. Mudaram os testes que esperavam a v11 gravada (agora a v12).
 - Mundo grande, lote M5h2 (parte do código): a chave do mundo grande fica ligada. O jogo abre no mundo de 192 x 192: o Novo jogo começa no mundo, sem vila, e o Continuar de um save da base ou da rua leva a vila antiga para o mundo (lote M5h1). O save passa a ser o da versão 11.
   - **Aviso no mundo:** quando a vila antiga chega arrumada (alguma construção mudou de lugar ou foi guardada), o mundo mostra uma vez "Sua base foi reorganizada", como o aviso da base: some só depois de aparecer inteiro, e o tempo para com a loja ou o painel do quartel abertos e com o jogo fora da tela. Se há construção guardada, uma segunda linha diz que ela está na loja, de graça.
   - **Cópia de antes do mundo:** se ela não saiu ao abrir um save antigo (sem espaço), a próxima gravação tenta de novo antes de gravar a versão 11 por cima. Se falhar de novo, grava como antes.

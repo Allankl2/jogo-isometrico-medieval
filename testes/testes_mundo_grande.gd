@@ -10,7 +10,7 @@ extends RefCounted
 ## - fundar: 26x26 em terra seca, sem agua nem mar, fora da corrupcao forte, longe da borda;
 ##   arvore e pedra nao impedem; o motivo quando nao da;
 ## - toda semente tem lugar de fundar que o heroi alcanca andando;
-## - a chave Jogo.MUNDO_GRANDE nasce ligada (lote M5h2): o save do mundo e a v11 e, com a chave
+## - a chave Jogo.MUNDO_GRANDE nasce ligada (lote M5h2): o save do mundo e a v12 (lote D1) e, com a chave
 ##   desligada (testes da base e da rua antigas), continua a v10.
 ## Chamado por rodar_testes.gd: rodar(r). Nao mexe na partida.
 
@@ -104,8 +104,9 @@ static func _por(d: RefCounted, casa: Vector2i, chao := -1, nivel := -1, objeto 
 # ---------------------------------------------------------------- chave e save
 
 func _chave_e_save() -> void:
-	r.checar("mundo grande: a chave Jogo.MUNDO_GRANDE nasce ligada (M5h2); o save do mundo e a v11 e o da chave desligada continua a v10",
-		JogoScript.MUNDO_GRANDE == true and SaveScript.VERSAO_MUNDO == 11 and SaveScript.VERSAO == 10)
+	r.checar("mundo grande: a chave Jogo.MUNDO_GRANDE nasce ligada (M5h2); o save do mundo e a v12 (D1; a primeira do mundo foi a v11) e o da chave desligada continua a v10",
+		JogoScript.MUNDO_GRANDE == true and SaveScript.VERSAO_MUNDO == 12 and SaveScript.VERSAO_PRIMEIRO_MUNDO == 11
+		and SaveScript.VERSAO == 10)
 
 
 # ---------------------------------------------------------------- mesma semente

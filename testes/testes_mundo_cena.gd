@@ -200,9 +200,9 @@ func _novo_jogo_no_mundo() -> void:
 	var arq = JSON.parse_string(FileAccess.get_file_as_string(save.caminho))
 	jogo.novo_jogo()
 	var abriu: bool = save.carregar()
-	r.checar("chave ligada: o Novo jogo nasce no mundo sem castelo, sem torre e sem vila; grava na v11 e volta igual",
+	r.checar("chave ligada: o Novo jogo nasce no mundo sem castelo, sem torre e sem vila; grava na v12 e volta igual",
 		sem_vila and gravou and abriu and jogo.exportar_estado() == antes and arq is Dictionary
-		and int(arq.versao) == 11 and arq.cena_atual == "mundo" and arq.vila == {},
+		and int(arq.versao) == 12 and arq.cena_atual == "mundo" and arq.vila == {},
 		"%s %s %s proximo_id %d" % [jogo.cena_atual, jogo.construcoes.size(), jogo.vila, jogo.proximo_id])
 	r.checar("chave ligada: o Novo jogo termina a criacao no mundo; o Continuar de um save antigo segue para onde ia",
 		telas.destino_da_criacao("base", true) == "mundo" and telas.destino_da_criacao("base", false) == "base"

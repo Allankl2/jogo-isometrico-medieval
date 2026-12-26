@@ -15,6 +15,7 @@ extends RefCounted
 const T0 := 1_800_000_000
 const V10 := 10
 const V11 := 11
+const V_GRAVA := 12  ## lote D1: com a chave ligada o jogo grava a v12 (a v11 com o relogio do dia)
 const NOME_COPIA := ".antes_mundo_v11.json"  ## save.antes_mundo_v11.json, ao lado do save
 const CENTRO_PADRAO := Vector2i(32, 32)
 const VILA_PADRAO := {"centro": [32, 32], "portao": [44, 31], "fundada_em": 0}  ## portao = chegada da ponte
@@ -204,7 +205,7 @@ func _v6_a_v10(ligada: bool) -> void:
 		var p := _problemas(base, v, ligada) if abriu else ["nao abriu"]
 		var gravou: bool = save.salvar()
 		var arq := _no_arquivo()
-		var versao_ok := int(arq.get("versao", 0)) == (V11 if ligada else V10)
+		var versao_ok := int(arq.get("versao", 0)) == (V_GRAVA if ligada else V10)
 		var campos_ok: bool = arq.has("vila") == ligada and arq.has("semente_mundo") == ligada \
 			and arq.has("mudar_para_mundo") == ligada and (not ligada or arq.semente_mundo == str(SEMENTE_ANTIGA if v == 6 else SEMENTE))
 		var copia_ok: bool = FileAccess.file_exists(_caminho_copia()) == ligada \
@@ -212,7 +213,7 @@ func _v6_a_v10(ligada: bool) -> void:
 		var foto: Dictionary = jogo.exportar_estado()
 		var de_novo: bool = save.carregar() and jogo.exportar_estado() == foto
 		r.checar("chave %s: save v%d abre sem perder nada (construcoes, guardada, muros, tropas, ouro, obras) e grava na v%d%s" % [
-				"ligada" if ligada else "desligada", v, V11 if ligada else V10,
+				"ligada" if ligada else "desligada", v, V_GRAVA if ligada else V10,
 				", com a vila padrao marcada para o mundo e a copia de antes" if ligada else ", sem vila e sem copia"],
 			abriu and p.is_empty() and gravou and versao_ok and campos_ok and copia_ok and de_novo,
 			"%s versao %s campos %s copia %s de novo %s" % [p, arq.get("versao"), campos_ok, copia_ok, de_novo])
@@ -257,7 +258,7 @@ func _copia_nao_regravada() -> void:
 	save.carregar()
 	r.checar("chave ligada: a copia de antes do mundo (save%s) e a do primeiro save antigo e nunca e regravada" % NOME_COPIA,
 		FileAccess.file_exists(_caminho_copia()) and FileAccess.get_file_as_string(_caminho_copia()) == primeiro
-		and int(_no_arquivo().get("versao", 0)) == V11)
+		and int(_no_arquivo().get("versao", 0)) == V_GRAVA)
 	jogo.mundo_grande = false
 
 
@@ -271,7 +272,7 @@ func _centro_do_save() -> void:
 	var arq := _no_arquivo()
 	jogo.novo_jogo()  # volta o centro padrao
 	var abriu: bool = save.carregar()
-	r.checar("chave ligada: a vila com o centro em (90, 70) grava na v11 e volta com o centro, o portao e o castelo dela antes de a base abrir",
+	r.checar("chave ligada: a vila com o centro em (90, 70) grava na v12 e volta com o centro, o portao e o castelo dela antes de a base abrir",
 		abriu and _inteiros(arq.get("vila", {}).get("centro")) == [90, 70] and jogo.centro_vila == CENTRO_OUTRO
 		and jogo.vila.portao == [102, 69] and jogo.castelo().casa == CASTELO_OUTRO and not jogo.mudar_para_mundo,
 		"%s %s %s" % [arq.get("vila"), jogo.centro_vila, jogo.castelo()])
@@ -325,8 +326,8 @@ func _mudar_vila() -> void:
 	if jogo.recursos != RECURSOS or jogo.fila != FILA or jogo.exercito != EXERCITO:
 		p.append("recursos ou tropas")
 	var arq := _no_arquivo()
-	r.checar("mudar a vila para (90, 70): tudo anda (58, 38), guardada e muros tambem, nada some, a marca sai e grava na v11 com a copia de antes",
-		p.is_empty() and not jogo.mudar_para_mundo and int(arq.get("versao", 0)) == V11
+	r.checar("mudar a vila para (90, 70): tudo anda (58, 38), guardada e muros tambem, nada some, a marca sai e grava na v12 com a copia de antes",
+		p.is_empty() and not jogo.mudar_para_mundo and int(arq.get("versao", 0)) == V_GRAVA
 		and arq.get("mudar_para_mundo") == false and FileAccess.file_exists(_caminho_copia()), str(p))
 	jogo.mundo_grande = false
 
@@ -583,7 +584,7 @@ func _v11_estragada() -> void:
 	var bom: Dictionary = jogo.exportar_estado()
 	bom["versao"] = V11
 	var casos := {
-		"versao 12": {"versao": 12},
+		"versao 13": {"versao": 13},
 		"semente do mundo com letras": {"semente_mundo": "abc"},
 		"semente do mundo como numero": {"semente_mundo": 5},
 		"vila lista": {"vila": [32, 32]},
@@ -605,7 +606,7 @@ func _v11_estragada() -> void:
 				or FileAccess.get_file_as_string(save.caminho) != texto:
 			ruins.append(nome)
 		save.bloqueado = false
-	r.checar("chave ligada: v11 estragada e recusada sem gravar por cima (versao 12, semente invalida, vila ou marca de tipo errado, vila sem centro, portao ou hora)",
+	r.checar("chave ligada: v11 estragada e recusada sem gravar por cima (versao 13, semente invalida, vila ou marca de tipo errado, vila sem centro, portao ou hora)",
 		ruins.is_empty(), str(ruins))
 	jogo.novo_jogo()
 

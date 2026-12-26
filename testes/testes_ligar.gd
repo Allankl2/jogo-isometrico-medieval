@@ -31,7 +31,7 @@ const TELA := Vector2i(1280, 720)
 const TELAS_TESTE := [Vector2i(1280, 720), Vector2i(1600, 720)]
 const T0 := 1_800_000_000
 const QUADROS_PARADO := 5
-const V11 := 11
+const V11 := 12  ## a versao que o save do mundo grava (v12 desde o lote D1; o nome ficou do M5h2)
 const FIM_SEM_COPIA := "Libere espaço no celular e tente de novo."
 ## A tela de nome sem o Telas de verdade: o Comecar "nao deu" por falta da copia do jogo antigo.
 const SEM_TELAS := ["\tif navegar and not Telas.comecou(n):\n", "\tif not _comecou_no_teste(n):\n"]
@@ -208,7 +208,7 @@ func _erros_falha(s: GDScript) -> Array:
 		p.append("carregar nao ligou a marca (falta %s)" % c.falta_copia_do_mundo)
 	var gravou: bool = c.salvar()
 	if not gravou or c.falta_copia_do_mundo or _versao_no_disco() != V11:
-		p.append("salvar nao gravou a v11 desligando a marca (gravou %s, falta %s, versao %d)" % [gravou, c.falta_copia_do_mundo, _versao_no_disco()])
+		p.append("salvar nao gravou a v12 desligando a marca (gravou %s, falta %s, versao %d)" % [gravou, c.falta_copia_do_mundo, _versao_no_disco()])
 	c.cortar = false
 	c.salvar()
 	if FileAccess.file_exists(save.caminho_antes_do_mundo()):
@@ -221,7 +221,7 @@ func _erros_falha(s: GDScript) -> Array:
 func _copia_que_falha() -> void:
 	var s := _save_corte()
 	var p := _erros_falha(s) if s != null else ["nao montou"]
-	r.checar("M5h2 e: v10 com a copia de antes do mundo que falha: carregar() liga a marca, salvar() grava a v11 e desliga, a gravacao seguinte nao cria a copia",
+	r.checar("M5h2 e: v10 com a copia de antes do mundo que falha: carregar() liga a marca, salvar() grava a v12 e desliga, a gravacao seguinte nao cria a copia",
 		p.is_empty(), str(p))
 	var copias := [
 		["\t\tfalta_copia_do_mundo = not FileAccess.file_exists(caminho_antes_do_mundo())  # M5h2: tenta de novo ao gravar\n", "",
@@ -250,7 +250,7 @@ func _erros_volta(s: GDScript) -> Array:
 	if FileAccess.get_file_as_bytes(save.caminho_antes_do_mundo()) != v10:
 		p.append("a copia de antes do mundo nao e o v10 (existe: %s)" % FileAccess.file_exists(save.caminho_antes_do_mundo()))
 	if _versao_no_disco() != V11:
-		p.append("o save.json nao e a v11 (%d)" % _versao_no_disco())
+		p.append("o save.json nao e a v12 (%d)" % _versao_no_disco())
 	c.free()
 	_apagar_antes()
 	return p
@@ -259,7 +259,7 @@ func _erros_volta(s: GDScript) -> Array:
 func _copia_que_volta() -> void:
 	var s := _save_corte()
 	var p := _erros_volta(s) if s != null else ["nao montou"]
-	r.checar("M5h2 f: v10 com a marca e espaco na gravacao: a copia de antes do mundo sai igual ao v10 (byte a byte) e o save.json vira a v11",
+	r.checar("M5h2 f: v10 com a marca e espaco na gravacao: a copia de antes do mundo sai igual ao v10 (byte a byte) e o save.json vira a v12",
 		p.is_empty(), str(p))
 	var q := _save_corte("\tif falta_copia_do_mundo and copiar_antes_do_mundo():\n\t\tfalta_copia_do_mundo = false  # saiu agora, antes de a v11 gravar por cima\n", "")
 	r.checar("M5h2 f: copia quebrada (gravar nao tenta a copia de novo): o teste REPROVA",

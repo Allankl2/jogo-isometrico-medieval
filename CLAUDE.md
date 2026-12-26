@@ -32,6 +32,7 @@ Godot (use o executável `_console` pelo terminal):
 - Número que o GDD não define: valor provisório + nome do campo em `provisorios` da ficha. Não invente sem marcar.
 - Arte que ainda não existe: `textura` vazia, sem imagem provisória.
 - **Tempo pela hora do sistema:** obra, produção e treino usam `Jogo.agora()` e as funções de tempo do `Jogo`, nunca `_process`, contagem de quadros ou um `Timer` contando. O único Timer é o `Jogo/Segundo` (1 s), só para atualizar a tela.
+- **Exceção, o relógio do dia (dia e noite):** é tempo de jogo, não hora do sistema. Ele anda pelo `_process` do `Jogo` (`Jogo.avancar_relogio`, no máximo 0,25 s por quadro), só com o mundo aberto, fora de menu e com o app em primeiro plano. Obras, produção e treino continuam no `Jogo/Segundo`, na hora do sistema.
 - Estado da partida só em dados simples no `Jogo` (nada de nós ou Resources); mudanças emitem `estado_mudou`, e quem grava é só o Save.
 - **Gravação agrupada:** nunca gravar a cada mudança. Mudanças só emitem `estado_mudou` (ou `Jogo.marcar_mudanca()`); o Save grava a cada 10 s no máximo, ao pausar/fechar, ou quando alguém chama `Save.salvar_agora()` depois de uma mudança importante. Posição do herói nunca chama `salvar_agora()`.
 - **Combate:** dano acontece num **quadro da animação** (sinais `frame_changed`/`animation_finished`), nunca num tempo solto. Valores de combate (dano, alcance, recarga, empurrão) em **constantes nomeadas** (`combate/golpes.gd`, `heroi/espada.gd`) ou na ficha, nunca número solto.

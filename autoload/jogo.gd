@@ -3,6 +3,8 @@ extends Node
 ## float, String; nada de nos nem Resources), para o Save gravar em JSON.
 ## Faz as contas de tempo real (obra, producao) pela HORA DO SISTEMA, nunca contando
 ## quadros nem com Timer: assim a obra anda mesmo com o app fechado.
+## Excecao (lote D1): o relogio do dia (dia e noite) e tempo de jogo e anda pelo _process,
+## so com o mundo aberto e fora de menu (ver "relogio do dia" no fim).
 
 signal recursos_mudaram  ## so quando algum valor muda de verdade
 signal estado_mudou      ## algo da foto mudou (o Save usa para saber que ha o que gravar)
@@ -82,6 +84,19 @@ var mudar_para_mundo := false
 ## So para testes: se >= 0, agora() devolve este valor em vez da hora do sistema.
 var relogio_teste := -1
 
+## Relogio do dia (lote D1, so com a chave do mundo grande; save v12): o dia (1 ou mais), a
+## hora dentro dele (segundos desde o comeco da manha, de 0 ate DURACAO_DIA_TOTAL) e a ultima
+## noite ja resolvida (bando que apareceu ou desmaio; quem usa e o lote D5).
+var dia := 1
+var hora_do_dia := 0.0
+var noite_resolvida := 0
+## O mundo grande aberto (ele se registra no _ready): o relogio do dia so anda com ele.
+var mapa_do_dia: Node = null
+## false nos testes: o relogio do dia so anda quando o teste manda (avancar_relogio).
+var relogio_do_dia_no_process := true
+var _com_foco := true       ## o app tem o foco (perder o foco ou pausar para o relogio)
+var _desde_marca := 0.0     ## segundos de relogio do dia desde a ultima marca de mudanca
+
 var _fichas := {}
 
 
@@ -124,6 +139,10 @@ func novo_jogo(centro := Mapa.CENTRO_PADRAO) -> void:
 	fila = []
 	exercito = {}
 	hora_maxima = agora()
+	dia = 1
+	hora_do_dia = 0.0
+	noite_resolvida = 0
+	_desde_marca = 0.0
 	semente_rua = sortear_semente()
 	semente_mundo = semente_rua
 	vila = vila_em(centro_vila, hora_maxima)
@@ -700,6 +719,9 @@ func exportar_estado() -> Dictionary:
 		d["semente_mundo"] = str(semente_mundo)
 		d["vila"] = vila.duplicate(true)
 		d["mudar_para_mundo"] = mudar_para_mundo
+		d["dia"] = dia  # lote D1 (save v12): o relogio do dia, em segundos inteiros
+		d["hora_do_dia"] = int(hora_do_dia)
+		d["noite_resolvida"] = noite_resolvida
 	return d
 
 
@@ -733,6 +755,10 @@ func aplicar_estado(d: Dictionary) -> void:
 	semente_rua = int(d.get("semente_rua", SEMENTE_ANTIGA_RUA))
 	semente_mundo = int(d.get("semente_mundo", semente_rua))
 	mudar_para_mundo = bool(d.get("mudar_para_mundo", false))
+	dia = int(d.get("dia", 1))  # sem os campos (v10, chave desligada): dia 1, de manha
+	hora_do_dia = float(d.get("hora_do_dia", 0))
+	noite_resolvida = int(d.get("noite_resolvida", 0))
+	_desde_marca = 0.0
 	atualizar_treino()
 	recursos_mudaram.emit()
 
@@ -1109,3 +1135,120 @@ func adicionar(tipo: String, qtd: int) -> void:
 	recursos[tipo] = depois
 	recursos_mudaram.emit()
 	estado_mudou.emit()
+
+
+# ---------------------------------------------------------------- relogio do dia (lote D1)
+# Tempo de jogo, nao da hora do sistema: anda pelo _process so com o mundo grande aberto, fora
+# de menu e com o app em primeiro plano (obras, producao e treino seguem em agora()). Numeros
+# provisorios (o GDD fala em uns 10 minutos por dia).
+
+const DURACAO_DIA_TOTAL := 600.0   ## s de um dia inteiro (dia + noite)
+const DURACAO_DIA_CLARO := 420.0   ## s do dia; os ultimos DURACAO_ENTARDECER sao o entardecer
+const DURACAO_ENTARDECER := 30.0
+const DURACAO_AMANHECER := 30.0    ## os ultimos s da noite
+const INICIO_ENTARDECER := DURACAO_DIA_CLARO - DURACAO_ENTARDECER  ## 390
+const INICIO_AMANHECER := DURACAO_DIA_TOTAL - DURACAO_AMANHECER    ## 570
+const PASSO_MAXIMO_DIA := 0.25     ## s no maximo por quadro (um travamento nao pula o entardecer)
+const MARCAR_DIA_A_CADA := 10.0    ## s de relogio do dia entre marcas de mudanca (a gravacao e agrupada)
+const FASE_DIA := "dia"
+const FASE_ENTARDECER := "entardecer"
+const FASE_NOITE := "noite"
+const FASE_AMANHECER := "amanhecer"
+
+
+## Fase na hora "hora" (segundos desde o comeco da manha).
+static func fase_em(hora: float) -> String:
+	if hora < INICIO_ENTARDECER:
+		return FASE_DIA
+	if hora < DURACAO_DIA_CLARO:
+		return FASE_ENTARDECER
+	if hora < INICIO_AMANHECER:
+		return FASE_NOITE
+	return FASE_AMANHECER
+
+
+## Quanto esta escuro na hora "hora": 0 de dia, sobe ate 1 no entardecer, 1 de noite e desce
+## ate 0 no amanhecer (em linha reta). Quanto isso escurece a tela e do lote D2.
+static func escuro_em(hora: float) -> float:
+	match fase_em(hora):
+		FASE_ENTARDECER:
+			return (hora - INICIO_ENTARDECER) / DURACAO_ENTARDECER
+		FASE_NOITE:
+			return 1.0
+		FASE_AMANHECER:
+			return 1.0 - (hora - INICIO_AMANHECER) / DURACAO_AMANHECER
+	return 0.0
+
+
+## Fase de agora: "dia", "entardecer", "noite" ou "amanhecer".
+func fase() -> String:
+	return fase_em(hora_do_dia)
+
+
+## Escuro de agora (0 a 1).
+func escuro() -> float:
+	return escuro_em(hora_do_dia)
+
+
+## Numero da noite de agora (a noite N e a do dia N, ate o amanhecer acabar); 0 fora da noite.
+func numero_da_noite() -> int:
+	return dia if fase() in [FASE_NOITE, FASE_AMANHECER] else 0
+
+
+## Se o relogio do dia pode andar agora, pelas partes: com o mundo grande aberto, sem o
+## "Carregando...", sem menu (loja, painel do quartel), fora do desmaio e com o app em
+## primeiro plano. A previa de fundar nao e menu (o heroi anda com ela aberta).
+static func relogio_anda(no_mundo: bool, carregando: bool, menu: bool, desmaio: bool, com_foco: bool) -> bool:
+	return no_mundo and not carregando and not menu and not desmaio and com_foco
+
+
+## Se o relogio do dia pode andar agora (a tabela do relogio_anda com o estado de verdade).
+## O mundo diz se ha menu ou desmaio (mapa_mundo.relogio_parado()).
+func relogio_do_dia_anda() -> bool:
+	var no_mundo := mundo_grande and is_instance_valid(mapa_do_dia) and mapa_do_dia.is_inside_tree()
+	if not no_mundo:
+		return false
+	var arvore := mapa_do_dia.get_tree()
+	var telas := arvore.root.get_node_or_null("Telas")
+	var carregando: bool = telas != null and bool(telas.get("trocando"))
+	return relogio_anda(true, carregando, mapa_do_dia.relogio_parado(), false, _com_foco and not arvore.paused)
+
+
+## Anda o relogio do dia "seg" segundos (no maximo PASSO_MAXIMO_DIA). Passou de
+## DURACAO_DIA_TOTAL: comeca a manha do dia seguinte. Marca mudanca (para o Save gravar,
+## agrupado) a cada MARCAR_DIA_A_CADA s e em toda troca de fase.
+func avancar_relogio(seg: float) -> void:
+	var passo := clampf(seg, 0.0, PASSO_MAXIMO_DIA)
+	if passo <= 0.0:
+		return
+	var antes := fase()
+	hora_do_dia += passo
+	if hora_do_dia >= DURACAO_DIA_TOTAL:
+		hora_do_dia -= DURACAO_DIA_TOTAL
+		dia += 1  # o dia vira quando a manha comeca
+	_desde_marca += passo
+	if fase() != antes or _desde_marca >= MARCAR_DIA_A_CADA:
+		_marcar_relogio()
+
+
+func _marcar_relogio() -> void:
+	_desde_marca = 0.0
+	estado_mudou.emit()
+
+
+func _process(delta: float) -> void:
+	if relogio_do_dia_no_process and relogio_do_dia_anda():
+		avancar_relogio(delta)
+
+
+## Perder o foco ou pausar para o relogio do dia e marca o que ele andou desde a ultima marca
+## (o Jogo vem antes do Save na arvore: o Save ja ve a mudanca e grava ao fechar).
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT,
+			NOTIFICATION_APPLICATION_PAUSED]:
+		_com_foco = false
+		if _desde_marca > 0.0:
+			_marcar_relogio()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN,
+			NOTIFICATION_APPLICATION_RESUMED]:
+		_com_foco = true

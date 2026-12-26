@@ -15,6 +15,8 @@ extends Node
 ## 11: mundo grande (lote M5c): semente_mundo, vila {centro, portao, fundada_em} e a marca
 ## mudar_para_mundo. Com a chave do mundo grande ligada (Jogo.mundo_grande, o jogo desde o
 ## M5h2); desligada (so nos testes), grava e abre a v10 e recusa a v11 (sem gravar por cima).
+## 12: relogio do dia (lote D1): dia, hora_do_dia (0 a 599) e noite_resolvida. A v11 abre no
+## dia 1, de manha; valor estranho se conserta (nunca recusa o save por causa do relogio).
 const Direcoes := preload("res://heroi/direcoes.gd")
 ## Lote M5h1: a vila do save v11 precisa caber no mundo grande (o 26x26 dela dentro do mundo e
 ## fora do mar) e ter o castelo no lugar do centro; o portao errado se recalcula.
@@ -22,7 +24,11 @@ const Fundacao := preload("res://mundo/fundacao.gd")
 const MundoGrande := preload("res://mundo/mundo_grande.gd")
 const DadosMundo := preload("res://mundo/dados_mundo.gd")
 const VERSAO := 10        ## versao gravada com a chave do mundo grande desligada (so nos testes)
-const VERSAO_MUNDO := 11  ## versao gravada com a chave ligada
+const VERSAO_MUNDO := 12  ## versao gravada com a chave ligada (12 desde o lote D1)
+## A primeira versao do mundo grande: save abaixo dela e "de antes do mundo" (vai para o mundo e
+## ganha a copia de antes, com este numero no nome). Fixa: a v11 nunca e copiada de novo.
+const VERSAO_PRIMEIRO_MUNDO := 11
+const DIA_MAXIMO := 1_000_000_000  ## dia maior que isso no save e estranho (vira este)
 const INTERVALO_MINIMO := 10.0    ## segundos entre gravacoes automaticas
 
 var caminho := "user://save.json"  ## os testes trocam por um arquivo proprio
@@ -135,7 +141,7 @@ func carregar() -> bool:
 		bloqueado = true
 		_sujo = false
 		return false
-	if Jogo.mundo_grande and int(dados.versao) < VERSAO_MUNDO:
+	if Jogo.mundo_grande and int(dados.versao) < VERSAO_PRIMEIRO_MUNDO:
 		# save de antes do mundo grande: copia do arquivo como esta, antes de a v11 gravar por cima
 		copiar_antes_do_mundo()
 		falta_copia_do_mundo = not FileAccess.file_exists(caminho_antes_do_mundo())  # M5h2: tenta de novo ao gravar
@@ -214,7 +220,7 @@ func copiar_antes_de_reorganizar() -> bool:
 ## Copia do save de antes do mundo grande (lote M5c): o save.json ate a v10, como estava,
 ## antes de virar v11 (e antes de a vila mudar de lugar no mundo).
 func caminho_antes_do_mundo() -> String:
-	return caminho.get_basename() + ".antes_mundo_v%d.json" % VERSAO_MUNDO
+	return caminho.get_basename() + ".antes_mundo_v%d.json" % VERSAO_PRIMEIRO_MUNDO
 
 
 ## Guarda a copia de antes do mundo grande so na primeira vez: uma copia que ja existe nunca
@@ -407,7 +413,26 @@ func _validar_mundo(d: Dictionary) -> Dictionary:
 			# portao que nao e ponta da cruz: recalcula pela regra (gera o mundo so neste caso raro)
 			portao = Fundacao.portao(MundoGrande.gerar(sm.to_int()), centro)
 		vila = {"centro": [centro.x, centro.y], "portao": [portao.x, portao.y], "fundada_em": int(v.fundada_em)}
-	return {"semente_mundo": sm.to_int(), "vila": vila, "mudar_para_mundo": marca}
+	var relogio := _validar_relogio(d)
+	return {"semente_mundo": sm.to_int(), "vila": vila, "mudar_para_mundo": marca}.merged(relogio)
+
+
+## Campos do relogio do dia (v12), sempre validos: valor estranho se conserta (dia 1 ou mais,
+## hora de 0 a 599 em segundos inteiros, noite resolvida de 0 ate o dia) e nao recusa o save.
+func _validar_relogio(d: Dictionary) -> Dictionary:
+	var dv = d.get("dia")
+	var hv = d.get("hora_do_dia")
+	var nv = d.get("noite_resolvida")
+	var o_dia := 1
+	if _numero(dv) and not is_nan(float(dv)) and float(dv) >= 1.0:
+		o_dia = int(minf(float(dv), DIA_MAXIMO))
+	var hora := 0
+	if _numero(hv) and not is_nan(float(hv)) and float(hv) >= 0.0 and float(hv) < Jogo.DURACAO_DIA_TOTAL:
+		hora = int(float(hv))
+	var noite := 0
+	if _numero(nv) and not is_nan(float(nv)) and float(nv) >= 0.0:
+		noite = int(minf(float(nv), o_dia))
+	return {"dia": o_dia, "hora_do_dia": hora, "noite_resolvida": noite}
 
 
 ## true se o 26x26 da vila com o centro em "centro" fica dentro do mundo grande (192 de lado)
@@ -536,6 +561,12 @@ func _converter(d: Dictionary) -> Dictionary:
 			"portao": [M.CASA_CHEGADA_PONTE.x, M.CASA_CHEGADA_PONTE.y], "fundada_em": 0}
 		d["mudar_para_mundo"] = true
 		d["versao"] = 11
+	if int(d.versao) == 11 and Jogo.mundo_grande:
+		# v11 -> v12 (lote D1): o relogio do dia comeca no dia 1, de manha, sem noite resolvida
+		d["dia"] = 1
+		d["hora_do_dia"] = 0
+		d["noite_resolvida"] = 0
+		d["versao"] = 12
 	return d
 
 
