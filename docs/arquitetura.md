@@ -688,6 +688,16 @@ Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). De
 - **Primeira versão do mundo:** `Save.VERSAO_PRIMEIRO_MUNDO` = 11 marca o "save de antes do mundo" (abaixo dela a vila vai para o mundo e ganha a cópia) e dá o nome da cópia (`save.antes_mundo_v11.json`). Assim um save v11 nunca é copiado de novo nem muda de lugar ao virar v12.
 - **Testes:** `testes/rodar_testes.gd` desliga o relógio no `_process` (`Jogo.relogio_do_dia_no_process = false`) para a hora não mudar entre gravar e abrir. O `testes/testes_relogio_dia.gd` liga o relógio só quando testa o `_process`.
 
+## O escuro da noite (lote D2 de dia e noite)
+
+- **Camada:** `noite/escuro.gd` é um CanvasLayer de tela cheia que só o mundo grande cria (`mapa_mundo._criar_escuro()`, em `camada_escuro`). Ele usa o shader `noite/escuro.gdshader`, que só multiplica o que já está na tela (`blend_mul`) e não lê a tela, para custar pouco no celular.
+- **Ordem das camadas no mundo:** mundo (0) < escuro (1) < `AcimaDoEscuro` (2) < HUD do mundo (3) < posicionador (5) < "Carregando..." e medidor (100). O mundo sobe o HUD dele para a camada 3; a base e a rua continuam com o HUD na camada 1 e sem a camada do escuro. Loja, painel do quartel, avisos e tela de desmaio estão no HUD, então não escurecem.
+- **Força:** `forca()` é o `Jogo.escuro()` (ou o `forcado` do medidor). Com força 0 (de dia) a camada fica invisível e não desenha nada. O escuro é azul-escuro (`COR_NOITE`) e chega no máximo a 70% (`FORCA_MAXIMA`). O meio da tela fica em 85% da força (`BORDA`), e as bordas chegam na força inteira.
+- **Luz do herói:** raio de 6 casas (`RAIO_LUZ_CASAS`), contado pela transformação da câmera de agora (`get_canvas_transform()`). Por isso fica certo em qualquer zoom, no chão e na torre. A luz é cheia até 45% do raio (`MIOLO_LUZ`) e esmaece até a borda. No miolo ela tira 85% do escuro (`LUZ_MAXIMA`), para a noite continuar aparecendo.
+- **Prévia de fundar:** de noite o quadrado e o contorno são desenhados em `AcimaDoEscuro`, que segue a câmera (`follow_viewport_enabled`). De dia, continuam no mundo, por baixo dos objetos, como antes.
+- **Luzes da vila (D3):** o shader já tem `luzes[12]`, `raios[12]` e `qtd_luzes`, e o escuro tem `definir_luzes()`. Hoje ninguém chama e `qtd_luzes` é 0.
+- **Números provisórios:** todas as constantes de `noite/escuro.gd`.
+
 ## Medidor de lag (lote M0 do mapa novo)
 
 Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).

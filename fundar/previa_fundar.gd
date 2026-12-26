@@ -10,6 +10,8 @@ extends Node2D
 ## de ataque e o toque rapido do joystick. A conta do lugar usa as tabelas de somas do mundo
 ## (Fundacao.motivo_pela_tabela), prontas desde que o mundo abriu: so muda quando o heroi
 ## muda de casa.
+## Lote D2: de noite (o escuro do mapa ligado) o quadrado e o contorno saem por cima do escuro,
+## na camada "AcimaDoEscuro" do mapa (desenho_acima); de dia, aqui, por baixo dos objetos.
 
 signal confirmou  ## tocou em Confirmar (o mapa confere de novo e funda)
 signal cancelou   ## Cancelar ou Voltar do Android (o mapa fecha a previa)
@@ -37,11 +39,19 @@ var texto: Label
 var confirmar: Button
 var cancelar: Button
 var _voltar_fechava := true  ## quit_on_go_back de antes (volta ao fechar)
+var desenho_acima: Node2D  ## onde a previa desenha de noite (null sem o escuro do mapa)
+var _de_noite := false
 
 
 ## Liga ao mapa do mundo: cria o texto e os botoes no HUD e ja confere a casa do heroi.
 func configurar(m: Node2D) -> void:
 	mapa = m
+	var escuro = mapa.get("camada_escuro")
+	if escuro != null:
+		desenho_acima = Node2D.new()
+		desenho_acima.name = "PreviaAcimaDoEscuro"
+		desenho_acima.draw.connect(_desenhar_acima)
+		escuro.acima.add_child(desenho_acima)
 	var raiz: Control = mapa.hud.get_node("Raiz")
 	texto = Label.new()
 	texto.name = "TextoFundar"
@@ -81,6 +91,8 @@ func atualizar(forcar := false) -> void:
 	texto.add_theme_color_override("font_color", COR_TEXTO_PODE if motivo == "" else COR_TEXTO_NAO)
 	confirmar.disabled = motivo != ""
 	queue_redraw()
+	if desenho_acima != null:
+		desenho_acima.queue_redraw()
 
 
 ## true se da para fundar na casa do heroi agora.
@@ -102,15 +114,38 @@ func cor() -> Color:
 	return COR_PODE if pode() else COR_NAO_PODE
 
 
+## true de noite: a previa desenha por cima do escuro (desenho_acima), nao aqui.
+func de_noite() -> bool:
+	var escuro = mapa.get("camada_escuro") if mapa != null else null
+	return desenho_acima != null and escuro != null and escuro.ativo()
+
+
 func _process(_delta: float) -> void:
 	atualizar()
+	var n := de_noite()
+	if n != _de_noite:
+		_de_noite = n
+		queue_redraw()
+		if desenho_acima != null:
+			desenho_acima.queue_redraw()
 
 
 func _draw() -> void:
+	if not de_noite():
+		_desenhar_em(self)
+
+
+func _desenhar_acima() -> void:
+	if de_noite():
+		_desenhar_em(desenho_acima)
+
+
+## O quadrado cheio e o contorno, desenhados em "no" (aqui ou na camada de cima, que segue a camera).
+func _desenhar_em(no: CanvasItem) -> void:
 	if mapa == null or centro.x < 0:
 		return
-	draw_rect(_retangulo(area_cheia()), cor())
-	draw_rect(_retangulo(area_contorno()), COR_CONTORNO, false, LARGURA_CONTORNO)
+	no.draw_rect(_retangulo(area_cheia()), cor())
+	no.draw_rect(_retangulo(area_contorno()), COR_CONTORNO, false, LARGURA_CONTORNO)
 
 
 ## Retangulo em pixels do mundo das casas "r" (casas quadradas da visao de cima).
@@ -138,7 +173,7 @@ func _notification(what: int) -> void:
 
 ## Tira o texto e os botoes do HUD e devolve o Voltar do Android como estava.
 func _exit_tree() -> void:
-	for n in [texto, confirmar, cancelar]:
+	for n in [texto, confirmar, cancelar, desenho_acima]:
 		if is_instance_valid(n):
 			n.hide()
 			n.queue_free()

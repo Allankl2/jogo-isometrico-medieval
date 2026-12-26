@@ -6,6 +6,14 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Dia e noite, lote D2: a noite escurece o mundo grande.
+  - **Escuro:** azul-escuro, no máximo 70%, com as bordas da tela mais escuras. Ele chega devagar no entardecer e vai embora no amanhecer. De dia não aparece nem custa nada.
+  - **Luz do herói:** uma luz suave de 6 casas em volta dele, em qualquer zoom, no chão e na torre.
+  - **Não escurecem:** a barra de cima, os botões, a loja, o painel do quartel, os avisos, a tela de desmaio e o "Carregando...". De noite, a prévia de fundar fica por cima do escuro.
+  - **Base e rua antigas:** sem noite.
+  - **Medidor (só no APK de teste):** o botão Passeio também aparece no mundo. Ali o herói dá uma volta e cruza uma emenda de pedaço, com a noite forçada, para medir o lag da noite. O relógio do dia e o save não mudam.
+  - **Relógio (acertos do qa no D1):** o relógio marca com um sinal só dele, que só o Save ouve. Fechar no PC e o Voltar do Android também gravam a hora do dia.
+  - **Números provisórios.** Testes novos em `testes/testes_escuro.gd`, com cópias quebradas.
 - Dia e noite, lote D1: o relógio do dia e o save, ainda sem nada novo na tela. Só no mundo grande; a base e a rua antigas (save v10) ficam iguais.
   - **Relógio:** um dia tem 10 minutos: 7 de dia (os últimos 30 s são o entardecer) e 3 de noite (os últimos 30 s são o amanhecer). O dia vira quando a manhã começa. Os números são provisórios.
   - **Quando anda:** só com o mundo aberto. Para com a loja ou o painel do quartel abertos, no desmaio, no "Carregando..." e com o app fora da tela. Com a prévia de fundar e no modo torre ele anda. Mexer no relógio do celular não muda nada.

@@ -10,7 +10,9 @@ extends CanvasLayer
 ##   da rua; mudancas de cena, de pedaco, de foco e o passeio viram "evento".
 ##   Para nao encher o celular: cada registro para em LIMITE_BYTES (anota "# limite" no
 ##   fim) e, ao abrir, so os REGISTROS_GUARDADOS mais novos ficam (os outros sao apagados).
-## - Botao "Passeio" (so na rua): o heroi anda sozinho o percurso fixo (passeio.gd).
+## - Botao "Passeio" (na rua e no mundo grande): o heroi anda sozinho o percurso fixo (passeio.gd).
+##   No mundo (lote D2) o passeio e de noite forcada: o escuro do mapa fica no maximo durante ele
+##   (camada_escuro.forcado), sem mexer no relogio do dia nem no save.
 ## - Botao "Cena de cima" (so na tela inicial, lote T3): abre pelo Telas a cena de teste da
 ##   visao de cima, que so este APK leva; nela o heroi anda com o dedo e o botao vira "Sair".
 ## Tempo medido com o relogio do sistema em microssegundos (Time.get_ticks_usec).
@@ -64,6 +66,7 @@ var _fortes := 0
 var _eventos := PackedStringArray()
 var _cena: Node
 var _pedaco := Vector2i(-999, -999)
+var _noite_forcada: CanvasLayer    ## o escuro do mundo com a noite forcada pelo passeio (D2)
 
 
 func _ready() -> void:
@@ -251,7 +254,7 @@ func _ver_cena_e_pedaco() -> void:
 					evento("rua_grande:%d" % cena.tamanho)
 		if passeio.rodando:
 			passeio.parar("parado")
-	botao.visible = is_instance_valid(_cena) and _cena.has_method("nome_cena") and _cena.nome_cena() == "rua"
+	botao.visible = _passeio_aqui()
 	var na_cima := _nome_da_cena() == NOME_CIMA
 	botao_cima.visible = na_cima or _nome_da_cena() == NOME_INICIO
 	botao_cima.text = "Sair" if na_cima else "Cena de cima"
@@ -322,14 +325,27 @@ func _ao_tocar_passeio() -> void:
 	if passeio.rodando:
 		passeio.parar("parado")
 		return
-	if not is_instance_valid(_cena) or not _cena.has_method("nome_cena") or _cena.nome_cena() != "rua":
+	if not _passeio_aqui():
 		return
 	passeio.comecar(_cena)
 	botao.text = "Parar"
 	evento("passeio:inicio")
+	var escuro = _cena.get("camada_escuro")
+	if escuro != null:
+		escuro.forcado = 1.0  # passeio do mundo: noite forcada (so a tela; relogio e save iguais)
+		_noite_forcada = escuro
+		evento("noite:forcada")
+
+
+## O passeio tem percurso na rua e no mundo grande.
+func _passeio_aqui() -> bool:
+	return is_instance_valid(_cena) and _cena.has_method("nome_cena") and _cena.nome_cena() in ["rua", "mundo"]
 
 
 func _ao_terminar_passeio(motivo: String) -> void:
 	botao.text = "Passeio"
+	if is_instance_valid(_noite_forcada):
+		_noite_forcada.forcado = -1.0
+	_noite_forcada = null
 	evento("passeio:fim:%s:presos=%d:golpes=%d:%.0fs" % [motivo, passeio.presos, passeio.golpes, passeio.tempo])
 	gravar()
