@@ -8,7 +8,9 @@ extends RefCounted
 ## d) o desenho: estagio 1 na fogueira, o nivel do castelo depois;
 ## e) no mapa: a tocha entra no ultimo caminho do heroi ate o portao (nao fecha a passagem), o
 ##    heroi anda por ela e a busca passa; nao entra no lugar do castelo nem da torre; nao se move;
-##    remover devolve os 5.
+##    remover devolve os 5;
+## f) commit 2 (luz): a fogueira da luz de 6 casas na base do fogo e a tocha de 4 na base do fogo
+##    dela; ao virar castelo a luz nao some (o castelo 1 em obra ja ilumina, no meio da area, com 6).
 ## Leve: os dados sem cena; o mapa abre o mundo uma vez por copia. So confere se compila no lote;
 ## quem roda e o qa.
 
@@ -16,6 +18,7 @@ const CopiaMapa := preload("res://testes/copia_mapa.gd")
 const JOGO := "res://autoload/jogo.gd"
 const MUNDO := "res://mundo/mapa_mundo.gd"
 const FICHA := "res://construcoes/fichas/tocha.tres"
+const LUZES := "res://noite/luzes_vila.gd"
 const CENA_MUNDO := "res://mundo/mundo.tscn"
 
 # numeros escritos a mao
@@ -33,9 +36,20 @@ const RICO := {"ouro": 0, "madeira": 500, "pedra": 500, "comida": 50}
 const SEMENTE := 2027
 const NASC := Vector2i(106, 104)
 const CANTO_4X4 := Vector2i(104, 102)
+const CANTO_FOGUEIRA_LUZ := Vector2i(105, 103)  ## o 2x2 do meio (centro - (1, 1))
 const TORRE := Vector2i(109, 104)
 const MOTIVO_GUARDADO := "lugar do castelo"
 const TELA := Vector2i(1280, 720)
+const HORA_NOITE := 450.0
+const CASA_PX := 32.0
+const RAIO_FOGO := 6.0
+const RAIO_TOCHA := 4.0
+const PE_FOGUEIRA := Vector2(80, 152)
+const FOGO_FOGUEIRA := Vector2(80, 128)
+const PE_TOCHA := Vector2(32, 88)
+const FOGO_TOCHA_1 := Vector2(32, 42)
+const TOLERANCIA := 0.5
+const QUADROS_ABRIR := 3
 const VIZINHOS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
 var r
@@ -52,6 +66,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var relogio: int = jogo.relogio_teste
 	var chave: bool = jogo.mundo_grande
 	var modo: String = jogo.modo_camera
+	var hora: float = jogo.hora_do_dia
 	var texto_save := FileAccess.get_file_as_string(save.caminho)
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
@@ -60,6 +75,9 @@ func rodar(executor, j: Node, s: Node) -> void:
 		_sair()
 	await _mapa()
 	_sair()
+	await _luz()
+	_sair()
+	jogo.hora_do_dia = hora
 	r.root.size = tam_antes
 	r.root.content_scale_size = cs_antes
 	CopiaMapa.apagar()
@@ -353,4 +371,103 @@ func _mapa() -> void:
 		var quebrou := false
 		if s != null:
 			quebrou = (await _erros_mapa(s)).any(func(x): return x.begins_with(c[2]))
+		r.checar("F3 copia quebrada (%s): o teste REPROVA" % c[3], quebrou)
+
+
+# ---------------------------------------------------------------- f) a luz (commit 2)
+
+func _param(e: CanvasLayer, nome: String):
+	return (e.retangulo.material as ShaderMaterial).get_shader_parameter(nome)
+
+
+## As luzes da vila no shader agora, de noite e com a conta feita agora: [[centro, raio], ...].
+func _luzes(e: CanvasLayer) -> Array:
+	jogo.hora_do_dia = HORA_NOITE
+	e._luzes_postas = []
+	e.definir_luzes([])
+	e.atualizar()
+	var l := []
+	var cs: PackedVector2Array = _param(e, "luzes")
+	var rs: PackedFloat32Array = _param(e, "raios")
+	for i in int(_param(e, "qtd_luzes")):
+		l.append([cs[i], rs[i]])
+	return l
+
+
+## [centro na tela, raio em px] do ponto "no_mapa" (px do mapa) com "raio" casas.
+func _luz_em(m: Node, no_mapa: Vector2, raio: float) -> Array:
+	var ct: Transform2D = m.get_viewport().get_canvas_transform()
+	return [ct * m.to_global(no_mapa), raio * CASA_PX * ct.get_scale().x]
+
+
+func _tem(lista: Array, luz: Array) -> bool:
+	return lista.any(func(l): return l[0].distance_to(luz[0]) <= TOLERANCIA and absf(l[1] - luz[1]) <= TOLERANCIA)
+
+
+## Mundo com a fogueira, uma tocha e a vila virando castelo, com as luzes do script "sl" (null = as
+## de verdade). Problemas com o prefixo da regra.
+func _erros_luz(sl: GDScript) -> Array:
+	save.bloqueado = false
+	jogo.relogio_teste = T0
+	jogo.mundo_grande = true
+	jogo.fundar_com_castelo = false
+	jogo.relogio_do_dia_no_process = false
+	jogo.novo_jogo()
+	jogo.comecar_no_mundo()
+	jogo.semente_mundo = SEMENTE
+	var m := _abrir(null)
+	_pisar(m, NASC)
+	await r.process_frame
+	if not m.fundar_aqui():
+		_fechar(m)
+		return ["luz: nao fundou"]
+	var e: CanvasLayer = m.camada_escuro
+	if sl != null:
+		var lv: Node = sl.new()
+		lv.mapa = m
+		e.add_child(lv)
+		e.luzes_vila = lv
+	jogo.recursos = RICO.duplicate()
+	var casa_tocha := NASC + Vector2i(-4, 3)
+	m.construir("tocha", casa_tocha)
+	for i in QUADROS_ABRIR:
+		await r.process_frame
+	m.heroi.camera.reset_smoothing()
+	await r.process_frame
+	var p := []
+	var l := _luzes(e)
+	var fogo := _luz_em(m, m.pe_da_area(CANTO_FOGUEIRA_LUZ, Vector2i(2, 2)) + FOGO_FOGUEIRA - PE_FOGUEIRA, RAIO_FOGO)
+	if not _tem(l, fogo):
+		p.append("fogueira: sem a luz de 6 casas na base do fogo (%s)" % [l])
+	var tocha := _luz_em(m, m.pe_da_area(casa_tocha, Vector2i.ONE) + FOGO_TOCHA_1 - PE_TOCHA, RAIO_TOCHA)
+	if not _tem(l, tocha) or l.size() != 2:
+		p.append("tocha: sem a luz de 4 casas na base do fogo, ou %d luzes (eram 2)" % l.size())
+	if not m.virar_castelo():
+		p.append("luz: nao virou castelo")
+	for i in QUADROS_ABRIR:
+		await r.process_frame
+	m.heroi.camera.reset_smoothing()
+	await r.process_frame
+	l = _luzes(e)
+	var castelo := _luz_em(m, m.centro_da_area(CANTO_4X4, Vector2i(4, 4)), RAIO_FOGO)
+	if not _tem(l, castelo) or _tem(l, fogo):
+		p.append("virar: na obra do castelo 1 a luz do castelo %s, a da fogueira ainda %s" % [_tem(l, castelo), _tem(l, fogo)])
+	_fechar(m)
+	return p
+
+
+func _luz() -> void:
+	var p: Array = await _erros_luz(null)
+	r.checar("F3 f: a fogueira da luz de 6 casas na base do fogo, a tocha de 4 na dela; virar castelo nao apaga (o castelo 1 em obra ilumina no meio, com 6)",
+		p.is_empty(), str(p))
+	var copias := [
+		["const TIPOS_COM_LUZ := [\"fogueira\", \"castelo\", \"tocha\"]", "const TIPOS_COM_LUZ := [\"castelo\", \"tocha\"]", "fogueira", "a fogueira nao da luz"],
+		["const FOGO_FOGUEIRA := Vector2(80, 128)", "const FOGO_FOGUEIRA := Vector2(80, 152)", "fogueira", "a luz da fogueira no pe"],
+		["\treturn c.get(\"tipo\", \"\") in TIPOS_COM_LUZ and not Jogo.esta_guardada(c)", "\treturn c.get(\"tipo\", \"\") in TIPOS_COM_LUZ and not Jogo.esta_guardada(c) and Jogo.obra_pronta(c)", "virar", "virar castelo apaga a vila"],
+	]
+	for c in copias:
+		var s := _copia(LUZES, c[0], c[1])
+		var quebrou := false
+		if s != null:
+			quebrou = (await _erros_luz(s)).any(func(x): return x.begins_with(c[2]))
 		r.checar("F3 copia quebrada (%s): o teste REPROVA" % c[3], quebrou)
