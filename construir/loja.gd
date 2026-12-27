@@ -94,6 +94,7 @@ func atualizar() -> void:
 		var n := g.size()
 		_artes[tipo].texture = Jogo.ficha(tipo).textura_do_estagio(
 			Jogo.estagio_desenho(g[0] if n > 0 else {}, tipo))
+		_artes[tipo].texture = Jogo.ficha(tipo).primeiro_quadro(_artes[tipo].texture)
 		var l: Label = _motivos[tipo]
 		_custos[tipo].visible = n == 0
 		if n > 0:

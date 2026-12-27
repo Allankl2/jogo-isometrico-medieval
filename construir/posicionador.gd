@@ -119,6 +119,7 @@ func _comecar(t: String, id: int, n: int) -> void:
 	# o desenho pela mesma regra da construcao pronta (guardada: o estagio dela)
 	_previa.texture = ficha.textura_do_estagio(Jogo.estagio_desenho(Jogo.construcao_por_id(id), t))
 	_previa.offset = -ficha.ponto_apoio
+	_previa.texture = ficha.primeiro_quadro(_previa.texture)
 	ativo = true
 	visible = true
 	_camada.visible = true

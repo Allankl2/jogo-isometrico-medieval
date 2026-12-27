@@ -12,7 +12,9 @@ extends RefCounted
 ## f) commit 2 (luz): a fogueira da luz de 6 casas na base do fogo e a tocha de 4 na base do fogo
 ##    dela; ao virar castelo a luz nao some (o castelo 1 em obra ja ilumina, no meio da area, com 6);
 ## g) commit 3 (desmaio): com a fogueira o heroi acorda na casa da frente dela (o Jogo e o mapa na
-##    mesma casa) e, ao abrir, ve "Construir"; com o castelo, ao lado da torre como antes.
+##    mesma casa) e, ao abrir, ve "Construir"; com o castelo, ao lado da torre como antes;
+## h) a previa de construir e o cartao da loja mostram uma tocha so (o primeiro quadro, 64x96), nao
+##    a fila dos 6 quadros.
 ## Leve: os dados sem cena; o mapa abre o mundo uma vez por copia. So confere se compila no lote;
 ## quem roda e o qa.
 
@@ -21,6 +23,9 @@ const JOGO := "res://autoload/jogo.gd"
 const MUNDO := "res://mundo/mapa_mundo.gd"
 const FICHA := "res://construcoes/fichas/tocha.tres"
 const LUZES := "res://noite/luzes_vila.gd"
+const POSICIONADOR := "res://construir/posicionador.gd"
+const LOJA := "res://construir/loja.gd"
+const QUADRO := Vector2(64, 96)  ## um quadro da tira 384x96 da tocha
 const CENA_MUNDO := "res://mundo/mundo.tscn"
 
 # numeros escritos a mao
@@ -81,6 +86,8 @@ func rodar(executor, j: Node, s: Node) -> void:
 	await _mapa()
 	_sair()
 	await _luz()
+	_sair()
+	await _quadro()
 	_sair()
 	jogo.hora_do_dia = hora
 	r.root.size = tam_antes
@@ -510,3 +517,64 @@ func _luz() -> void:
 		if s != null:
 			quebrou = (await _erros_luz(s)).any(func(x): return x.begins_with(c[2]))
 		r.checar("F3 copia quebrada (%s): o teste REPROVA" % c[3], quebrou)
+
+
+# ---------------------------------------------------------------- h) um quadro so na loja e na previa
+
+## Tamanho do desenho da tocha na previa do posicionador do script "sp" e no cartao da loja do
+## script "sl" (null = os de verdade do mapa e do HUD), no mundo "m" ja fundado. Problemas.
+func _erros_quadro(m: Node, sp: GDScript, sl: GDScript) -> Array:
+	var pos: Node2D = m.posicionador
+	if sp != null:
+		pos = sp.new()
+		m.add_child(pos)
+		pos.configurar(m)
+	pos.comecar("tocha")
+	var na_previa: Vector2 = pos._previa.texture.get_size() if pos._previa.texture != null else Vector2.ZERO
+	pos.cancelar()
+	if sp != null:
+		m.remove_child(pos)
+		pos.free()
+	var loja: Control = m.hud.loja
+	if sl != null:
+		loja = sl.new()
+		m.hud.add_child(loja)
+	loja.atualizar()
+	var tex: Texture2D = loja._artes["tocha"].texture
+	var no_cartao: Vector2 = tex.get_size() if tex != null else Vector2.ZERO
+	if sl != null:
+		m.hud.remove_child(loja)
+		loja.free()
+	var p := []
+	if na_previa != QUADRO:
+		p.append("previa: a tocha na previa mede %s (era %s)" % [na_previa, QUADRO])
+	if no_cartao != QUADRO:
+		p.append("loja: a tocha no cartao mede %s (era %s)" % [no_cartao, QUADRO])
+	return p
+
+
+func _quadro() -> void:
+	save.bloqueado = false
+	jogo.relogio_teste = T0
+	jogo.mundo_grande = true
+	jogo.fundar_com_castelo = false
+	jogo.novo_jogo()
+	jogo.comecar_no_mundo()
+	jogo.semente_mundo = SEMENTE
+	var m := _abrir(null)
+	_pisar(m, NASC)
+	await r.process_frame
+	if not m.fundar_aqui():
+		_fechar(m)
+		r.checar("F3 h: fundar para ver a previa e a loja", false, "nao fundou")
+		return
+	jogo.recursos = RICO.duplicate()
+	var p := _erros_quadro(m, null, null)
+	r.checar("F3 h: a previa e o cartao da loja mostram uma tocha so (o primeiro quadro, 64x96)", p.is_empty(), str(p))
+	var sp := _copia(POSICIONADOR, "ficha.primeiro_quadro(_previa.texture)", "_previa.texture")
+	r.checar("F3 copia quebrada (a previa com os 6 quadros): o teste REPROVA",
+		sp != null and _erros_quadro(m, sp, null).any(func(x): return x.begins_with("previa")))
+	var sl := _copia(LOJA, ".primeiro_quadro(_artes[tipo].texture)", ".textura")
+	r.checar("F3 copia quebrada (o cartao com os 6 quadros): o teste REPROVA",
+		sl != null and _erros_quadro(m, null, sl).any(func(x): return x.begins_with("loja")))
+	_fechar(m)

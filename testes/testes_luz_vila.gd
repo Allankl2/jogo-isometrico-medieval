@@ -206,7 +206,7 @@ func _luzes(e: CanvasLayer) -> Array:
 
 ## A luz que a construcao "c" tem que dar agora: [centro na tela, raio em px], pela camera de agora.
 ## Lote F3: o castelo no meio da area; a tocha na base do fogo (pelo estagio de agora). As outras
-## nao dao luz: aqui elas ficam no meio da area com 4 casas (so para ver que nao entraram).
+## nao dao luz: aqui elas ficam no meio da area com 6 casas, como em raio_casas (so para ver que nao entraram).
 func _esperada(m: Node, c: Dictionary) -> Array:
 	var f: DadosConstrucao = jogo.ficha(c.tipo)
 	var ct: Transform2D = m.get_viewport().get_canvas_transform()
@@ -215,7 +215,7 @@ func _esperada(m: Node, c: Dictionary) -> Array:
 	if c.tipo == "tocha":
 		var e: int = clampi(jogo.estagio_desenho(c), 1, 4)
 		no_mapa = m.pe_da_area(canto, f.tamanho) + Vector2(0, FOGO_TOCHA_Y[e - 1] - PE_TOCHA.y)
-	var raio := (RAIO_CASTELO if c.tipo == "castelo" else RAIO_TOCHA) * CASA_PX * ct.get_scale().x
+	var raio := (RAIO_TOCHA if c.tipo == "tocha" else RAIO_CASTELO) * CASA_PX * ct.get_scale().x
 	return [ct * m.to_global(no_mapa), raio]
 
 
