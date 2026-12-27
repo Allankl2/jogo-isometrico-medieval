@@ -80,6 +80,14 @@ static func mostrar_todos_os_muros(muros: Dictionary) -> void:
 		mostrar_muro_em(muros, casa)
 
 
+## true se o pe do heroi esta a ate "distancia" casas da casa mais perto da area com o canto em
+## "canto" (lote F2: o botao Construir a 1,5 casa da borda do 2x2 da fogueira, nao do meio).
+static func perto_da_area(heroi: Node2D, canto: Vector2i, tamanho: Vector2i, distancia: float) -> bool:
+	var fim := Vector2(canto + tamanho - Vector2i.ONE)
+	var mais_perto: Vector2 = heroi.pos_mapa.clamp(Vector2(canto), fim)
+	return heroi.pos_mapa.distance_to(mais_perto) <= distancia
+
+
 ## true se o pe do heroi esta a ate DISTANCIA_SUBIR_TORRE casas da torre de comando.
 static func perto_da_torre(heroi: Node2D, casa_torre: Vector2i) -> bool:
 	return heroi.pos_mapa.distance_to(Vector2(casa_torre)) <= DISTANCIA_SUBIR_TORRE

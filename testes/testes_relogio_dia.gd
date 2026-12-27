@@ -35,6 +35,7 @@ const PASSO := 0.25
 const V10 := 10
 const V11 := 11
 const V12 := 12
+const V13 := 13  ## lote F2: a versao que o jogo grava agora (a v12 continua abrindo)
 const COPIA_V11 := ".antes_mundo_v11.json"
 ## hora -> [fase, escuro]
 const LINHA_DO_TEMPO := [
@@ -438,8 +439,8 @@ func _save_v12() -> void:
 	_apagar_copia()
 	var gravou: bool = save.salvar()
 	var d := _no_disco()
-	r.checar("D1 f: jogo novo grava a v12 no dia 1, de manha (hora 0, noite resolvida 0)",
-		gravou and int(d.get("versao", 0)) == V12 and d.get("dia") == 1.0 and d.get("hora_do_dia") == 0.0
+	r.checar("D1 f: jogo novo grava a versao do mundo (v13 desde o F2) no dia 1, de manha (hora 0, noite resolvida 0)",
+		gravou and int(d.get("versao", 0)) == V13 and d.get("dia") == 1.0 and d.get("hora_do_dia") == 0.0
 		and d.get("noite_resolvida") == 0.0, str([d.get("versao"), d.get("dia"), d.get("hora_do_dia"), d.get("noite_resolvida")]))
 	jogo.dia = 7
 	jogo.hora_do_dia = 345.6

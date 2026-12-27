@@ -1406,7 +1406,7 @@ func _novo_jogo_copia() -> void:
 	var destino := _comecar(telas, null)
 	r.checar("M5h1 g: com espaco, o Comecar guarda a copia inteira, apaga e comeca do zero",
 		destino != "" and not telas.sem_copia_anterior and FileAccess.get_file_as_bytes(save.caminho_anterior()) == a[1]
-		and int(jogo.recursos.ouro) == jogo.RECURSOS_INICIAIS.ouro)
+		and int(jogo.recursos.ouro) == jogo.RECURSOS_INICIAIS_MUNDO.ouro)
 	telas.desistir_criacao()
 	# copias quebradas: o Save apagando sem a copia inteira; o Telas sem conferir a copia
 	a = _preparar_save()

@@ -37,6 +37,10 @@ extends Resource
 @export var capacidade := 0                ## maximo guardado antes de coletar
 
 @export_group("Visual")
+## Desenho animado (lote F2, a fogueira): a textura e uma tira de "quadros" quadros lado a lado,
+## cada um por ms_quadro milissegundos. 1 = desenho parado (as outras construcoes).
+@export var quadros := 1
+@export var ms_quadro := 0
 @export var textura: Texture2D             ## estagio 1 (a loja sem regra); vazia = sem arte
 ## Desenho de cada estagio (1 palha, 2 madeira, 3 pedra, 4 fortificado), arte recebida
 ## pronta (assets/construcoes/topdown). Qual estagio vale: Jogo.estagio_desenho().

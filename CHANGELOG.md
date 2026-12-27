@@ -6,6 +6,15 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Vila nova, lote F2: a vila começa pela fogueira.
+  - **Fundar:** põe a fogueira acesa, de graça, no 2x2 do meio do lugar do castelo. O herói vira rei. O castelo e a torre de comando ainda não existem.
+  - **Nível 0:** com a fogueira (e antes de fundar) o nível do castelo é 0. A loja libera só 1 serraria e 1 fazenda; quartel e muro pedem o castelo 1.
+  - **Virar castelo:** 60 de madeira e 30 de pedra, sem ouro, 30 s de obra no mesmo lugar. A torre de comando nasce pronta, de graça, já no começo da obra. Cobra uma vez só; sem recurso, diz o que falta. O castelo 2 segue igual (200 de ouro).
+  - **Novo jogo no mundo:** 50 de comida e 0 de ouro, madeira e pedra. Abrir um save não muda os recursos dele. Os atributos do herói não mudam.
+  - **No mapa:** com a fogueira, o 4x4 do castelo e a casa da torre ficam guardados (o herói anda por eles, mas não dá para construir); só o 2x2 da fogueira barra. A 1,5 casa da borda da fogueira aparece "Construir", que abre a visão de cima como a torre. Tocar na fogueira mostra "Virar castelo" ou o que falta. Ao virar, quem está no 4x4 ou na casa da torre (herói, goblins, moedas) vai para uma casa livre, e o botão volta a "Subir na torre". A fogueira não se move, não se vende e não se limpa. Com a fogueira e na obra do castelo 1, a área da vila é a do castelo 1 (14x14). Ao fundar, o herói fica na frente da fogueira, já com "Construir" à vista; o selo da visão de cima diz "Fogueira" e, depois de virar, "Torre de comando". Ao virar, sai também quem só encosta no castelo, e o jogo grava na hora.
+  - **Arte:** a fogueira usa a arte recebida (6 quadros de 110 ms, pé na base do 2x2), animada também na visão de cima e parada com o jogo pausado. A terra em volta fica na camada do chão, embaixo de quem anda, uma só mesmo que a vila monte de novo, e some com a fogueira ao virar castelo. As 4 tochas chegaram junto, mas entram só no F3.
+  - **Save versão 13**, sem conversão: o save v12 com vila abre igual (com o castelo); o sem vila mantém os recursos e funda com a fogueira.
+  - **Testes:** novos em `testes/testes_fogueira.gd` (dados) e `testes/testes_fogueira_mapa.gd` (mapa), com cópias quebradas. Os testes de antes do F2 que fundam e esperam o castelo usam `testes/vila_pronta.gd` (o fundar de antes, só nos testes). Mudaram os que esperavam a v12 gravada e os recursos do Novo jogo no mundo.
 - Vila nova, lote F1: o herói bate em árvore e pedra, a pé. É a base do novo começo, em que a vila nasce de uma fogueira.
   - **Onde:** só no mundo grande, em qualquer lugar, antes e depois de fundar. A base e a rua antigas ficam iguais.
   - **Golpes:** os de sempre (estocada, arco e forte), com a mesma área, alcance e recarga. Cada golpe conta 1 batida em 1 só alvo: a árvore ou pedra mais perto dentro da área. Golpe que acerta inimigo não conta.

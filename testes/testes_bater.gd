@@ -2,7 +2,7 @@ extends RefCounted
 ## Testes do lote F1 (o heroi bate em arvore e pedra, a pe, no mundo grande). Os numeros
 ## decididos estao escritos a mao (nao lidos do codigo testado). Cada regra tem uma copia quebrada:
 ## a) 3 batidas derrubam (arvore e pedra), cada batida treme o desenho sem numero de dano, e as
-##    batidas nao vao para o save (a foto do Jogo nao muda ate cair; o save segue v12);
+##    batidas nao vao para o save (a foto do Jogo nao muda ate cair; o save segue a versao do mundo);
 ## b) derrubar e o limpar de sempre: +15 madeira ou pedra, "+15 madeira" na tela, Jogo.removidos e o
 ##    save no disco; a casa fica livre para andar; sem vila fundada;
 ## c) nao volta ao desmontar o pedaco, ao reabrir o mundo nem ao fundar a vila depois;
@@ -30,7 +30,7 @@ const TELA := Vector2i(1280, 720)
 const BATIDAS := 3
 const RENDE := 15
 const TEXTO_MADEIRA := "+15 madeira"
-const VERSAO_SAVE := 12
+const VERSAO_SAVE := 13  ## lote F2: o save sobe para a v13
 const MAXIMO_CASAS := 49   ## 7x7 em volta do heroi
 const LONGE_MIN := 16      ## a arvore testada fica fora da vila que vai ser fundada no nascimento
 const LONGE_MAX := 22
@@ -251,7 +251,7 @@ func _erros_derrubar(nome: String, sm: GDScript) -> Array:
 	if _textos_numero(m) != numeros:
 		p.append("sem numero: a batida mostrou numero de dano")
 	if _foto() != foto or save.VERSAO_MUNDO != VERSAO_SAVE:
-		p.append("fora do save: a batida mudou a foto do Jogo (ou o save nao e mais v12)")
+		p.append("fora do save: a batida mudou a foto do Jogo (ou o save nao e mais v13)")
 	# 2a batida
 	_golpe(m, Golpes.HORIZONTAL, "direita")
 	if int(m.batidas.get(k, 0)) != 2 or m.ocupacao.get(k) != obj:

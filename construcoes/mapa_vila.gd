@@ -208,9 +208,10 @@ func _acao_na_torre(obj: Node) -> bool:
 
 # ---------------------------------------------------------------- regras (vieram do mapa_base)
 
-## Lado da area da base agora (pelo nivel do castelo em uso).
+## Lado da area da base agora (pelo nivel do castelo em uso). Com a fogueira e na obra dela
+## para o castelo 1 (nivel 0, lote F2), a area do castelo 1.
 func lado_area() -> int:
-	return LADO_AREA_POR_NIVEL.get(Jogo.nivel_castelo(), LADO_AREA_POR_NIVEL[Jogo.NIVEL_MAXIMO_CASTELO])
+	return LADO_AREA_POR_NIVEL.get(maxi(1, Jogo.nivel_castelo()), LADO_AREA_POR_NIVEL[Jogo.NIVEL_MAXIMO_CASTELO])
 
 
 ## Primeira casa (menor x e y) da area da base agora, centrada no castelo.
@@ -261,6 +262,9 @@ func casas_da_area(canto: Vector2i, tamanho: Vector2i) -> Array[Vector2i]:
 func motivo_casa_nao_serve(casa: Vector2i, ignorar: Node = null) -> String:
 	if not dentro_da_area(casa):
 		return MOTIVO_FORA
+	var guardado := motivo_lugar_guardado(casa)
+	if guardado != "":
+		return guardado
 	var livre := livre_para_obra(casa)
 	if not livre and ignorar != null and ocupacao.get(casa) == ignorar:
 		livre = not chao_bloqueia(casa)
@@ -272,6 +276,12 @@ func motivo_casa_nao_serve(casa: Vector2i, ignorar: Node = null) -> String:
 		return MOTIVO_RESERVADA
 	if patios(ignorar).has(casa):
 		return MOTIVO_PATIO
+	return ""
+
+
+## Motivo de a casa estar guardada para algo que ainda vai nascer ("" = nao esta). Aqui nada;
+## o mundo grande guarda o lugar do castelo enquanto ha a fogueira (lote F2).
+func motivo_lugar_guardado(_casa: Vector2i) -> String:
 	return ""
 
 

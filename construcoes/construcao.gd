@@ -30,6 +30,7 @@ var barra: Node2D  ## construcoes/barra_obra.gd: tempo que falta, em cima da art
 var icone_cheia: Sprite2D  ## icone do recurso em cima da arte quando a producao encheu
 var topo := 0.0   ## y (local) do topo do desenho: barra e icone ficam acima dele
 var estagio := 0  ## estagio do desenho mostrado agora (0 = ainda nenhum)
+var _tempo_quadro := 0.0  ## lote F2: s do desenho animado (para com o jogo pausado)
 
 
 ## Liga o no a uma construcao do estado e posiciona no mapa.
@@ -54,6 +55,16 @@ func configurar(c: Dictionary, f: DadosConstrucao, mapa: Node) -> void:
 	add_child(barra)
 	_trocar_desenho()
 	_atualizar()
+	set_process(f.quadros > 1)
+
+
+## Desenho animado (ficha com quadros > 1, a fogueira): troca o quadro a cada ms_quadro ms, pelo
+## tempo do quadro (so desenho, nao e regra de jogo; para com o jogo pausado).
+func _process(delta: float) -> void:
+	if texture == null or ficha.quadros <= 1 or ficha.ms_quadro <= 0:
+		return
+	_tempo_quadro += delta
+	frame = int(_tempo_quadro * 1000.0 / float(ficha.ms_quadro)) % ficha.quadros
 
 
 ## Poe o desenho do estagio de agora (e a barra e o icone em cima dele), se mudou.
@@ -63,6 +74,7 @@ func _trocar_desenho() -> void:
 		return
 	estagio = e
 	texture = ficha.textura_do_estagio(e)
+	hframes = maxi(1, ficha.quadros) if texture else 1
 	topo = -ficha.ponto_apoio.y
 	if texture and texture.get_image():
 		topo += texture.get_image().get_used_rect().position.y
@@ -84,6 +96,7 @@ func posicionar(mapa: Node) -> void:
 
 func _ready() -> void:
 	Jogo.segundo_passou.connect(_atualizar)
+	set_process(ficha != null and ficha.quadros > 1)  # lote F2: so a construcao animada usa o _process
 
 
 ## Chamado 1 vez por segundo pelo Timer unico do Jogo (nunca em _process).

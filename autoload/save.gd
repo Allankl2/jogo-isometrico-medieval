@@ -17,6 +17,9 @@ extends Node
 ## M5h2); desligada (so nos testes), grava e abre a v10 e recusa a v11 (sem gravar por cima).
 ## 12: relogio do dia (lote D1): dia, hora_do_dia (0 a 599) e noite_resolvida. A v11 abre no
 ## dia 1, de manha; valor estranho se conserta (nunca recusa o save por causa do relogio).
+## 13: a vila comeca pela fogueira (lote F2): construcao "fogueira" e vila com a fogueira no
+## meio (sem castelo). Nada se converte: a v12 abre igual. Sobe para um APK antigo nao abrir a
+## vila com fogueira como save invalido (ele diz que e de versao mais nova).
 const Direcoes := preload("res://heroi/direcoes.gd")
 ## Lote M5h1: a vila do save v11 precisa caber no mundo grande (o 26x26 dela dentro do mundo e
 ## fora do mar) e ter o castelo no lugar do centro; o portao errado se recalcula.
@@ -24,7 +27,7 @@ const Fundacao := preload("res://mundo/fundacao.gd")
 const MundoGrande := preload("res://mundo/mundo_grande.gd")
 const DadosMundo := preload("res://mundo/dados_mundo.gd")
 const VERSAO := 10        ## versao gravada com a chave do mundo grande desligada (so nos testes)
-const VERSAO_MUNDO := 12  ## versao gravada com a chave ligada (12 desde o lote D1)
+const VERSAO_MUNDO := 13  ## versao gravada com a chave ligada (13 desde o lote F2)
 ## A primeira versao do mundo grande: save abaixo dela e "de antes do mundo" (vai para o mundo e
 ## ganha a copia de antes, com este numero no nome). Fixa: a v11 nunca e copiada de novo.
 const VERSAO_PRIMEIRO_MUNDO := 11
@@ -185,6 +188,7 @@ func apagar_e_recomecar() -> bool:
 	Jogo.novo_jogo()
 	if Jogo.mundo_grande:
 		Jogo.comecar_no_mundo()  # lote M5d: no mundo grande, sem vila (o jogador funda)
+		Jogo.recursos_do_novo_jogo_no_mundo()  # lote F2: so a comida
 	_sujo = false
 	return true
 
@@ -453,7 +457,8 @@ static func portoes_da_vila(centro: Vector2i) -> Array[Vector2i]:
 	return l
 
 
-## true se a lista crua de construcoes tem o castelo no canto do centro (centro - (2, 2)).
+## true se a lista crua de construcoes tem o castelo no canto do centro (centro - (2, 2)) ou,
+## sem castelo (lote F2), a fogueira no 2x2 do meio (centro - (1, 1)).
 func _castelo_no_centro(lista, centro: Vector2i) -> bool:
 	if not (lista is Array):
 		return false
@@ -461,6 +466,10 @@ func _castelo_no_centro(lista, centro: Vector2i) -> bool:
 	for c in lista:
 		if c is Dictionary and c.get("tipo") == "castelo" and _casa(c.get("casa")):
 			return Vector2i(int(c.casa[0]), int(c.casa[1])) == canto
+	var canto_fogueira: Vector2i = Jogo.Mapa.no_centro_em(Jogo.Mapa.CANTO_FOGUEIRA, centro)
+	for c in lista:
+		if c is Dictionary and c.get("tipo") == Jogo.TIPO_FOGUEIRA and _casa(c.get("casa")):
+			return Vector2i(int(c.casa[0]), int(c.casa[1])) == canto_fogueira
 	return false
 
 
@@ -568,6 +577,10 @@ func _converter(d: Dictionary) -> Dictionary:
 		d["hora_do_dia"] = 0
 		d["noite_resolvida"] = 0
 		d["versao"] = 12
+	if int(d.versao) == 12 and Jogo.mundo_grande:
+		# v12 -> v13 (lote F2): nada muda; a vila de antes fica com o castelo, a sem vila mantem
+		# os recursos e funda com a fogueira
+		d["versao"] = 13
 	return d
 
 
