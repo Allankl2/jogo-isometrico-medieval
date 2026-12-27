@@ -181,7 +181,6 @@ func _process(delta: float) -> void:
 	conferir_saque()
 	var perto := perto_da_torre() or perto_da_fogueira()
 	if perto != _perto_torre:
-		hud.definir_texto_subir(fogueira != null)
 		_perto_torre = perto
 		hud.mostrar_subir(perto)
 
@@ -260,6 +259,7 @@ func fundar_aqui() -> bool:
 	_soltar_presos()
 	fechar_previa()
 	hud.configurar_cena(NOME_MUNDO)  # com a vila: construir (na torre) e tropas (no chao)
+	conferir_botao_subir()  # lote F2: "Construir" ja aparece, sem esperar o proximo quadro
 	atualizar_aviso_patio()
 	Save.salvar_agora()  # fundar e mudanca importante: grava na hora
 	return true
@@ -390,7 +390,10 @@ func conferir_estagio_muros() -> void:
 ## mais perto do lado da torre, como na base.
 func _heroi_ao_lado_da_torre() -> void:
 	var c := Vector2i(int(Jogo.vila.centro[0]), int(Jogo.vila.centro[1]))
-	var casa: Vector2i = heroi.casa_livre_perto(MapaBase.no_centro_em(MapaBase.CASA_INICIAL_HEROI, c))
+	var perto := MapaBase.CASA_INICIAL_HEROI
+	if fogueira != null:
+		perto = MapaBase.CASA_FRENTE_FOGUEIRA  # lote F2: na frente da fogueira, com "Construir"
+	var casa: Vector2i = heroi.casa_livre_perto(MapaBase.no_centro_em(perto, c))
 	heroi.pos_mapa = Vector2(casa)
 	heroi.position = heroi.mundo_de(heroi.pos_mapa)
 	Jogo.guardar_posicao_heroi(NOME_MUNDO, casa, heroi.direcao)
@@ -603,6 +606,7 @@ func virar_castelo() -> bool:
 		_tirar_objeto(no_fogueira)
 	fogueira = null
 	_tirar_terra_fogueira()  # some junto: nada sobra embaixo do castelo
+	hud.definir_texto_subir(false)  # o botao e o selo voltam a ser da torre
 	for c in Jogo.construcoes:  # o castelo e a torre novos
 		if not construcoes_nos.has(c.id_unico) and not Jogo.esta_guardada(c):
 			_colocar(c)
@@ -656,12 +660,11 @@ func mostrar_balao_fogueira() -> void:
 		Jogo.motivo_nao_virar_castelo(), fogueira.global_position + Vector2(0, fogueira.topo), virar_castelo)
 
 
-## Com a fogueira, as casas do 4x4 do castelo e a da torre nao aceitam obra (lote F2); o resto
-## como sempre.
-func motivo_casa_nao_serve(casa: Vector2i, ignorar: Node = null) -> String:
+## Com a fogueira, as casas do 4x4 do castelo e a da torre nao aceitam obra (lote F2).
+func motivo_lugar_guardado(casa: Vector2i) -> String:
 	if fogueira != null and casas_reservadas().has(casa) and ocupacao.get(casa) != fogueira:
 		return MOTIVO_LUGAR_CASTELO
-	return super(casa, ignorar)
+	return ""
 
 
 ## As casas do 4x4 do castelo e a da torre de comando desta vila (casa -> true). Com a
@@ -678,8 +681,10 @@ func casas_reservadas() -> Dictionary:
 ## Heroi, goblins e moedas no 4x4 do castelo ou na casa da torre vao para a casa livre mais
 ## perto fora delas (ao virar castelo). O heroi grava a posicao nova.
 func tirar_do_castelo() -> void:
+	if heroi == null:
+		return
 	var proibidas := casas_reservadas()
-	if heroi != null and proibidas.has(heroi.casa_de(heroi.pos_mapa)):
+	if precisa_sair_do_castelo(heroi.pos_mapa, proibidas):
 		var casa := casa_fora_de(heroi.casa_de(heroi.pos_mapa), proibidas)
 		heroi.pos_mapa = Vector2(casa)
 		heroi.position = heroi.mundo_de(heroi.pos_mapa)
@@ -687,9 +692,15 @@ func tirar_do_castelo() -> void:
 	if goblins == null:
 		return
 	for n in goblins.vivos() + goblins.moedas:
-		if is_instance_valid(n) and proibidas.has(Vector2i(roundi(n.pos_mapa.x), roundi(n.pos_mapa.y))):
+		if is_instance_valid(n) and precisa_sair_do_castelo(n.pos_mapa, proibidas):
 			n.pos_mapa = Vector2(casa_fora_de(Vector2i(roundi(n.pos_mapa.x), roundi(n.pos_mapa.y)), proibidas))
 			n.position = mundo_de(n.pos_mapa)
+
+
+## true se quem esta em "pos" tem que sair ao virar castelo: na casa do castelo ou da torre, ou
+## so encostando neles (o pe do heroi ja nao cabe ali).
+func precisa_sair_do_castelo(pos: Vector2, proibidas: Dictionary) -> bool:
+	return proibidas.has(Vector2i(roundi(pos.x), roundi(pos.y))) or not cabe(pos, heroi.RAIO_PE)
 
 
 ## Casa livre (o pe do heroi cabe) mais perto de "casa", fora das "proibidas", ate
@@ -751,6 +762,14 @@ func casa_torre_comando() -> Vector2i:
 func perto_da_torre() -> bool:
 	return Jogo.vila_fundada() and heroi != null and fogueira == null and Jogo.contar("torre_comando") > 0 \
 		and VilaNoMapa.perto_da_torre(heroi, casa_torre_comando())
+
+
+## Lote F2: mostra agora o botao do canto ("Construir" perto da fogueira, "Subir na torre" perto
+## da torre) e o texto dele e do selo.
+func conferir_botao_subir() -> void:
+	_perto_torre = perto_da_torre() or perto_da_fogueira()
+	hud.definir_texto_subir(fogueira != null)
+	hud.mostrar_subir(_perto_torre)
 
 
 ## Lote F2: true se o heroi esta a ate DISTANCIA_CONSTRUIR_FOGUEIRA casa da borda do 2x2 da

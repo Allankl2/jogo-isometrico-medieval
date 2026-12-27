@@ -27,6 +27,9 @@ const CANTO_CASTELO := Vector2i(CENTRO_BASE - 2, CENTRO_BASE - 2)
 ## Canto da fogueira 2x2 (lote F2 da vila nova): o 2x2 do meio do 4x4 do castelo (31..32). A
 ## fogueira nasce ao fundar e vira o castelo 1 no mesmo lugar.
 const CANTO_FOGUEIRA := CANTO_CASTELO + Vector2i(1, 1)
+## Lote F2: onde o heroi fica ao fundar, na frente da fogueira (1 casa abaixo do 2x2, a 1 casa
+## dela: o botao "Construir" ja aparece).
+const CASA_FRENTE_FOGUEIRA := CANTO_FOGUEIRA + Vector2i(1, 2)
 ## Canto do castelo 2x2 de antes do save v10 (31..32).
 const CANTO_CASTELO_ANTIGO := Vector2i(CENTRO_BASE - 1, CENTRO_BASE - 1)
 const BORDA := 3            ## casas fora da base: 1 de divisa + 2 de fosso

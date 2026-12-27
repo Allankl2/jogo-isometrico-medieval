@@ -11,7 +11,8 @@ extends RefCounted
 ##    nao mexe nos recursos (abrir um save sem vila mantem os dele);
 ## e) save v13: a fogueira grava e volta; no meio da obra reabre com a torre e sem cobrar de novo;
 ##    a v12 com vila abre igual; a v12 sem vila mantem os recursos; fogueira fora do lugar recusa;
-## f) a fogueira nao se vende nem se limpa (e a ficha nao deixa mover nem por na loja).
+## f) a fogueira nao se vende nem se limpa (e a ficha nao deixa mover nem por na loja);
+## g) a chave dos testes antigos (fundar_com_castelo) nasce desligada e nada fora de testes/ a liga.
 ## So confere se compila no lote; quem roda e o qa.
 
 const Status := preload("res://personagem/status.gd")
@@ -47,7 +48,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var chave: bool = jogo.mundo_grande
 	var modo: String = jogo.modo_camera
 	var texto_save := FileAccess.get_file_as_string(save.caminho)
-	for parte in [_fundar, _loja, _virar, _novo_jogo, _save, _fixa]:
+	for parte in [_fundar, _loja, _virar, _novo_jogo, _save, _fixa, _chave]:
 		parte.call()
 		_sair()
 	jogo.novo_jogo()
@@ -382,3 +383,53 @@ func _fixa() -> void:
 		_erros_fixa, [
 			["\tif f == null or not f.removivel:\n\t\treturn {}\n\tconstrucoes.erase(c)", "\tif f == null:\n\t\treturn {}\n\tconstrucoes.erase(c)", "vender", "qualquer construcao se vende"],
 		])
+
+
+# ---------------------------------------------------------------- g) a chave dos testes antigos
+
+## Arquivos .gd fora de testes/ (e das pastas que nao vao no jogo): caminho -> texto.
+func _scripts_do_jogo(pasta: String, saida: Dictionary) -> void:
+	for sub in DirAccess.get_directories_at(pasta):
+		var c := pasta.path_join(sub)
+		if c in ["res://testes", "res://.godot", "res://assets/_preview", "res://builds"]:
+			continue
+		_scripts_do_jogo(c, saida)
+	for arq in DirAccess.get_files_at(pasta):
+		if arq.get_extension() == "gd":
+			saida[pasta.path_join(arq)] = FileAccess.get_file_as_string(pasta.path_join(arq))
+
+
+## Problemas da chave: o Jogo "j" novo (sem _novo) com ela ligada, ou algum script do jogo
+## em "scripts" que a liga.
+func _erros_chave(j: Node, scripts: Dictionary) -> Array:
+	var p := []
+	if j.fundar_com_castelo:
+		p.append("nasce: fundar_com_castelo nasce ligada")
+	for caminho in scripts:
+		if "fundar_com_castelo = " in scripts[caminho]:
+			p.append("liga: %s liga fundar_com_castelo" % caminho)
+	return p
+
+
+func _chave() -> void:
+	var scripts := {}
+	_scripts_do_jogo("res://", scripts)
+	var j: Node = load(JOGO).new()
+	var p := _erros_chave(j, scripts)
+	j.free()
+	r.checar("F2 g: fundar_com_castelo nasce desligada e nenhum script fora de testes/ a liga (%d scripts)" % scripts.size(),
+		p.is_empty() and scripts.has(JOGO), str(p))
+	var s := _copia(JOGO, "var fundar_com_castelo := false", "var fundar_com_castelo := true")
+	var quebrou := false
+	if s != null:
+		var jc: Node = s.new()
+		quebrou = _erros_chave(jc, scripts).any(func(x): return x.begins_with("nasce"))
+		jc.free()
+	r.checar("F2 copia quebrada (a chave nasce ligada): o teste REPROVA", quebrou)
+	var ligando := scripts.duplicate()
+	var mundo := "res://mundo/mapa_mundo.gd"
+	ligando[mundo] = str(ligando.get(mundo, "")) + "\n\nfunc _ligar() -> void:\n\tJogo.fundar_com_castelo = true\n"
+	var j2: Node = load(JOGO).new()
+	r.checar("F2 copia quebrada (um script do jogo liga a chave): o teste REPROVA",
+		_erros_chave(j2, ligando).any(func(x): return x.begins_with("liga")))
+	j2.free()

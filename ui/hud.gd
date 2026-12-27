@@ -47,6 +47,8 @@ const COR_TEXTO_DESLIGADO := Color(0.86, 0.81, 0.70)  ## texto do botao desligad
 @onready var subir: Button = $Raiz/Subir
 const TEXTO_SUBIR := "Subir na torre"
 const TEXTO_CONSTRUIR_FOGUEIRA := "Construir"  ## lote F2: perto da fogueira
+const TEXTO_SELO_TORRE := "Torre de comando"
+const TEXTO_SELO_FOGUEIRA := "Fogueira"  ## lote F2: o selo da visao de cima com a fogueira
 @onready var descer: Button = $Raiz/Descer
 @onready var aviso: Label = $Raiz/Aviso
 @onready var em_breve: Label = $Raiz/EmBreve
@@ -168,11 +170,12 @@ func painel_aberto() -> bool:
 
 
 ## Lote F2: com a fogueira (sem torre) o mesmo botao diz "Construir" e abre a mesma visao de
-## cima; com a torre volta a "Subir na torre".
+## cima, e o selo do topo diz "Fogueira"; com a torre voltam "Subir na torre" e "Torre de comando".
 func definir_texto_subir(com_fogueira: bool) -> void:
 	var texto := TEXTO_CONSTRUIR_FOGUEIRA if com_fogueira else TEXTO_SUBIR
 	if subir.text != texto:
 		subir.text = texto
+	selo.text = TEXTO_SELO_FOGUEIRA if com_fogueira else TEXTO_SELO_TORRE
 
 
 ## O mapa chama quando o heroi chega perto da torre de comando ou se afasta.
