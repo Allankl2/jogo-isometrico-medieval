@@ -61,7 +61,7 @@ func _ready() -> void:
 	Estilo.aplicar_ouro(fechar_botao)
 	topo.add_child(fechar_botao)
 	_grade = GridContainer.new()
-	_grade.columns = 4  # 7 cartoes (com o muro, lote C4) em 2 linhas: a loja nao cresce para baixo
+	_grade.columns = 4  # 8 cartoes (o muro do C4 e a tocha do F3) em 2 linhas: a loja nao cresce para baixo
 	_grade.add_theme_constant_override("h_separation", 12)
 	_grade.add_theme_constant_override("v_separation", 12)
 	coluna.add_child(_grade)
@@ -94,6 +94,7 @@ func atualizar() -> void:
 		var n := g.size()
 		_artes[tipo].texture = Jogo.ficha(tipo).textura_do_estagio(
 			Jogo.estagio_desenho(g[0] if n > 0 else {}, tipo))
+		_artes[tipo].texture = Jogo.ficha(tipo).primeiro_quadro(_artes[tipo].texture)
 		var l: Label = _motivos[tipo]
 		_custos[tipo].visible = n == 0
 		if n > 0:

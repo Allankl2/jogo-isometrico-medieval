@@ -1,20 +1,29 @@
 extends Node
 ## Lote D3 (dia e noite): as luzes da vila no escuro da noite (noite/escuro.gd pergunta a cada
 ## quadro, so de noite).
-## - Dao luz, com o centro no meio da area: o castelo (RAIO_CASTELO_CASAS), a torre de comando e as
-##   construcoes prontas (RAIO_CONSTRUCAO_CASAS). Em melhoria (nivel 2 ou mais) continua com luz.
-## - Nao dao luz: o muro, a construcao ainda na primeira obra e a guardada. Sem vila, nenhuma.
+## - Lote F3: so a fogueira, o castelo e as tochas dao luz (TIPOS_COM_LUZ); a torre e as outras
+##   construcoes ficam escuras. Raio RAIO_FOGO_CASAS na fogueira e no castelo, RAIO_TOCHA_CASAS na
+##   tocha. O castelo ja ilumina na obra (o castelo 1 nos 30 s, as melhorias): virar castelo nao
+##   apaga a vila. A guardada nao ilumina. Sem vila, nenhuma.
+## - O centro: no castelo, o meio da area; na fogueira e na tocha, a base do fogo do desenho
+##   (FOGO_FOGUEIRA; FOGO_TOCHA_Y pelo estagio, que segue o nivel do castelo).
+## - No maximo 1 + 10 (castelo ou fogueira e as 10 tochas do castelo 4) = 11, dentro das 12 do
+##   shader.
 ## - Leve: a lista das construcoes com luz (fontes) so e refeita quando a vila muda (a "assinatura"
 ##   das construcoes, conferida so depois de um estado_mudou, ou quando uma primeira obra termina).
 ##   Por quadro, so a escolha: castelo e torre de comando primeiro, depois as mais perto do meio
 ##   da tela, so as que alcancam a tela, ate o maximo do shader.
 ## So muda a tela: nao mexe em goblin, save nem regra de jogo.
-## Numeros provisorios (o GDD nao define): as constantes daqui.
+## Raios do plano do F3 (o GDD nao define); a base do fogo vem da arte (COMO_USAR.md).
 
-const RAIO_CASTELO_CASAS := 7.0     ## raio da luz do castelo, em casas
-const RAIO_CONSTRUCAO_CASAS := 4.0  ## torre de comando e as outras construcoes prontas
-const TIPOS_PRIMEIRO := ["castelo", "torre_comando"]  ## entram antes das outras
-const TIPO_MURO := "muro"
+const RAIO_FOGO_CASAS := 6.0        ## raio da luz da fogueira e do castelo, em casas
+const RAIO_TOCHA_CASAS := 4.0       ## raio da luz da tocha
+const TIPOS_COM_LUZ := ["fogueira", "castelo", "tocha"]
+const TIPOS_PRIMEIRO := ["castelo", "fogueira"]  ## entram antes das tochas
+const TIPO_TOCHA := "tocha"
+const TIPO_FOGUEIRA := "fogueira"
+const FOGO_FOGUEIRA := Vector2(80, 128)    ## base do fogo no quadro da fogueira (pe em (80, 152))
+const FOGO_TOCHA_Y: Array[int] = [42, 40, 38, 38]  ## y da base do fogo no quadro da tocha, por estagio (x 32)
 
 var mapa: Node2D                ## mundo/mapa_mundo.gd (centro_da_area)
 var fontes: Array = []          ## [centro em px do mundo, raio em casas, primeiro (bool)]
@@ -32,16 +41,14 @@ func _ao_mudar_estado() -> void:
 	_talvez_mudou = true  # so marca: a conta fica para a noite
 
 
-## true se a construcao "c" da luz agora: nem muro, nem guardada, nem na primeira obra.
+## true se a construcao "c" da luz agora: fogueira, castelo (tambem na obra) ou tocha, nao guardada.
 static func tem_luz(c: Dictionary) -> bool:
-	if Jogo.esta_guardada(c) or c.get("tipo", "") == TIPO_MURO:
-		return false
-	return Jogo.obra_pronta(c) or int(c.get("nivel", 1)) > 1
+	return c.get("tipo", "") in TIPOS_COM_LUZ and not Jogo.esta_guardada(c)
 
 
 ## Raio da luz, em casas, de uma construcao do tipo "tipo".
 static func raio_casas(tipo: String) -> float:
-	return RAIO_CASTELO_CASAS if tipo == "castelo" else RAIO_CONSTRUCAO_CASAS
+	return RAIO_TOCHA_CASAS if tipo == TIPO_TOCHA else RAIO_FOGO_CASAS
 
 
 ## Confere se a vila mudou (so depois de um estado_mudou ou de uma primeira obra terminar) e,
@@ -57,9 +64,10 @@ func conferir() -> void:
 		refazer()
 
 
-## O que decide as luzes: vila fundada e, de cada construcao, id, canto e se da luz.
+## O que decide as luzes: vila fundada, o estagio do desenho (a altura do fogo da tocha) e, de
+## cada construcao, id, canto e se da luz.
 func assinatura() -> Array:
-	var a: Array = [Jogo.vila_fundada()]
+	var a: Array = [Jogo.vila_fundada(), Jogo.estagio_desenho({}, TIPO_TOCHA)]
 	for c in Jogo.construcoes:
 		a.append([int(c.id_unico), int(c.casa[0]), int(c.casa[1]), tem_luz(c)])
 	return a
@@ -76,13 +84,25 @@ func refazer() -> void:
 		var f: DadosConstrucao = Jogo.ficha(c.tipo)
 		if f == null:
 			continue
-		if not tem_luz(c):
-			var na_obra: bool = not Jogo.esta_guardada(c) and c.tipo != TIPO_MURO
-			if na_obra and (_proxima_obra < 0 or int(c.fim_obra) < _proxima_obra):
+		if c.tipo == "castelo" and not Jogo.obra_pronta(c):
+			# a obra do castelo muda o estagio quando termina (a altura do fogo das tochas)
+			if _proxima_obra < 0 or int(c.fim_obra) < _proxima_obra:
 				_proxima_obra = int(c.fim_obra)
+		if not tem_luz(c):
 			continue
-		var centro: Vector2 = mapa.to_global(mapa.centro_da_area(Vector2i(c.casa[0], c.casa[1]), f.tamanho))
-		fontes.append([centro, raio_casas(c.tipo), c.tipo in TIPOS_PRIMEIRO])
+		fontes.append([mapa.to_global(centro_da_luz(c, f)), raio_casas(c.tipo), c.tipo in TIPOS_PRIMEIRO])
+
+
+## Centro da luz de "c" (ficha "f"), no mapa: o meio da area do castelo; na fogueira e na tocha, a
+## base do fogo do desenho (o no fica no pe, com offset = -ponto_apoio).
+func centro_da_luz(c: Dictionary, f: DadosConstrucao) -> Vector2:
+	var canto := Vector2i(c.casa[0], c.casa[1])
+	if c.tipo == TIPO_FOGUEIRA:
+		return mapa.pe_da_area(canto, f.tamanho) + FOGO_FOGUEIRA - f.ponto_apoio
+	if c.tipo == TIPO_TOCHA:
+		var e := clampi(Jogo.estagio_desenho(c), 1, FOGO_TOCHA_Y.size())
+		return mapa.pe_da_area(canto, f.tamanho) + Vector2(f.ponto_apoio.x, FOGO_TOCHA_Y[e - 1]) - f.ponto_apoio
+	return mapa.centro_da_area(canto, f.tamanho)
 
 
 ## As luzes deste quadro: [[centro em px da tela, raio em px], ...], ate "maximo". "ct" e a

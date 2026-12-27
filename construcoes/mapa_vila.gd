@@ -394,6 +394,8 @@ static func perde_passagem(antes: Dictionary, depois: Dictionary, grupos: Array)
 ## algum alvo, ou se o patio dela (quartel) nasceria sem caminho. Tropa embaixo dela nao conta
 ## (ela sai para a casa livre mais perto). ignorar: a construcao sendo movida. nivel: o do patio.
 func fecharia_passagem(tipo: String, canto: Vector2i, ignorar: Node = null, nivel := 1) -> bool:
+	if not Jogo.ficha(tipo).barra_passo:
+		return false  # lote F3: quem nao barra o passo (a tocha) nunca fecha a passagem
 	var tam: Vector2i = Jogo.ficha(tipo).tamanho
 	var fechadas := {}
 	for k in casas_da_area(canto, tam):
@@ -766,6 +768,8 @@ func alfas_extras(alfas: Dictionary) -> void:
 ## Construcao com fileiras_bloqueiam_passo na ficha (o castelo): so as fileiras da frente
 ## barram o passo; as de tras (telhado) deixam o heroi passar por tras do desenho.
 func bloqueia_passo(dono: Node, casa: Vector2i) -> bool:
+	if "ficha" in dono and dono.ficha != null and not dono.ficha.barra_passo:
+		return false  # lote F3 (base): a tocha nao barra
 	if not ("ficha" in dono) or dono.ficha == null or dono.ficha.fileiras_bloqueiam_passo <= 0:
 		return true
 	return VilaNoMapa.bloqueia_passo(dono, casa)

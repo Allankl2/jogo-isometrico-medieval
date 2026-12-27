@@ -699,8 +699,8 @@ Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). De
 
 ## A luz da vila (lote D3 de dia e noite)
 
-- **Quem dá luz:** `noite/luzes_vila.gd` (nó filho do escuro). O castelo dá luz de 7 casas (`RAIO_CASTELO_CASAS`); a torre de comando e as construções prontas, de 4 (`RAIO_CONSTRUCAO_CASAS`). Em melhoria (nível 2 ou mais) continua com luz. Muro, construção na primeira obra e guardada não dão luz. Sem vila, nenhuma. O centro é o meio da área (`centro_da_area`).
-- **Escolha por quadro:** até 12 (`MAXIMO_LUZES`), pelo `definir_luzes()` do escuro: castelo e torre de comando primeiro, depois as mais perto do meio da tela. Só entram as que alcançam a tela (o círculo, não só o centro).
+- **Quem dá luz:** `noite/luzes_vila.gd` (nó filho do escuro). O castelo dá luz de 7 casas (`RAIO_CASTELO_CASAS`); a torre de comando e as construções prontas, de 4 (`RAIO_CONSTRUCAO_CASAS`). Em melhoria (nível 2 ou mais) continua com luz. Muro, construção na primeira obra e guardada não dão luz. Sem vila, nenhuma. O centro é o meio da área (`centro_da_area`). **Mudou no lote F3** (ver a seção da tocha): só fogueira, castelo e tocha dão luz.
+- **Escolha por quadro:** até 12 (`MAXIMO_LUZES`), pelo `definir_luzes()` do escuro: castelo e torre de comando primeiro (desde o F3: castelo e fogueira), depois as mais perto do meio da tela. Só entram as que alcançam a tela (o círculo, não só o centro).
 - **Leve:** a lista das construções com luz só é refeita quando a vila muda. Cada `estado_mudou` só marca; de noite, a "assinatura" (vila fundada e, de cada construção, id, canto e se dá luz) é comparada, e só se mudou a lista é refeita. Uma primeira obra que termina também refaz (pela hora do fim dela). Por quadro, só a escolha das 12 e a conta da tela. De dia nada disso roda (a camada invisível volta antes).
 - **Antes de desenhar:** o escuro conta de novo a posição de todas as luzes, também a do herói, em `RenderingServer.frame_pre_draw`, porque na troca de zoom a câmera só assenta depois dos `_process` e a luz atrasaria 1 quadro.
 - **Por cima do escuro de noite:** os losangos verdes e vermelhos de construir (`construir/posicionador.gd`) e de mover (`construir/movedor.gd`) desenham em `PosicionadorAcimaDoEscuro` e `MovedorAcimaDoEscuro`, dentro de `AcimaDoEscuro`; o balão do nome vai para `AcimaDoEscuro` (`mapa_mundo.conferir_balao_noite()`). De dia, e na base e na rua, tudo como antes. A construção meio transparente da prévia continua no mundo.
@@ -714,6 +714,15 @@ Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). De
 - **Batidas:** ficam em `mapa_mundo.batidas` (casa → número), só na memória. Na 3ª (`BATIDAS_PARA_DERRUBAR`) chama o `limpar()` de sempre: recurso (`Jogo.limpar_terreno`), "+15" na tela, `Jogo.removidos`, `sem_objeto` e `Save.salvar_agora()`. Nas outras, o desenho treme (`Bater.tremer`: gira um pouco em volta do pé e volta a 0).
 - **Sem vila:** o mundo lê `Jogo.removidos` para `sem_objeto` também antes de fundar (`_marcar_removidos()`), então o que foi derrubado não volta ao reabrir. A fundação só soma casas a `removidos`; nada é devolvido.
 - **Números provisórios:** as constantes de `natureza/bater.gd`.
+
+## A tocha e a luz da vila (lote F3 da vila nova)
+
+- **Tocha:** ficha `construcoes/fichas/tocha.tres` (5 madeira, `tempo_obra` 0, 1x1, `em_sequencia`, `removivel`, sem `movivel`), na loja (`Jogo.TIPOS_LOJA`). A arte são os 4 estágios de `assets/construcoes/topdown/tocha/` (6 quadros de 110 ms, pé (32,88)); o estágio é o de sempre (`Jogo.estagio_desenho`: o nível do castelo, 1 na fogueira).
+- **Não barra o passo:** campo novo `barra_passo` na ficha (padrão true; a tocha false). `bloqueia_passo` (mapa da vila e mundo) devolve false para ela, e `fecharia_passagem` nem procura. A casa continua ocupada para construir, mover e o toque.
+- **Limite:** `Jogo.LIMITE_TOCHAS_POR_NIVEL` pelo nível do castelo em uso (`nivel_castelo()`: 0 na fogueira e na obra do castelo 1), conferido em `motivo_nao_compra`.
+- **Luz (`noite/luzes_vila.gd`):** só `TIPOS_COM_LUZ` (fogueira, castelo, tocha), não guardados, iluminam; o castelo também na obra. Raio `RAIO_FOGO_CASAS` (6) na fogueira e no castelo, `RAIO_TOCHA_CASAS` (4) na tocha. `centro_da_luz()`: meio da área no castelo; base do fogo na fogueira (`FOGO_FOGUEIRA`) e na tocha (`FOGO_TOCHA_Y` pelo estágio). A assinatura inclui o estágio do desenho, e o fim da obra do castelo (que muda o estágio) refaz a lista sem aviso. Máximo do jogo: 1 + 10 = 11 luzes, dentro de `Escuro.MAXIMO_LUZES` (12).
+- **Desmaio:** `Jogo.casa_de_acordar_na_vila()` (na frente da fogueira, `MapaBase.CASA_FRENTE_FOGUEIRA`, enquanto ela existe; senão ao lado da torre) é usada por `Jogo.acordar_na_vila()` e por `mapa_mundo.casa_de_nascer_na_vila()`: os dois na mesma casa.
+- **Save:** não muda (v13); a tocha é só mais um tipo da lista de construções.
 
 ## A vila começa pela fogueira (lote F2 da vila nova)
 

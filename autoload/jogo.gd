@@ -235,7 +235,7 @@ func fundar(centro: Vector2i, portao: Vector2i, limpas: Array = []) -> bool:
 
 ## Construcoes da loja, na ordem dos cartoes (lista fixa: no APK a pasta das fichas
 ## nao pode ser listada com seguranca).
-const TIPOS_LOJA := ["serraria", "fazenda", "quartel", "pedreira", "mina_de_ouro", "torre_arqueiros", "muro"]
+const TIPOS_LOJA := ["serraria", "fazenda", "quartel", "pedreira", "mina_de_ouro", "torre_arqueiros", "muro", "tocha"]
 ## Motivos de nao poder comprar (mostrados no cartao da loja).
 const MOTIVO_NIVEL := "Castelo nível %d"
 const MOTIVO_LIMITE := "Limite: %d"
@@ -256,7 +256,8 @@ const RENDE_LIMPAR := {"Árvore": ["madeira", 15], "Pedra": ["pedra", 15]}
 # A vila do mundo grande comeca pela fogueira (nivel 0 do castelo): libera 1 serraria e 1
 # fazenda (LIMITE_NA_FOGUEIRA). Virar castelo cobra CUSTO_VIRAR_CASTELO, poe o castelo 1 em obra
 # por TEMPO_VIRAR_CASTELO s no mesmo lugar e a torre de comando pronta, de graca, ja no comeco.
-# Numeros decididos pelo Allan (nao sao provisorios).
+# Do Allan so o custo (60 madeira + 30 pedra). Os 30 s e os limites da fogueira vieram do plano do
+# F2 (o GDD nao define).
 
 const TIPO_FOGUEIRA := "fogueira"
 const CUSTO_VIRAR_CASTELO := {"madeira": 60, "pedra": 30}
@@ -264,6 +265,19 @@ const TEMPO_VIRAR_CASTELO := 30
 ## Na fogueira (nivel 0) a loja libera so estes tipos, ate este tanto de cada.
 const LIMITE_NA_FOGUEIRA := {"serraria": 1, "fazenda": 1}
 const MOTIVO_FALTA := "Falta %s"  ## "Falta 20 madeira, 10 pedra"
+# ---------------------------------------------------------------- tocha (lote F3)
+# 5 madeira, na hora, 1x1, em sequencia, removivel (devolve os 5), nao se move nem barra o passo
+# (ficha construcoes/fichas/tocha.tres). Quantas: pelo nivel do castelo em uso (na fogueira e nos
+# 30 s da obra dela, nivel 0). Numeros do plano do F3 (o GDD nao define).
+const TIPO_TOCHA := "tocha"
+const LIMITE_TOCHAS_POR_NIVEL := {0: 2, 1: 4, 2: 6, 3: 8, 4: 10}
+
+
+## Quantas tochas a vila pode ter agora (pelo nivel do castelo em uso).
+func limite_tochas() -> int:
+	return int(LIMITE_TOCHAS_POR_NIVEL.get(nivel_castelo(), LIMITE_TOCHAS_POR_NIVEL[NIVEL_MAXIMO_CASTELO]))
+
+
 ## So os testes de antes do F2 ligam (testes/vila_pronta.gd): fundar poe o castelo 1 e a torre
 ## prontos, como era antes da fogueira. O jogo nunca liga.
 var fundar_com_castelo := false
@@ -396,6 +410,8 @@ func motivo_nao_compra(tipo: String) -> String:
 		return MOTIVO_NIVEL % f.nivel_castelo
 	if na_fogueira and contar(tipo) >= int(LIMITE_NA_FOGUEIRA[tipo]):
 		return MOTIVO_LIMITE % int(LIMITE_NA_FOGUEIRA[tipo])
+	if tipo == TIPO_TOCHA and contar(tipo) >= limite_tochas():  # lote F3
+		return MOTIVO_LIMITE % limite_tochas()
 	if f.maximo_por_base > 0 and contar(tipo) >= f.maximo_por_base:
 		return MOTIVO_LIMITE % f.maximo_por_base
 	if not tem(f.custo):
@@ -1036,13 +1052,21 @@ func acordar_no_mundo() -> void:
 	estado_mudou.emit()
 
 
+## Onde o heroi acorda na vila do mundo grande (o mapa usa a mesma, casa_de_nascer_na_vila): com a
+## fogueira (lote F3), na casa da frente dela, com "Construir" a vista; com o castelo, ao lado da
+## torre, como antes.
+func casa_de_acordar_na_vila() -> Vector2i:
+	var perto: Vector2i = Mapa.CASA_FRENTE_FOGUEIRA if not fogueira().is_empty() else Mapa.CASA_INICIAL_HEROI
+	return Mapa.no_centro_em(perto, centro_vila)
+
+
 ## O heroi desmaiou no mundo grande com a vila fundada (lote M5g): perde o saque daquela saida
-## e acorda ao lado da torre (a mesma casa_de_nascer_na_vila do mapa), com a vida cheia, no
-## modo chao. Nao grava: quem chama (o mapa, ja no desmaio, e o Telas) grava logo depois.
+## e acorda em casa_de_acordar_na_vila() (ao lado da torre; na frente da fogueira, lote F3), com a
+## vida cheia, no modo chao. Nao grava: quem chama (o mapa, ja no desmaio, e o Telas) grava logo depois.
 func acordar_na_vila() -> void:
 	saque_saida = 0
 	heroi["vida"] = vida_maxima_heroi()
-	var casa: Vector2i = Mapa.no_centro_em(Mapa.CASA_INICIAL_HEROI, centro_vila)
+	var casa: Vector2i = casa_de_acordar_na_vila()
 	heroi.posicoes[CENA_MUNDO] = {"casa": [casa.x, casa.y], "direcao": "direita"}  # como voltar_desmaiado
 	cena_atual = CENA_MUNDO
 	modo_camera = "chao"

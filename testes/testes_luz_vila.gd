@@ -2,11 +2,14 @@ extends RefCounted
 ## Testes do lote D3 (dia e noite: a luz da vila). Os numeros decididos estao escritos a mao (nao
 ## lidos do codigo testado). Cada regra tem uma copia quebrada que reprova:
 ## a) a forca da borda do escuro e 0,15 (ficou sem teste no D2);
-## b) sem vila, nenhuma luz (nem com construcao no save); fundar acende o castelo e a torre na hora;
-## c) quem da luz: castelo (7 casas), torre de comando e as prontas (4 casas), em melhoria tambem;
-##    muro, primeira obra e guardada nao; a obra que termina acende sem ninguem avisar; so entram as
-##    que alcancam a tela (tambem a de centro fora da tela, se o circulo entra);
-## d) limite de 12: castelo e torre primeiro, depois as mais perto do meio da tela;
+## b) sem vila, nenhuma luz (nem com construcao no save); fundar acende o castelo na hora (lote F3:
+##    a torre fica escura);
+## c) quem da luz (lote F3): o castelo (6 casas, no meio da area), tambem na primeira obra e em
+##    melhoria, e a tocha (4 casas, na base do fogo); a torre, o muro, as outras construcoes e a
+##    guardada nao; so entram as que alcancam a tela (tambem a de centro fora da tela, se o circulo
+##    entra);
+## d) castelo e 10 tochas (o maximo do jogo) = 11 luzes, todas no shader; limite de 12: o castelo
+##    primeiro, depois as mais perto do meio da tela;
 ## e) a vila muda e a luz muda na hora (construir, mover, guardar, recolocar); a lista so e refeita
 ##    quando a vila muda (andar nao refaz) e de dia nada disso roda;
 ## f) camera e zoom: centro e raio pela camera de agora, no chao (zoom 2 e 1) e na torre com a
@@ -15,8 +18,11 @@ extends RefCounted
 ##    como antes; na base, sem noite, tudo como antes.
 ## Acertos do qa (D3): na primeira noite o desenho de cima nasce e desenha sozinho (a copia que nao
 ## redesenha na troca so aparece de manha); h) de noite cancelar, levantar, levar e soltar redesenham
-## por cima; i) duas obras terminando uma de cada vez acendem cada uma na sua hora; j) heroi longe
-## da vila: a lista vazia chega ao shader.
+## por cima; i) (lote F3) a melhoria do castelo que termina sobe o fogo das tochas sem ninguem avisar
+## (o estagio muda), e depois a lista nao e refeita a toa; j) heroi longe da vila: a lista vazia
+## chega ao shader.
+## Lote F3: as luzes de antes (torre e construcoes prontas, castelo com 7 casas, a obra que acende ao
+## terminar) viraram as do F3; as construcoes que davam luz nos testes viraram tochas.
 ## So confere se compila no lote; quem roda e o qa.
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
@@ -35,15 +41,17 @@ const NASCIMENTO_2027 := Vector2i(106, 104)
 const TELA := Vector2i(1280, 720)
 const BORDA := 0.15
 const CASA_PX := 32.0
-const RAIO_CASTELO := 7.0
-const RAIO_OUTRAS := 4.0
+const RAIO_CASTELO := 6.0   ## lote F3 (era 7)
+const RAIO_TOCHA := 4.0
+const PE_TOCHA := Vector2(32, 88)
+const FOGO_TOCHA_Y := [42, 40, 38, 38]  ## base do fogo da tocha no quadro, por estagio (x 32)
 const MAXIMO := 12
 const HORA_DIA := 100.0
 const HORA_NOITE := 450.0
 const QUADROS := 3
 const QUADROS_CURTO := 2
 const TOLERANCIA := 0.5
-const TEMPO_SERRARIA := 10  ## tempo_obra da serraria (ficha)
+const TEMPO_MELHORIA := 10  ## fim da melhoria do castelo no teste i)
 
 var r
 var jogo: Node
@@ -197,12 +205,24 @@ func _luzes(e: CanvasLayer) -> Array:
 
 
 ## A luz que a construcao "c" tem que dar agora: [centro na tela, raio em px], pela camera de agora.
+## Lote F3: o castelo no meio da area; a tocha na base do fogo (pelo estagio de agora). As outras
+## nao dao luz: aqui elas ficam no meio da area com 6 casas, como em raio_casas (so para ver que nao entraram).
 func _esperada(m: Node, c: Dictionary) -> Array:
 	var f: DadosConstrucao = jogo.ficha(c.tipo)
 	var ct: Transform2D = m.get_viewport().get_canvas_transform()
-	var no_mundo: Vector2 = m.to_global(m.centro_da_area(Vector2i(c.casa[0], c.casa[1]), f.tamanho))
-	var raio := (RAIO_CASTELO if c.tipo == "castelo" else RAIO_OUTRAS) * CASA_PX * ct.get_scale().x
-	return [ct * no_mundo, raio]
+	var canto := Vector2i(c.casa[0], c.casa[1])
+	var no_mapa: Vector2 = m.centro_da_area(canto, f.tamanho)
+	if c.tipo == "tocha":
+		var e: int = clampi(jogo.estagio_desenho(c), 1, 4)
+		no_mapa = m.pe_da_area(canto, f.tamanho) + Vector2(0, FOGO_TOCHA_Y[e - 1] - PE_TOCHA.y)
+	var raio := (RAIO_TOCHA if c.tipo == "tocha" else RAIO_CASTELO) * CASA_PX * ct.get_scale().x
+	return [ct * m.to_global(no_mapa), raio]
+
+
+## true se ha luz na lista no centro da luz certa de "c", mesmo com outro raio.
+func _no_lugar(m: Node, lista: Array, c: Dictionary) -> bool:
+	var certa := _esperada(m, c)
+	return lista.any(func(l): return l[0].distance_to(certa[0]) <= TOLERANCIA)
 
 
 func _tem(lista: Array, luz: Array) -> bool:
@@ -300,10 +320,12 @@ func _erros_sem_vila(s: GDScript) -> Array:
 		jogo.hora_do_dia = HORA_NOITE
 		e.atualizar()  # no mesmo quadro
 		var l := _luzes(e)
-		for tipo in ["castelo", "torre_comando"]:
-			var c: Dictionary = jogo.construcoes.filter(func(x): return x.tipo == tipo)[0]
-			if not _tem(l, _esperada(m, c)):
-				p.append("fundar: sem a luz de %s na hora" % tipo)
+		var castelo: Dictionary = jogo.castelo()
+		if not _tem(l, _esperada(m, castelo)):
+			p.append("fundar: sem a luz do castelo na hora")
+		var torre: Dictionary = jogo.construcoes.filter(func(x): return x.tipo == "torre_comando")[0]
+		if _tem(l, _esperada(m, torre)) or l.size() != 1:
+			p.append("torre: a torre de comando deu luz (%d luzes, era so o castelo)" % l.size())
 	if velho != null:
 		_voltar_luzes(e, velho)
 	_fechar(m)
@@ -312,19 +334,25 @@ func _erros_sem_vila(s: GDScript) -> Array:
 
 func _sem_vila() -> void:
 	var p: Array = await _erros_sem_vila(null)
-	r.checar("D3 b: sem vila nenhuma luz (nem com construcao no save); fundar acende o castelo e a torre na hora",
+	r.checar("D3 b: sem vila nenhuma luz (nem com construcao no save); fundar acende o castelo na hora e a torre fica escura (lote F3)",
 		p.is_empty(), str(p))
 	var s := _copia(LUZES, "\tif not Jogo.vila_fundada() or mapa == null:\n\t\treturn\n", "\tif mapa == null:\n\t\treturn\n")
 	var quebrou := false
 	if s != null:
 		quebrou = (await _erros_sem_vila(s)).any(func(x): return x.begins_with("sem vila"))
 	r.checar("D3 b: copia quebrada (luz sem vila): o teste REPROVA", quebrou)
+	var st := _copia(LUZES, "const TIPOS_COM_LUZ := [\"fogueira\", \"castelo\", \"tocha\"]", "const TIPOS_COM_LUZ := [\"fogueira\", \"castelo\", \"tocha\", \"torre_comando\"]")
+	quebrou = false
+	if st != null:
+		quebrou = (await _erros_sem_vila(st)).any(func(x): return x.begins_with("torre"))
+	r.checar("F3 copia quebrada (a torre de comando da luz): o teste REPROVA", quebrou)
 
 
 # ---------------------------------------------------------------- c) quem da luz
 
-## Vila com muro, serraria na obra, serraria guardada, serraria pronta, castelo em melhoria e duas
-## serrarias longe (uma alcanca a tela com o circulo, a outra nao). Problemas, com o prefixo da regra.
+## Lote F3: vila com muro, serraria pronta, serraria na obra, tocha pronta, tocha guardada, o castelo
+## na primeira obra e depois em melhoria, e duas tochas longe (uma alcanca a tela com o circulo, a
+## outra nao). Problemas, com o prefixo da regra.
 func _erros_quem(s: GDScript) -> Array:
 	var m: Node = await _vila()
 	if m == null:
@@ -334,40 +362,42 @@ func _erros_quem(s: GDScript) -> Array:
 	var h := NASCIMENTO_2027
 	var muro := _construcao("muro", h + Vector2i(-8, -5))
 	var obra := _construcao("serraria", h + Vector2i(5, -5), false)
-	var guardada := _construcao("serraria", h + Vector2i(-8, 3))
+	var serraria := _construcao("serraria", h + Vector2i(-8, 3))
+	var guardada := _construcao("tocha", h + Vector2i(-6, -3))
 	jogo.guardar_construcao(guardada)
-	var pronta := _construcao("serraria", h + Vector2i(5, 3))
-	var beirada := _construcao("serraria", h + Vector2i(-1, 13))  ## centro fora da tela, circulo dentro
-	var longe := _construcao("serraria", h + Vector2i(-1, 20))    ## nem o circulo alcanca
+	var tocha := _construcao("tocha", h + Vector2i(5, 3))
+	var beirada := _construcao("tocha", h + Vector2i(-1, 13))  ## centro fora da tela, circulo dentro
+	var longe := _construcao("tocha", h + Vector2i(-1, 20))    ## nem o circulo alcanca
 	var castelo: Dictionary = jogo.castelo()
-	castelo["nivel"] = 2
-	castelo.fim_obra = jogo.agora() + 30  # em melhoria
+	castelo.fim_obra = jogo.agora() + 30  # a primeira obra (o castelo 1 nos 30 s de virar)
 	jogo.marcar_mudanca()
 	_de_noite(e)
 	var p := []
 	var l := _luzes(e)
-	var torre: Dictionary = jogo.construcoes.filter(func(x): return x.tipo == "torre_comando")[0]
-	if not _tem(l, _esperada(m, torre)) or not _tem(l, _esperada(m, pronta)):
-		p.append("prontas: a torre de comando ou a serraria pronta sem luz")
 	if not _tem(l, _esperada(m, castelo)):
-		p.append("melhoria: o castelo em melhoria sem luz (7 casas)")
+		p.append(("raio: o castelo com outro raio" if _no_lugar(m, l, castelo) else "obra do castelo: o castelo na primeira obra sem luz (6 casas)"))
+	if not _tem(l, _esperada(m, tocha)):
+		p.append(("raio: a tocha com outro raio" if _no_lugar(m, l, tocha) else "centro: a tocha sem luz na base do fogo"))
+	var torre: Dictionary = jogo.construcoes.filter(func(x): return x.tipo == "torre_comando")[0]
+	for c in [torre, serraria, obra]:
+		if _tem(l, _esperada(m, c)):
+			p.append("outras: %s deu luz" % c.tipo)
 	if _tem(l, _esperada(m, muro)):
 		p.append("muro: o muro deu luz")
-	if _tem(l, _esperada(m, obra)):
-		p.append("obra: a serraria na primeira obra deu luz")
 	if _tem(l, _esperada(m, guardada)):
 		p.append("guardada: a guardada deu luz")
 	if not _tem(l, _esperada(m, beirada)):
 		p.append("beirada: a luz que entra na tela pela beirada ficou de fora")
 	if _tem(l, _esperada(m, longe)):
 		p.append("fora da tela: a luz que nao alcanca a tela entrou")
-	if l.size() != 4:
-		p.append("contagem: %d luzes (eram 4: castelo, torre, a pronta e a da beirada)" % l.size())
-	# a obra termina: acende sozinha (ninguem avisa a vila)
-	jogo.relogio_teste = T0 + TEMPO_SERRARIA + 1
+	if l.size() != 3:
+		p.append("contagem: %d luzes (eram 3: o castelo, a tocha e a da beirada)" % l.size())
+	# a melhoria do castelo tambem ilumina
+	castelo["nivel"] = 2
+	jogo.marcar_mudanca()
 	e.atualizar()
-	if not _tem(_luzes(e), _esperada(m, obra)):
-		p.append("terminou: a obra terminou e nao acendeu")
+	if not _tem(_luzes(e), _esperada(m, castelo)):
+		p.append("melhoria: o castelo em melhoria sem luz")
 	if velho != null:
 		_voltar_luzes(e, velho)
 	_fechar(m)
@@ -376,14 +406,16 @@ func _erros_quem(s: GDScript) -> Array:
 
 func _quem_da_luz() -> void:
 	var p: Array = await _erros_quem(null)
-	r.checar("D3 c: castelo (7 casas), torre e prontas (4 casas) dao luz, tambem em melhoria; muro, primeira obra e guardada nao; a obra que termina acende; so entra o que alcanca a tela",
+	r.checar("D3 c (lote F3): o castelo (6 casas, no meio) da luz tambem na obra e na melhoria, a tocha (4 casas, na base do fogo) tambem; a torre, o muro, as outras e a guardada nao; so entra o que alcanca a tela",
 		p.is_empty(), str(p))
 	var copias := [
-		[" or c.get(\"tipo\", \"\") == TIPO_MURO:", ":", "muro", "o muro da luz"],
-		["\tif Jogo.esta_guardada(c) or c.get", "\tif c.get", "guardada", "a guardada da luz"],
-		["\treturn Jogo.obra_pronta(c) or int(c.get(\"nivel\", 1)) > 1", "\treturn true", "obra", "a primeira obra da luz"],
-		["\treturn Jogo.obra_pronta(c) or int(c.get(\"nivel\", 1)) > 1", "\treturn Jogo.obra_pronta(c)", "melhoria", "em melhoria apaga"],
-		["\tvar obra_terminou := _proxima_obra >= 0 and Jogo.agora() >= _proxima_obra", "\tvar obra_terminou := false", "terminou", "a obra que termina nao acende"],
+		["const TIPOS_COM_LUZ := [\"fogueira\", \"castelo\", \"tocha\"]", "const TIPOS_COM_LUZ := [\"fogueira\", \"castelo\", \"tocha\", \"serraria\", \"torre_comando\", \"muro\"]", "outras", "a torre e as outras dao luz"],
+		["\treturn c.get(\"tipo\", \"\") in TIPOS_COM_LUZ and not Jogo.esta_guardada(c)", "\treturn c.get(\"tipo\", \"\") in TIPOS_COM_LUZ", "guardada", "a guardada da luz"],
+		["\treturn c.get(\"tipo\", \"\") in TIPOS_COM_LUZ and not Jogo.esta_guardada(c)", "\treturn c.get(\"tipo\", \"\") in TIPOS_COM_LUZ and not Jogo.esta_guardada(c) and Jogo.obra_pronta(c)", "obra do castelo", "o castelo na obra apaga"],
+		["\treturn c.get(\"tipo\", \"\") in TIPOS_COM_LUZ and not Jogo.esta_guardada(c)", "\treturn c.get(\"tipo\", \"\") in TIPOS_COM_LUZ and not Jogo.esta_guardada(c) and (Jogo.obra_pronta(c) or int(c.get(\"nivel\", 1)) == 1)", "melhoria", "em melhoria apaga"],
+		["const RAIO_FOGO_CASAS := 6.0 ", "const RAIO_FOGO_CASAS := 7.0 ", "raio", "o castelo com 7 casas"],
+		["const RAIO_TOCHA_CASAS := 4.0 ", "const RAIO_TOCHA_CASAS := 5.0 ", "raio", "a tocha com 5 casas"],
+		["const FOGO_TOCHA_Y: Array[int] = [42, 40, 38, 38]", "const FOGO_TOCHA_Y: Array[int] = [88, 88, 88, 88]", "centro", "a luz da tocha no pe"],
 		["\treturn p.clamp(area.position, area.end).distance_to(p) <= raio", "\treturn true", "fora da tela", "entra luz fora da tela"],
 		["\treturn p.clamp(area.position, area.end).distance_to(p) <= raio", "\treturn area.has_point(p)", "beirada", "so o centro na tela conta"],
 	]
@@ -397,38 +429,41 @@ func _quem_da_luz() -> void:
 
 # ---------------------------------------------------------------- d) limite de 12
 
-## 15 serrarias prontas perto do heroi, o castelo e a torre longe dele (ainda na tela): as 12 luzes sao
-## castelo, torre e as 10 serrarias mais perto do meio da tela, nessa ordem.
+## Lote F3: primeiro 10 tochas (o maximo do castelo 4) e o castelo: as 11 luzes. Depois 15 tochas
+## perto do heroi, o castelo longe dele (ainda na tela): as 12 luzes sao o castelo e as 11 tochas
+## mais perto do meio da tela, nessa ordem.
 func _erros_limite(s_luzes: GDScript, s_escuro: GDScript) -> Array:
-	var h := NASCIMENTO_2027 + Vector2i(16, 0)  # castelo e torre mais longe do meio que as serrarias
+	var h := NASCIMENTO_2027 + Vector2i(16, 0)  # o castelo mais longe do meio que as tochas
 	var m: Node = await _vila(null, h)
 	if m == null:
 		return ["nao fundou"]
 	var e: CanvasLayer = m.camada_escuro if s_escuro == null else _escuro_de(s_escuro, m)
 	var velho: Node = _trocar_luzes(e, s_luzes) if s_luzes != null else null
-	var serrarias := []
-	for dy in [-4, 3]:
-		for dx in [-6, -3, 0, 3, 6, 9, 12]:
-			serrarias.append(_construcao("serraria", h + Vector2i(dx, dy)))
-	serrarias.append(_construcao("serraria", h + Vector2i(0, 9)))
-	_de_noite(e)
-	# a conta escrita aqui: castelo e torre primeiro, depois por distancia do meio da tela
-	var meio := Vector2(TELA) / 2.0
-	var fixas := []
-	for tipo in ["castelo", "torre_comando"]:
-		fixas.append(_esperada(m, jogo.construcoes.filter(func(x): return x.tipo == tipo)[0]))
-	var outras: Array = serrarias.map(func(c): return _esperada(m, c))
-	outras.sort_custom(func(a, b): return a[0].distance_to(meio) < b[0].distance_to(meio))
-	var certa: Array = (fixas + outras).slice(0, MAXIMO)
-	var l := _luzes(e)
 	var p := []
+	var tochas := []
+	for dx in [-6, -4, -2, 0, 2, 4, 6, 8, 10, 12]:
+		tochas.append(_construcao("tocha", h + Vector2i(dx, -4)))
+	_de_noite(e)
+	var castelo := _esperada(m, jogo.castelo())
+	var l := _luzes(e)
+	if l.size() != 11 or not _tem(l, castelo) or not tochas.all(func(c): return _tem(l, _esperada(m, c))):
+		p.append("onze: com o castelo e 10 tochas, %d luzes no shader (eram as 11)" % l.size())
+	for dx in [-6, -3, 0, 3, 6]:
+		tochas.append(_construcao("tocha", h + Vector2i(dx, 3)))
+	e.atualizar()
+	# a conta escrita aqui: o castelo primeiro, depois por distancia do meio da tela
+	var meio := Vector2(TELA) / 2.0
+	var outras: Array = tochas.map(func(c): return _esperada(m, c))
+	outras.sort_custom(func(a, b): return a[0].distance_to(meio) < b[0].distance_to(meio))
+	var certa: Array = ([castelo] + outras).slice(0, MAXIMO)
+	l = _luzes(e)
 	if l.size() != MAXIMO:
 		p.append("limite: %d luzes (eram 12)" % l.size())
-	if not _tem(l, fixas[0]) or not _tem(l, fixas[1]):
-		p.append("primeiro: castelo ou torre de comando ficou de fora")
+	if not _tem(l, castelo):
+		p.append("primeiro: o castelo ficou de fora")
 	if not _iguais(l, certa):
-		p.append("ordem: as luzes nao sao castelo, torre e as 10 mais perto do meio")
-	for fora in outras.slice(MAXIMO - 2):
+		p.append("ordem: as luzes nao sao o castelo e as 11 tochas mais perto do meio")
+	for fora in outras.slice(MAXIMO - 1):
 		if _tem(l, fora):
 			p.append("ordem: entrou uma das mais longe")
 			break
@@ -442,12 +477,13 @@ func _erros_limite(s_luzes: GDScript, s_escuro: GDScript) -> Array:
 
 func _limite() -> void:
 	var p: Array = await _erros_limite(null, null)
-	r.checar("D3 d: ate 12 luzes: castelo e torre de comando primeiro, depois as mais perto do meio da tela",
+	r.checar("D3 d (lote F3): o castelo e 10 tochas sao 11 luzes, todas no shader; ate 12 luzes: o castelo primeiro, depois as mais perto do meio da tela",
 		p.is_empty(), str(p))
 	var copias := [
 		[LUZES, "a[0].distance_squared_to(meio) < b[0].distance_squared_to(meio)", "a[0].distance_squared_to(meio) > b[0].distance_squared_to(meio)", "ordem", "as mais longe primeiro"],
-		[LUZES, "\t\tif fo[2]:\n\t\t\tprimeiro.append([p, raio])\n\t\telse:\n\t\t\tresto.append([p, raio])", "\t\tresto.append([p, raio])", "primeiro", "castelo e torre sem preferencia"],
+		[LUZES, "\t\tif fo[2]:\n\t\t\tprimeiro.append([p, raio])\n\t\telse:\n\t\t\tresto.append([p, raio])", "\t\tresto.append([p, raio])", "primeiro", "o castelo sem preferencia"],
 		[ESCURO, "const MAXIMO_LUZES := 12 ", "const MAXIMO_LUZES := 8 ", "limite", "so 8 luzes"],
+		[ESCURO, "const MAXIMO_LUZES := 12 ", "const MAXIMO_LUZES := 10 ", "onze", "so 10 luzes: o maximo do jogo nao cabe"],
 	]
 	for c in copias:
 		var s := _copia(c[0], c[1], c[2])
@@ -473,7 +509,7 @@ func _erros_mudancas(s_luzes: GDScript, s_escuro: GDScript) -> Array:
 	var h := NASCIMENTO_2027
 	var p := []
 	_de_noite(e)
-	var c := _construcao("serraria", h + Vector2i(5, 3))
+	var c := _construcao("tocha", h + Vector2i(5, 3))
 	e.atualizar()  # no mesmo quadro
 	if not _tem(_luzes(e), _esperada(m, c)):
 		p.append("construir: a construcao nova nao acendeu na hora")
@@ -504,7 +540,7 @@ func _erros_mudancas(s_luzes: GDScript, s_escuro: GDScript) -> Array:
 	# de dia nada disso roda
 	jogo.hora_do_dia = HORA_DIA
 	e.atualizar()
-	var outra := _construcao("serraria", h + Vector2i(-7, -5))
+	var outra := _construcao("tocha", h + Vector2i(-7, -5))
 	for i in QUADROS:
 		await r.process_frame
 	e.atualizar()
@@ -547,7 +583,7 @@ func _mudancas() -> void:
 
 # ---------------------------------------------------------------- f) camera e zoom
 
-## Castelo e torre no lugar e no raio da camera de agora (zoom 2 e 1 no chao; torre com a camera
+## O castelo (lote F3: a torre nao da mais luz) no lugar e no raio da camera de agora (zoom 2 e 1 no chao; torre com a camera
 ## andando, so pelo frame_pre_draw). Problemas.
 func _erros_camera(s_luzes: GDScript, s_escuro: GDScript) -> Array:
 	var m: Node = await _vila()
@@ -555,7 +591,7 @@ func _erros_camera(s_luzes: GDScript, s_escuro: GDScript) -> Array:
 		return ["nao fundou"]
 	var e: CanvasLayer = m.camada_escuro if s_escuro == null else _escuro_de(s_escuro, m)
 	var velho: Node = _trocar_luzes(e, s_luzes) if s_luzes != null else null
-	var fixas: Array = jogo.construcoes.filter(func(x): return x.tipo in ["castelo", "torre_comando"])
+	var fixas: Array = jogo.construcoes.filter(func(x): return x.tipo == "castelo")  # lote F3: a torre nao da luz
 	var p := []
 	for z in [2.0, 1.0]:
 		m.heroi.camera.zoom = Vector2.ONE * z
@@ -916,8 +952,9 @@ func _mexer() -> void:
 
 # ---------------------------------------------------------------- i) duas obras (acertos do qa)
 
-## Duas serrarias em obra (fim em T0+10 e T0+30), sem estado_mudou depois: em T0+11 so a primeira
-## acende; em T0+31 as duas; outro atualizar() nao refaz a lista.
+## Lote F3: o castelo em melhoria para o nivel 2 (fim em T0+10) e uma tocha (o fogo do estagio 1),
+## sem estado_mudou depois: em T0+11 a luz da tocha ja esta no fogo do estagio 2; outro atualizar()
+## nao refaz a lista.
 func _erros_obras(s: GDScript) -> Array:
 	var m: Node = await _vila()
 	if m == null:
@@ -925,24 +962,24 @@ func _erros_obras(s: GDScript) -> Array:
 	var e: CanvasLayer = m.camada_escuro
 	var velho: Node = _trocar_luzes(e, s) if s != null else null
 	var h := NASCIMENTO_2027
-	var a := _construcao("serraria", h + Vector2i(5, 3), false)
-	var b := _construcao("serraria", h + Vector2i(-7, 3), false)
-	a.fim_obra = T0 + 10
-	b.fim_obra = T0 + 30  # sem estado_mudou: so a hora do fim avisa
+	var tocha := _construcao("tocha", h + Vector2i(5, 3))
+	var castelo: Dictionary = jogo.castelo()
+	castelo["nivel"] = 2
+	castelo.fim_obra = T0 + TEMPO_MELHORIA
+	jogo.marcar_mudanca()
 	_de_noite(e)
 	var p := []
-	jogo.relogio_teste = T0 + 11
+	var antes := _esperada(m, tocha)
+	if jogo.estagio_desenho(tocha) != 1 or not _tem(_luzes(e), antes):
+		p.append("comeco: na melhoria a tocha sem a luz do estagio 1")
+	jogo.relogio_teste = T0 + TEMPO_MELHORIA + 1  # sem estado_mudou: so a hora do fim avisa
 	e.atualizar()
-	if not _tem(_luzes(e), _esperada(m, a)) or _tem(_luzes(e), _esperada(m, b)):
-		p.append("primeira: em T0+11 a primeira %s, a segunda %s (era so a primeira)" % [_tem(_luzes(e), _esperada(m, a)), _tem(_luzes(e), _esperada(m, b))])
-	jogo.relogio_teste = T0 + 31
-	e.atualizar()
-	if not _tem(_luzes(e), _esperada(m, a)) or not _tem(_luzes(e), _esperada(m, b)):
-		p.append("segunda: em T0+31 as duas nao estao acesas")
+	if not _tem(_luzes(e), _esperada(m, tocha)) or _tem(_luzes(e), antes):
+		p.append("terminou: a melhoria terminou e o fogo da tocha nao subiu para o estagio 2")
 	var n0: int = e.luzes_vila.refeitas
 	e.atualizar()
 	if e.luzes_vila.refeitas != n0:
-		p.append("refeita: com as duas prontas a lista foi refeita de novo")
+		p.append("refeita: com a melhoria pronta a lista foi refeita de novo")
 	if velho != null:
 		_voltar_luzes(e, velho)
 	_fechar(m)
@@ -951,10 +988,10 @@ func _erros_obras(s: GDScript) -> Array:
 
 func _obras() -> void:
 	var p: Array = await _erros_obras(null)
-	r.checar("D3 i: duas obras acendem cada uma quando termina (sem aviso da vila), e depois a lista nao e refeita a toa",
+	r.checar("D3 i (lote F3): a melhoria do castelo que termina sobe o fogo das tochas sem aviso da vila, e depois a lista nao e refeita a toa",
 		p.is_empty(), str(p))
 	var copias := [
-		["int(c.fim_obra) < _proxima_obra", "int(c.fim_obra) > _proxima_obra", "primeira", "espera a ultima obra"],
+		["\tvar obra_terminou := _proxima_obra >= 0 and Jogo.agora() >= _proxima_obra", "\tvar obra_terminou := false", "terminou", "o fim da obra nao avisa"],
 		["\t_proxima_obra = -1\n", "", "refeita", "a hora da obra nao zera ao refazer"],
 	]
 	for c in copias:

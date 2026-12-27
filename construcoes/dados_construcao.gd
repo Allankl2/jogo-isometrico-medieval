@@ -24,6 +24,9 @@ extends Resource
 ## true = a previa continua depois de construir, para por varias em sequencia sem reabrir a
 ## loja (o muro). Para quando acaba o recurso.
 @export var em_sequencia := false
+## false = nao barra quem anda nem conta para fechar a passagem (a tocha, lote F3). A casa
+## continua ocupada para construir, mover e o toque.
+@export var barra_passo := true
 
 @export_group("Combate")
 @export var vida := 0
@@ -64,3 +67,15 @@ func textura_do_estagio(e: int) -> Texture2D:
 	if texturas_estagio.is_empty():
 		return textura
 	return texturas_estagio[clampi(e, 1, texturas_estagio.size()) - 1]
+
+
+## So o primeiro quadro de "t" quando o desenho e uma fila de quadros (a tocha, 6 lado a lado): a loja
+## e a previa mostram uma tocha so (e a conta da transparencia da previa le a textura inteira).
+## Sem textura ou com 1 quadro, a propria "t".
+func primeiro_quadro(t: Texture2D) -> Texture2D:
+	if t == null or quadros <= 1:
+		return t
+	var a := AtlasTexture.new()
+	a.atlas = t
+	a.region = Rect2(0, 0, t.get_width() / float(quadros), t.get_height())
+	return a
