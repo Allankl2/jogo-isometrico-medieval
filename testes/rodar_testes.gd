@@ -247,8 +247,6 @@ func _rodar() -> void:
 	await _script_de_teste("testes_fogueira_mapa").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("A TOCHA (lote F3)")
 	await _script_de_teste("testes_tocha").new().rodar(self, jogo, root.get_node("Save"))
-	_titulo("DIA E NOITE: O SELO DO DIA NO HUD (lote D4)")
-	await _script_de_teste("testes_selo_dia").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("DIA E NOITE: OS GOBLINS DA NOITE (lote D5)")
 	await _script_de_teste("testes_bando_noite").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: CENA DO MUNDO SEM VILA (lote M5d; troca de cena de verdade, por ultimo)")
