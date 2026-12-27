@@ -6,6 +6,14 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Vila nova, lote F1: o herói bate em árvore e pedra, a pé. É a base do novo começo, em que a vila nasce de uma fogueira.
+  - **Onde:** só no mundo grande, em qualquer lugar, antes e depois de fundar. A base e a rua antigas ficam iguais.
+  - **Golpes:** os de sempre (estocada, arco e forte), com a mesma área, alcance e recarga. Cada golpe conta 1 batida em 1 só alvo: a árvore ou pedra mais perto dentro da área. Golpe que acerta inimigo não conta.
+  - **Derrubar:** 3 batidas derrubam. Cai como no limpar pela torre: 15 de madeira ou 15 de pedra, "+15" na tela, e o save grava na hora. A casa fica livre para andar e construir. Não volta ao desmontar o pedaço, ao reabrir nem ao fundar a vila depois.
+  - **Batida:** a árvore ou a pedra treme um pouco, sem número de dano e sem arte nova. As batidas ficam só na memória: ao reabrir, a conta recomeça.
+  - **Não muda:** o limpar pela torre, as tropas e os goblins (não batem em árvore), o save (segue v12), os recursos iniciais, a fundação e as luzes.
+  - **Leve:** só olha as casas em volta do herói (7 x 7), uma vez por golpe.
+  - **Números provisórios:** as constantes de `natureza/bater.gd`. Testes novos em `testes/testes_bater.gd`, com cópias quebradas.
 - Dia e noite, lote D3: a luz da vila.
   - **Quem dá luz:** o castelo (7 casas), a torre de comando e as construções prontas (4 casas). Em melhoria continua acesa. Muro, construção na primeira obra e guardada ficam apagados. Sem vila, nenhuma luz.
   - **Até 12 luzes:** castelo e torre primeiro, depois as mais perto do meio da tela; só as que aparecem na tela. Fundar, construir, mover, guardar e recolocar mudam as luzes na hora.

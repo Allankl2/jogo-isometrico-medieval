@@ -220,6 +220,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_escuro").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("DIA E NOITE: A LUZ DA VILA (lote D3)")
 	await _script_de_teste("testes_luz_vila").new().rodar(self, jogo, root.get_node("Save"))
+	_titulo("O NOVO COMECO: O HEROI BATE EM ARVORE E PEDRA (lote F1)")
+	await _script_de_teste("testes_bater").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: CENA DO MUNDO SEM VILA (lote M5d; troca de cena de verdade, por ultimo)")
 	await _script_de_teste("testes_mundo_cena").new().rodar(self, jogo, root.get_node("Save"))
 
