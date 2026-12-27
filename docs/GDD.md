@@ -1,7 +1,7 @@
 # GDD — Jogo isométrico pixel art (nome provisório)
 
 > Cópia do GDD oficial (Claude Docs): https://claude.ai/artifact/MX6QPpJKLKDiWNs7aNfqek
-> Atualizada em 17/12/2026. Não edite aqui: as mudanças são feitas no documento oficial e copiadas para cá.
+> Atualizada em 27/12/2026. Não edite aqui: as mudanças são feitas no documento oficial e copiadas para cá.
 
 ## Visão geral
 
@@ -48,7 +48,10 @@ O jogador controla um herói próprio, na base e na batalha; tropas e defesas lu
 
 | Tipo | Nome provisório | O que faz | Custo | Tempo |
 | --- | --- | --- | --- | --- |
+| Construção | Fogueira | Começo da vila; dá luz à noite; vira o castelo no mesmo lugar | grátis (ao fundar) | na hora |
+| Construção | Castelo nível 1 | Nasce da fogueira, no mesmo lugar | 60 madeira + 30 pedra | 30 s (provisório) |
 | Construção | Castelo | Coração da base; o nível dele libera construções e tropas | 200 ouro por nível | 30 s |
+| Construção | Tocha | Dá luz à noite; não barra o caminho. Limite: 2 na fogueira; 4, 6, 8 e 10 no castelo 1 a 4 (provisório) | 5 madeira | na hora |
 | Construção | Serraria | Produz madeira com o tempo | 50 ouro | 10 s |
 | Construção | Fazenda | Produz comida para treinar tropas | 30 madeira | 10 s |
 | Construção | Pedreira | Produz pedra | 50 ouro + 20 madeira | 10 s |
@@ -176,7 +179,7 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 
 ## Ideias novas (debate de 19/12/2026)
 
-> **Já vale no jogo (26/12/2026):** o mundo de 192 x 192 com mar em volta, fundar com contorno e confirmação, a vila de 14/18/24 e os 4 estágios (marcados como "Decidido" abaixo). O resto ainda não está sendo feito. As ideias estão divididas em duas partes:
+> **Já vale no jogo (27/12/2026):** o mundo de 192 x 192 com mar em volta, fundar com contorno e confirmação, a vila de 14/18/24 e os 4 estágios (marcados como "Decidido" abaixo), o começo pela fogueira, bater em árvore e pedra, a tocha e o dia e noite. O resto ainda não está sendo feito. As ideias estão divididas em duas partes:
 > - **Dá para fazer (partes simples):** evolução das construções, começo com o rei, fosso e o porteiro numa versão simples.
 > - **Para depois (partes complexas):** personagens com começos diferentes, acampamentos de goblins, traidores e a parte política.
 
@@ -242,6 +245,9 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 
 #### Virar rei
 - Ninguém coroa ele: ele vira rei ao fundar a vila. Antes disso a tela mostra "sobrevivente"; quando ele funda, passa a mostrar "rei".
+- Decidido: a vila nasce só com a fogueira. Depois ela vira o castelo nível 1, no mesmo lugar.
+- Decidido: o Novo jogo começa com 50 de comida e o resto zerado.
+- Decidido: o herói bate em árvore e pedra para juntar madeira e pedra. Com 3 batidas ela cai (provisório).
 - Para depois: o jogador poder escolher virar rei ou não (mexe no porteiro, no castelo e no exército, e fica junto com a parte política).
 
 #### Bichos e goblins no começo
@@ -251,9 +257,11 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 #### Dia e noite
 - Ciclo de dia e noite entra agora. Estações (frio, calor, inverno) ficam para depois.
 - Pegada de Don't Starve: a noite escurece e dá medo.
-- Sugestão em debate: um dia completo (dia + noite) com uns 10 minutos.
-- Noites: nas duas primeiras não acontece nada. Da terceira em diante, uma rolagem por noite com chance de aparecer um bicho perto dele, e ele tem que lutar. A sorte do personagem diminui essa chance.
-- Para depois: ficha do personagem com status (sorte e outros) que ele upa, dados mais completos e o sono (não conseguir dormir direito quando aparece bicho).
+- Decidido: um dia tem 10 minutos: 7 de dia e 3 de noite, com 30 s de entardecer e 30 s de amanhecer (provisório). O relógio só anda com o jogo aberto e fora de menu.
+- Decidido: à noite só a fogueira, o castelo e a tocha iluminam a vila. O herói tem luz própria.
+- Decidido: a tela mostra o selo "Dia N", com sol ou lua.
+- Decidido: as noites 1 e 2 são tranquilas. Da 3ª em diante, uma rolagem por noite: 30%, mais 10% por noite, até 70% (provisório). Se vier, são 3 goblins atrás do herói (provisório). Eles somem ao amanhecer e não atacam construções.
+- Para depois: a sorte (que diminui a chance da noite), as estações e o sono. Também a ficha do personagem com status que ele upa e dados mais completos.
 
 ### Criação de personagem: status (debate de 20/12/2026)
 
