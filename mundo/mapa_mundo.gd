@@ -60,6 +60,7 @@ const DIRECAO_NASCIMENTO := "baixo"
 const TEXTO_DESMAIO_MUNDO := "Você desmaiou… e acordou no mesmo lugar"
 const Fundacao := preload("res://mundo/fundacao.gd")
 const PreviaFundar := preload("res://fundar/previa_fundar.gd")
+const Escuro := preload("res://noite/escuro.gd")
 const MapaBase := preload("res://base/mapa_base.gd")
 const JANELA_LONGE := 2          ## pedacos de cada lado no zoom 1: 5x5 = 80 casas (a tela mostra 50)
 const ZOOM_LONGE := 1.0          ## zoom da previa de fundar (a torre usa o ZOOM_INICIAL da camera, 1)
@@ -80,6 +81,7 @@ const TEMPO_AVISO_REORGANIZADA := MapaBase.TEMPO_AVISO_REORGANIZADA
 @onready var camera: Camera2D = $Camera  ## camera livre do modo torre (base/camera_base.gd)
 @onready var balao: Label = $Balao       ## nome do que foi tocado (so na torre)
 var previa: Node2D = null     ## fundar/previa_fundar.gd aberta (null = fechada)
+var camada_escuro: CanvasLayer = null  ## noite/escuro.gd (lote D2): o escuro da noite, entre o mundo e o HUD
 var limpas := {}              ## casas da vila sem arvore nem pedra (Fundacao.casas_limpas)
 var construcoes_nos := {}     ## id_unico -> no da construcao
 var sem_objeto := {}          ## casas sem arvore nem pedra: as limpas, Jogo.removidos e as das construcoes
@@ -127,6 +129,7 @@ func _ready() -> void:
 		_mostrar_aviso_reorganizada()
 	_criar_balao_acao()
 	heroi.levou_dano.connect(_ao_levar_dano)
+	_criar_escuro()
 	hud.configurar_cena(NOME_MUNDO)
 	balao.hide()
 	camera.definir_livre(false)
@@ -816,6 +819,16 @@ func _notification(what: int) -> void:
 			NOTIFICATION_APPLICATION_RESUMED]:
 		_sem_foco = false
 		_atualizar_aviso_reorganizada()
+
+
+## Lote D2: o escuro da noite (noite/escuro.gd) entre o mundo e o HUD. O HUD do mundo sobe para
+## a camada Escuro.CAMADA_HUD (a base e a rua continuam com o HUD na camada de sempre e sem noite).
+func _criar_escuro() -> void:
+	hud.layer = Escuro.CAMADA_HUD
+	camada_escuro = Escuro.new()
+	camada_escuro.name = "Escuro"
+	add_child(camada_escuro)
+	camada_escuro.configurar(self)
 
 
 ## Lote D1: o relogio do dia para com a loja ou o painel do quartel aberto e no desmaio

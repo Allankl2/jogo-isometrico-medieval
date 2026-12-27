@@ -5,6 +5,8 @@ extends Node
 ## cima das emendas dos pedacos de 16 casas (x = 16 e x = 32) e volta pelo caminho ate
 ## perto da ponte, sem pisar na saida. Goblin perto: para e da estocada nele.
 ## Mexe so no vetor do joystick (como um dedo) e pede golpes ao heroi.
+## Lote D2: no mundo grande o percurso e uma volta quadrada em volta de onde o heroi esta e um
+## zigue-zague na emenda de pedaco mais perto (o medidor liga a noite forcada durante ele).
 
 signal terminou(motivo: String)  ## "ok", "desmaiou", "tempo", "parado" (cancelado)
 
@@ -16,6 +18,7 @@ const PERTO_GOBLIN := 1.3        ## casas: goblin a essa distancia = para e luta
 const TEMPO_PRESO := 1.5         ## s sem sair do lugar = pula o ponto
 const ANDOU_MINIMO := 0.05       ## casas
 const TEMPO_MAXIMO := 300.0      ## s: o passeio desiste depois disso
+const LADO_VOLTA := 24           ## casas do lado do quadrado do passeio no mundo grande
 
 var mapa: Node2D
 var heroi: Node2D
@@ -35,7 +38,7 @@ func comecar(m: Node2D) -> void:
 	mapa = m
 	heroi = m.heroi
 	joystick = m.joystick
-	rota = rota_da_rua(m)
+	rota = rota_do_mundo(m) if m.nome_cena() == "mundo" else rota_da_rua(m)
 	indice = 0
 	presos = 0
 	golpes = 0
@@ -75,6 +78,29 @@ static func rota_da_rua(m: Node) -> Array:
 			r.append(Vector2(depois) if k % 2 == 0 else Vector2(antes))
 	r.append_array(volta)
 	return r
+
+
+## Percurso no mundo grande "m" (lote D2): da casa do heroi, uma volta no quadrado de LADO_VOLTA
+## casas em volta dela, TRAVESSIAS vezes pela emenda de pedaco (x multiplo de LADO_PEDACO) mais
+## perto e de volta a casa do comeco. So pontos dentro do mundo; agua ou arvore no meio: o
+## heroi fica preso e pula o ponto (como na rua).
+static func rota_do_mundo(m: Node) -> Array:
+	var c := Vector2i(m.heroi.pos_mapa.round())
+	var meio := LADO_VOLTA / 2
+	var cantos := [c + Vector2i(-meio, -meio), c + Vector2i(meio, -meio), c + Vector2i(meio, meio),
+		c + Vector2i(-meio, meio), c + Vector2i(-meio, -meio)]
+	var r := []
+	for i in 4:
+		var a: Vector2i = cantos[i]
+		var b: Vector2i = cantos[i + 1]
+		var passos: int = maxi(absi(b.x - a.x), absi(b.y - a.y)) / PASSO_ROTA
+		for k in passos:
+			r.append(Vector2(a) + Vector2(b - a) * k / passos)
+	var emenda := roundi(c.x / float(LADO_PEDACO)) * LADO_PEDACO
+	for k in TRAVESSIAS:
+		r.append(Vector2(emenda + 1 if k % 2 == 0 else emenda - 2, c.y))
+	r.append(Vector2(c))
+	return r.filter(func(p): return m.dentro_do_mapa(Vector2i(p)))
 
 
 ## Linha do caminho na coluna x mais perto de y (o caminho tem degraus).
