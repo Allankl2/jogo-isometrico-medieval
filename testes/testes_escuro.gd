@@ -12,6 +12,8 @@ extends RefCounted
 ## e) a base e a rua antigas nao tem noite (nem a camada, e o HUD fica na camada de sempre);
 ## f) medidor: o passeio do mundo da a volta e cruza a emenda; com ele a noite fica forcada (so a
 ##    tela: relogio e save iguais) e volta ao normal no fim.
+## Acertos do qa (D2): a base e a rua abertas de verdade; a noite liga sozinha (sem chamar
+## atualizar); as contas do shader; o posicionador por cima do HUD; onde a previa desenhou.
 ## So confere se compila no lote; quem roda e o qa.
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
@@ -23,6 +25,9 @@ const MUNDO := "res://mundo/mapa_mundo.gd"
 const PREVIA := "res://fundar/previa_fundar.gd"
 const MEDIDOR := "res://medidor/medidor.gd"
 const CENA_MUNDO := "res://mundo/mundo.tscn"
+const POSICIONADOR := "res://construir/posicionador.gd"
+const CENAS_ANTIGAS := ["res://base/base.tscn", "res://rua/rua.tscn"]
+const COPIA_PREVIA := "_copia_previa_d2_"  ## user://_copia_previa_d2_0.gd, _1...
 
 # numeros escritos a mao
 const T0 := 1_800_000_000
@@ -35,6 +40,15 @@ const CAMADA_ACIMA := 2
 const CAMADA_HUD_MUNDO := 3
 const CAMADA_HUD_ANTIGA := 1
 const FORCA_MAXIMA := 0.7
+const MIOLO := 0.45
+const LUZ_MAXIMA := 0.85
+## trechos das contas do shader (escritos a mao)
+const CONTAS_SHADER := [
+	"forca * forca_maxima *",
+	"f *= 1.0 - luz * luz_maxima;",
+	"return 1.0 - smoothstep(raio * miolo, raio,",
+	"(1.0 - borda) + borda * vinheta",
+]
 const CASA_PX := 32.0
 const RAIO_CASAS := 6.0
 const MAXIMO_LUZES := 12
@@ -44,6 +58,7 @@ const HORA_NOITE := 450.0
 const HORA_AMANHECER := 585.0   ## metade do amanhecer: forca 0,5
 const PASTA_MEDIDOR := "user://medidor_teste_d2"
 const QUADROS := 3
+const QUADROS_CURTO := 2
 
 var r
 var jogo: Node
@@ -63,7 +78,8 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
 	var da_base := _desligar_base()
-	_antigas()
+	await _antigas()
+	_sair()
 	for parte in [_camadas, _forca, _luz, _torre, _nao_escurecem, _previa, _medidor]:
 		await parte.call()
 		_sair()
@@ -73,7 +89,9 @@ func rodar(executor, j: Node, s: Node) -> void:
 	for arq in DirAccess.get_files_at(PASTA_MEDIDOR):
 		DirAccess.remove_absolute(PASTA_MEDIDOR.path_join(arq))
 	DirAccess.remove_absolute(PASTA_MEDIDOR)
-	DirAccess.remove_absolute("user://_copia_previa_d2.gd")
+	for arq in DirAccess.get_files_at("user://"):
+		if arq.begins_with(COPIA_PREVIA):
+			DirAccess.remove_absolute("user://".path_join(arq))
 	jogo.novo_jogo()
 	if texto_save != "":
 		var f := FileAccess.open(save.caminho, FileAccess.WRITE)
@@ -208,6 +226,13 @@ func _erros_camadas(m: Node, e: CanvasLayer) -> Array:
 		p.append("bordas: %s (o meio tem que ficar mais claro que as bordas)" % borda)
 	if not (cor is Color) or not (cor.b > cor.g and cor.g >= cor.r and cor.b < 0.6):
 		p.append("cor %s (era azul-escuro)" % [cor])
+	for trecho in CONTAS_SHADER:
+		if not trecho in codigo:
+			p.append("shader conta: falta \"%s\"" % trecho)
+	var miolo = _param(e, "miolo")
+	var luz_maxima = _param(e, "luz_maxima")
+	if not (miolo is float) or absf(miolo - MIOLO) > 0.0001 or not (luz_maxima is float) or absf(luz_maxima - LUZ_MAXIMA) > 0.0001:
+		p.append("luz do heroi: miolo %s (era 0,45), luz maxima %s (era 0,85)" % [miolo, luz_maxima])
 	return p
 
 
@@ -225,6 +250,8 @@ func _camadas() -> void:
 		["const FORCA_MAXIMA := 0.7", "const FORCA_MAXIMA := 0.9", "forca maxima", "escuro de 90%"],
 		["const COR_NOITE := Color(0.0, 0.12, 0.38)", "const COR_NOITE := Color(0.0, 0.0, 0.0)", "cor", "escuro preto"],
 		["\tmat.set_shader_parameter(\"qtd_luzes\", 0)", "\tmat.set_shader_parameter(\"qtd_luzes\", 3)", "luzes da vila", "luzes da vila ligadas"],
+		["const MIOLO_LUZ := 0.45", "const MIOLO_LUZ := 0.9", "luz do heroi", "luz quase sem miolo"],
+		["const LUZ_MAXIMA := 0.85", "const LUZ_MAXIMA := 1.0", "luz do heroi", "a luz tira todo o escuro"],
 	]
 	for c in copias:
 		var s := _copia(ESCURO, c[0], c[1])
@@ -244,6 +271,23 @@ func _camadas() -> void:
 	var quebrou := _erros_camadas(m, m.camada_escuro).any(func(x): return x.begins_with("shader"))
 	mat.shader = original
 	r.checar("D2 a: copia quebrada (o shader le a tela e nao multiplica): o teste REPROVA", quebrou)
+	# as contas do shader (cada copia troca um trecho e continua compilando)
+	var fonte_shader := FileAccess.get_file_as_string(SHADER)
+	var contas := [
+		["forca * forca_maxima *", "forca *", "sem a forca maxima"],
+		["f *= 1.0 - luz * luz_maxima;", "f *= 1.0 - luz;", "a luz sem o limite"],
+		["return 1.0 - smoothstep(raio * miolo, raio,", "return 1.0 - smoothstep(0.0, raio,", "a luz sem miolo"],
+		["(1.0 - borda) + borda * vinheta", "1.0", "sem as bordas mais escuras"],
+	]
+	for c in contas:
+		quebrou = false
+		if fonte_shader.count(c[0]) == 1:
+			var shc := Shader.new()
+			shc.code = fonte_shader.replace(c[0], c[1])
+			mat.shader = shc
+			quebrou = _erros_camadas(m, m.camada_escuro).any(func(x): return x.begins_with("shader conta"))
+			mat.shader = original
+		r.checar("D2 a: copia quebrada (shader %s): o teste REPROVA" % c[2], quebrou)
 	_fechar(m)
 	# o HUD do mundo na camada de sempre (mapa do mundo sem subir o HUD)
 	var sm := CopiaMapa.copia(MUNDO, "", "", [["\thud.layer = Escuro.CAMADA_HUD\n", ""]])
@@ -298,7 +342,34 @@ func _forca() -> void:
 			quebrou = _erros_forca(e).any(func(x): return x.begins_with(c[2]))
 			_soltar_escuro(e)
 		r.checar("D2 b: copia quebrada (%s): o teste REPROVA" % c[3], quebrou)
+	var q: Array = await _erros_sozinha(m.camada_escuro)
+	r.checar("D2 b: a noite liga e desliga sozinha (2 quadros, sem chamar atualizar())", q.is_empty(), str(q))
+	var ss := _copia(ESCURO, "func _process(_delta: float) -> void:\n\tatualizar()", "func _process(_delta: float) -> void:\n\tpass")
+	var quebrou := false
+	if ss != null:
+		var e := _escuro_de(ss, m)
+		quebrou = not (await _erros_sozinha(e)).is_empty()
+		_soltar_escuro(e)
+	r.checar("D2 b: copia quebrada (o escuro nao se atualiza sozinho): o teste REPROVA", quebrou)
 	_fechar(m)
+
+
+## O escuro "e" sozinho: comeca de dia; noite e 2 quadros (sem chamar atualizar()) liga; dia e 2 quadros desliga.
+func _erros_sozinha(e: CanvasLayer) -> Array:
+	var p := []
+	jogo.hora_do_dia = HORA_DIA
+	e.atualizar()
+	jogo.hora_do_dia = HORA_NOITE
+	for i in QUADROS_CURTO:
+		await r.process_frame
+	if not e.visible:
+		p.append("de noite: a camada nao ligou sozinha")
+	jogo.hora_do_dia = HORA_DIA
+	for i in QUADROS_CURTO:
+		await r.process_frame
+	if e.visible:
+		p.append("de dia: a camada nao desligou sozinha")
+	return p
 
 
 # ---------------------------------------------------------------- c) luz do heroi
@@ -405,9 +476,31 @@ func _nao_escurecem() -> void:
 		p.append("tela de desmaio fora do HUD")
 	if not (m.hud.layer > e.layer and telas.layer > e.layer):
 		p.append("HUD %d e Carregando %d nao ficam por cima do escuro %d" % [m.hud.layer, telas.layer, e.layer])
+	var pp := _erros_posicionador(m, m.posicionador)
+	r.checar("D2 d: os botoes do posicionador (construir e mover) ficam numa camada por cima do HUD do mundo",
+		pp.is_empty(), str(pp))
+	var sp := _copia(POSICIONADOR, "const CAMADA_BOTOES := 5 ", "const CAMADA_BOTOES := 2 ")
+	var quebrou := false
+	if sp != null:
+		var pos: Node2D = sp.new()
+		pos.name = "PosicionadorCopia"
+		m.add_child(pos)
+		pos.configurar(m)
+		quebrou = not _erros_posicionador(m, pos).is_empty()
+		m.remove_child(pos)
+		pos.free()
+	r.checar("D2 d: copia quebrada (os botoes do posicionador por baixo do HUD): o teste REPROVA", quebrou)
 	_fechar(m)
 	r.checar("D2 d: loja, painel do quartel, aviso e tela de desmaio ficam no HUD e o HUD e o \"Carregando\" por cima do escuro",
 		p.is_empty(), str(p))
+
+
+func _erros_posicionador(m: Node, pos: Node) -> Array:
+	if pos == null or pos._camada == null:
+		return ["sem o posicionador"]
+	if pos._camada.layer <= m.hud.layer:
+		return ["posicionador na camada %d, HUD na %d" % [pos._camada.layer, m.hud.layer]]
+	return []
 
 
 ## A previa de fundar (do mapa do script "sm" ou de verdade) de dia e de noite. Problemas.
@@ -422,20 +515,43 @@ func _erros_previa(sm: GDScript) -> Array:
 	if pv == null:
 		_fechar(m)
 		return ["nao abriu"]
-	await r.process_frame
+	for i in QUADROS:
+		await r.process_frame
 	var e: CanvasLayer = m.camada_escuro
 	if pv.de_noite() or pv.get_parent() != m.objetos.get_parent() or pv.get_index() >= m.objetos.get_index():
 		p.append("de dia: a previa nao esta no mundo como antes")
+	if pv.desenhou_em != pv:
+		p.append("desenho de dia: em %s (era a previa)" % [pv.desenhou_em])
 	jogo.hora_do_dia = HORA_NOITE
 	e.atualizar()
-	await r.process_frame
+	for i in QUADROS:
+		await r.process_frame
 	if not pv.de_noite() or pv.desenho_acima == null or pv.desenho_acima.get_parent() != e.acima:
 		p.append("de noite: a previa nao desenha por cima do escuro (de noite %s, desenho %s)" % [pv.de_noite(), pv.desenho_acima])
+	if pv.desenho_acima == null or pv.desenhou_em != pv.desenho_acima:
+		p.append("desenho de noite: em %s (era o desenho de cima)" % [pv.desenhou_em])
+	# de noite, redesenhar a previa nao desenha embaixo do escuro
+	pv.desenhou_em = null
+	pv.queue_redraw()
+	for i in QUADROS_CURTO:
+		await r.process_frame
+	if pv.desenhou_em != null:
+		p.append("desenho embaixo de noite: redesenhou em %s" % [pv.desenhou_em])
+	# de noite, o heroi anda 1 casa: redesenha por cima
+	pv.desenhou_em = null
+	_pisar(m, NASCIMENTO_2027 + Vector2i(1, 0))
+	for i in QUADROS_CURTO:
+		await r.process_frame
+	if pv.desenho_acima == null or pv.desenhou_em != pv.desenho_acima:
+		p.append("desenho ao andar de noite: em %s (era o desenho de cima)" % [pv.desenhou_em])
 	jogo.hora_do_dia = HORA_DIA
 	e.atualizar()
-	await r.process_frame
+	for i in QUADROS:
+		await r.process_frame
 	if pv.de_noite():
 		p.append("de manha: a previa ficou por cima")
+	if pv.desenhou_em != pv:
+		p.append("desenho de manha: em %s (era a previa)" % [pv.desenhou_em])
 	var desenho: Node2D = pv.desenho_acima
 	m.fechar_previa()
 	await r.process_frame
@@ -452,14 +568,21 @@ func _previa() -> void:
 	var copias := [
 		["\treturn desenho_acima != null and escuro != null and escuro.ativo()", "\treturn false", "de noite", "a previa fica embaixo do escuro"],
 		["\tfor n in [texto, confirmar, cancelar, desenho_acima]:", "\tfor n in [texto, confirmar, cancelar]:", "fechou", "o desenho de cima fica depois de fechar"],
+		["func _draw() -> void:\n\tif not de_noite():\n\t\t_desenhar_em(self)", "func _draw() -> void:\n\t_desenhar_em(self)",
+			"desenho embaixo de noite", "a previa de baixo tambem desenha de noite"],
+		["\t\t_de_noite = n\n\t\tqueue_redraw()\n\t\tif desenho_acima != null:\n\t\t\tdesenho_acima.queue_redraw()\n", "\t\t_de_noite = n\n",
+			"desenho de noite", "a troca de dia e noite nao redesenha"],
+		["\tqueue_redraw()\n\tif desenho_acima != null:\n\t\tdesenho_acima.queue_redraw()\n", "\tqueue_redraw()\n",
+			"desenho ao andar de noite", "andar de noite nao redesenha por cima"],
 	]
-	for c in copias:
+	for i in copias.size():
+		var c: Array = copias[i]
 		var s := _copia(PREVIA, c[0], c[1])
 		var quebrou := false
 		if s != null:
 			# o mapa abre a copia da previa no lugar da de verdade
 			var sm := CopiaMapa.copia(MUNDO, "", "", [["const PreviaFundar := preload(\"res://fundar/previa_fundar.gd\")",
-				"var PreviaFundar = load(\"%s\")" % _gravar_copia(s, "previa_d2")]])
+				"var PreviaFundar = load(\"%s\")" % _gravar_copia(s, "previa_d2_%d" % i)]])
 			if sm != null:
 				quebrou = (await _erros_previa(sm)).any(func(x): return x.begins_with(c[2]))
 		r.checar("D2 d: copia quebrada (%s): o teste REPROVA" % c[3], quebrou)
@@ -478,12 +601,22 @@ func _gravar_copia(s: GDScript, nome: String) -> String:
 
 func _antigas() -> void:
 	var p := []
-	var base = r.get("mapa")
-	if base is Node and is_instance_valid(base):
-		if base.find_children("*", "CanvasLayer", true, false).any(func(n): return n.get_script() == load(ESCURO)):
-			p.append("a base tem o escuro")
-		if base.hud.layer != CAMADA_HUD_ANTIGA:
-			p.append("HUD da base na camada %d" % base.hud.layer)
+	jogo.relogio_teste = T0
+	jogo.mundo_grande = false
+	jogo.novo_jogo()
+	jogo.hora_do_dia = HORA_NOITE  # nem de noite a base e a rua escurecem
+	var escuro: GDScript = load(ESCURO)
+	for cena in CENAS_ANTIGAS:
+		var c: Node = load(cena).instantiate()
+		r.root.add_child(c)
+		await r.process_frame
+		var nome: String = cena.get_file()
+		if c.find_children("*", "CanvasLayer", true, false).any(func(n): return n.get_script() == escuro):
+			p.append("%s tem o escuro" % nome)
+		if c.hud.layer != CAMADA_HUD_ANTIGA:
+			p.append("HUD de %s na camada %d" % [nome, c.hud.layer])
+		r.root.remove_child(c)
+		c.free()
 	for caminho in ["res://base/mapa_base.gd", "res://rua/mapa_rua.gd"]:
 		var s: GDScript = load(caminho)
 		if s.get_script_property_list().any(func(x): return x.name == "camada_escuro"):

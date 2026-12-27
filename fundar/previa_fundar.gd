@@ -41,6 +41,7 @@ var cancelar: Button
 var _voltar_fechava := true  ## quit_on_go_back de antes (volta ao fechar)
 var desenho_acima: Node2D  ## onde a previa desenha de noite (null sem o escuro do mapa)
 var _de_noite := false
+var desenhou_em: CanvasItem  ## onde a previa desenhou por ultimo (para os testes do lote D2)
 
 
 ## Liga ao mapa do mundo: cria o texto e os botoes no HUD e ja confere a casa do heroi.
@@ -144,6 +145,7 @@ func _desenhar_acima() -> void:
 func _desenhar_em(no: CanvasItem) -> void:
 	if mapa == null or centro.x < 0:
 		return
+	desenhou_em = no
 	no.draw_rect(_retangulo(area_cheia()), cor())
 	no.draw_rect(_retangulo(area_contorno()), COR_CONTORNO, false, LARGURA_CONTORNO)
 
