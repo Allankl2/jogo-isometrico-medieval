@@ -13,6 +13,8 @@ extends Node2D
 ## para quando acaba o recurso. O segundo toque rapido no botao nao constroi outro na mesma
 ## casa: ela ja esta ocupada (vermelho). Quando o mapa diz que o muro fecharia a passagem, a
 ## casa fica vermelha e aparece um aviso curto em cima dos botoes.
+## Lote D3: de noite no mundo grande os losangos desenham na camada de cima do escuro
+## (desenho_acima); de dia, e na base e na rua, aqui como antes.
 
 signal confirmou(tipo: String, canto: Vector2i)
 signal devolveu(id: int, canto: Vector2i)
@@ -48,6 +50,9 @@ var confirmar: Button
 var cancelar_botao: Button
 var aviso: Label  ## motivo curto quando a casa parece livre mas nao pode (fecha a passagem)
 var _motivo := ""  ## motivo_nao_cabe de onde a previa esta (conferido a cada mudanca)
+var desenho_acima: Node2D = null  ## lote D3: onde os losangos desenham de noite (camada de cima do escuro)
+var desenhou_em: CanvasItem      ## onde os losangos desenharam por ultimo (os testes olham)
+var _de_noite := false
 
 
 ## Liga ao mapa da base (precisa de centro_da_casa, casas_da_area e motivo_nao_cabe).
@@ -202,7 +207,7 @@ func _parar() -> void:
 		_camada.visible = false
 	if mapa != null and mapa.has_method("atualizar_na_frente"):
 		mapa.atualizar_na_frente()  # quem cobria a previa volta ao normal na hora
-	queue_redraw()
+	_redesenhar()
 
 
 func _atualizar() -> void:
@@ -211,22 +216,24 @@ func _atualizar() -> void:
 	aviso.text = _motivo if _motivo == mapa.MOTIVO_FECHA_PASSAGEM else ""
 	aviso.visible = aviso.text != ""
 	_posicionar_botoes()
-	queue_redraw()
+	_redesenhar()
 
 
-func _draw() -> void:
+## Os losangos verdes e vermelhos, desenhados em "no" (aqui ou na camada de cima do escuro).
+func _desenhar_em(no: CanvasItem) -> void:
 	if not ativo:
 		return
+	desenhou_em = no
 	var cs := cores()
 	var o: Vector2 = mapa.centro_da_casa(Vector2i.ZERO)
 	var ex: Vector2 = (mapa.centro_da_casa(Vector2i(1, 0)) - o) / 2.0
 	var ey: Vector2 = (mapa.centro_da_casa(Vector2i(0, 1)) - o) / 2.0
 	for casa in cs:
-		var c: Vector2 = to_local(mapa.centro_da_casa(casa))
+		var c: Vector2 = no.to_local(mapa.centro_da_casa(casa))
 		var pontos := PackedVector2Array([c - ex - ey, c + ex - ey, c + ex + ey, c - ex + ey])
-		draw_colored_polygon(pontos, COR_PODE if cs[casa] else COR_NAO_PODE)
+		no.draw_colored_polygon(pontos, COR_PODE if cs[casa] else COR_NAO_PODE)
 		pontos.append(pontos[0])
-		draw_polyline(pontos, COR_CONTORNO_PODE if cs[casa] else COR_CONTORNO_NAO_PODE, 1.0)
+		no.draw_polyline(pontos, COR_CONTORNO_PODE if cs[casa] else COR_CONTORNO_NAO_PODE, 1.0)
 
 
 func _posicionar_botoes() -> void:
@@ -238,3 +245,52 @@ func _posicionar_botoes() -> void:
 	if aviso:
 		aviso.reset_size()
 		aviso.position = Vector2((tela.x - aviso.size.x) / 2.0, _botoes.position.y - aviso.size.y - 8.0)
+
+
+# ---------------------------------------------------------------- de noite (lote D3)
+
+## true de noite no mundo grande (o escuro do mapa ligado): os losangos saem por cima do escuro.
+func de_noite() -> bool:
+	var e = mapa.get("camada_escuro") if mapa != null else null
+	return e != null and is_instance_valid(e) and e.ativo()
+
+
+## Troca de dia para noite (ou volta): cria o desenho de cima na primeira noite e redesenha.
+func _conferir_noite() -> void:
+	var n := de_noite()
+	if n == _de_noite:
+		return
+	_de_noite = n
+	if n and desenho_acima == null:
+		desenho_acima = Node2D.new()
+		desenho_acima.name = "PosicionadorAcimaDoEscuro"
+		desenho_acima.draw.connect(_desenhar_acima)
+		mapa.camada_escuro.acima.add_child(desenho_acima)
+	_redesenhar()
+
+
+## Pede o desenho aqui e no desenho de cima (so um dos dois desenha, pelo dia ou noite).
+func _redesenhar() -> void:
+	queue_redraw()
+	if desenho_acima != null:
+		desenho_acima.queue_redraw()
+
+
+func _draw() -> void:
+	if not _de_noite:
+		_desenhar_em(self)
+
+
+func _desenhar_acima() -> void:
+	if _de_noite:
+		_desenhar_em(desenho_acima)
+
+
+func _process(_delta: float) -> void:
+	_conferir_noite()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(desenho_acima):
+		desenho_acima.queue_free()  # o desenho de cima mora na camada do escuro
+	desenho_acima = null

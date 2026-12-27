@@ -695,8 +695,17 @@ Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). De
 - **Força:** `forca()` é o `Jogo.escuro()` (ou o `forcado` do medidor). Com força 0 (de dia) a camada fica invisível e não desenha nada. O escuro é azul-escuro (`COR_NOITE`) e chega no máximo a 70% (`FORCA_MAXIMA`). O meio da tela fica em 85% da força (`BORDA`), e as bordas chegam na força inteira.
 - **Luz do herói:** raio de 6 casas (`RAIO_LUZ_CASAS`), contado pela transformação da câmera de agora (`get_canvas_transform()`). Por isso fica certo em qualquer zoom, no chão e na torre. A luz é cheia até 45% do raio (`MIOLO_LUZ`) e esmaece até a borda. No miolo ela tira 85% do escuro (`LUZ_MAXIMA`), para a noite continuar aparecendo.
 - **Prévia de fundar:** de noite o quadrado e o contorno são desenhados em `AcimaDoEscuro`, que segue a câmera (`follow_viewport_enabled`). De dia, continuam no mundo, por baixo dos objetos, como antes.
-- **Luzes da vila (D3):** o shader já tem `luzes[12]`, `raios[12]` e `qtd_luzes`, e o escuro tem `definir_luzes()`. Hoje ninguém chama e `qtd_luzes` é 0.
 - **Números provisórios:** todas as constantes de `noite/escuro.gd`.
+
+## A luz da vila (lote D3 de dia e noite)
+
+- **Quem dá luz:** `noite/luzes_vila.gd` (nó filho do escuro). O castelo dá luz de 7 casas (`RAIO_CASTELO_CASAS`); a torre de comando e as construções prontas, de 4 (`RAIO_CONSTRUCAO_CASAS`). Em melhoria (nível 2 ou mais) continua com luz. Muro, construção na primeira obra e guardada não dão luz. Sem vila, nenhuma. O centro é o meio da área (`centro_da_area`).
+- **Escolha por quadro:** até 12 (`MAXIMO_LUZES`), pelo `definir_luzes()` do escuro: castelo e torre de comando primeiro, depois as mais perto do meio da tela. Só entram as que alcançam a tela (o círculo, não só o centro).
+- **Leve:** a lista das construções com luz só é refeita quando a vila muda. Cada `estado_mudou` só marca; de noite, a "assinatura" (vila fundada e, de cada construção, id, canto e se dá luz) é comparada, e só se mudou a lista é refeita. Uma primeira obra que termina também refaz (pela hora do fim dela). Por quadro, só a escolha das 12 e a conta da tela. De dia nada disso roda (a camada invisível volta antes).
+- **Antes de desenhar:** o escuro conta de novo a posição de todas as luzes, também a do herói, em `RenderingServer.frame_pre_draw`, porque na troca de zoom a câmera só assenta depois dos `_process` e a luz atrasaria 1 quadro.
+- **Por cima do escuro de noite:** os losangos verdes e vermelhos de construir (`construir/posicionador.gd`) e de mover (`construir/movedor.gd`) desenham em `PosicionadorAcimaDoEscuro` e `MovedorAcimaDoEscuro`, dentro de `AcimaDoEscuro`; o balão do nome vai para `AcimaDoEscuro` (`mapa_mundo.conferir_balao_noite()`). De dia, e na base e na rua, tudo como antes. A construção meio transparente da prévia continua no mundo.
+- **Só a tela:** a luz não mexe em goblin, save nem regra de jogo.
+- **Números provisórios:** as constantes de `noite/luzes_vila.gd`.
 
 ## Medidor de lag (lote M0 do mapa novo)
 

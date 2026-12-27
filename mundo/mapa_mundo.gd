@@ -53,6 +53,9 @@ extends "res://combate/luta_no_mapa.gd"
 ## - desmaiar perde o saque e acorda em casa_de_nascer_na_vila() (Jogo.acordar_na_vila, gravado
 ##   ja no desmaio, antes de trocar a cena);
 ## - goblin nao nasce no 26x26 da vila (nascer_proibido), mas pode seguir o heroi ate dentro.
+## Lote D3: de noite o balao com o nome vai para a camada de cima do escuro (como a previa de
+## fundar e os losangos de construir e mover); de dia volta para o mapa, como antes. As luzes da
+## vila sao do escuro (noite/luzes_vila.gd).
 
 const NOME_MUNDO := "mundo"      ## a mesma Jogo.CENA_MUNDO (posicao do heroi em Jogo.heroi.posicoes)
 const MARGEM_CAMERA := 0         ## casas alem do mundo que a camera pode mostrar
@@ -94,6 +97,8 @@ var _tween_balao: Tween
 var aviso_reorganizada: Label = null  ## "sua base foi reorganizada" (null = nao mostrou)
 var _tween_aviso: Tween
 var _sem_foco := false  ## fora da janela/pausado: o tempo do aviso nao conta
+var balao_acima := false  ## lote D3: o balao do nome esta por cima do escuro (de noite)
+var _indice_balao := -1   ## lugar do balao no mapa (volta para ele de dia)
 
 
 func _ready() -> void:
@@ -149,6 +154,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	conferir_balao_noite()
 	if heroi == null:
 		return
 	if _longe_pedido != "" and not ha_trabalho():
@@ -829,6 +835,20 @@ func _criar_escuro() -> void:
 	camada_escuro.name = "Escuro"
 	add_child(camada_escuro)
 	camada_escuro.configurar(self)
+
+
+## Lote D3: de noite o balao do nome vai para cima do escuro; de dia volta para o lugar dele.
+func conferir_balao_noite() -> void:
+	var n: bool = camada_escuro != null and camada_escuro.ativo()
+	if n == balao_acima or balao == null:
+		return
+	balao_acima = n
+	if n:
+		_indice_balao = balao.get_index()
+		balao.reparent(camada_escuro.acima, false)  # a camada segue a camera: a posicao e a mesma
+	else:
+		balao.reparent(self, false)
+		move_child(balao, _indice_balao)
 
 
 ## Lote D1: o relogio do dia para com a loja ou o painel do quartel aberto e no desmaio
