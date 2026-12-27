@@ -8,6 +8,8 @@ extends RefCounted
 ## c) nao volta ao desmontar o pedaco, ao reabrir o mundo nem ao fundar a vila depois;
 ## d) cada golpe conta 1 batida em 1 so alvo, o mais perto dentro da area (arco com dois na area,
 ##    dois quadros de dano); as batidas sao por casa; golpe que acerta inimigo nao conta;
+## d2) regras que faltavam (qa): a batida fica ao desmontar; bate para o lado do golpe; a tremida
+##    volta a 0; so o forte alcanca 2 casas; goblin fora da area nao impede; so o ultimo quadro conta;
 ## e) leve: so as casas em volta do heroi (7x7) e so durante o golpe;
 ## f) base e rua antigas iguais (a espada nao limpa la); tropas e goblins nao batem em arvore.
 ## So confere se compila no lote; quem roda e o qa.
@@ -54,7 +56,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
 	var da_base := _desligar_base()
-	for parte in [_derrubar, _um_alvo, _leve, _base_e_rua, _quem_bate]:
+	for parte in [_derrubar, _um_alvo, _regras, _leve, _base_e_rua, _quem_bate]:
 		await parte.call()
 		_sair()
 	r.root.size = tam_antes
@@ -489,6 +491,117 @@ func _erros_um_alvo_mapa(sm: GDScript) -> Array:
 		p.append("por casa: A %d (era %d), B %d (era 1)" % [int(m.batidas.get(a, 0)), na, int(m.batidas.get(b, 0))])
 	_fechar(m)
 	return p
+
+
+# ---------------------------------------------------------------- d2) regras que faltavam (qa)
+
+## Seis regras com o mapa "sm" e a espada "se" (copias; null = as de verdade). Problemas com o
+## prefixo da regra: desmonta, lado, reta, area, goblin perto, ultimo quadro.
+func _erros_regras(se: GDScript, sm: GDScript) -> Array:
+	_partida_no_mundo()
+	var m := _abrir(sm)
+	_pisar(m, NASCIMENTO_2027)
+	await r.process_frame
+	_trocar_espada(m, se)
+	var p := []
+	# 1. desmonta: a batida fica com o pedaco desmontado
+	var k := _achar(m, "Árvore")
+	if k.x < 0:
+		p.append("sem arvore montada longe do nascimento (teste invalido)")
+	else:
+		var perto := k - Vector2i(1, 0)
+		_pisar(m, perto)
+		_golpe(m, Golpes.ESTOCADA, "direita")
+		_pisar(m, perto - Vector2i(60, 0))
+		await r.process_frame
+		await r.process_frame
+		_pisar(m, perto)
+		await r.process_frame
+		if int(m.batidas.get(k, 0)) != 1:
+			p.append("desmonta: a arvore de %s ficou com %d batidas depois de desmontar o pedaco (era 1)" % [k, int(m.batidas.get(k, 0))])
+	_pisar(m, NASCIMENTO_2027)
+	await r.process_frame
+	var h := _lugar_vazio(m)
+	if h.x < 0:
+		_fechar(m)
+		p.append("sem lugar vazio (teste invalido)")
+		return p
+	var c := h + Vector2i(-1, 0)
+	var d := h + Vector2i(0, 2)
+	var arvore_c := _plantar(m, c)
+	_plantar(m, d)
+	_pisar(m, h)
+	# 2. lado: estocada para a esquerda bate em C
+	_golpe(m, Golpes.ESTOCADA, "esquerda")
+	if int(m.batidas.get(c, 0)) != 1:
+		p.append("lado: estocada para a esquerda deixou C com %d (era 1)" % int(m.batidas.get(c, 0)))
+	# 3. reta: depois da tremida, C volta a 0
+	await r.root.get_tree().create_timer(0.4).timeout
+	if not is_zero_approx(arvore_c.rotation):
+		p.append("reta: 0,4 s depois C ficou torta (%.1f graus)" % arvore_c.rotation_degrees)
+	# 4. area: para baixo, so o forte alcanca D (2 casas)
+	_golpe(m, Golpes.ESTOCADA, "baixo")
+	_golpe(m, Golpes.HORIZONTAL, "baixo")
+	var depois_curtos := int(m.batidas.get(d, 0))
+	_golpe(m, Golpes.VERTICAL, "baixo")
+	if depois_curtos != 0 or int(m.batidas.get(d, 0)) != 1:
+		p.append("area: D com %d depois da estocada e do arco (era 0) e %d depois do forte (era 1)" % [depois_curtos, int(m.batidas.get(d, 0))])
+	# 5. goblin perto (fora da area): a batida conta
+	var g: Node2D = _inimigo_script().new()
+	g.name = "InimigoTeste"
+	g.pos_mapa = Vector2(h) + Vector2(1.5, 0.0)
+	g.add_to_group("inimigos")
+	m.add_child(g)
+	m.batidas[c] = 1
+	_golpe(m, Golpes.ESTOCADA, "esquerda")
+	if int(m.batidas.get(c, 0)) != 2 or g.golpes != 0:
+		p.append("goblin perto: com o inimigo atras, C ficou com %d (era 2) e o inimigo levou %d (era 0)" % [int(m.batidas.get(c, 0)), g.golpes])
+	# 6. ultimo quadro: o inimigo entra na area no quadro 2 do arco
+	m.batidas[c] = 1
+	var levou: int = g.golpes
+	g.pos_mapa = Vector2(h) + Vector2(20.0, 0.0)
+	var esp: Node = m.heroi.espada
+	esp.cancelar()
+	esp.relogio = esp.pronto_em
+	m.heroi.direcao = "esquerda"
+	if esp.atacar(Golpes.HORIZONTAL):
+		esp.processar_quadro(1)
+		g.pos_mapa = Vector2(h) + Vector2(-0.9, 0.0)
+		esp.processar_quadro(2)
+		esp.cancelar()
+	if g.golpes != levou + 1 or int(m.batidas.get(c, 0)) != 1:
+		p.append("ultimo quadro: o inimigo levou %d (era 1) e C ficou com %d (era 1)" % [g.golpes - levou, int(m.batidas.get(c, 0))])
+	m.remove_child(g)
+	g.free()
+	Engine.time_scale = 1.0
+	_fechar(m)
+	return p
+
+
+func _regras() -> void:
+	var p: Array = await _erros_regras(null, null)
+	r.checar("F1 d2: batida fica ao desmontar; bate para o lado do golpe; a tremida volta a 0; so o forte alcanca 2 casas; goblin fora da area nao impede; so o ultimo quadro conta",
+		p.is_empty(), str(p))
+	var bater_ok := "\t\tm.bater_na_natureza(golpe, heroi.pos_mapa, _frente)"
+	var copias := [
+		[MUNDO, "\tconferir_saque()\n", "\tconferir_saque()\n\tfor c in batidas.keys():\n\t\tif not ocupacao.has(c):\n\t\t\tbatidas.erase(c)\n", "desmonta", "a batida some ao desmontar o pedaco"],
+		[ESPADA, bater_ok, "\t\tm.bater_na_natureza(golpe, heroi.pos_mapa, Vector2.RIGHT)", "lado", "bate sempre para a direita"],
+		[MUNDO, "\t\tBater.tremer(obj)\n", "\t\tBater.tremer(obj).tween_property(obj, \"rotation_degrees\", 5.0, 0.02)\n", "reta", "a tremida termina torta"],
+		[ESPADA, bater_ok, "\t\tm.bater_na_natureza(Golpes.HORIZONTAL, heroi.pos_mapa, _frente)", "area", "todo golpe usa a area do arco"],
+		[ESPADA, "and not _bateu and _atingidos.is_empty():", "and not _bateu and get_tree().get_nodes_in_group(\"inimigos\").is_empty():", "goblin perto", "qualquer inimigo no mapa impede a batida"],
+		[ESPADA, "quadro == g.quadros_dano.max()", "quadro == g.quadros_dano.min()", "ultimo quadro", "a batida conta no primeiro quadro de dano"],
+	]
+	for x in copias:
+		var s: GDScript = CopiaMapa.copia(MUNDO, x[1], x[2]) if x[0] == MUNDO else _copia(x[0], x[1], x[2])
+		var quebrou := false
+		if s != null:
+			var q: Array = []
+			if x[0] == MUNDO:
+				q = await _erros_regras(null, s)
+			else:
+				q = await _erros_regras(s, null)
+			quebrou = q.any(func(t): return t.begins_with(x[3]))
+		r.checar("F1 d2: copia quebrada (%s): o teste REPROVA" % x[4], quebrou)
 
 
 # ---------------------------------------------------------------- e) leve
