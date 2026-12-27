@@ -6,6 +6,13 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Dia e noite, lote D3: a luz da vila.
+  - **Quem dá luz:** o castelo (7 casas), a torre de comando e as construções prontas (4 casas). Em melhoria continua acesa. Muro, construção na primeira obra e guardada ficam apagados. Sem vila, nenhuma luz.
+  - **Até 12 luzes:** castelo e torre primeiro, depois as mais perto do meio da tela; só as que aparecem na tela. Fundar, construir, mover, guardar e recolocar mudam as luzes na hora.
+  - **Câmera:** certo no chão e na torre, em qualquer zoom e com a câmera andando; a luz não atrasa na troca de zoom.
+  - **Por cima do escuro:** de noite, os losangos verdes e vermelhos de construir e mover e o balão com o nome. De dia, tudo como antes.
+  - **Leve:** a lista só é refeita quando a vila muda; de dia nada disso roda. A luz só muda a tela.
+  - **Números provisórios.** Testes novos em `testes/testes_luz_vila.gd`, com cópias quebradas (também a força da borda do escuro, do D2).
 - Dia e noite, lote D2: a noite escurece o mundo grande.
   - **Escuro:** azul-escuro, no máximo 70%, com as bordas da tela mais escuras. Ele chega devagar no entardecer e vai embora no amanhecer. De dia não aparece nem custa nada.
   - **Luz do herói:** uma luz suave de 6 casas em volta dele, em qualquer zoom, no chão e na torre.

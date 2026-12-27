@@ -7,6 +7,8 @@ extends Node2D
 ## Castelo e torre de comando (movivel = false) nao se movem.
 ## Toque cortado pelo sistema (ex.: puxar a barra de notificacoes) ou o app perder o foco
 ## (Alt+Tab no PC) no meio do arrasto conta como cancelar: a construcao volta, nada grava.
+## Lote D3: de noite no mundo grande os losangos desenham na camada de cima do escuro
+## (desenho_acima); de dia, e na base e na rua, aqui como antes.
 
 signal moveu(n: Node2D)
 
@@ -29,6 +31,9 @@ var _dedo := -1                  ## -1 = ninguem apertando
 var _inicio_tela := Vector2.ZERO
 var _inicio_ms := 0
 var _pega := Vector2.ZERO        ## posicao da construcao - ponto do dedo (mundo), ao levantar
+var desenho_acima: Node2D = null  ## lote D3: onde os losangos desenham de noite (camada de cima do escuro)
+var desenhou_em: CanvasItem      ## onde os losangos desenharam por ultimo (os testes olham)
+var _de_noite := false
 
 
 ## Liga ao mapa da base (precisa de casa_tocada, motivo_nao_cabe, mover_construcao).
@@ -47,7 +52,7 @@ func cancelar() -> void:
 	alvo = null
 	_dedo = -1
 	mapa.atualizar_na_frente()  # o alfa de levantada (e a transparencia por ela) volta na hora
-	queue_redraw()
+	_redesenhar()
 
 
 ## true se a construcao levantada cabe onde esta agora.
@@ -90,6 +95,7 @@ func _notification(what: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	_conferir_noite()  # lote D3: de noite os losangos por cima do escuro
 	# tempo de segurar: relogio do sistema em ms (gesto de interface, nada salvo)
 	if _dedo != -1 and not movendo and alvo != null \
 			and Time.get_ticks_msec() - _inicio_ms >= TEMPO_SEGURAR * 1000.0:
@@ -135,7 +141,7 @@ func _levantar() -> void:
 	_pega = alvo.position - _mundo(_inicio_tela)
 	canto = Vector2i(alvo.dados.casa[0], alvo.dados.casa[1])
 	mapa.atualizar_na_frente()  # alfa de levantada (o mapa e o unico que mexe no modulate.a)
-	queue_redraw()
+	_redesenhar()
 
 
 ## Leva a construcao levantada para a casa mais perto do ponto (posicao do pe dela).
@@ -143,7 +149,7 @@ func _levar_para(pos_mundo: Vector2) -> void:
 	var tam: Vector2i = alvo.ficha.tamanho
 	canto = mapa.canto_pelo_pe(pos_mundo, tam)
 	alvo.position = mapa.pe_da_area(canto, tam)
-	queue_redraw()
+	_redesenhar()
 
 
 func _soltar() -> void:
@@ -156,7 +162,7 @@ func _soltar() -> void:
 	alvo = null
 	_dedo = -1
 	mapa.atualizar_na_frente()
-	queue_redraw()
+	_redesenhar()
 	if mudou:
 		moveu.emit(n)
 
@@ -199,17 +205,64 @@ func cores() -> Dictionary:
 	return cs
 
 
-func _draw() -> void:
+## Os losangos verdes e vermelhos, desenhados em "no" (aqui ou na camada de cima do escuro).
+func _desenhar_em(no: CanvasItem) -> void:
 	if not movendo:
 		return
+	desenhou_em = no
 	var o: Vector2 = mapa.centro_da_casa(Vector2i.ZERO)
 	var ex: Vector2 = (mapa.centro_da_casa(Vector2i(1, 0)) - o) / 2.0
 	var ey: Vector2 = (mapa.centro_da_casa(Vector2i(0, 1)) - o) / 2.0
 	var cs := cores()
 	for casa in cs:
 		var ok: bool = cs[casa]
-		var c: Vector2 = to_local(mapa.centro_da_casa(casa))
+		var c: Vector2 = no.to_local(mapa.centro_da_casa(casa))
 		var pontos := PackedVector2Array([c - ex - ey, c + ex - ey, c + ex + ey, c - ex + ey])
-		draw_colored_polygon(pontos, COR_PODE if ok else COR_NAO_PODE)
+		no.draw_colored_polygon(pontos, COR_PODE if ok else COR_NAO_PODE)
 		pontos.append(pontos[0])
-		draw_polyline(pontos, COR_CONTORNO_PODE if ok else COR_CONTORNO_NAO_PODE, 1.0)
+		no.draw_polyline(pontos, COR_CONTORNO_PODE if ok else COR_CONTORNO_NAO_PODE, 1.0)
+
+
+# ---------------------------------------------------------------- de noite (lote D3)
+
+## true de noite no mundo grande (o escuro do mapa ligado): os losangos saem por cima do escuro.
+func de_noite() -> bool:
+	var e = mapa.get("camada_escuro") if mapa != null else null
+	return e != null and is_instance_valid(e) and e.ativo()
+
+
+## Troca de dia para noite (ou volta): cria o desenho de cima na primeira noite e redesenha.
+func _conferir_noite() -> void:
+	var n := de_noite()
+	if n == _de_noite:
+		return
+	_de_noite = n
+	if n and desenho_acima == null:
+		desenho_acima = Node2D.new()
+		desenho_acima.name = "MovedorAcimaDoEscuro"
+		desenho_acima.draw.connect(_desenhar_acima)
+		mapa.camada_escuro.acima.add_child(desenho_acima)
+	_redesenhar()
+
+
+## Pede o desenho aqui e no desenho de cima (so um dos dois desenha, pelo dia ou noite).
+func _redesenhar() -> void:
+	queue_redraw()
+	if desenho_acima != null:
+		desenho_acima.queue_redraw()
+
+
+func _draw() -> void:
+	if not _de_noite:
+		_desenhar_em(self)
+
+
+func _desenhar_acima() -> void:
+	if _de_noite:
+		_desenhar_em(desenho_acima)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(desenho_acima):
+		desenho_acima.queue_free()  # o desenho de cima mora na camada do escuro
+	desenho_acima = null
