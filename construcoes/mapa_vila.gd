@@ -208,9 +208,10 @@ func _acao_na_torre(obj: Node) -> bool:
 
 # ---------------------------------------------------------------- regras (vieram do mapa_base)
 
-## Lado da area da base agora (pelo nivel do castelo em uso).
+## Lado da area da base agora (pelo nivel do castelo em uso). Com a fogueira e na obra dela
+## para o castelo 1 (nivel 0, lote F2), a area do castelo 1.
 func lado_area() -> int:
-	return LADO_AREA_POR_NIVEL.get(Jogo.nivel_castelo(), LADO_AREA_POR_NIVEL[Jogo.NIVEL_MAXIMO_CASTELO])
+	return LADO_AREA_POR_NIVEL.get(maxi(1, Jogo.nivel_castelo()), LADO_AREA_POR_NIVEL[Jogo.NIVEL_MAXIMO_CASTELO])
 
 
 ## Primeira casa (menor x e y) da area da base agora, centrada no castelo.
