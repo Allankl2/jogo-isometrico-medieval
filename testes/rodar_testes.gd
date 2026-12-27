@@ -227,6 +227,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_bater").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("A VILA COMECA PELA FOGUEIRA: DADOS E SAVE (lote F2)")
 	_script_de_teste("testes_fogueira").new().rodar(self, jogo, root.get_node("Save"))
+	_titulo("A VILA COMECA PELA FOGUEIRA: NO MAPA (lote F2)")
+	await _script_de_teste("testes_fogueira_mapa").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: CENA DO MUNDO SEM VILA (lote M5d; troca de cena de verdade, por ultimo)")
 	await _script_de_teste("testes_mundo_cena").new().rodar(self, jogo, root.get_node("Save"))
 

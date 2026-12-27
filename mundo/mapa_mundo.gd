@@ -71,6 +71,10 @@ const Escuro := preload("res://noite/escuro.gd")
 const Bater := preload("res://natureza/bater.gd")
 const MapaBase := preload("res://base/mapa_base.gd")
 const RAIO_FORA_DO_CASTELO := 8  ## casas olhadas para tirar alguem do 4x4 do castelo (lote F2)
+const DISTANCIA_CONSTRUIR_FOGUEIRA := 1.5  ## casas da borda da fogueira em que aparece "Construir" (Allan)
+const MOTIVO_LUGAR_CASTELO := "lugar do castelo"  ## casa guardada para o castelo e a torre (lote F2)
+const TEXTO_FOGUEIRA := "Fogueira"
+const TEXTO_VIRAR_CASTELO := "Virar castelo (%s, %d s)"
 const JANELA_LONGE := 2          ## pedacos de cada lado no zoom 1: 5x5 = 80 casas (a tela mostra 50)
 const ZOOM_LONGE := 1.0          ## zoom da previa de fundar (a torre usa o ZOOM_INICIAL da camera, 1)
 const FOLGA_VISTA := 2           ## casas alem da borda da tela onde goblin tambem nao nasce
@@ -157,7 +161,8 @@ func _ready() -> void:
 	Jogo.segundo_passou.connect(conferir_estagio_muros)
 	conferir_estagio_muros()
 	_aplicar_modo(Jogo.modo_camera)
-	_perto_torre = perto_da_torre()
+	_perto_torre = perto_da_torre() or perto_da_fogueira()
+	hud.definir_texto_subir(fogueira != null)
 	hud.mostrar_subir(_perto_torre)
 
 
@@ -171,8 +176,9 @@ func _process(delta: float) -> void:
 	if _busca_trilha != null:
 		avancar_trilha(CASAS_TRILHA_POR_QUADRO)
 	conferir_saque()
-	var perto := perto_da_torre()
+	var perto := perto_da_torre() or perto_da_fogueira()
 	if perto != _perto_torre:
+		hud.definir_texto_subir(fogueira != null)
 		_perto_torre = perto
 		hud.mostrar_subir(perto)
 
@@ -426,8 +432,11 @@ func casas_da_area(canto: Vector2i, tamanho: Vector2i) -> Array[Vector2i]:
 	return VilaNoMapa.casas_da_area(canto, tamanho)
 
 
-## Meio da area do castelo: a camera da torre olha para ele (como na base).
+## Meio da area do castelo: a camera da torre olha para ele (como na base). Com a fogueira
+## (lote F2), o meio dela (o mesmo meio do castelo).
 func _meio_do_castelo() -> Vector2:
+	if castelo == null and fogueira != null:
+		return VilaNoMapa.centro_da_area(self, fogueira.dados_casa(), fogueira.ficha.tamanho)
 	if castelo == null:
 		return heroi.position if heroi != null else Vector2.ZERO
 	return VilaNoMapa.centro_da_area(self, castelo.dados_casa(), castelo.ficha.tamanho)
@@ -600,6 +609,24 @@ func virar_castelo() -> bool:
 	return true
 
 
+## Balao da fogueira (toque na visao de cima): "Virar castelo (60 madeira, 30 pedra, 30 s)" e,
+## sem recurso, o que falta. Tocar duas vezes cobra uma vez so (Jogo.virar_castelo).
+func mostrar_balao_fogueira() -> void:
+	if fogueira == null or balao_acao == null:
+		return
+	var custo := _texto_custo(Jogo.CUSTO_VIRAR_CASTELO)
+	balao_acao.mostrar(TEXTO_FOGUEIRA, TEXTO_VIRAR_CASTELO % [custo, Jogo.TEMPO_VIRAR_CASTELO],
+		Jogo.motivo_nao_virar_castelo(), fogueira.global_position + Vector2(0, fogueira.topo), virar_castelo)
+
+
+## Com a fogueira, as casas do 4x4 do castelo e a da torre nao aceitam obra (lote F2); o resto
+## como sempre.
+func motivo_casa_nao_serve(casa: Vector2i, ignorar: Node = null) -> String:
+	if fogueira != null and casas_reservadas().has(casa) and ocupacao.get(casa) != fogueira:
+		return MOTIVO_LUGAR_CASTELO
+	return super(casa, ignorar)
+
+
 ## As casas do 4x4 do castelo e a da torre de comando desta vila (casa -> true). Com a
 ## fogueira elas ficam guardadas para o castelo (sem obra); so o 2x2 da fogueira barra o passo.
 func casas_reservadas() -> Dictionary:
@@ -682,9 +709,19 @@ func casa_torre_comando() -> Vector2i:
 	return MapaBase.no_centro_em(MapaBase.CASA_TORRE_COMANDO, Jogo.centro_vila)
 
 
-## true se o heroi esta perto da torre de comando (aparece "Subir na torre"). Sem vila: false.
+## true se o heroi esta perto da torre de comando (aparece "Subir na torre"). Sem vila ou com a
+## fogueira (lote F2: a torre so nasce ao virar castelo): false.
 func perto_da_torre() -> bool:
-	return Jogo.vila_fundada() and heroi != null and VilaNoMapa.perto_da_torre(heroi, casa_torre_comando())
+	return Jogo.vila_fundada() and heroi != null and fogueira == null and Jogo.contar("torre_comando") > 0 \
+		and VilaNoMapa.perto_da_torre(heroi, casa_torre_comando())
+
+
+## Lote F2: true se o heroi esta a ate DISTANCIA_CONSTRUIR_FOGUEIRA casa da borda do 2x2 da
+## fogueira (aparece "Construir", que abre a visao de cima como a torre).
+func perto_da_fogueira() -> bool:
+	if fogueira == null or heroi == null:
+		return false
+	return VilaNoMapa.perto_da_area(heroi, fogueira.dados_casa(), fogueira.ficha.tamanho, DISTANCIA_CONSTRUIR_FOGUEIRA)
 
 
 ## Retangulo (pixels do mundo) das casas "r".
@@ -789,6 +826,9 @@ func _ao_tocar_torre(pos_mundo: Vector2) -> void:
 	balao.hide()
 	balao_acao.esconder()
 	var obj: Node = ocupacao.get(casa_tocada(pos_mundo))
+	if obj != null and obj == fogueira:
+		mostrar_balao_fogueira()
+		return
 	if _acao_na_torre(obj):
 		return  # limpar, remover o muro e melhorar o castelo (mapa_vila)
 	if obj == null or VilaNoMapa.tocar_construcao(obj, hud, true):
