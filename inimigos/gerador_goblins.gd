@@ -13,6 +13,9 @@ extends Node
 ## Lote M5g: com a vila do mundo fundada, nenhum nasce no 26x26 dela (mapa.nascer_proibido) e
 ## a moeda pega la dentro vira ouro na hora (mapa.conferir_saque).
 ## Os tempos aqui sao de jogo (relogio proprio): nada disso fica salvo.
+## Lote D5: os goblins da noite (noite/bando_noite.gd) nascem por aqui com nascer(casa, true) e
+## tem contagem propria: ficam fora de vivos() (o maximo de 5, o tamanho_bando e a conta do
+## _seguir_heroi), o morto nao entra no renascer_em; dividem a vez de atacar (2) e soltam moedas.
 
 const CENA_GOBLIN := preload("res://inimigos/goblin.tscn")
 const Moeda := preload("res://inimigos/moeda.gd")
@@ -80,24 +83,44 @@ func _process(delta: float) -> void:
 		_seguir_heroi()
 
 
-## Goblins vivos agora.
+## Goblins vivos agora, sem os da noite (lote D5: contagem propria).
 func vivos() -> Array:
 	return get_tree().get_nodes_in_group("inimigos").filter(
-		func(g): return g.get("bando") == self and g.esta_vivo())
+		func(g): return g.get("bando") == self and g.esta_vivo() and not g.da_noite)
+
+
+## Goblins da noite vivos agora (lote D5).
+func vivos_da_noite() -> Array:
+	return get_tree().get_nodes_in_group("inimigos").filter(
+		func(g): return g.get("bando") == self and g.esta_vivo() and g.da_noite)
+
+
+## Todos os vivos: os do bando e os da noite.
+func todos_vivos() -> Array:
+	return vivos() + vivos_da_noite()
+
+
+## Tira o goblin vivo do mapa (sem moedas nem renascer) e devolve a vez de atacar.
+func tirar(g: Node2D) -> void:
+	soltar_vez(g)
+	g.remove_from_group("inimigos")
+	g.queue_free()
 
 
 ## Faz nascer um goblin numa casa boa (ou na casa dada). null se nao achou lugar ou
-## se ja ha o maximo vivo.
-func nascer(casa := Vector2i(-1, -1)) -> Node2D:
-	if parados or vivos().size() >= MAXIMO_VIVOS:
-		return null
+## se ja ha o maximo vivo. da_noite (lote D5): goblin da noite, na casa dada, fora do maximo.
+func nascer(casa := Vector2i(-1, -1), da_noite := false) -> Node2D:
+	if not da_noite:  # o da noite: o bando_noite ja espera na torre e tem contagem propria
+		if parados or vivos().size() >= MAXIMO_VIVOS:
+			return null
 	if casa.x < 0:
 		casa = _casa_para_nascer()
 		if casa.x < 0:
 			return null
 	var g: Node2D = CENA_GOBLIN.instantiate()
 	_contador += 1
-	g.name = "Goblin%d" % _contador
+	g.name = ("GoblinNoite%d" if da_noite else "Goblin%d") % _contador
+	g.da_noite = da_noite
 	mapa.objetos.add_child(g)
 	g.configurar(mapa, heroi, self, casa, fmod(_contador * 0.07, g.INTERVALO_BUSCA))
 	g.morreu.connect(_ao_morrer)
@@ -129,10 +152,12 @@ func _casa_para_nascer() -> Vector2i:
 ## anda, ataca (a animacao para junto, entao o quadro do dano nao chega), nasce nem renasce.
 func definir_parados(valor: bool) -> void:
 	parados = valor
-	for g in vivos():
+	for g in todos_vivos():
 		g.process_mode = Node.PROCESS_MODE_DISABLED if valor else Node.PROCESS_MODE_INHERIT
 		if valor:
 			soltar_vez(g)
+			if g.estado == g.Estado.ATACAR:
+				g.estado = g.Estado.PERSEGUIR
 
 
 ## Tira todos os goblins e moedas (sem moedas nem renascer). Usado pelos testes.
@@ -176,7 +201,8 @@ func soltar_vez(g: Node2D) -> void:
 
 func _ao_morrer(g: Node2D) -> void:
 	soltar_vez(g)
-	renascer_em.append(relogio + TEMPO_RENASCER)
+	if not g.da_noite:  # lote D5: o da noite nao renasce
+		renascer_em.append(relogio + TEMPO_RENASCER)
 	soltar_moedas(g.pos_mapa, _rng.randi_range(MOEDAS_MIN, MOEDAS_MAX))
 
 

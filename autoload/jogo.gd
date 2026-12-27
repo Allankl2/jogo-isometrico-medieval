@@ -1129,6 +1129,14 @@ func marcar_mudanca() -> void:
 	estado_mudou.emit()
 
 
+## Lote D5: a noite "n" ficou resolvida (o bando da noite nao vem, ja nasceu ou o heroi desmaiou
+## nela). Nunca volta para tras. Quem chama grava na hora (Save.salvar_agora).
+func resolver_noite(n: int) -> void:
+	if n > noite_resolvida:
+		noite_resolvida = n
+		estado_mudou.emit()
+
+
 # ---------------------------------------------------------------- tempo real
 
 ## Hora atual em segundos Unix inteiros, pela hora do sistema (sobrevive ao app fechado).
