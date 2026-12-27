@@ -180,7 +180,7 @@ func _gerador(m: Node, s: GDScript) -> Node:
 func _soltar_gerador(m: Node, g: Node) -> void:
 	g.limpar()
 	m.remove_child(g)
-	g.free()
+	g.queue_free()
 
 
 ## noite_resolvida no arquivo do save.
@@ -275,6 +275,7 @@ func _erros_nascer(m: Node, sb: GDScript, sg: GDScript) -> Array:
 		p.append("preparo: o bando de dia ficou com %d (eram 5)" % dia0)
 	# a rolagem que da nao (e as noites 1 e 2)
 	jogo.noite_resolvida = 0
+	save.salvar_agora()
 	var bn := _bando(m, sb, g)
 	for n in [1, noite_nao]:
 		jogo.dia = n
@@ -531,8 +532,12 @@ func _erros_torre(m: Node, sb: GDScript, sg: GDScript) -> Array:
 	ng = g.vivos_da_noite()
 	if ng.size() != QTD:
 		p.append("torre: ao descer nasceram %d (eram 3)" % ng.size())
+	for x in ng:
+		x.estado = x.Estado.ATACAR
 	jogo.mudar_modo_camera("torre")
 	await r.process_frame
+	if ng.any(func(x): return x.estado == x.Estado.ATACAR):
+		p.append("vez: desce atacando")
 	if ng.any(func(x): return x.process_mode != Node.PROCESS_MODE_DISABLED):
 		p.append("parados: na torre um goblin da noite anda")
 	jogo.hora_do_dia = AMANHECER
@@ -607,9 +612,36 @@ func _no_mundo() -> void:
 		_fechar(m)
 		return
 	await r.process_frame
+	await _sozinho(m)
 	_nascer(m)
 	await _casas(m)
 	_goblin(m)
 	await _torre(m)
 	var p := _erros_desmaio(m)
 	r.checar("D5 f: desmaiar de noite resolve a noite e grava", p.is_empty(), str(p))
+
+
+func _sozinho(m: Node) -> void:
+	var seg := float(m.bando_noite.sorteio_da_noite(SEMENTE, noite_vem).segundo)
+	jogo.exercito = {"soldado": 1}
+	var antes := str([jogo.construcoes, jogo.exercito, m.goblins.moedas])
+	var v := []
+	jogo.dia = noite_vem
+	jogo.noite_resolvida = 0
+	m.bando_noite.set_process(true)
+	for p in [[seg, 0.1], [seg + 1, 2.0], [seg + 2, 2.0], [AMANHECER, 2.0]]:
+		m.heroi.camera.zoom = Vector2.ONE * p[1]
+		jogo.hora_do_dia = p[0]
+		await r.process_frame
+		await r.process_frame
+		var ng: Array = m.goblins.vivos_da_noite()
+		v.append(ng.size())
+		if ng:
+			ng[0].pos_mapa = m.heroi.pos_mapa
+			ng[0].estado = ng[0].Estado.ATACAR
+			v.append(ng[0].golpear_heroi())
+	m.bando_noite.set_process(false)
+	r.checar("D5: no mapa tenta a cada 2 s, nascem 3, ferem o heroi e somem",
+		v == [0, 0, 3, true, 0] and antes == str([jogo.construcoes, jogo.exercito, m.goblins.moedas]), str(v))
+	r.checar("D5: base e rua sem bando",
+		not FileAccess.get_file_as_string("res://combate/luta_no_mapa.gd").contains("bando_noite"))

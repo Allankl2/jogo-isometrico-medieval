@@ -156,6 +156,8 @@ func definir_parados(valor: bool) -> void:
 		g.process_mode = Node.PROCESS_MODE_DISABLED if valor else Node.PROCESS_MODE_INHERIT
 		if valor:
 			soltar_vez(g)
+			if g.estado == g.Estado.ATACAR:
+				g.estado = g.Estado.PERSEGUIR
 
 
 ## Tira todos os goblins e moedas (sem moedas nem renascer). Usado pelos testes.
