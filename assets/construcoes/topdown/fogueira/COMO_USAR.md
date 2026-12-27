@@ -5,7 +5,8 @@ ponto de apoio (pe). Pe = meio da borda de BAIXO da area ocupada, igual as outra
 
 | Arquivo | Area (casas) | Tira | Quadro | Quadros | Pe (x, y) |
 |---|---|---|---|---|---|
-| fogueira/fogueira.png | 4x4 (128x128 px) | 960x192 | 160x192 | 6 | 80, 184 |
+| fogueira/fogueira.png | 2x2 (64x64 px) | 960x192 | 160x192 | 6 | 80, 152 |
+| fogueira/fogueira_chao.png | so chao, dentro do 4x4 | 160x192 | 160x192 | 1 (parado) | mesmo encaixe da fogueira |
 | tocha/tocha_estagio1.png a tocha_estagio4.png | 1x1 | 384x96 | 64x96 | 6 | 32, 88 |
 
 - Tempo: 110 ms por quadro (uns 9 quadros por segundo), em ciclo. O quadro 6 emenda no quadro 1.
@@ -13,10 +14,13 @@ ponto de apoio (pe). Pe = meio da borda de BAIXO da area ocupada, igual as outra
 
 ## Fogueira
 
-- Fica no lugar do castelo, antes de ele existir. Pe e quadro iguais aos do castelo.
-- Pedras e lenha ficam dentro do 2x2 do meio (no quadro: x 48 a 111, y 88 a 151). So esse 2x2 bloqueia o passo.
-- A terra batida em volta e so chao, da para pisar. Ela esta no mesmo PNG: quem pisa na faixa de cima dela pode ser
-  coberto por ela, se a ordem de desenho usar o pe do 4x4.
+- Fica no lugar do castelo, antes de ele existir, no 2x2 do meio do 4x4. So esse 2x2 bloqueia o passo.
+- Pe = meio da borda de baixo do 2x2: (80, 152) no quadro. E por ele que se ordena com quem anda.
+- fogueira.png tem so pedras, lenha, cinza e fogo. Pedras e lenha: x 49 a 111, y 105 a 151.
+- fogueira_chao.png e a terra batida em volta. Vai na camada do chao, sempre embaixo de quem anda, no MESMO encaixe
+  (mesma posicao e mesmo offset da fogueira). E inteira, sem buraco embaixo das pedras.
+- O castelo usa o pe do 4x4, (80, 184) no quadro dele: o centro dos dois quadros cai no mesmo ponto do mapa quando o pe
+  da fogueira fica 32 px (1 casa) acima do pe do castelo.
 - Base do fogo, para a luz: x 80, y 128 no quadro.
 
 ## Tocha
