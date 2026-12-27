@@ -715,6 +715,13 @@ Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). De
 - **Sem vila:** o mundo lê `Jogo.removidos` para `sem_objeto` também antes de fundar (`_marcar_removidos()`), então o que foi derrubado não volta ao reabrir. A fundação só soma casas a `removidos`; nada é devolvido.
 - **Números provisórios:** as constantes de `natureza/bater.gd`.
 
+## A tocha e a luz da vila (lote F3 da vila nova)
+
+- **Tocha:** ficha `construcoes/fichas/tocha.tres` (5 madeira, `tempo_obra` 0, 1x1, `em_sequencia`, `removivel`, sem `movivel`), na loja (`Jogo.TIPOS_LOJA`). A arte são os 4 estágios de `assets/construcoes/topdown/tocha/` (6 quadros de 110 ms, pé (32,88)); o estágio é o de sempre (`Jogo.estagio_desenho`: o nível do castelo, 1 na fogueira).
+- **Não barra o passo:** campo novo `barra_passo` na ficha (padrão true; a tocha false). `bloqueia_passo` (mapa da vila e mundo) devolve false para ela, e `fecharia_passagem` nem procura. A casa continua ocupada para construir, mover e o toque.
+- **Limite:** `Jogo.LIMITE_TOCHAS_POR_NIVEL` pelo nível do castelo em uso (`nivel_castelo()`: 0 na fogueira e na obra do castelo 1), conferido em `motivo_nao_compra`.
+- **Save:** não muda (v13); a tocha é só mais um tipo da lista de construções.
+
 ## A vila começa pela fogueira (lote F2 da vila nova)
 
 - **Dados (`autoload/jogo.gd`):** `fundar()` põe a construção `fogueira` (ficha `construcoes/fichas/fogueira.tres`, 2x2, não se move, não se vende, fora da loja) no 2x2 do meio do 4x4 do castelo (`MapaBase.CANTO_FOGUEIRA`). `nivel_castelo()` dá 0 sem castelo e na obra da fogueira para o castelo 1; o desenho das construções fica no estágio 1 (`estagio_desenho`). Na fogueira a loja libera só o que está em `LIMITE_NA_FOGUEIRA` (1 serraria, 1 fazenda); as fichas não mudam.

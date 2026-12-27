@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DadosConstrucao" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://construcoes/dados_construcao.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://b6geq4nw8yiff" path="res://assets/construcoes/topdown/tocha/tocha_estagio1.png" id="2_estagio1"]
+[ext_resource type="Texture2D" uid="uid://dhpf0uic35k3u" path="res://assets/construcoes/topdown/tocha/tocha_estagio2.png" id="3_estagio2"]
+[ext_resource type="Texture2D" uid="uid://dram6a876asdb" path="res://assets/construcoes/topdown/tocha/tocha_estagio3.png" id="4_estagio3"]
+[ext_resource type="Texture2D" uid="uid://bnhug5l42e8l7" path="res://assets/construcoes/topdown/tocha/tocha_estagio4.png" id="5_estagio4"]
+
+[resource]
+script = ExtResource("1_script")
+id = "tocha"
+nome = "Tocha"
+custo = {"madeira": 5}
+tempo_obra = 0
+tamanho = Vector2i(1, 1)
+construivel = true
+movivel = false
+removivel = true
+em_sequencia = true
+barra_passo = false
+nivel_castelo = 0
+vida = 50
+producao_tipo = ""
+producao_por_minuto = 0.0
+capacidade = 0
+quadros = 6
+ms_quadro = 110
+textura = ExtResource("2_estagio1")
+texturas_estagio = Array[Texture2D]([ExtResource("2_estagio1"), ExtResource("3_estagio2"), ExtResource("4_estagio3"), ExtResource("5_estagio4")])
+ponto_apoio = Vector2(32, 88)
+provisorios = PackedStringArray("vida")

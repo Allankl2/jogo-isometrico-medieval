@@ -142,7 +142,7 @@ Arte recebida pronta na branch `claude/project-thread-fogueira-tocha-j2pbao` (co
 |---|---|---|---|---|---|
 | fogueira (pedras, lenha e fogo) | construcoes/topdown/fogueira/fogueira.png | 2x2 | 960x192 / 160x192, 6 quadros | x 80, y 152 (base do 2x2, 1 casa acima do pé do castelo: os dois têm o mesmo centro) | usado (lote F2): anima também na visão de cima e para com o jogo pausado |
 | terra em volta da fogueira | construcoes/topdown/fogueira/fogueira_chao.png | dentro do 4x4 | 160x192, 1 quadro | o mesmo encaixe da fogueira | usado (lote F2): na camada do chão, embaixo de quem anda; some ao virar castelo |
-| tocha (estágios 1 a 4) | construcoes/topdown/tocha/tocha_estagio1.png a 4 | 1x1 | 384x96 / 64x96, 6 quadros | x 32, y 88 | ainda não usada (entra no F3) |
+| tocha (estágios 1 a 4) | construcoes/topdown/tocha/tocha_estagio1.png a 4 | 1x1 | 384x96 / 64x96, 6 quadros | x 32, y 88 | usado (lote F3): a tocha da loja, estágio pelo nível do castelo (1 na fogueira) |
 
 As artes antigas (as duas seções abaixo) continuam no projeto até o ok do Allan no celular.
 

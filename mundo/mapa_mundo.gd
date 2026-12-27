@@ -427,6 +427,8 @@ func chao_da_casa(casa: Vector2i) -> int:
 
 ## Como na base: o castelo so barra o passo nas fileiras da frente (o heroi passa atras dele).
 func bloqueia_passo(dono: Node, casa: Vector2i) -> bool:
+	if "ficha" in dono and dono.ficha != null and not dono.ficha.barra_passo:
+		return false  # lote F3: a tocha nao barra quem anda
 	return VilaNoMapa.bloqueia_passo(dono, casa)
 
 

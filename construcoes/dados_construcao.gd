@@ -24,6 +24,9 @@ extends Resource
 ## true = a previa continua depois de construir, para por varias em sequencia sem reabrir a
 ## loja (o muro). Para quando acaba o recurso.
 @export var em_sequencia := false
+## false = nao barra quem anda nem conta para fechar a passagem (a tocha, lote F3). A casa
+## continua ocupada para construir, mover e o toque.
+@export var barra_passo := true
 
 @export_group("Combate")
 @export var vida := 0

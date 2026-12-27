@@ -6,6 +6,10 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- Vila nova, lote F3: a tocha e a luz da vila.
+  - **Tocha** (na loja): 5 madeira, pronta na hora, 1x1, uma atrás da outra (como o muro). Remover devolve os 5; não se move. Não barra quem anda nem fecha a passagem. Até 2 na fogueira (também nos 30 s da obra do castelo 1) e 4, 6, 8 ou 10 no castelo 1, 2, 3 ou 4. O desenho segue o nível do castelo (estágio 1 na fogueira). Não entra no lugar do castelo nem da torre.
+  - **Save:** a versão não muda (continua a 13). A tocha é só mais um tipo de construção; a vila antiga com castelo abre igual, sem tochas.
+  - **Testes:** novos em `testes/testes_tocha.gd`, com cópias quebradas.
 - Vila nova, lote F2: a vila começa pela fogueira.
   - **Fundar:** põe a fogueira acesa, de graça, no 2x2 do meio do lugar do castelo. O herói vira rei. O castelo e a torre de comando ainda não existem.
   - **Nível 0:** com a fogueira (e antes de fundar) o nível do castelo é 0. A loja libera só 1 serraria e 1 fazenda; quartel e muro pedem o castelo 1.
