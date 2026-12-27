@@ -1052,13 +1052,21 @@ func acordar_no_mundo() -> void:
 	estado_mudou.emit()
 
 
+## Onde o heroi acorda na vila do mundo grande (o mapa usa a mesma, casa_de_nascer_na_vila): com a
+## fogueira (lote F3), na casa da frente dela, com "Construir" a vista; com o castelo, ao lado da
+## torre, como antes.
+func casa_de_acordar_na_vila() -> Vector2i:
+	var perto: Vector2i = Mapa.CASA_FRENTE_FOGUEIRA if not fogueira().is_empty() else Mapa.CASA_INICIAL_HEROI
+	return Mapa.no_centro_em(perto, centro_vila)
+
+
 ## O heroi desmaiou no mundo grande com a vila fundada (lote M5g): perde o saque daquela saida
-## e acorda ao lado da torre (a mesma casa_de_nascer_na_vila do mapa), com a vida cheia, no
-## modo chao. Nao grava: quem chama (o mapa, ja no desmaio, e o Telas) grava logo depois.
+## e acorda em casa_de_acordar_na_vila() (ao lado da torre; na frente da fogueira, lote F3), com a
+## vida cheia, no modo chao. Nao grava: quem chama (o mapa, ja no desmaio, e o Telas) grava logo depois.
 func acordar_na_vila() -> void:
 	saque_saida = 0
 	heroi["vida"] = vida_maxima_heroi()
-	var casa: Vector2i = Mapa.no_centro_em(Mapa.CASA_INICIAL_HEROI, centro_vila)
+	var casa: Vector2i = casa_de_acordar_na_vila()
 	heroi.posicoes[CENA_MUNDO] = {"casa": [casa.x, casa.y], "direcao": "direita"}  # como voltar_desmaiado
 	cena_atual = CENA_MUNDO
 	modo_camera = "chao"

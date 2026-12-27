@@ -9,6 +9,8 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 - Vila nova, lote F3: a tocha e a luz da vila.
   - **Tocha** (na loja): 5 madeira, pronta na hora, 1x1, uma atrás da outra (como o muro). Remover devolve os 5; não se move. Não barra quem anda nem fecha a passagem. Até 2 na fogueira (também nos 30 s da obra do castelo 1) e 4, 6, 8 ou 10 no castelo 1, 2, 3 ou 4. O desenho segue o nível do castelo (estágio 1 na fogueira). Não entra no lugar do castelo nem da torre.
   - **Luz da vila à noite:** só a fogueira, o castelo e as tochas iluminam; a torre e as outras construções ficam escuras. Fogueira e castelo com 6 casas, tocha com 4. Virar castelo não apaga a vila: o castelo 1 já ilumina durante a obra. A guardada não ilumina. A luz sai da base do fogo (fogueira e tocha) e do meio do castelo. No máximo 11 luzes (castelo e 10 tochas), dentro das 12 do escuro.
+  - **Desmaio com a fogueira:** o herói acorda na casa da frente dela, já com "Construir" à vista. Com o castelo, continua acordando ao lado da torre.
+  - **Comentário corrigido:** dos números da fogueira, só o custo de virar castelo (60 madeira + 30 pedra) é do Allan.
   - **Save:** a versão não muda (continua a 13). A tocha é só mais um tipo de construção; a vila antiga com castelo abre igual, sem tochas.
   - **Testes:** novos em `testes/testes_tocha.gd`, com cópias quebradas. Os do D3 (`testes/testes_luz_vila.gd`) que esperavam luz na torre e nas construções prontas passaram para as regras novas.
 - Vila nova, lote F2: a vila começa pela fogueira.

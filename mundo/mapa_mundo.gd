@@ -470,9 +470,10 @@ func na_busca(casa: Vector2i) -> bool:
 	return Jogo.vila_fundada() and Fundacao.area_base(Jogo.centro_vila).grow(1).has_point(casa)
 
 
-## O lugar do heroi ao lado da torre (como na base) fica reservado.
+## O lugar do heroi ao lado da torre (como na base) fica reservado. E onde ele acorda do desmaio:
+## a mesma casa do Jogo (lote F3: na frente da fogueira enquanto ela existe).
 func casa_de_nascer_na_vila() -> Vector2i:
-	return MapaBase.no_centro_em(MapaBase.CASA_INICIAL_HEROI, Jogo.centro_vila)
+	return Jogo.casa_de_acordar_na_vila()
 
 
 ## Agua, fosso e fora do mundo: nada se constroi (pelos dados, montado ou nao).

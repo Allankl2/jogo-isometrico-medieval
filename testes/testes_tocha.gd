@@ -10,7 +10,9 @@ extends RefCounted
 ##    heroi anda por ela e a busca passa; nao entra no lugar do castelo nem da torre; nao se move;
 ##    remover devolve os 5;
 ## f) commit 2 (luz): a fogueira da luz de 6 casas na base do fogo e a tocha de 4 na base do fogo
-##    dela; ao virar castelo a luz nao some (o castelo 1 em obra ja ilumina, no meio da area, com 6).
+##    dela; ao virar castelo a luz nao some (o castelo 1 em obra ja ilumina, no meio da area, com 6);
+## g) commit 3 (desmaio): com a fogueira o heroi acorda na casa da frente dela (o Jogo e o mapa na
+##    mesma casa) e, ao abrir, ve "Construir"; com o castelo, ao lado da torre como antes.
 ## Leve: os dados sem cena; o mapa abre o mundo uma vez por copia. So confere se compila no lote;
 ## quem roda e o qa.
 
@@ -50,6 +52,9 @@ const PE_TOCHA := Vector2(32, 88)
 const FOGO_TOCHA_1 := Vector2(32, 42)
 const TOLERANCIA := 0.5
 const QUADROS_ABRIR := 3
+const FRENTE_DADOS := Vector2i(100, 101)   ## frente da fogueira com o centro (100, 100): centro + (0, 1)
+const TORRE_DADOS := Vector2i(102, 101)    ## ao lado da torre: centro + (2, 1)
+const FRENTE := Vector2i(106, 105)         ## frente da fogueira no mundo (centro (106, 104) + (0, 1))
 const VIZINHOS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
 var r
@@ -70,7 +75,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var texto_save := FileAccess.get_file_as_string(save.caminho)
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
-	for parte in [_ficha, _comprar, _limite, _estagio]:
+	for parte in [_ficha, _comprar, _limite, _estagio, _acordar]:
 		parte.call()
 		_sair()
 	await _mapa()
@@ -263,6 +268,30 @@ func _estagio() -> void:
 	])
 
 
+# ---------------------------------------------------------------- g) o desmaio (commit 3)
+
+func _erros_acordar(j: Node) -> Array:
+	_vila_dados(j)
+	var p := []
+	j.acordar_na_vila()
+	var casa = j.posicao_heroi("mundo").get("casa", [])
+	if casa != [FRENTE_DADOS.x, FRENTE_DADOS.y]:
+		p.append("fogueira: com a fogueira acordou em %s (era %s)" % [casa, FRENTE_DADOS])
+	j.virar_castelo()
+	j.acordar_na_vila()
+	casa = j.posicao_heroi("mundo").get("casa", [])
+	if casa != [TORRE_DADOS.x, TORRE_DADOS.y]:
+		p.append("castelo: com o castelo acordou em %s (era %s)" % [casa, TORRE_DADOS])
+	return p
+
+
+func _acordar() -> void:
+	_com_copias_jogo("F3 g: com a fogueira o heroi acorda na frente dela; com o castelo, ao lado da torre", _erros_acordar, [
+		["Mapa.CASA_FRENTE_FOGUEIRA if not fogueira().is_empty() else Mapa.CASA_INICIAL_HEROI", "Mapa.CASA_INICIAL_HEROI", "fogueira", "acorda na torre com a fogueira"],
+		["Mapa.CASA_FRENTE_FOGUEIRA if not fogueira().is_empty() else Mapa.CASA_INICIAL_HEROI", "Mapa.CASA_FRENTE_FOGUEIRA", "castelo", "acorda na frente com o castelo"],
+	])
+
+
 # ---------------------------------------------------------------- e) no mapa
 
 func _abrir(s: GDScript) -> Node:
@@ -353,18 +382,28 @@ func _erros_mapa(sm: GDScript) -> Array:
 	var madeira := int(jogo.recursos.madeira)
 	if m.remover_construcao(no) != CUSTO.madeira or int(jogo.recursos.madeira) != madeira + CUSTO.madeira or m.ocupacao.has(vao):
 		p.append("remover: madeira %d (era %d), a casa ainda ocupada %s" % [int(jogo.recursos.madeira), madeira + CUSTO.madeira, m.ocupacao.has(vao)])
+	# g) o desmaio: o mapa e o Jogo na mesma casa; abrir de novo mostra "Construir" (so o de verdade)
+	if m.casa_de_nascer_na_vila() != FRENTE:
+		p.append("acordar: o mapa guarda %s para o heroi acordar (era %s, a do Jogo)" % [m.casa_de_nascer_na_vila(), FRENTE])
+	if sm == null:
+		jogo.acordar_na_vila()
+		_fechar(m)
+		m = _abrir(null)
+		if m.heroi.casa_de(m.heroi.pos_mapa) != FRENTE or not m.hud.subir.visible or m.hud.subir.text != "Construir":
+			p.append("acordar: acordou em %s, botao visivel %s, \"%s\"" % [m.heroi.casa_de(m.heroi.pos_mapa), m.hud.subir.visible, m.hud.subir.text])
 	_fechar(m)
 	return p
 
 
 func _mapa() -> void:
 	var p: Array = await _erros_mapa(null)
-	r.checar("F3 e: no mapa a tocha entra no ultimo caminho do heroi, nao barra quem anda nem a busca; fora do lugar do castelo e da torre; nao se move; remover devolve os 5",
+	r.checar("F3 e: no mapa a tocha entra no ultimo caminho do heroi, nao barra quem anda nem a busca; fora do lugar do castelo e da torre; nao se move; remover devolve os 5. F3 g: o desmaio acorda na frente da fogueira, a mesma casa no mapa, com Construir",
 		p.is_empty(), str(p))
 	var copias := [
 		["\tif not Jogo.ficha(tipo).barra_passo:\n\t\treturn false  # lote F3: quem nao barra o passo (a tocha) nunca fecha a passagem\n", "", "passagem", "a tocha fecha a passagem"],
 		["\tif \"ficha\" in dono and dono.ficha != null and not dono.ficha.barra_passo:\n\t\treturn false  # lote F3: a tocha nao barra quem anda\n", "", "passo", "a tocha barra quem anda"],
 		["\tif fogueira != null and casas_reservadas().has(casa) and ocupacao.get(casa) != fogueira:\n\t\treturn MOTIVO_LUGAR_CASTELO\n", "", "guardado", "tocha no lugar do castelo"],
+		["\treturn Jogo.casa_de_acordar_na_vila()", "\treturn MapaBase.no_centro_em(MapaBase.CASA_INICIAL_HEROI, Jogo.centro_vila)", "acordar", "o mapa guarda outra casa para acordar"],
 	]
 	for c in copias:
 		var s := CopiaMapa.copia(MUNDO, c[0], c[1])

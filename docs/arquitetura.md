@@ -721,6 +721,7 @@ Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). De
 - **Não barra o passo:** campo novo `barra_passo` na ficha (padrão true; a tocha false). `bloqueia_passo` (mapa da vila e mundo) devolve false para ela, e `fecharia_passagem` nem procura. A casa continua ocupada para construir, mover e o toque.
 - **Limite:** `Jogo.LIMITE_TOCHAS_POR_NIVEL` pelo nível do castelo em uso (`nivel_castelo()`: 0 na fogueira e na obra do castelo 1), conferido em `motivo_nao_compra`.
 - **Luz (`noite/luzes_vila.gd`):** só `TIPOS_COM_LUZ` (fogueira, castelo, tocha), não guardados, iluminam; o castelo também na obra. Raio `RAIO_FOGO_CASAS` (6) na fogueira e no castelo, `RAIO_TOCHA_CASAS` (4) na tocha. `centro_da_luz()`: meio da área no castelo; base do fogo na fogueira (`FOGO_FOGUEIRA`) e na tocha (`FOGO_TOCHA_Y` pelo estágio). A assinatura inclui o estágio do desenho, e o fim da obra do castelo (que muda o estágio) refaz a lista sem aviso. Máximo do jogo: 1 + 10 = 11 luzes, dentro de `Escuro.MAXIMO_LUZES` (12).
+- **Desmaio:** `Jogo.casa_de_acordar_na_vila()` (na frente da fogueira, `MapaBase.CASA_FRENTE_FOGUEIRA`, enquanto ela existe; senão ao lado da torre) é usada por `Jogo.acordar_na_vila()` e por `mapa_mundo.casa_de_nascer_na_vila()`: os dois na mesma casa.
 - **Save:** não muda (v13); a tocha é só mais um tipo da lista de construções.
 
 ## A vila começa pela fogueira (lote F2 da vila nova)
