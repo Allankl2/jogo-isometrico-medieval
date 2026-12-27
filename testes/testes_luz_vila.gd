@@ -13,6 +13,10 @@ extends RefCounted
 ##    camera andando, e de novo logo antes de desenhar (RenderingServer.frame_pre_draw);
 ## g) de noite os losangos de construir e mover e o balao do nome ficam por cima do escuro; de dia
 ##    como antes; na base, sem noite, tudo como antes.
+## Acertos do qa (D3): na primeira noite o desenho de cima nasce e desenha sozinho (a copia que nao
+## redesenha na troca so aparece de manha); h) de noite cancelar, levantar, levar e soltar redesenham
+## por cima; i) duas obras terminando uma de cada vez acendem cada uma na sua hora; j) heroi longe
+## da vila: a lista vazia chega ao shader.
 ## So confere se compila no lote; quem roda e o qa.
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
@@ -59,7 +63,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
 	var da_base := _desligar_base()
-	for parte in [_borda, _sem_vila, _quem_da_luz, _limite, _mudancas, _camera, _previas, _base]:
+	for parte in [_borda, _sem_vila, _quem_da_luz, _limite, _mudancas, _camera, _previas, _base, _mexer, _obras, _longe]:
 		await parte.call()
 		_sair()
 	r.root.size = tam_antes
@@ -740,7 +744,7 @@ func _previas() -> void:
 		p.is_empty(), str(p))
 	var copias := [
 		[POSICIONADOR, "func _draw() -> void:\n\tif not _de_noite:\n\t\t_desenhar_em(self)", "func _draw() -> void:\n\t_desenhar_em(self)", "posicionador embaixo", "a previa de construir tambem desenha embaixo de noite"],
-		[POSICIONADOR, "\t\tmapa.camada_escuro.acima.add_child(desenho_acima)\n\t_redesenhar()", "\t\tmapa.camada_escuro.acima.add_child(desenho_acima)", "posicionador de noite", "a troca de dia e noite nao redesenha"],
+		[POSICIONADOR, "\t\tmapa.camada_escuro.acima.add_child(desenho_acima)\n\t_redesenhar()", "\t\tmapa.camada_escuro.acima.add_child(desenho_acima)", "posicionador de manha", "a troca de dia e noite nao redesenha"],
 		[POSICIONADOR, "func _process(_delta: float) -> void:\n\t_conferir_noite()", "func _process(_delta: float) -> void:\n\tpass", "posicionador de noite", "a previa de construir nao ve a noite"],
 		[MOVEDOR, "func _draw() -> void:\n\tif not _de_noite:\n\t\t_desenhar_em(self)", "func _draw() -> void:\n\t_desenhar_em(self)", "movedor embaixo", "o mover tambem desenha embaixo de noite"],
 		[MOVEDOR, "\t_conferir_noite()  # lote D3", "\tpass  #", "movedor de noite", "o mover nao ve a noite"],
@@ -785,3 +789,214 @@ func _base() -> void:
 	r.root.remove_child(b)
 	b.free()
 	r.checar("D3 g: na base (sem noite) a previa de construir e o balao ficam como antes, mesmo na hora da noite", ok)
+
+
+# ---------------------------------------------------------------- h) mexer de noite (acertos do qa)
+
+## Conta quantas vezes "no" desenha enquanto "fazer" roda e 2 quadros passam.
+func _contar_desenho(no: CanvasItem, fazer: Callable) -> int:
+	if no == null:
+		return 0
+	var conta := [0]
+	var f := func(): conta[0] += 1
+	no.draw.connect(f)
+	fazer.call()
+	for i in QUADROS_CURTO:
+		await r.process_frame
+	no.draw.disconnect(f)
+	return conta[0]
+
+
+## Vila na torre, de noite, com uma serraria construida pelo posicionador. Cancelar a previa de
+## construir e levantar, levar, cancelar e soltar no movedor redesenham por cima do escuro.
+func _erros_mexer(sp: GDScript, sv: GDScript) -> Array:
+	var m: Node = await _vila_na_torre()
+	if m == null:
+		return ["nao fundou"]
+	jogo.recursos = {"ouro": 99999, "madeira": 99999, "pedra": 99999, "comida": 99999}
+	jogo.hora_do_dia = HORA_NOITE
+	for i in QUADROS:
+		await r.process_frame
+	var p := []
+	# uma serraria construida de verdade, para ter o que mover
+	var real: Node2D = m.posicionador
+	real.comecar("serraria")
+	var livre := Vector2i(-1, -1)
+	var c0: Vector2i = m.canto_area()
+	for y in m.lado_area():
+		for x in m.lado_area():
+			if livre.x < 0 and m.motivo_nao_cabe("serraria", c0 + Vector2i(x, y)) == "":
+				livre = c0 + Vector2i(x, y)
+	var antes: int = jogo.construcoes.size()
+	if livre.x >= 0:
+		real.mover_para(livre)
+		real._ao_confirmar()
+	if jogo.construcoes.size() != antes + 1:
+		jogo.mudar_modo_camera("chao")
+		_fechar(m)
+		return ["nao construiu a serraria"]
+	var n: Node2D = m.construcoes_nos.get(jogo.construcoes[-1].id_unico)
+	await r.process_frame
+	# a previa de construir: cancelar redesenha o de cima (que apaga os losangos)
+	var pos: Node2D = real
+	if sp != null:
+		pos = sp.new()
+		pos.name = "PosicionadorCopia"
+		m.add_child(pos)
+		pos.configurar(m)
+	for i in QUADROS:
+		await r.process_frame
+	pos.comecar("serraria")
+	for i in QUADROS_CURTO:
+		await r.process_frame
+	if await _contar_desenho(pos.desenho_acima, pos.cancelar) < 1:
+		p.append("cancelar construir: o desenho de cima nao redesenhou")
+	if sp != null:
+		m.remove_child(pos)
+		pos.free()
+	# o movedor
+	var mv: Node2D = m.movedor
+	if sv != null:
+		mv = sv.new()
+		mv.name = "MovedorCopia"
+		m.add_child(mv)
+		mv.configurar(m)
+	for i in QUADROS:
+		await r.process_frame
+	for fim in ["cancelar mover", "soltar"]:
+		mv.alvo = n
+		mv._inicio_tela = m.get_viewport().get_canvas_transform() * n.global_position
+		mv._dedo = 0
+		mv.desenhou_em = null
+		mv._levantar()
+		for i in QUADROS_CURTO:
+			await r.process_frame
+		if mv.desenho_acima == null or mv.desenhou_em != mv.desenho_acima:
+			p.append("levantar: desenhou em %s (era por cima do escuro)" % [mv.desenhou_em])
+		mv.desenhou_em = null
+		mv._levar_para(n.position + Vector2(64, 64))
+		for i in QUADROS_CURTO:
+			await r.process_frame
+		if mv.desenho_acima == null or mv.desenhou_em != mv.desenho_acima:
+			p.append("levar: desenhou em %s (era por cima do escuro)" % [mv.desenhou_em])
+		var parar: Callable = mv.cancelar if fim == "cancelar mover" else mv._soltar
+		if await _contar_desenho(mv.desenho_acima, parar) < 1:
+			p.append("%s: o desenho de cima nao redesenhou" % fim)
+	if sv != null:
+		m.remove_child(mv)
+		mv.free()
+	jogo.mudar_modo_camera("chao")
+	_fechar(m)
+	return p
+
+
+func _mexer() -> void:
+	var p: Array = await _erros_mexer(null, null)
+	r.checar("D3 h: de noite, cancelar a previa de construir e levantar, levar, cancelar e soltar no mover redesenham por cima do escuro",
+		p.is_empty(), str(p))
+	var copias := [
+		[POSICIONADOR, "volta ao normal na hora\n\t_redesenhar()", "volta ao normal na hora\n\tqueue_redraw()", "cancelar construir", "cancelar a previa nao apaga em cima"],
+		[MOVEDOR, "volta na hora\n\t_redesenhar()", "volta na hora\n\tqueue_redraw()", "cancelar mover", "cancelar o mover nao apaga em cima"],
+		[MOVEDOR, "\tmapa.atualizar_na_frente()\n\t_redesenhar()\n\tif mudou:", "\tmapa.atualizar_na_frente()\n\tqueue_redraw()\n\tif mudou:", "soltar", "soltar nao apaga em cima"],
+		[MOVEDOR, "mexe no modulate.a)\n\t_redesenhar()", "mexe no modulate.a)\n\tqueue_redraw()", "levantar", "levantar nao desenha em cima"],
+		[MOVEDOR, "\talvo.position = mapa.pe_da_area(canto, tam)\n\t_redesenhar()", "\talvo.position = mapa.pe_da_area(canto, tam)\n\tqueue_redraw()", "levar", "levar nao desenha em cima"],
+	]
+	for c in copias:
+		var s := _copia(c[0], c[1], c[2])
+		var quebrou := false
+		if s != null:
+			var q: Array = []
+			if c[0] == POSICIONADOR:
+				q = await _erros_mexer(s, null)
+			else:
+				q = await _erros_mexer(null, s)
+			quebrou = q.any(func(x): return x.begins_with(c[3]))
+		r.checar("D3 h: copia quebrada (%s): o teste REPROVA" % c[4], quebrou)
+
+
+# ---------------------------------------------------------------- i) duas obras (acertos do qa)
+
+## Duas serrarias em obra (fim em T0+10 e T0+30), sem estado_mudou depois: em T0+11 so a primeira
+## acende; em T0+31 as duas; outro atualizar() nao refaz a lista.
+func _erros_obras(s: GDScript) -> Array:
+	var m: Node = await _vila()
+	if m == null:
+		return ["nao fundou"]
+	var e: CanvasLayer = m.camada_escuro
+	var velho: Node = _trocar_luzes(e, s) if s != null else null
+	var h := NASCIMENTO_2027
+	var a := _construcao("serraria", h + Vector2i(5, 3), false)
+	var b := _construcao("serraria", h + Vector2i(-7, 3), false)
+	a.fim_obra = T0 + 10
+	b.fim_obra = T0 + 30  # sem estado_mudou: so a hora do fim avisa
+	_de_noite(e)
+	var p := []
+	jogo.relogio_teste = T0 + 11
+	e.atualizar()
+	if not _tem(_luzes(e), _esperada(m, a)) or _tem(_luzes(e), _esperada(m, b)):
+		p.append("primeira: em T0+11 a primeira %s, a segunda %s (era so a primeira)" % [_tem(_luzes(e), _esperada(m, a)), _tem(_luzes(e), _esperada(m, b))])
+	jogo.relogio_teste = T0 + 31
+	e.atualizar()
+	if not _tem(_luzes(e), _esperada(m, a)) or not _tem(_luzes(e), _esperada(m, b)):
+		p.append("segunda: em T0+31 as duas nao estao acesas")
+	var n0: int = e.luzes_vila.refeitas
+	e.atualizar()
+	if e.luzes_vila.refeitas != n0:
+		p.append("refeita: com as duas prontas a lista foi refeita de novo")
+	if velho != null:
+		_voltar_luzes(e, velho)
+	_fechar(m)
+	return p
+
+
+func _obras() -> void:
+	var p: Array = await _erros_obras(null)
+	r.checar("D3 i: duas obras acendem cada uma quando termina (sem aviso da vila), e depois a lista nao e refeita a toa",
+		p.is_empty(), str(p))
+	var copias := [
+		["int(c.fim_obra) < _proxima_obra", "int(c.fim_obra) > _proxima_obra", "primeira", "espera a ultima obra"],
+		["\t_proxima_obra = -1\n", "", "refeita", "a hora da obra nao zera ao refazer"],
+	]
+	for c in copias:
+		var s := _copia(LUZES, c[0], c[1])
+		var quebrou := false
+		if s != null:
+			quebrou = (await _erros_obras(s)).any(func(x): return x.begins_with(c[2]))
+		r.checar("D3 i: copia quebrada (%s): o teste REPROVA" % c[3], quebrou)
+
+
+# ---------------------------------------------------------------- j) longe da vila (acertos do qa)
+
+## De noite perto da vila ha luzes; o heroi vai a 45 casas: depois de atualizar(), nenhuma no shader.
+func _erros_longe(s: GDScript) -> Array:
+	var m: Node = await _vila()
+	if m == null:
+		return ["nao fundou"]
+	var e: CanvasLayer = m.camada_escuro if s == null else _escuro_de(s, m)
+	var p := []
+	_de_noite(e)
+	if _luzes(e).is_empty():
+		p.append("perto: sem luz perto da vila (teste invalido)")
+	_pisar(m, NASCIMENTO_2027 + Vector2i(45, 0))
+	for i in QUADROS:
+		await r.process_frame
+	m.heroi.camera.reset_smoothing()
+	await r.process_frame
+	e.atualizar()
+	if not _luzes(e).is_empty():
+		p.append("longe: %d luzes da vila no shader a 45 casas" % _luzes(e).size())
+	if s != null:
+		_soltar_escuro(e)
+	_fechar(m)
+	return p
+
+
+func _longe() -> void:
+	var p: Array = await _erros_longe(null)
+	r.checar("D3 j: com o heroi a 45 casas da vila, de noite, nenhuma luz da vila fica no shader",
+		p.is_empty(), str(p))
+	var s := _copia(ESCURO, "\tif lista != _luzes_postas:", "\tif lista != _luzes_postas and not lista.is_empty():")
+	var quebrou := false
+	if s != null:
+		quebrou = (await _erros_longe(s)).any(func(x): return x.begins_with("longe"))
+	r.checar("D3 j: copia quebrada (a lista vazia nao chega ao shader): o teste REPROVA", quebrou)
