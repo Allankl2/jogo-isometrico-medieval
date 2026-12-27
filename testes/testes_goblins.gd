@@ -231,7 +231,7 @@ func _golpe_e_morte() -> void:
 	# o tempo de sumir conta a partir da morte, em tempo de jogo (a soma dos delta de cada quadro):
 	# com o --fixed-fps da suite o relogio real anda mais depressa que o do jogo
 	var t := 0.0
-	while ref.get_ref() != null and Time.get_ticks_msec() - inicio < 2500:
+	while ref.get_ref() != null and t < 2.5 and Time.get_ticks_msec() - inicio < 2500:
 		await r.process_frame
 		t += r.root.get_process_delta_time()
 	r.checar("goblin morto some depois de 1 s", ref.get_ref() == null and t >= 0.8, "%.2f s" % t)
