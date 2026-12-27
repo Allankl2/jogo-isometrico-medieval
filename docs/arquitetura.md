@@ -734,6 +734,15 @@ Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). De
 - **Desenho animado:** a ficha tem `quadros` e `ms_quadro`; `construcoes/construcao.gd` troca o quadro pelo tempo do `_process` (só desenho; para com o jogo pausado). A arte da fogueira (`assets/construcoes/topdown/fogueira/fogueira.png`, 6 quadros de 110 ms, pé (80,152) na base do 2x2) anima também na visão de cima. A terra (`fogueira_chao.png`) é um Sprite2D na `CamadaChao` do mapa (entre o `Chao` e os `Objetos`), no mesmo encaixe da fogueira: uma só (`_por_terra_fogueira`), e some ao virar castelo (`_tirar_terra_fogueira`).
 - **Testes antigos:** `testes/vila_pronta.gd` liga `Jogo.fundar_com_castelo` (só nos testes) para os testes de antes do F2, que esperam o castelo e a torre logo ao fundar.
 
+## O dia na tela (lote D4 de dia e noite)
+
+- **`noite/selo_dia.gd`** (Label): o HUD cria na Raiz (por causa do recorte do celular), antes da loja e do painel do quartel, que ficam por cima. `configurar(selo, Topo)` copia o fundo e a cor da letra do selo do topo (fonte `TAMANHO_FONTE`, 18) e põe o selo `MARGEM_ESQUERDA` (16) px da esquerda e `ABAIXO_DA_BARRA` (8) px abaixo da barra de cima, acompanhando quando a barra muda de altura (`resized`). O aviso de ataque fica na direita.
+- **Quando aparece:** `definir_cena()`, chamado pelo `_aplicar_modo` do HUD: só na cena do mundo grande (chão e torre). Na base e na rua antigas fica escondido.
+- **Texto e desenho:** "Dia N" (`Jogo.dia`) em toda fase. O desenho (classe interna `Desenho`, `_draw`, `LADO_DESENHO` 24 px, sem arquivo de arte) vem de `desenho_da_fase()`: sol amarelo (`dia`), sol laranja (`entardecer`), lua (`noite` e `amanhecer`).
+- **Quando refaz:** `conferir()` ouve `Jogo.relogio_marcou` (toda troca de fase e a virada do dia passam por ele), `estado_mudou` e `segundo_passou`, e só refaz o texto e o desenho se o dia ou a fase mudou (`redesenhos` conta). Ao nascer também confere: abrir um save já de noite mostra a lua.
+- **Toque:** `mouse_filter` ignore no selo e no desenho, fora do grupo `hud_bloqueia`.
+- Só lê `Jogo.dia` e `Jogo.fase()`: não mexe no relógio, no save nem no escuro.
+
 ## Medidor de lag (lote M0 do mapa novo)
 
 Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).

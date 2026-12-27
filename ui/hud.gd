@@ -21,6 +21,7 @@ signal fundar_pedido  ## tocou em "Fundar vila" (mundo grande): o mapa abre a pr
 const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 const Loja := preload("res://construir/loja.gd")
 const PainelQuartel := preload("res://quartel/painel_quartel.gd")
+const SeloDia := preload("res://noite/selo_dia.gd")
 const TEXTO_NIVEL_CASTELO := "Castelo nível %d"
 const TEXTO_FUNDAR := "Fundar vila"
 const TAMANHO_BOTAO := Vector2(170, 80)  ## botoes de texto de baixo (como o "Subir na torre")
@@ -55,6 +56,7 @@ const TEXTO_SELO_FOGUEIRA := "Fogueira"  ## lote F2: o selo da visao de cima com
 
 var loja: PanelContainer  ## construir/loja.gd (criada aqui, dentro da Raiz)
 var nivel_castelo: Label  ## selo "Castelo nível N" no topo (criado aqui)
+var selo_dia: Label  ## noite/selo_dia.gd (lote D4): "Dia N" abaixo da barra, so no mundo grande
 var nome_heroi: Label  ## nome do heroi ao lado do retrato (criado aqui; some sem nome)
 var painel_quartel: PanelContainer  ## quartel/painel_quartel.gd (botao Tropas e toque no quartel)
 var titulo_heroi: Label  ## "Sobrevivente" ou "Rei" ao lado do nome (so no mundo grande)
@@ -99,6 +101,10 @@ func _ready() -> void:
 	Jogo.estado_mudou.connect(_atualizar_nivel)
 	Jogo.segundo_passou.connect(_atualizar_nivel)
 	_atualizar_nivel()
+	# lote D4: antes da loja e do painel do quartel na Raiz, para eles abrirem por cima
+	selo_dia = SeloDia.new()
+	_raiz.add_child(selo_dia)
+	selo_dia.configurar(selo, $Raiz/Topo)
 	loja = Loja.new()
 	loja.name = "Loja"
 	_raiz.add_child(loja)
@@ -214,6 +220,8 @@ func _aplicar_modo(modo: String) -> void:
 	construir.visible = not no_chao and com_vila
 	if nivel_castelo:
 		nivel_castelo.visible = na_base
+	if selo_dia:
+		selo_dia.definir_cena(_cena)
 	if titulo_heroi:
 		titulo_heroi.visible = _cena == Jogo.CENA_MUNDO
 	_atualizar_fundar()

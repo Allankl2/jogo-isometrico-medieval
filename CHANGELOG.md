@@ -6,6 +6,7 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- **Dia na tela (lote D4):** no mundo grande, no chão e na torre, um selo "Dia N" à esquerda, logo abaixo da barra de cima, no estilo do selo "Castelo nível N". Antes do texto, um desenho feito por código: sol amarelo de dia, sol laranja no entardecer, lua de noite e no amanhecer. O texto continua "Dia N" de noite. Não pega toque, fica embaixo da loja e do painel do quartel, e só é refeito quando muda o dia ou a fase. Na base e na rua antigas não aparece. Relógio, save e escuro não mudaram. Testes em `testes/testes_selo_dia.gd`, com cópias quebradas.
 - Testes mais rápidos: a suíte roda com `--fixed-fps 60` (no README e no CLAUDE.md), sem o Godot dormir entre os quadros (de uns 173 s para uns 113 s na conta do qa). Uma pausa de 2 ms por quadro dá tempo ao mundo gerado em paralelo. O vigia dos 240 s conta pelo relógio real, e o teste "goblin morto some depois de 1 s" mede o tempo de jogo. A suíte passa com e sem o `--fixed-fps`. O jogo não mudou.
 - Vila nova, lote F3: a tocha e a luz da vila.
   - **Tocha** (na loja): 5 madeira, pronta na hora, 1x1, uma atrás da outra (como o muro). Remover devolve os 5; não se move. Não barra quem anda nem fecha a passagem. Até 2 na fogueira (também nos 30 s da obra do castelo 1) e 4, 6, 8 ou 10 no castelo 1, 2, 3 ou 4. O desenho segue o nível do castelo (estágio 1 na fogueira). Não entra no lugar do castelo nem da torre.
