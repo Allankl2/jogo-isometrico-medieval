@@ -56,6 +56,10 @@ extends "res://combate/luta_no_mapa.gd"
 ## Lote D3: de noite o balao com o nome vai para a camada de cima do escuro (como a previa de
 ## fundar e os losangos de construir e mover); de dia volta para o mapa, como antes. As luzes da
 ## vila sao do escuro (noite/luzes_vila.gd).
+## Lote F1: a pe, o heroi bate em arvore e pedra em qualquer lugar do mundo, antes e depois de
+## fundar (natureza/bater.gd; a espada chama bater_na_natureza). As batidas ficam em "batidas",
+## por casa, so na memoria. Derrubar e o limpar de sempre; o que foi derrubado entra em
+## Jogo.removidos e nao volta ao desmontar o pedaco, ao reabrir nem ao fundar depois.
 
 const NOME_MUNDO := "mundo"      ## a mesma Jogo.CENA_MUNDO (posicao do heroi em Jogo.heroi.posicoes)
 const MARGEM_CAMERA := 0         ## casas alem do mundo que a camera pode mostrar
@@ -64,6 +68,7 @@ const TEXTO_DESMAIO_MUNDO := "Você desmaiou… e acordou no mesmo lugar"
 const Fundacao := preload("res://mundo/fundacao.gd")
 const PreviaFundar := preload("res://fundar/previa_fundar.gd")
 const Escuro := preload("res://noite/escuro.gd")
+const Bater := preload("res://natureza/bater.gd")
 const MapaBase := preload("res://base/mapa_base.gd")
 const JANELA_LONGE := 2          ## pedacos de cada lado no zoom 1: 5x5 = 80 casas (a tela mostra 50)
 const ZOOM_LONGE := 1.0          ## zoom da previa de fundar (a torre usa o ZOOM_INICIAL da camera, 1)
@@ -99,6 +104,8 @@ var _tween_aviso: Tween
 var _sem_foco := false  ## fora da janela/pausado: o tempo do aviso nao conta
 var balao_acima := false  ## lote D3: o balao do nome esta por cima do escuro (de noite)
 var _indice_balao := -1   ## lugar do balao no mapa (volta para ele de dia)
+var batidas := {}         ## lote F1: casa -> batidas na arvore ou pedra (so na memoria, fora do save)
+var golpes_na_natureza := 0  ## lote F1: quantas vezes a espada pediu para bater (os testes contam)
 
 
 func _ready() -> void:
@@ -254,6 +261,7 @@ func fundar_aqui() -> bool:
 ## false comeca a busca, que anda CASAS_TRILHA_POR_QUADRO por quadro (ao fundar).
 func montar_vila(trilha_toda := true) -> void:
 	if not Jogo.vila_fundada():
+		_marcar_removidos()  # lote F1: o que o heroi derrubou antes de fundar nao volta
 		return
 	var v: Dictionary = Jogo.vila
 	var c := Vector2i(int(v.centro[0]), int(v.centro[1]))
@@ -262,8 +270,7 @@ func montar_vila(trilha_toda := true) -> void:
 	for k in Fundacao.casas_da_vila(mundo, c, p):  # M5f2: com a cruz ate o portao
 		limpas[k] = true
 	sem_objeto = limpas.duplicate()
-	for k in Jogo.removidos:
-		sem_objeto[Vector2i(int(k[0]), int(k[1]))] = true
+	_marcar_removidos()
 	for dados in Jogo.construcoes:
 		if not Jogo.esta_guardada(dados):
 			var f: DadosConstrucao = Jogo.ficha(dados.tipo)
@@ -295,6 +302,15 @@ func montar_vila(trilha_toda := true) -> void:
 	_busca_trilha = Trilha.new(mundo, c, p)
 	if trilha_toda:
 		avancar_trilha(1 << 30)
+
+
+## As casas de Jogo.removidos ficam sem objeto (limpas pela torre, pela fundacao, pela trilha ou
+## derrubadas a pe), com ou sem vila.
+func _marcar_removidos() -> void:
+	if Jogo.removidos.is_empty():
+		return
+	for k in Jogo.removidos:
+		sem_objeto[Vector2i(int(k[0]), int(k[1]))] = true
 
 
 ## Anda a busca da trilha ate "limite" casas; quando acaba poe a trilha (aplicar_trilha) e
@@ -518,6 +534,34 @@ func limpar(obj: Node2D) -> int:
 	if qtd > 0:
 		sem_objeto[casa] = true
 	return qtd
+
+
+## Lote F1: a espada pede 1 batida do golpe "golpe" (do heroi em "origem", olhando para "frente").
+## A arvore ou pedra mais perto dentro da area treme; na BATIDAS_PARA_DERRUBAR cai (o limpar de
+## sempre). So olha as casas em volta do heroi. true se bateu em alguma.
+func bater_na_natureza(golpe: String, origem: Vector2, frente: Vector2) -> bool:
+	golpes_na_natureza += 1
+	var alvos: Array = []
+	var posicoes: Array = []
+	for k in Bater.casas_em_volta(origem):
+		var o = ocupacao.get(k)
+		if o is Sprite2D and o.get_meta("nome", "") in NATUREZA:
+			alvos.append(o)
+			posicoes.append(Vector2(k))
+	var i: int = Bater.escolher(golpe, origem, frente, posicoes)
+	if i < 0:
+		return false
+	var obj: Sprite2D = alvos[i]
+	var casa := Vector2i(posicoes[i])
+	var n: int = int(batidas.get(casa, 0)) + 1
+	if n >= Bater.BATIDAS_PARA_DERRUBAR:
+		batidas.erase(casa)
+		Bater.parar_tremor(obj)
+		limpar(obj)
+	else:
+		batidas[casa] = n
+		Bater.tremer(obj)
+	return true
 
 
 func construir(tipo: String, canto: Vector2i) -> bool:

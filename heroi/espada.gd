@@ -8,6 +8,10 @@ extends Node
 ##
 ## Inimigo = no no grupo "inimigos" com: pos_mapa (Vector2, casas), esta_vivo() -> bool
 ## e receber_golpe(dano: int, empurrao: Vector2) (empurrao em casas, no mapa).
+##
+## Lote F1: no ultimo quadro de dano, se o golpe nao acertou inimigo, o mapa que sabe bater na
+## natureza (so o mundo grande: bater_na_natureza) conta 1 batida na arvore ou pedra mais perto
+## dentro da area. Uma vez por golpe.
 
 signal golpe_comecou(golpe: String)
 signal acertou(alvo: Node, dano: int)
@@ -38,6 +42,7 @@ var relogio := 0.0       ## s de jogo desde o comeco (a recarga conta por aqui)
 var pronto_em := 0.0     ## relogio em que pode atacar de novo
 var _frente := Vector2.RIGHT
 var _atingidos: Array = []
+var _bateu := false      ## lote F1: este golpe ja contou a batida na natureza
 var _quadro := -1
 var _texturas_rastro := {}
 
@@ -83,6 +88,7 @@ func atacar(nome: String) -> bool:
 	pronto_em = relogio + recarga_de(nome)
 	_frente = Golpes.FRENTE.get(heroi.direcao, Vector2.RIGHT)
 	_atingidos.clear()
+	_bateu = false
 	_quadro = -1
 	sprite.play(animacao_de(nome, heroi.direcao))
 	sprite.frame = 0
@@ -105,6 +111,16 @@ func processar_quadro(quadro: int) -> void:
 			rastro.frame = quadro - 1
 	if quadro in g.quadros_dano:
 		_acertar()
+		if quadro == g.quadros_dano.max() and not _bateu and _atingidos.is_empty():
+			_bater_natureza()
+
+
+## Lote F1: o golpe nao acertou inimigo; o mapa do mundo grande conta a batida na natureza.
+func _bater_natureza() -> void:
+	_bateu = true
+	var m: Node = heroi.mapa
+	if m != null and m.has_method("bater_na_natureza"):
+		m.bater_na_natureza(golpe, heroi.pos_mapa, _frente)
 
 
 ## Interrompe o golpe (ex.: o heroi desmaiou ou saiu do modo chao).

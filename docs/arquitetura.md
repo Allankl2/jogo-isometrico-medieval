@@ -707,6 +707,14 @@ Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). De
 - **Só a tela:** a luz não mexe em goblin, save nem regra de jogo.
 - **Números provisórios:** as constantes de `noite/luzes_vila.gd`.
 
+## Bater em árvore e pedra (lote F1 da vila nova)
+
+- **Quem chama:** a espada (`heroi/espada.gd`). No último quadro de dano de cada golpe, se o golpe não acertou nenhum inimigo, ela chama uma vez `bater_na_natureza(golpe, origem, frente)` do mapa, se o mapa tiver essa função. Só o mundo grande tem, então a base e a rua antigas ficam iguais. Tropas e goblins não chamam.
+- **Qual alvo:** `mapa_mundo.bater_na_natureza()` olha só o quadrado de 7 x 7 casas em volta do herói (`natureza/bater.gd`, `casas_em_volta()`: o maior alcance de golpe mais o corpo do alvo). Pega as árvores e pedras montadas (`ocupacao`) e escolhe a mais perto dentro da área do golpe, com `Golpes.escolher_alvos(..., 1)`, a mesma conta dos inimigos.
+- **Batidas:** ficam em `mapa_mundo.batidas` (casa → número), só na memória. Na 3ª (`BATIDAS_PARA_DERRUBAR`) chama o `limpar()` de sempre: recurso (`Jogo.limpar_terreno`), "+15" na tela, `Jogo.removidos`, `sem_objeto` e `Save.salvar_agora()`. Nas outras, o desenho treme (`Bater.tremer`: gira um pouco em volta do pé e volta a 0).
+- **Sem vila:** o mundo lê `Jogo.removidos` para `sem_objeto` também antes de fundar (`_marcar_removidos()`), então o que foi derrubado não volta ao reabrir. A fundação só soma casas a `removidos`; nada é devolvido.
+- **Números provisórios:** as constantes de `natureza/bater.gd`.
+
 ## Medidor de lag (lote M0 do mapa novo)
 
 Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).
