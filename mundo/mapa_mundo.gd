@@ -68,6 +68,7 @@ const TEXTO_DESMAIO_MUNDO := "Você desmaiou… e acordou no mesmo lugar"
 const Fundacao := preload("res://mundo/fundacao.gd")
 const PreviaFundar := preload("res://fundar/previa_fundar.gd")
 const Escuro := preload("res://noite/escuro.gd")
+const BandoNoite := preload("res://noite/bando_noite.gd")
 const Bater := preload("res://natureza/bater.gd")
 const MapaBase := preload("res://base/mapa_base.gd")
 const RAIO_FORA_DO_CASTELO := 8  ## casas olhadas para tirar alguem do 4x4 do castelo (lote F2)
@@ -96,6 +97,7 @@ const TEMPO_AVISO_REORGANIZADA := MapaBase.TEMPO_AVISO_REORGANIZADA
 @onready var balao: Label = $Balao       ## nome do que foi tocado (so na torre)
 var previa: Node2D = null     ## fundar/previa_fundar.gd aberta (null = fechada)
 var camada_escuro: CanvasLayer = null  ## noite/escuro.gd (lote D2): o escuro da noite, entre o mundo e o HUD
+var bando_noite: Node = null  ## noite/bando_noite.gd (lote D5): os goblins da noite
 var limpas := {}              ## casas da vila sem arvore nem pedra (Fundacao.casas_limpas)
 var construcoes_nos := {}     ## id_unico -> no da construcao
 var sem_objeto := {}          ## casas sem arvore nem pedra: as limpas, Jogo.removidos e as das construcoes
@@ -159,6 +161,10 @@ func _ready() -> void:
 	heroi.camera.make_current()
 	heroi.camera.reset_smoothing()
 	_ligar_luta(true)  # o bando segue o heroi pelo mundo
+	bando_noite = BandoNoite.new()  # lote D5: os goblins da noite
+	bando_noite.name = "BandoNoite"
+	add_child(bando_noite)
+	bando_noite.configurar(self, goblins)
 	hud.fundar_pedido.connect(abrir_previa)
 	Jogo.modo_camera_mudou.connect(_aplicar_modo)
 	Jogo.segundo_passou.connect(conferir_estagio_muros)
@@ -404,7 +410,7 @@ func _heroi_ao_lado_da_torre() -> void:
 func _soltar_presos() -> void:
 	if goblins == null:
 		return
-	var todos: Array = goblins.vivos() + goblins.moedas
+	var todos: Array = goblins.todos_vivos() + goblins.moedas
 	for n in todos:
 		if not is_instance_valid(n) or cabe(n.pos_mapa, heroi.RAIO_PE):
 			continue
@@ -698,6 +704,10 @@ func tirar_do_castelo() -> void:
 		if is_instance_valid(n) and precisa_sair_do_castelo(n.pos_mapa, proibidas):
 			n.pos_mapa = Vector2(casa_fora_de(Vector2i(roundi(n.pos_mapa.x), roundi(n.pos_mapa.y)), proibidas))
 			n.position = mundo_de(n.pos_mapa)
+	for n in goblins.vivos_da_noite():  # lote D5: os da noite tambem saem
+		if precisa_sair_do_castelo(n.pos_mapa, proibidas):
+			n.pos_mapa = Vector2(casa_fora_de(Vector2i(roundi(n.pos_mapa.x), roundi(n.pos_mapa.y)), proibidas))
+			n.position = mundo_de(n.pos_mapa)
 
 
 ## true se quem esta em "pos" tem que sair ao virar castelo: na casa do castelo ou da torre, ou
@@ -941,6 +951,9 @@ func conferir_saque() -> int:
 func _ao_desmaiar() -> void:
 	fechar_previa()
 	super()
+	if Jogo.numero_da_noite() > 0:
+		Jogo.resolver_noite(Jogo.numero_da_noite())  # lote D5: o bando da noite nao vem nesta noite
+		Save.salvar_agora()
 	if Jogo.vila_fundada():
 		Jogo.acordar_na_vila()  # antes de trocar a cena (o Telas faz de novo, igual)
 		Save.salvar_agora()

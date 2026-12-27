@@ -99,7 +99,7 @@ func golpear_no_mundo(golpe: String, ponto: Vector2) -> bool:
 func desenhos_cobertos() -> Array:
 	var lista := super.desenhos_cobertos()
 	if goblins != null:
-		for g in goblins.vivos():
+		for g in goblins.todos_vivos():
 			if g.is_visible_in_tree():
 				lista.append(g.sprite)
 	return lista

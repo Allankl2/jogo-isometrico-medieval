@@ -743,6 +743,15 @@ Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). De
 - **Toque:** `mouse_filter` ignore no selo e no desenho, fora do grupo `hud_bloqueia`.
 - Só lê `Jogo.dia` e `Jogo.fase()`: não mexe no relógio, no save nem no escuro.
 
+## Os goblins da noite (lote D5 de dia e noite)
+
+- **`noite/bando_noite.gd`** (Node, filho do mapa do mundo; base e rua não têm): a cada quadro `conferir()` olha `Jogo.fase()` e `Jogo.numero_da_noite()`. Na primeira olhada de cada noite rola `sorteio_da_noite(semente_mundo, n)` (`{vem, segundo}`, semente = hash da semente do mundo e do número da noite, sempre igual) com a chance de `chance_da_noite(n)` (0 nas noites 1 e 2; 30% na 3, +10% por noite, teto 70%). Constantes provisórias no topo do arquivo.
+- **Nascer:** a partir do `segundo` (420 a 510 da hora do dia), fora da torre (`bando.parados`) e com o herói de pé, faz nascer até `QTD` (3) pelo bando de sempre: `gerador_goblins.nascer(casa, true)`. Casa boa (`serve()`): 14 a 22 casas do herói, na área montada, `cabe`, fora de `a_vista` e de `nascer_proibido` (26x26 da vila) e com `linha_sem_agua()` até o herói (pontos de 0,25 em 0,25 casa, `chao_bloqueia`). Sem lugar: tenta de novo a cada 2 s de jogo até o amanhecer. O morto não volta na mesma noite.
+- **Contagem própria** (`gerador_goblins.gd`): o goblin tem `da_noite`; `vivos()` não conta os da noite (o máximo de 5, o `tamanho_bando` e o `_seguir_heroi` ficam como antes), `vivos_da_noite()` e `todos_vivos()` são novos, o morto da noite não entra no `renascer_em`; a vez de atacar e as moedas são as mesmas. `definir_parados` (torre) para os dois. `tirar(g)` tira um vivo e devolve a vez.
+- **O goblin da noite** (`goblin.gd`): nasce em PERSEGUIR e não desiste pela distância. Não ataca construções nem tropas (o goblin só ataca o herói).
+- **Somem:** quem sai da área montada; no amanhecer (e de dia) todos os vivos, mesmo na torre (o nó do bando da noite não para com o bando).
+- **Resolver a noite:** `Jogo.resolver_noite(n)` (nunca volta para trás) quando a rolagem dá não, quando nasce o primeiro e no desmaio de noite (`mapa_mundo._ao_desmaiar`), sempre com `Save.salvar_agora()`. Noite resolvida não rola nem faz nascer de novo ao reabrir. O save não mudou de versão (`noite_resolvida` já existia desde o D1).
+
 ## Medidor de lag (lote M0 do mapa novo)
 
 Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).

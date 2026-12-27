@@ -6,6 +6,8 @@ extends Node2D
 ## alternados entre os goblins. Anda direto, com a colisao do mapa (escorrega).
 ## Numeros da ficha tropas/fichas/goblin.tres (so leitura: a vida e copiada).
 ## E inimigo da espada: grupo "inimigos", pos_mapa, esta_vivo(), receber_golpe().
+## Lote D5: o goblin da noite (da_noite) persegue o heroi desde que nasce e nao desiste pela
+## distancia.
 
 signal morreu(goblin: Node2D)
 
@@ -34,6 +36,7 @@ const QUADRO_DANO := 1           ## quadro 2 da animacao "atacar"
 var mapa: Node2D
 var heroi: Node2D
 var bando: Node                  ## inimigos/gerador_goblins.gd (vez de atacar)
+var da_noite := false            ## lote D5: goblin da noite (contagem propria no bando)
 var estado := Estado.PARADO
 var pos_mapa := Vector2.ZERO
 var origem := Vector2.ZERO
@@ -60,6 +63,8 @@ func configurar(m: Node2D, h: Node2D, b: Node, casa: Vector2i, atraso_busca: flo
 	_busca = atraso_busca
 	_espera = randf_range(ESPERA_MIN, ESPERA_MAX)
 	position = mapa.mundo_de(pos_mapa)
+	if da_noite:
+		estado = Estado.PERSEGUIR  # vai atras do heroi desde que nasce
 	add_to_group("inimigos")
 
 
@@ -93,10 +98,10 @@ func pensar() -> void:
 	var alcance: float = FICHA.alcance
 	match estado:
 		Estado.PARADO, Estado.VAGANDO:
-			if d <= DISTANCIA_VER:
+			if d <= DISTANCIA_VER or (da_noite and d < INF):
 				estado = Estado.PERSEGUIR
 		Estado.PERSEGUIR:
-			if d > DISTANCIA_DESISTIR:
+			if d > DISTANCIA_DESISTIR and not da_noite:
 				_voltar()
 			elif d <= alcance + 0.1 and bando.pedir_vez(self):
 				estado = Estado.ATACAR
