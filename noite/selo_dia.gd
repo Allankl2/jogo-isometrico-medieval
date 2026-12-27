@@ -41,7 +41,7 @@ func _init() -> void:
 	name = "SeloDia"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	custom_minimum_size.y = LADO_DESENHO + 4.0
+	custom_minimum_size.y = LADO_DESENHO + 8.0
 	add_theme_font_size_override("font_size", TAMANHO_FONTE)
 	add_theme_constant_override("outline_size", 0)
 	var d := Desenho.new()

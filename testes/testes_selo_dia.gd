@@ -213,6 +213,19 @@ func _erros_selo(m: Node) -> Array:
 		if s.desenho_atual() != FASES[hora][0] or not s.cor_da_fase(jogo.fase()).is_equal_approx(FASES[hora][1]):
 			p.append("desenho: na hora %d %s %s (era %s)" % [hora, s.desenho_atual(), s.cor_da_fase(jogo.fase()), FASES[hora]])
 	await r.process_frame  # o _draw roda (um erro nele conta como falha)
+	# a troca de fase redesenha; o desenho tem 4 px livres em cima e embaixo e nao cobre o texto
+	var pintou := [0]
+	var conta := func(): pintou[0] += 1
+	s.desenho.draw.connect(conta)
+	jogo.hora_do_dia = HORA_NOITE
+	s.conferir()
+	await r.process_frame
+	s.desenho.draw.disconnect(conta)
+	var area: Rect2 = s.desenho.get_rect()
+	if pintou[0] == 0:
+		p.append("pintar: mudou a fase e o desenho nao foi refeito")
+	if area.position.y < 4.0 or area.end.y > s.size.y - 4.0 or fundo.content_margin_left < area.end.x:
+		p.append("borda: o desenho %s encosta na borda ou no texto (selo %s)" % [area, s.size])
 	# so refaz quando muda
 	var n0: int = s.redesenhos
 	s.conferir()
@@ -262,7 +275,7 @@ func _erros_selo(m: Node) -> Array:
 		if not raiz.encloses(meu):
 			p.append("vizinhos: em %s o selo %s sai da tela %s" % [t, meu, raiz])
 		var vizinhos := [h.get_node("Raiz/Topo"), h.subir, h.descer, h.get_node("Raiz/Botoes"), h.fundar,
-			h.em_breve] + avisos
+			h.em_breve, h.get_node("Desempenho")] + avisos
 		for v in vizinhos:
 			if meu.grow(FOLGA).intersects(v.get_global_rect()):
 				p.append("vizinhos: em %s o selo %s encosta em %s %s" % [t, meu, v.name, v.get_global_rect()])
@@ -316,6 +329,9 @@ func _mundo() -> void:
 		["const ABAIXO_DA_BARRA := 8.0", "const ABAIXO_DA_BARRA := -20.0", "lugar", "o selo em cima da barra"],
 		["const MARGEM_ESQUERDA := 16.0", "const MARGEM_ESQUERDA := 0.0", "lugar", "o selo colado na borda"],
 		["\tvisible = cena == Jogo.CENA_MUNDO", "\tvisible = cena == Jogo.CENA_MUNDO and Jogo.modo_camera == \"chao\"", "torre", "some na torre"],
+		["\tdesenho.queue_redraw()\n", "", "pintar", "nao redesenha"],
+		["LADO_DESENHO + 8.0", "LADO_DESENHO + 4.0", "borda", "o desenho na borda"],
+		["\testilo.content_margin_left += LADO_DESENHO + ESPACO_DESENHO\n", "", "borda", "o texto em cima do desenho"],
 	]
 	for c in copias:
 		var s := _copia(SELO, c[0], c[1])
