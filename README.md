@@ -20,7 +20,7 @@ Instalar o Pillow: `pip install -r tools/requirements.txt`
 - **Testes automáticos** (precisam passar antes de cada commit):
 
 ```powershell
-& "C:\Users\Allan\Desktop\Godot_v4.7\Godot_v4.7-stable_mono_win64_console.exe" --headless --path . -s res://testes/rodar_testes.gd
+& "C:\Users\Allan\Desktop\Godot_v4.7\Godot_v4.7-stable_mono_win64_console.exe" --headless --path . --fixed-fps 60 -s res://testes/rodar_testes.gd
 ```
 
 Mostra `TOTAL: N OK, 0 FALHOU (N testes rodaram)` e sai com código 1 se algum teste falhar. Erro de script dentro de um teste também conta como FALHOU.

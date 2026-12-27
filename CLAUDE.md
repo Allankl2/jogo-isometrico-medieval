@@ -12,7 +12,7 @@
 Godot (use o executável `_console` pelo terminal):
 `C:\Users\Allan\Desktop\Godot_v4.7\Godot_v4.7-stable_mono_win64_console.exe`
 
-- Testes: `<godot> --headless --path . -s res://testes/rodar_testes.gd` → precisa terminar com `0 FALHOU`. Rode antes e depois de qualquer mudança no jogo.
+- Testes: `<godot> --headless --path . --fixed-fps 60 -s res://testes/rodar_testes.gd` → precisa terminar com `0 FALHOU`. Rode antes e depois de qualquer mudança no jogo.
 - Reimportar depois de mover arquivos: `<godot> --headless --path . --import`
 - APK: ver `docs/exportar-android.md`. O `--export-debug` termina em ~15 s mas o terminal não volta (o adb segura a saída): rode em segundo plano, confira o APK e feche só os processos que você abriu.
 - Prévia em vídeo/GIF: `--write-movie <pasta>/f.png --fixed-fps 30 --quit-after N` e depois ffmpeg. Prévias vão para `assets/_preview/` (fora do git).

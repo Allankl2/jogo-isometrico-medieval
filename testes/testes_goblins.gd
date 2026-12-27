@@ -216,7 +216,7 @@ func _golpe_e_morte() -> void:
 		str(parede.pos_mapa))
 	r.checar("ficha continua com vida 30 (so leitura)", Goblin.FICHA.vida == 30)
 	var moedas_antes: int = bando.moedas.size()
-	var inicio := Time.get_ticks_msec()  # o tempo de sumir conta a partir da morte
+	var inicio := Time.get_ticks_msec()  # limite real da espera (para nao travar)
 	g.receber_golpe(18, Vector2.ZERO)
 	r.checar("vida 0: morre, sai dos inimigos e toca morrer", g.estado == Goblin.Estado.MORRER
 		and not g.is_in_group("inimigos") and g.sprite.animation.begins_with("morrer"))
@@ -228,9 +228,12 @@ func _golpe_e_morte() -> void:
 	g.receber_golpe(5, Vector2.ZERO)
 	r.checar("goblin morto nao leva mais golpe", g.vida == 0 and novas == bando.moedas.size() - moedas_antes)
 	var ref: WeakRef = weakref(g)
+	# o tempo de sumir conta a partir da morte, em tempo de jogo (a soma dos delta de cada quadro):
+	# com o --fixed-fps da suite o relogio real anda mais depressa que o do jogo
+	var t := 0.0
 	while ref.get_ref() != null and Time.get_ticks_msec() - inicio < 2500:
 		await r.process_frame
-	var t := (Time.get_ticks_msec() - inicio) / 1000.0
+		t += r.root.get_process_delta_time()
 	r.checar("goblin morto some depois de 1 s", ref.get_ref() == null and t >= 0.8, "%.2f s" % t)
 
 

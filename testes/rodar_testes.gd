@@ -52,16 +52,32 @@ var vp: Viewport
 
 
 const LIMITE_SEGUNDOS := 240.0  ## vigia: se os testes travarem, falha em vez de ficar parado
+const PAUSA_QUADRO_MS := 2       ## pausa em cada quadro (ver _initialize)
+
+var _inicio_ms := 0              ## Time.get_ticks_msec() no comeco (o vigia conta o tempo real)
+var _vigia_disparou := false
 
 
 func _initialize() -> void:
 	_erros = ContadorErros.new()
 	OS.add_logger(_erros)
-	# ignora pausa e time_scale, para nao travar junto com o jogo
-	create_timer(LIMITE_SEGUNDOS, true, false, true).timeout.connect(func():
-		checar("os testes passaram de %d s (travou?)" % LIMITE_SEGUNDOS, false)
-		_fim())
+	_inicio_ms = Time.get_ticks_msec()
+	# Com --fixed-fps 60 o Godot nao dorme entre os quadros (a suite fica bem mais rapida). Mas o
+	# mundo grande e gerado em paralelo (em outra thread) e, sem esta pausa, os quadros passam
+	# depressa demais para ele: 5 a 9 testes falham. Sem o --fixed-fps a pausa quase nao pesa.
+	process_frame.connect(func(): OS.delay_msec(PAUSA_QUADRO_MS))
+	# o vigia conta pelo relogio real: com o --fixed-fps um create_timer contaria tempo de jogo
+	process_frame.connect(_vigiar)
 	_rodar()
+
+
+## A cada quadro: passou de LIMITE_SEGUNDOS reais desde o comeco, falha e termina (como antes).
+func _vigiar() -> void:
+	if _vigia_disparou or (Time.get_ticks_msec() - _inicio_ms) / 1000.0 <= LIMITE_SEGUNDOS:
+		return
+	_vigia_disparou = true
+	checar("os testes passaram de %d s (travou?)" % LIMITE_SEGUNDOS, false)
+	_fim()
 
 
 ## Fim: conta os erros de script que sobraram e imprime o total.
