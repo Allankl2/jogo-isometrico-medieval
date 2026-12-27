@@ -9,6 +9,7 @@ extends SceneTree
 ## O total mostra quantos testes rodaram.
 
 const CAMINHO_SAVE_TESTE := "user://save_teste.json"
+const VilaPronta := preload("res://testes/vila_pronta.gd")
 const GRAMA := 0
 const TERRA := 1
 const AGUA := 2
@@ -203,6 +204,7 @@ func _rodar() -> void:
 	_base_antiga()
 	await _testes_casa_ocupada()
 	_titulo("MUNDO GRANDE: FUNDAR A VILA (lote M5e)")
+	VilaPronta.ligar(jogo)  # lote F2: os testes de antes da fogueira fundam com o castelo e a torre
 	await _script_de_teste("testes_fundar").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: A VILA NO MUNDO (lote M5f1: cruz, construcoes, toque, torre, zoom 1)")
 	await _script_de_teste("testes_vila_mundo").new().rodar(self, jogo, root.get_node("Save"))
@@ -220,8 +222,11 @@ func _rodar() -> void:
 	await _script_de_teste("testes_escuro").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("DIA E NOITE: A LUZ DA VILA (lote D3)")
 	await _script_de_teste("testes_luz_vila").new().rodar(self, jogo, root.get_node("Save"))
+	VilaPronta.desligar(jogo)
 	_titulo("O NOVO COMECO: O HEROI BATE EM ARVORE E PEDRA (lote F1)")
 	await _script_de_teste("testes_bater").new().rodar(self, jogo, root.get_node("Save"))
+	_titulo("A VILA COMECA PELA FOGUEIRA: DADOS E SAVE (lote F2)")
+	_script_de_teste("testes_fogueira").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: CENA DO MUNDO SEM VILA (lote M5d; troca de cena de verdade, por ultimo)")
 	await _script_de_teste("testes_mundo_cena").new().rodar(self, jogo, root.get_node("Save"))
 

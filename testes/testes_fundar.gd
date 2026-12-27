@@ -21,6 +21,7 @@ const MapaBase := preload("res://base/mapa_base.gd")
 const PreviaFundar := preload("res://fundar/previa_fundar.gd")
 const Mira := preload("res://combate/mira.gd")
 const Moeda := preload("res://inimigos/moeda.gd")
+const VilaPronta := preload("res://testes/vila_pronta.gd")
 const FUNDACAO := "res://mundo/fundacao.gd"
 const JOGO := "res://autoload/jogo.gd"
 const MUNDO := "res://mundo/mapa_mundo.gd"
@@ -408,6 +409,7 @@ func _passagem_cercada() -> void:
 ## Funda duas vezes no Jogo "j" (o de verdade ou uma copia). Devolve os problemas.
 func _fundar_duas_vezes(j: Node) -> Array:
 	j.relogio_teste = T0  # a copia tambem: fundada_em na hora parada
+	VilaPronta.ligar(j)  # lote F2: o fundar de antes da fogueira (a copia tambem)
 	j.mundo_grande = true
 	j.novo_jogo()
 	j.comecar_no_mundo()

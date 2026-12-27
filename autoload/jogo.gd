@@ -16,6 +16,9 @@ signal segundo_passou    ## 1 vez por segundo, do unico Timer do jogo (HUD, cons
 signal modo_camera_mudou(modo: String)  ## "chao" ou "torre"; o mapa troca camera, heroi e joystick
 
 const RECURSOS_INICIAIS := {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50}
+## Recursos do Novo jogo no mundo grande (lote F2, decisao do Allan): so a comida. Abrir um save
+## nao usa isto (mantem os recursos dele); so o Novo jogo (novo_jogo_no_mundo).
+const RECURSOS_INICIAIS_MUNDO := {"ouro": 0, "madeira": 0, "pedra": 0, "comida": 50}
 const PASTA_FICHAS := "res://construcoes/fichas/"
 ## Posicoes vem das constantes dos mapas (nada de numero solto).
 const Mapa := preload("res://base/mapa_base.gd")
@@ -157,6 +160,14 @@ func novo_jogo(centro := Mapa.CENTRO_PADRAO) -> void:
 	estado_mudou.emit()
 
 
+## Recursos do Novo jogo no mundo grande (lote F2; quem chama e o Save, no Novo jogo, logo
+## depois do comecar_no_mundo()): RECURSOS_INICIAIS_MUNDO. Abrir um save nao passa por aqui.
+func recursos_do_novo_jogo_no_mundo() -> void:
+	recursos = RECURSOS_INICIAIS_MUNDO.duplicate()
+	recursos_mudaram.emit()
+	estado_mudou.emit()
+
+
 ## Partida nova do mundo grande, antes de fundar a vila (lote M5d; so com a chave ligada: quem
 ## chama e o Save, no Novo jogo, logo depois do novo_jogo()): sem castelo, sem torre e sem
 ## vila, aberta no mundo e sem posicao salva nele (o mundo poe o heroi no nascimento
@@ -193,8 +204,9 @@ func titulo_heroi() -> String:
 
 
 ## Funda a vila no mundo grande (lote M5e; so com a chave ligada e uma vez so): vila {centro,
-## portao, fundada_em}, castelo nivel 1 e torre de comando prontos nos lugares dessa vila, sem
-## cobrar nada, e o saque guardado vira ouro. Quem chama (o mapa do mundo) ja conferiu o lugar
+## portao, fundada_em}, a fogueira acesa no meio (lote F2: no 2x2 do meio do 4x4 do castelo;
+## o castelo e a torre de comando vem depois, em virar_castelo()), sem cobrar nada, e o saque
+## guardado vira ouro. Quem chama (o mapa do mundo) ja conferiu o lugar
 ## (mundo/fundacao.gd), poe o heroi numa casa livre e grava logo depois. false se nao fundou.
 ## limpas (lote M5f1): as casas que a fundacao limpou (Fundacao.casas_limpas) entram em
 ## removidos, sem repetir e sem render nada (nao e o limpar do jogador).
@@ -206,8 +218,11 @@ func fundar(centro: Vector2i, portao: Vector2i, limpas: Array = []) -> bool:
 			removidos.append([k.x, k.y])
 	centro_vila = centro
 	vila = {"centro": [centro.x, centro.y], "portao": [portao.x, portao.y], "fundada_em": agora()}
-	adicionar_construcao("castelo", Mapa.no_centro_em(Mapa.CANTO_CASTELO, centro), true)
-	adicionar_construcao("torre_comando", Mapa.no_centro_em(Mapa.CASA_TORRE_COMANDO, centro), true)
+	if fundar_com_castelo:  # so os testes de antes do F2 (testes/vila_pronta.gd)
+		adicionar_construcao("castelo", Mapa.no_centro_em(Mapa.CANTO_CASTELO, centro), true)
+		adicionar_construcao("torre_comando", Mapa.no_centro_em(Mapa.CASA_TORRE_COMANDO, centro), true)
+	else:
+		adicionar_construcao(TIPO_FOGUEIRA, Mapa.no_centro_em(Mapa.CANTO_FOGUEIRA, centro), true)
 	if saque_saida > 0:
 		var qtd := saque_saida
 		saque_saida = 0
@@ -237,6 +252,72 @@ const MOTIVO_MELHORANDO := "Melhorando"
 const RENDE_LIMPAR := {"Árvore": ["madeira", 15], "Pedra": ["pedra", 15]}
 
 
+# ---------------------------------------------------------------- fogueira (lote F2)
+# A vila do mundo grande comeca pela fogueira (nivel 0 do castelo): libera 1 serraria e 1
+# fazenda (LIMITE_NA_FOGUEIRA). Virar castelo cobra CUSTO_VIRAR_CASTELO, poe o castelo 1 em obra
+# por TEMPO_VIRAR_CASTELO s no mesmo lugar e a torre de comando pronta, de graca, ja no comeco.
+# Numeros decididos pelo Allan (nao sao provisorios).
+
+const TIPO_FOGUEIRA := "fogueira"
+const CUSTO_VIRAR_CASTELO := {"madeira": 60, "pedra": 30}
+const TEMPO_VIRAR_CASTELO := 30
+## Na fogueira (nivel 0) a loja libera so estes tipos, ate este tanto de cada.
+const LIMITE_NA_FOGUEIRA := {"serraria": 1, "fazenda": 1}
+const MOTIVO_FALTA := "Falta %s"  ## "Falta 20 madeira, 10 pedra"
+## So os testes de antes do F2 ligam (testes/vila_pronta.gd): fundar poe o castelo 1 e a torre
+## prontos, como era antes da fogueira. O jogo nunca liga.
+var fundar_com_castelo := false
+
+
+## A entrada da fogueira em construcoes ({} se nao houver).
+func fogueira() -> Dictionary:
+	for c in construcoes:
+		if c.tipo == TIPO_FOGUEIRA:
+			return c
+	return {}
+
+
+## O que falta para pagar "custo" (recurso -> quantidade; {} = da para pagar).
+func falta_para(custo: Dictionary) -> Dictionary:
+	var f := {}
+	for tipo in custo:
+		var n: int = int(custo[tipo]) - int(recursos.get(tipo, 0))
+		if n > 0:
+			f[tipo] = n
+	return f
+
+
+## Por que a fogueira nao pode virar castelo agora ("" = pode). Sem recurso, diz o que falta.
+func motivo_nao_virar_castelo() -> String:
+	if fogueira().is_empty() or not castelo().is_empty():
+		return "?"
+	var f := falta_para(CUSTO_VIRAR_CASTELO)
+	if not f.is_empty():
+		return MOTIVO_FALTA % ", ".join(f.keys().map(func(k): return "%d %s" % [f[k], k]))
+	return ""
+
+
+## A fogueira vira o castelo 1: cobra CUSTO_VIRAR_CASTELO uma vez so, tira a fogueira, poe o
+## castelo nivel 1 em obra por TEMPO_VIRAR_CASTELO s no canto do castelo e a torre de comando
+## pronta, de graca. Nao confere o mapa (quem chama, mapa_mundo.virar_castelo, tira quem esta
+## embaixo). Devolve true se virou.
+func virar_castelo() -> bool:
+	if motivo_nao_virar_castelo() != "":
+		return false
+	if not gastar(CUSTO_VIRAR_CASTELO):
+		return false
+	construcoes.erase(fogueira())
+	var canto_castelo := Mapa.no_centro_em(Mapa.CANTO_CASTELO, centro_vila)
+	var casa_torre := Mapa.no_centro_em(Mapa.CASA_TORRE_COMANDO, centro_vila)
+	var c := adicionar_construcao("castelo", canto_castelo, true)
+	c["nivel"] = 1
+	c.fim_obra = agora() + TEMPO_VIRAR_CASTELO
+	c.ultima_coleta = c.fim_obra
+	adicionar_construcao("torre_comando", casa_torre, true)
+	estado_mudou.emit()
+	return true
+
+
 ## A entrada do castelo em construcoes ({} se nao houver).
 func castelo() -> Dictionary:
 	for c in construcoes:
@@ -247,12 +328,14 @@ func castelo() -> Dictionary:
 
 ## Nivel do castelo em uso. Durante a melhoria (obra do castelo) vale o nivel de antes;
 ## o novo comeca quando a obra termina. Sem o campo "nivel" (saves antigos), 1.
+## Lote F2: sem castelo (antes de fundar ou com a fogueira) e na obra da fogueira para o
+## castelo 1, 0.
 func nivel_castelo() -> int:
 	var c := castelo()
 	if c.is_empty():
-		return 1
+		return 0
 	var n := int(c.get("nivel", 1))
-	return n if obra_pronta(c) else maxi(1, n - 1)
+	return n if obra_pronta(c) else maxi(0, n - 1)
 
 
 ## Por que o castelo nao pode ser melhorado agora ("" = pode).
@@ -308,8 +391,11 @@ func motivo_nao_compra(tipo: String) -> String:
 	var f := ficha(tipo)
 	if f == null or not f.construivel:
 		return "?"
-	if nivel_castelo() < f.nivel_castelo:
+	var na_fogueira := nivel_castelo() == 0 and LIMITE_NA_FOGUEIRA.has(tipo)  # lote F2
+	if nivel_castelo() < f.nivel_castelo and not na_fogueira:
 		return MOTIVO_NIVEL % f.nivel_castelo
+	if na_fogueira and contar(tipo) >= int(LIMITE_NA_FOGUEIRA[tipo]):
+		return MOTIVO_LIMITE % int(LIMITE_NA_FOGUEIRA[tipo])
 	if f.maximo_por_base > 0 and contar(tipo) >= f.maximo_por_base:
 		return MOTIVO_LIMITE % f.maximo_por_base
 	if not tem(f.custo):
@@ -439,7 +525,7 @@ func estagio_desenho(c: Dictionary, tipo := "") -> int:
 			return 1
 		var n := int(c.get("nivel", 1))
 		return n if obra_pronta(c) else maxi(1, n - 1)
-	return nivel_castelo()
+	return maxi(1, nivel_castelo())  # lote F2: na fogueira (nivel 0) o desenho e o do estagio 1
 
 
 ## Nivel do quartel em uso (durante a melhoria vale o de antes, como no castelo); 0 sem quartel.

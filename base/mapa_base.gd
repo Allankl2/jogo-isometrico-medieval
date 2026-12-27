@@ -24,6 +24,9 @@ const CENTRO_BASE := INICIO_BASE + TAMANHO_BASE / 2  ## 32: o meio da base
 const CENTRO_PADRAO := Vector2i(CENTRO_BASE, CENTRO_BASE)
 ## Canto do castelo 4x4 (lote C2 das construcoes): ocupa 30..33, no meio do caminho em cruz.
 const CANTO_CASTELO := Vector2i(CENTRO_BASE - 2, CENTRO_BASE - 2)
+## Canto da fogueira 2x2 (lote F2 da vila nova): o 2x2 do meio do 4x4 do castelo (31..32). A
+## fogueira nasce ao fundar e vira o castelo 1 no mesmo lugar.
+const CANTO_FOGUEIRA := CANTO_CASTELO + Vector2i(1, 1)
 ## Canto do castelo 2x2 de antes do save v10 (31..32).
 const CANTO_CASTELO_ANTIGO := Vector2i(CENTRO_BASE - 1, CENTRO_BASE - 1)
 const BORDA := 3            ## casas fora da base: 1 de divisa + 2 de fosso

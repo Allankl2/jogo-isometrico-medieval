@@ -70,6 +70,7 @@ const PreviaFundar := preload("res://fundar/previa_fundar.gd")
 const Escuro := preload("res://noite/escuro.gd")
 const Bater := preload("res://natureza/bater.gd")
 const MapaBase := preload("res://base/mapa_base.gd")
+const RAIO_FORA_DO_CASTELO := 8  ## casas olhadas para tirar alguem do 4x4 do castelo (lote F2)
 const JANELA_LONGE := 2          ## pedacos de cada lado no zoom 1: 5x5 = 80 casas (a tela mostra 50)
 const ZOOM_LONGE := 1.0          ## zoom da previa de fundar (a torre usa o ZOOM_INICIAL da camera, 1)
 const FOLGA_VISTA := 2           ## casas alem da borda da tela onde goblin tambem nao nasce
@@ -106,6 +107,7 @@ var balao_acima := false  ## lote D3: o balao do nome esta por cima do escuro (d
 var _indice_balao := -1   ## lugar do balao no mapa (volta para ele de dia)
 var batidas := {}         ## lote F1: casa -> batidas na arvore ou pedra (so na memoria, fora do save)
 var golpes_na_natureza := 0  ## lote F1: quantas vezes a espada pediu para bater (os testes contam)
+var fogueira: Node2D = null  ## lote F2: no da fogueira (null = sem fogueira; virou castelo ou sem vila)
 
 
 func _ready() -> void:
@@ -361,6 +363,8 @@ func _colocar(dados: Dictionary) -> Node2D:
 	construcoes_nos[dados.id_unico] = n
 	if dados.tipo == "castelo":
 		castelo = n
+	if dados.tipo == Jogo.TIPO_FOGUEIRA:
+		fogueira = n
 	if dados.tipo == TIPO_MURO:
 		muros[casa] = n
 		VilaNoMapa.atualizar_muros_perto(muros, casa)
@@ -569,6 +573,74 @@ func construir(tipo: String, canto: Vector2i) -> bool:
 		return false
 	_soltar_presos()  # goblin ou moeda embaixo da construcao nova
 	return true
+
+
+# ---------------------------------------------------------------- fogueira (lote F2)
+
+## A fogueira vira o castelo 1 (Jogo.virar_castelo: cobra uma vez so, castelo em obra e torre
+## pronta). O no da fogueira sai, o do castelo e o da torre entram, e quem esta no 4x4 do
+## castelo ou na casa da torre (heroi, goblins, moedas) vai para a casa livre mais perto fora
+## delas. Grava na hora. false se nao virou (sem fogueira, sem recurso, ja virou).
+func virar_castelo() -> bool:
+	var id = Jogo.fogueira().get("id_unico", -1)
+	if not Jogo.virar_castelo():
+		return false
+	var no_fogueira = construcoes_nos.get(id)
+	if no_fogueira != null and is_instance_valid(no_fogueira):
+		_tirar_objeto(no_fogueira)
+	fogueira = null
+	for c in Jogo.construcoes:  # o castelo e a torre novos
+		if not construcoes_nos.has(c.id_unico) and not Jogo.esta_guardada(c):
+			_colocar(c)
+	tirar_do_castelo()
+	if balao_acao != null:
+		balao_acao.esconder()
+	atualizar_aviso_patio()
+	Save.salvar_agora()  # virar castelo e mudanca importante: grava na hora
+	return true
+
+
+## As casas do 4x4 do castelo e a da torre de comando desta vila (casa -> true). Com a
+## fogueira elas ficam guardadas para o castelo (sem obra); so o 2x2 da fogueira barra o passo.
+func casas_reservadas() -> Dictionary:
+	var r := {}
+	var canto := MapaBase.no_centro_em(MapaBase.CANTO_CASTELO, Jogo.centro_vila)
+	for k in casas_da_area(canto, Jogo.ficha("castelo").tamanho):
+		r[k] = true
+	r[casa_torre_comando()] = true
+	return r
+
+
+## Heroi, goblins e moedas no 4x4 do castelo ou na casa da torre vao para a casa livre mais
+## perto fora delas (ao virar castelo). O heroi grava a posicao nova.
+func tirar_do_castelo() -> void:
+	var proibidas := casas_reservadas()
+	if heroi != null and proibidas.has(heroi.casa_de(heroi.pos_mapa)):
+		var casa := casa_fora_de(heroi.casa_de(heroi.pos_mapa), proibidas)
+		heroi.pos_mapa = Vector2(casa)
+		heroi.position = heroi.mundo_de(heroi.pos_mapa)
+		Jogo.guardar_posicao_heroi(NOME_MUNDO, casa, heroi.direcao)
+	if goblins == null:
+		return
+	for n in goblins.vivos() + goblins.moedas:
+		if is_instance_valid(n) and proibidas.has(Vector2i(roundi(n.pos_mapa.x), roundi(n.pos_mapa.y))):
+			n.pos_mapa = Vector2(casa_fora_de(Vector2i(roundi(n.pos_mapa.x), roundi(n.pos_mapa.y)), proibidas))
+			n.position = mundo_de(n.pos_mapa)
+
+
+## Casa livre (o pe do heroi cabe) mais perto de "casa", fora das "proibidas", ate
+## RAIO_FORA_DO_CASTELO casas. Se nada servir, a propria.
+func casa_fora_de(casa: Vector2i, proibidas: Dictionary) -> Vector2i:
+	var melhor := casa
+	var melhor_d := INF
+	for dy in range(-RAIO_FORA_DO_CASTELO, RAIO_FORA_DO_CASTELO + 1):
+		for dx in range(-RAIO_FORA_DO_CASTELO, RAIO_FORA_DO_CASTELO + 1):
+			var c := casa + Vector2i(dx, dy)
+			var d := Vector2(dx, dy).length()
+			if d < melhor_d and not proibidas.has(c) and cabe(Vector2(c), heroi.RAIO_PE):
+				melhor = c
+				melhor_d = d
+	return melhor
 
 
 func por_de_volta(id: int, canto: Vector2i) -> bool:

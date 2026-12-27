@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="DadosConstrucao" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://construcoes/dados_construcao.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "fogueira"
+nome = "Fogueira"
+custo = {}
+tempo_obra = 0
+tamanho = Vector2i(2, 2)
+construivel = false
+movivel = false
+maximo_por_base = 1
+nivel_castelo = 0
+vida = 300
+dano = 0
+alcance = 0.0
+intervalo_ataque = 0.0
+producao_tipo = ""
+producao_por_minuto = 0.0
+capacidade = 0
+quadros = 6
+ms_quadro = 110
+ponto_apoio = Vector2(80, 184)
+provisorios = PackedStringArray("vida", "textura")
