@@ -134,6 +134,16 @@ Arte recebida pronta no commit `922dee6` (48 PNG e o `COMO_USAR.md`), copiada se
 | torre de arqueiros e torre de comando | construcoes/topdown/torre_arqueiros/torre_arqueiros_estagio1.png a 4 | 1x1 | 64x136 | x 32, y 128 | usado |
 | muralha (horizontal, vertical, poste, meias peças) | construcoes/topdown/muralha/*_estagio1.png a 4 | ver `COMO_USAR.md` | ver `COMO_USAR.md` | ver `COMO_USAR.md` | usado no jogo (lote C4): `muralha/muro.gd` escolhe a peça pelos vizinhos |
 
+## Fogueira e tocha de cima (recebidas prontas, lote F2)
+
+Arte recebida pronta na branch `claude/project-thread-fogueira-tocha-j2pbao` (commit `00018d9`), juntada na `vila/f2-fogueira` sem mudar nenhum byte, com o `COMO_USAR.md` dela (as medidas). Feita por código por quem desenhou, sem IA de imagem. **Não gerar de novo nem editar.** Tiras de 6 quadros, 110 ms cada, em ciclo; sem halo de luz no PNG (a luz é do jogo).
+
+| Arte | Arquivo | Área | Tira / quadro | Ponto de apoio | Situação |
+|---|---|---|---|---|---|
+| fogueira (pedras, lenha e fogo) | construcoes/topdown/fogueira/fogueira.png | 2x2 | 960x192 / 160x192, 6 quadros | x 80, y 152 (base do 2x2, 1 casa acima do pé do castelo: os dois têm o mesmo centro) | usado (lote F2): anima também na visão de cima e para com o jogo pausado |
+| terra em volta da fogueira | construcoes/topdown/fogueira/fogueira_chao.png | dentro do 4x4 | 160x192, 1 quadro | o mesmo encaixe da fogueira | usado (lote F2): na camada do chão, embaixo de quem anda; some ao virar castelo |
+| tocha (estágios 1 a 4) | construcoes/topdown/tocha/tocha_estagio1.png a 4 | 1x1 | 384x96 / 64x96, 6 quadros | x 32, y 88 | ainda não usada (entra no F3) |
+
 As artes antigas (as duas seções abaixo) continuam no projeto até o ok do Allan no celular.
 
 ## Evolução das construções (4 estágios, recebida pronta, isométrica, não usada no jogo)

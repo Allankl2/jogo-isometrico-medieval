@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="DadosConstrucao" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="DadosConstrucao" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://construcoes/dados_construcao.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://cnvf62q1awh3s" path="res://assets/construcoes/topdown/fogueira/fogueira.png" id="2_tex"]
 
 [resource]
 script = ExtResource("1_script")
@@ -22,5 +23,6 @@ producao_por_minuto = 0.0
 capacidade = 0
 quadros = 6
 ms_quadro = 110
-ponto_apoio = Vector2(80, 184)
-provisorios = PackedStringArray("vida", "textura")
+textura = ExtResource("2_tex")
+ponto_apoio = Vector2(80, 152)
+provisorios = PackedStringArray("vida")

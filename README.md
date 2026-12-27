@@ -51,7 +51,6 @@ game/
 ├── caminho/    Busca de caminho das tropas na base (AStarGrid2D)
 ├── ui/         HUD, joystick e tema visual
 ├── noite/      Dia e noite: o escuro da noite (camada com shader), a luz do herói e as luzes da vila
-├── fogueira/   A vila que começa pela fogueira (desenho da fogueira)
 ├── natureza/   O herói bate em árvore e pedra no mundo grande (batidas e tremida)
 ├── medidor/    Medidor de lag e passeio automático, só no APK de teste (docs/medir-lag.md)
 ├── assets/     Arte final usada pelo jogo (situação de cada peça em assets/LISTA.md)

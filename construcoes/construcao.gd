@@ -23,8 +23,6 @@ const TEXTO_COLETA := "+%d %s"    ## "+30 madeira"
 const TAMANHO_TEXTO_COLETA := 12
 const COR_TEXTO_COLETA := Color(1, 0.97, 0.88)
 const FONTE := preload("res://assets/ui/fontes/PixelifySans.ttf")
-## Lote F2: a fogueira sem arte ainda ganha um desenho provisorio feito em codigo.
-const DesenhoFogueira := preload("res://fogueira/desenho_provisorio.gd")
 
 var dados: Dictionary   ## a entrada em Jogo.construcoes (a mesma, nao uma copia)
 var ficha: DadosConstrucao
@@ -57,10 +55,6 @@ func configurar(c: Dictionary, f: DadosConstrucao, mapa: Node) -> void:
 	add_child(barra)
 	_trocar_desenho()
 	_atualizar()
-	if f.id == Jogo.TIPO_FOGUEIRA and f.textura == null:
-		var d: Node2D = DesenhoFogueira.new()
-		d.name = "DesenhoProvisorio"
-		add_child(d)
 	set_process(f.quadros > 1)
 
 

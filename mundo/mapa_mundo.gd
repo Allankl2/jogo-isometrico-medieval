@@ -74,6 +74,7 @@ const RAIO_FORA_DO_CASTELO := 8  ## casas olhadas para tirar alguem do 4x4 do ca
 const DISTANCIA_CONSTRUIR_FOGUEIRA := 1.5  ## casas da borda da fogueira em que aparece "Construir" (Allan)
 const MOTIVO_LUGAR_CASTELO := "lugar do castelo"  ## casa guardada para o castelo e a torre (lote F2)
 const TEXTO_FOGUEIRA := "Fogueira"
+const TEXTURA_TERRA_FOGUEIRA := preload("res://assets/construcoes/topdown/fogueira/fogueira_chao.png")
 const TEXTO_VIRAR_CASTELO := "Virar castelo (%s, %d s)"
 const JANELA_LONGE := 2          ## pedacos de cada lado no zoom 1: 5x5 = 80 casas (a tela mostra 50)
 const ZOOM_LONGE := 1.0          ## zoom da previa de fundar (a torre usa o ZOOM_INICIAL da camera, 1)
@@ -112,6 +113,8 @@ var _indice_balao := -1   ## lugar do balao no mapa (volta para ele de dia)
 var batidas := {}         ## lote F1: casa -> batidas na arvore ou pedra (so na memoria, fora do save)
 var golpes_na_natureza := 0  ## lote F1: quantas vezes a espada pediu para bater (os testes contam)
 var fogueira: Node2D = null  ## lote F2: no da fogueira (null = sem fogueira; virou castelo ou sem vila)
+var terra_fogueira: Sprite2D = null  ## lote F2: a terra batida em volta da fogueira, na camada do chao
+var camada_chao: Node2D = null  ## lote F2: desenhos no chao, entre o Chao e os Objetos (embaixo de quem anda)
 
 
 func _ready() -> void:
@@ -371,6 +374,7 @@ func _colocar(dados: Dictionary) -> Node2D:
 		castelo = n
 	if dados.tipo == Jogo.TIPO_FOGUEIRA:
 		fogueira = n
+		_por_terra_fogueira(n)
 	if dados.tipo == TIPO_MURO:
 		muros[casa] = n
 		VilaNoMapa.atualizar_muros_perto(muros, casa)
@@ -598,6 +602,7 @@ func virar_castelo() -> bool:
 	if no_fogueira != null and is_instance_valid(no_fogueira):
 		_tirar_objeto(no_fogueira)
 	fogueira = null
+	_tirar_terra_fogueira()  # some junto: nada sobra embaixo do castelo
 	for c in Jogo.construcoes:  # o castelo e a torre novos
 		if not construcoes_nos.has(c.id_unico) and not Jogo.esta_guardada(c):
 			_colocar(c)
@@ -607,6 +612,38 @@ func virar_castelo() -> bool:
 	atualizar_aviso_patio()
 	Save.salvar_agora()  # virar castelo e mudanca importante: grava na hora
 	return true
+
+
+## Camada de desenhos no chao (criada na primeira vez): fica logo depois do Chao e antes dos
+## Objetos, entao tudo nela fica embaixo do heroi, dos goblins e das tropas.
+func _camada_do_chao() -> Node2D:
+	if camada_chao == null or not is_instance_valid(camada_chao):
+		camada_chao = Node2D.new()
+		camada_chao.name = "CamadaChao"
+		add_child(camada_chao)
+		move_child(camada_chao, objetos.get_index())
+	return camada_chao
+
+
+## A terra batida da fogueira "n": mesmo encaixe da fogueira (mesma posicao e offset), na camada
+## do chao. Uma so: se ja existe, so muda de lugar (a vila montada de novo nao repete a terra).
+func _por_terra_fogueira(n: Node2D) -> void:
+	if terra_fogueira == null or not is_instance_valid(terra_fogueira):
+		terra_fogueira = Sprite2D.new()
+		terra_fogueira.name = "TerraFogueira"
+		terra_fogueira.texture = TEXTURA_TERRA_FOGUEIRA
+		terra_fogueira.centered = false
+		_camada_do_chao().add_child(terra_fogueira)
+	terra_fogueira.offset = -n.ficha.ponto_apoio
+	terra_fogueira.position = n.position
+
+
+## Tira a terra da fogueira (ao virar castelo).
+func _tirar_terra_fogueira() -> void:
+	if terra_fogueira != null and is_instance_valid(terra_fogueira):
+		terra_fogueira.get_parent().remove_child(terra_fogueira)
+		terra_fogueira.free()
+	terra_fogueira = null
 
 
 ## Balao da fogueira (toque na visao de cima): "Virar castelo (60 madeira, 30 pedra, 30 s)" e,

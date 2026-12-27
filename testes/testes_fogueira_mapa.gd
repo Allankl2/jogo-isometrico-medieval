@@ -10,7 +10,10 @@ extends RefCounted
 ## e) virar pelo balao (tocado duas vezes) cobra uma vez; somem a fogueira, entram o castelo e a
 ##    torre; quem esta no 4x4 ou na casa da torre sai (heroi e goblin); depois o botao volta a
 ##    "Subir na torre";
-## f) a fogueira nao se move.
+## f) a fogueira nao se move;
+## g) commit 3 (arte): a fogueira usa a arte (6 quadros, pe (80, 152)) e anima; a terra fica na
+##    camada do chao (depois do Chao, antes dos Objetos), no encaixe da fogueira, uma so mesmo com
+##    o pedaco desmontado e montado de novo, e some ao virar castelo.
 ## So confere se compila no lote; quem roda e o qa.
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
@@ -34,6 +37,10 @@ const MUITO := {"ouro": 0, "madeira": 100, "pedra": 50, "comida": 50}
 const DEPOIS := {"ouro": 0, "madeira": 40, "pedra": 20, "comida": 50}
 const TEXTO_FALTA := "Falta 60 madeira, 30 pedra"
 const MOTIVO := "lugar do castelo"
+const PE_FOGUEIRA := Vector2(80, 152)
+const QUADROS_FOGUEIRA := 6
+const LADO_PEDACO := 16  ## casas de lado de um pedaco
+const TERRA := "res://assets/construcoes/topdown/fogueira/fogueira_chao.png"
 
 var r
 var jogo: Node
@@ -148,6 +155,27 @@ func _erros(sm: GDScript) -> Array:
 		_fechar(m)
 		return ["fogueira: nao fundou com a fogueira"]
 	var p := []
+	# g) arte e terra
+	var f: Node2D = m.fogueira
+	if f.texture == null or f.hframes != QUADROS_FOGUEIRA or f.offset != -PE_FOGUEIRA:
+		p.append("arte: textura %s, %d quadros, offset %s" % [f.texture, f.hframes, f.offset])
+	f._process(0.12)
+	if f.frame != 1:
+		p.append("arte: depois de 120 ms o quadro e %d" % f.frame)
+	var p_pedaco: Vector2i = CANTO_FOGUEIRA / LADO_PEDACO
+	m.desmontar_pedaco(p_pedaco)
+	m.montar_pedaco(p_pedaco)
+	m._por_terra_fogueira(f)  # mais uma vez, como numa vila montada de novo
+	var terras := _terras(m)
+	if terras.size() != 1:
+		p.append("uma so: %d terras" % terras.size())
+	else:
+		var t: Sprite2D = terras[0]
+		var camada: Node = t.get_parent()
+		if camada.get_parent() != m or camada.get_index() <= m.chao.get_index() or camada.get_index() >= m.objetos.get_index() \
+				or t.z_index != 0 or camada.z_index != 0 or t.position != f.position or t.offset != -PE_FOGUEIRA:
+			p.append("terra: camada %d (chao %d, objetos %d), z %d, em %s (fogueira %s), offset %s" % [camada.get_index(),
+				m.chao.get_index(), m.objetos.get_index(), t.z_index, t.position, f.position, t.offset])
 	# a) casas reservadas
 	if m.motivo_casa_nao_serve(CANTO_4X4) != MOTIVO or m.motivo_casa_nao_serve(TORRE) != MOTIVO \
 			or m.motivo_nao_cabe("serraria", CANTO_4X4 - Vector2i(2, 0)) == "":
@@ -192,6 +220,8 @@ func _erros(sm: GDScript) -> Array:
 	if jogo.recursos != DEPOIS or m.fogueira != null or m.castelo == null or jogo.contar("torre_comando") != 1 \
 			or m.construcoes_nos.size() != 2:
 		p.append("virar: recursos %s, fogueira %s, castelo %s, %d nos" % [jogo.recursos, m.fogueira, m.castelo, m.construcoes_nos.size()])
+	if not _terras(m).is_empty():
+		p.append("terra some: ficou %d terra depois de virar castelo" % _terras(m).size())
 	var proibidas: Dictionary = m.casas_reservadas()
 	var presos := []
 	if proibidas.has(m.heroi.casa_de(m.heroi.pos_mapa)):
@@ -213,9 +243,19 @@ func _erros(sm: GDScript) -> Array:
 	return p
 
 
+## As terras da fogueira (sprites com a textura dela) em qualquer lugar do mapa.
+func _terras(m: Node) -> Array:
+	var achadas := []
+	var tex := load(TERRA)
+	for n in m.find_children("*", "Sprite2D", true, false):
+		if n.texture == tex:
+			achadas.append(n)
+	return achadas
+
+
 func _regras() -> void:
 	var p: Array = await _erros(null)
-	r.checar("F2 mapa: fogueira com o 4x4 e a torre reservados (anda, nao constroi); Construir a 1,5 casa da borda abre a visao de cima no meio dela; o balao diz o que falta; virar cobra uma vez, troca pelos castelo e torre e tira quem esta embaixo; volta o Subir na torre; nao se move",
+	r.checar("F2 mapa: fogueira com a arte animada e a terra no chao (uma so, some ao virar); o 4x4 e a torre reservados (anda, nao constroi); Construir a 1,5 casa da borda abre a visao de cima no meio dela; o balao diz o que falta; virar cobra uma vez, troca pelos castelo e torre e tira quem esta embaixo; volta o Subir na torre; nao se move",
 		p.is_empty(), str(p))
 	var copias := [
 		["\tif fogueira != null and casas_reservadas().has(casa) and ocupacao.get(casa) != fogueira:\n\t\treturn MOTIVO_LUGAR_CASTELO\n", "", "reservada", "o lugar do castelo aceita obra"],
@@ -226,6 +266,9 @@ func _regras() -> void:
 		["\tif obj != null and obj == fogueira:\n\t\tmostrar_balao_fogueira()\n\t\treturn\n", "", "balao", "tocar na fogueira nao mostra o balao"],
 		["\ttirar_do_castelo()\n\tif balao_acao != null:", "\tif balao_acao != null:", "tirar", "virar sem tirar quem esta embaixo"],
 		["\t\thud.definir_texto_subir(fogueira != null)\n\t\t_perto_torre = perto", "\t\t_perto_torre = perto", "texto", "o botao continua Construir"],
+		["\t\tmove_child(camada_chao, objetos.get_index())\n", "", "terra", "a terra por cima de quem anda"],
+		["\tif terra_fogueira == null or not is_instance_valid(terra_fogueira):\n", "\tif true:\n", "uma so", "a terra repete"],
+		["\t_tirar_terra_fogueira()  # some junto: nada sobra embaixo do castelo\n", "", "terra some", "a terra fica depois de virar castelo"],
 	]
 	for c in copias:
 		var s := CopiaMapa.copia(MUNDO, c[0], c[1])
