@@ -259,7 +259,7 @@ O jogo é feito na **Godot 4.7** em GDScript, no projeto `C:\Users\Allan\Desktop
 - Pegada de Don't Starve: a noite escurece e dá medo.
 - Decidido: um dia tem 10 minutos: 7 de dia e 3 de noite, com 30 s de entardecer e 30 s de amanhecer (provisório). O relógio só anda com o jogo aberto e fora de menu.
 - Decidido: à noite só a fogueira, o castelo e a tocha iluminam a vila. O herói tem luz própria.
-- Decidido: a tela mostra o selo "Dia N", com sol ou lua.
+- Decidido: a tela não mostra o número do dia.
 - Decidido: as noites 1 e 2 são tranquilas. Da 3ª em diante, uma rolagem por noite: 30%, mais 10% por noite, até 70% (provisório). Se vier, são 3 goblins atrás do herói (provisório). Eles somem ao amanhecer e não atacam construções.
 - Para depois: a sorte (que diminui a chance da noite), as estações e o sono. Também a ficha do personagem com status que ele upa e dados mais completos.
 
