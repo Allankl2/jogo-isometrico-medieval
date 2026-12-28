@@ -166,8 +166,21 @@ Arte dos 4 estágios do GDD (palha e estaca, madeira, pedra, fortificado), receb
 
 | Nome | Arquivo | Tamanho | Data | Situação |
 |---|---|---|---|---|
-| fundo da tela inicial | ui/inicial/inicial_fogueira.png | 1600x720 | 2026-12-21 | aprovado (recebido pronto do canvas "Criação de personagem", desenho "B: fogueira"; o herói novo ao lado da fogueira; não gerar de novo nem editar) |
-| tocha do menu | ui/inicial/chama_menu.png | 48x120 (desenho 24x60 em dobro; mostrado em 24x60) | 2026-12-21 | aprovado (recebido pronto do mesmo canvas) |
+| fundo animado do castelo | ui/inicial/fundo_castelo_anim.png | 3200x1080: 12 quadros de 800x360 (4 colunas x 3 linhas), 110 ms, em ciclo; mostrado em dobro (1600x720), centralizado | 2026-12-27 | usado (lote inicio/castelo; recebido pronto, commit `2a65203`, aprovado pelo Allan; não gerar de novo nem editar) |
+| fundo parado do castelo | ui/inicial/fundo_castelo.png | 1600x720 | 2026-12-27 | aprovado, não usado (recebido pronto no mesmo commit) |
+| degradê de cima | ui/inicial/degrade_cima.png | 4x150; esticado só na largura, no topo | 2026-12-27 | usado (lote inicio/castelo; recebido pronto) |
+| degradê de baixo | ui/inicial/degrade_baixo.png | 4x170; esticado só na largura, embaixo | 2026-12-27 | usado (lote inicio/castelo; recebido pronto) |
+| título Hollowstone | ui/inicial/titulo_hollowstone.png | 484x60; em x (L − 480) / 2, y 18 | 2026-12-27 | usado (lote inicio/castelo; recebido pronto; no lugar do título em texto) |
+| lanterna do menu | ui/inicial/marca_lanterna.png | 144x36: 6 quadros de 24x36, 110 ms, em ciclo; mostrada em dobro (48x72), y 588 | 2026-12-27 | usado (lote inicio/castelo; recebido pronto; no lugar da tocha) |
+| fundo da tela inicial (fogueira) | ui/inicial/inicial_fogueira.png | 1600x720 | 2026-12-21 | aprovado, não usado desde o lote inicio/castelo (recebido pronto do canvas "Criação de personagem", desenho "B: fogueira"; fica no projeto; não gerar de novo nem editar) |
+| tocha do menu | ui/inicial/chama_menu.png | 48x120 (desenho 24x60 em dobro) | 2026-12-21 | aprovado, não usado desde o lote inicio/castelo (recebido pronto do mesmo canvas; fica no projeto) |
+
+### Pausa (recebida pronta)
+
+| Nome | Arquivo | Tamanho | Data | Situação |
+|---|---|---|---|---|
+| engrenagem | ui/icones/engrenagem.png | 16x16 | 2026-12-27 | aprovado, ainda não usado (recebido pronto no commit `2a65203`, para a pausa) |
+| engrenagem apertada | ui/icones/engrenagem_apertada.png | 16x16 | 2026-12-27 | aprovado, ainda não usado (recebido pronto no mesmo commit) |
 
 ### Tela de nome (recebida pronta)
 
@@ -207,7 +220,7 @@ Peças que ainda não têm arte e são desenhadas com `_draw()` no código. Quan
 | prévia de construir | `construir/posicionador.gd` | a arte meio transparente e losangos verdes (pode) ou vermelhos (não pode) por casa; botões dourados Cancelar e Construir |
 | área da base e pátios | `construir/area_base.gd` | casas travadas escurecidas, contorno dourado da área e losangos claros (vermelhos se não cabem) dos pátios, só na torre |
 | botão Voltar | `ui/botao_voltar.gd` | botão dourado 180x64 no canto de baixo à esquerda, igual em toda tela e painel |
-| tela inicial | `inicio/tela_inicial.gd` | faixa escura, título, menu em texto, painéis da pergunta de apagar e das opções (cores do canvas "Inicial B") |
+| tela inicial | `inicio/tela_inicial.gd` | menu em texto (fila no centro), frase, versão e os painéis da pergunta de apagar e das opções; o resto é arte pronta (castelo, degradês, título, lanterna) |
 | tela de status | `personagem/tela_status.gd` | ficha escura com molduras marrons, brasas laranja, botões − vermelho e + azul, painel do status escolhido (cores e textos do canvas "Status A") |
 | balão de ação | `construir/balao_acao.gd` | janela marrom escura com título e botão dourado (Limpar, Melhorar) em cima do objeto |
 | barra da obra | `construcoes/barra_obra.gd` | barra dourada em fundo escuro em cima da construção, com os segundos que faltam |
