@@ -43,7 +43,7 @@ game/
 ├── muralha/    O muro 1x1: escolhe a peça do desenho pelos muros vizinhos
 ├── fundar/     Prévia de fundar a vila no mundo grande (as regras ficam em mundo/fundacao.gd)
 ├── quartel/    Painel do quartel: treinar tropas, fila, exército e melhorar o quartel
-├── inicio/     Tela inicial (Continuar, Novo jogo, Opções, Sair) e as opções do jogador
+├── inicio/     Tela inicial com o castelo (Continuar, Novo jogo, Opções, Sair) e as opções do jogador
 ├── personagem/ Status do personagem (regras) e as telas de criação (status; nome no P4)
 ├── heroi/      O herói: movimento, colisão, animação, espada e a câmera do modo chão
 ├── combate/    Regras dos golpes (gesto, área, dano), o número de dano e as regras da luta das tropas

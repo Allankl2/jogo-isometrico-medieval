@@ -2,7 +2,9 @@ extends RefCounted
 ## Testes da tela inicial: itens com e sem save, Continuar (save antigo passa pelas telas de
 ## status e de nome uma vez e a base fica igual), Novo jogo (pergunta, Cancelar nao mexe, Apagar guarda
 ## save.anterior.json), save estragado, Opcoes, Sair e tela cheia so no PC, Voltar do
-## Android, versao no canto e vida cheia ao terminar a criacao.
+## Android, versao no canto e vida cheia ao terminar a criacao. Desenho do castelo (lote
+## inicio/castelo): fundo animado, degrades, titulo, fila do menu, lanterna, frase e versao, nas
+## medidas pedidas, e tudo cabendo em 1280 e 1600, com e sem save, no PC e no celular.
 ## Chamado por rodar_testes.gd: rodar(r, jogo, mapa, save). Deixa a partida como achou.
 
 const CENA := preload("res://inicio/tela_inicial.tscn")
@@ -44,6 +46,7 @@ func rodar(executor, j: Node, m: Node, s: Node) -> void:
 	await _save_estragado()
 	await _opcoes_sair_voltar()
 	await _paineis_voltar_e_cabe()
+	await _desenho_castelo()
 
 	if tela:
 		tela.queue_free()
@@ -114,8 +117,9 @@ func _sem_save() -> void:
 	DirAccess.remove_absolute(save.caminho)
 	save.carregar()
 	await _nova_tela()
-	r.checar("sem save: Novo jogo, Opcoes e Sair (no PC); sem Continuar; tocha no Novo jogo",
-		_visiveis() == ["novo", "opcoes", "sair"] and tela.marcado == "novo")
+	r.checar("sem save: Novo jogo, Opcoes e Sair (no PC); sem Continuar; lanterna no Novo jogo",
+		_visiveis() == ["novo", "opcoes", "sair"] and tela.marcado == "novo"
+		and tela.lanterna.position.x == tela.itens.novo.position.x)
 	idas.clear()
 	tela.itens.novo.pressed.emit()
 	r.checar("sem save: Novo jogo vai direto para a criacao (status e depois a base), sem perguntar",
@@ -127,8 +131,9 @@ func _com_save_continuar() -> void:
 	_partida_salva(777)
 	save.carregar()
 	await _nova_tela()
-	r.checar("com save: Continuar aparece primeiro, com a tocha", _visiveis() == ["continuar", "novo", "opcoes", "sair"]
-		and tela.marcado == "continuar" and tela.chama.get_parent() == tela.itens.continuar.get_child(0))
+	r.checar("com save: Continuar aparece primeiro, com a lanterna", _visiveis() == ["continuar", "novo", "opcoes", "sair"]
+		and tela.marcado == "continuar" and tela.lanterna.visible
+		and tela.lanterna.position.x == tela.itens.continuar.position.x)
 	var base_antes: Dictionary = jogo.exportar_estado()
 	idas.clear()
 	tela.itens.continuar.pressed.emit()
@@ -345,3 +350,184 @@ func _paineis_voltar_e_cabe() -> void:
 		and FileAccess.get_file_as_string(save.caminho) == "{ estragado")
 	save.bloqueado = false
 	tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## Desenho do castelo: as medidas pedidas (720 de altura; L = largura).
+func _desenho_castelo() -> void:
+	r.checar("castelo: a arte antiga da tela inicial continua no projeto (inicial_fogueira e chama_menu)",
+		FileAccess.file_exists("res://assets/ui/inicial/inicial_fogueira.png")
+		and FileAccess.file_exists("res://assets/ui/inicial/chama_menu.png"))
+	save.estado_carga = "ok"
+	await _nova_tela()
+	tela.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	var arte := {tela.fundo: "fundo_castelo_anim.png", tela.degrade_cima: "degrade_cima.png",
+		tela.degrade_baixo: "degrade_baixo.png", tela.titulo: "titulo_hollowstone.png", tela.lanterna: "marca_lanterna.png"}
+	var arte_ok := true
+	for n in arte:
+		var tex = n.texture
+		var arquivo: String = (tex.atlas if tex is AtlasTexture else tex).resource_path
+		if arquivo != "res://assets/ui/inicial/" + arte[n] or n.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST \
+				or n.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			arte_ok = false
+	r.checar("castelo: fundo, degrades, titulo e lanterna sao os PNGs de assets/ui/inicial/, com filtro Nearest e sem pegar toque",
+		arte_ok)
+	# animacao: 12 quadros de 800x360 (4 x 3) e 6 de 24x36, 110 ms cada, em ciclo
+	var regioes := []
+	for q in [0, 1, 3, 4, 11, 12]:
+		tela.animar(q * 110)
+		regioes.append(tela.fundo.texture.region)
+	r.checar("castelo: o fundo tem 12 quadros de 800x360 (4 colunas x 3 linhas), 110 ms cada, em ciclo",
+		regioes == [Rect2(0, 0, 800, 360), Rect2(800, 0, 800, 360), Rect2(2400, 0, 800, 360), Rect2(0, 360, 800, 360),
+		Rect2(2400, 720, 800, 360), Rect2(0, 0, 800, 360)], str(regioes))
+	tela.animar(109)
+	var ainda_0: bool = tela.quadros() == Vector2i(0, 0)
+	tela.animar(5 * 110)
+	var lanterna_5: Rect2 = tela.lanterna.texture.region
+	tela.animar(6 * 110)
+	r.checar("castelo: a lanterna tem 6 quadros de 24x36, 110 ms cada, em ciclo", ainda_0
+		and lanterna_5 == Rect2(120, 0, 24, 36) and tela.lanterna.texture.region == Rect2(0, 0, 24, 36)
+		and tela.quadros() == Vector2i(6, 0))
+
+	for lado in [Vector2(1280, 720), Vector2(1600, 720), Vector2(1920, 720)]:
+		tela.position = Vector2.ZERO
+		tela.size = lado
+		await r.process_frame
+		var L: float = lado.x
+		var nome := "castelo %dx%d" % [L, lado.y]
+		var f := Rect2(tela.fundo.position, tela.fundo.size)
+		if L <= 1600:
+			r.checar(nome + ": o fundo em dobro (1600x720), centralizado", f == Rect2((L - 1600) / 2.0, 0, 1600, 720), str(f))
+		else:
+			r.checar(nome + ": tela mais larga que 1600, o fundo cobre a tela toda (centralizado)",
+				f.encloses(Rect2(Vector2.ZERO, lado)) and is_equal_approx(f.size.x / f.size.y, 800.0 / 360.0)
+				and absf(f.get_center().x - L / 2.0) <= 1.0, str(f))
+		r.checar(nome + ": degrade de cima (150) e de baixo (170), esticados so na largura",
+			Rect2(tela.degrade_cima.position, tela.degrade_cima.size) == Rect2(0, 0, L, 150)
+			and Rect2(tela.degrade_baixo.position, tela.degrade_baixo.size) == Rect2(0, 550, L, 170)
+			and tela.degrade_cima.stretch_mode == TextureRect.STRETCH_SCALE)
+		r.checar(nome + ": titulo em x (L - 480) / 2, y 18", tela.titulo.position == Vector2((L - 480) / 2.0, 18)
+			and tela.titulo.size == tela.TITULO.get_size(), str(tela.titulo.position))
+		r.checar(nome + ": sem a faixa escura e os tracos (so TextureRect, textos, menu, paineis e o Voltar)",
+			tela.get_children().all(func(c): return not (c is ColorRect)))
+		var fila := _fila()
+		r.checar(nome + ": fila do menu no centro, y 584 a 664, largura = texto + 92 (68 antes, 24 depois), vao 24, letra 44",
+			fila.is_empty(), str(fila))
+		var lt: Rect2 = Rect2(tela.lanterna.position, tela.lanterna.size)
+		var item: Button = tela.itens[tela.marcado]
+		r.checar(nome + ": lanterna em dobro (48x72), y 588, no canto esquerdo do item marcado",
+			lt == Rect2(item.position.x, 588, 48, 72) and tela.lanterna.get_parent() == tela.menu, str(lt))
+		tela.marcar("opcoes")
+		r.checar(nome + ": marcar outro item leva a lanterna para ele e pinta o texto de dourado",
+			tela.lanterna.position.x == tela.itens.opcoes.position.x
+			and tela.rotulo("opcoes").get_theme_color("font_color") == tela.COR_ITEM_MARCADO
+			and tela.rotulo("novo").get_theme_color("font_color") == tela.COR_ITEM)
+		tela.atualizar_menu()
+		var fr: Label = tela.frase
+		r.checar(nome + ": frase \"Siga as luzes até o castelo.\" no centro, y 666, letra 22",
+			fr.text == "Siga as luzes até o castelo." and fr.position.y == 666.0
+			and absf(fr.position.x + fr.size.x / 2.0 - L / 2.0) <= 1.0 and fr.get_theme_font_size("font_size") == 22)
+		var v: Label = tela.versao
+		r.checar(nome + ": versao a 32 da direita, y 672, letra 20", is_equal_approx(L - v.position.x - v.size.x, 32.0)
+			and v.position.y == 672.0 and v.get_theme_font_size("font_size") == 20)
+		var cinza := true
+		for l in [fr, v]:
+			if l.get_theme_color("font_color") != Color("A79DB8") or l.get_theme_constant("shadow_offset_x") != 2 \
+					or l.get_theme_constant("shadow_offset_y") != 2:
+				cinza = false
+		r.checar(nome + ": frase e versao em A79DB8 com sombra de 2 px; itens com sombra de 3 px", cinza
+			and tela.rotulo("novo").get_theme_constant("shadow_offset_x") == 3
+			and tela.rotulo("novo").get_theme_constant("shadow_offset_y") == 3
+			and tela.COR_ITEM == Color("CFC4B8") and tela.COR_ITEM_MARCADO == Color("E8B04A"))
+
+	tela.size = Vector2(1280, 800)
+	await r.process_frame
+	r.checar("castelo 1280x800 (16:10): menu, frase e versao descem com a borda de baixo",
+		[tela.menu.position.y, tela.frase.position.y, tela.versao.position.y] == [80.0, 746.0, 752.0])
+	tela._quadro_fundo = -1
+	await r.process_frame
+	tela.itens.opcoes.mouse_entered.emit()
+	r.checar("castelo: anima sozinho, o mouse leva a lanterna, degrade por cima do fundo", tela._quadro_fundo >= 0
+		and tela.marcado == "opcoes" and tela.fundo.get_index() < tela.degrade_baixo.get_index())
+	# a fila recentraliza quando um item some
+	tela.size = Vector2(1280, 720)
+	await r.process_frame
+	var com_continuar: float = tela.itens.novo.position.x
+	save.estado_carga = "sem_save"
+	tela.atualizar_menu()
+	var sem := _fila()
+	r.checar("castelo: sem Continuar a fila recentraliza (Novo jogo anda para a esquerda e a lanterna vai com ele)",
+		sem.is_empty() and tela.itens.novo.position.x < com_continuar and tela.marcado == "novo"
+		and tela.lanterna.position.x == tela.itens.novo.position.x, str(sem))
+	save.estado_carga = "ok"
+	tela.atualizar_menu()
+
+	# com Opcoes ou a pergunta de apagar: menu, lanterna e frase somem; o Voltar fica no canto deles
+	for caso in ["opcoes", "pergunta"]:
+		if caso == "opcoes":
+			tela.abrir_opcoes()
+		else:
+			tela._abrir(tela.painel_confirmar)
+		r.checar("castelo (%s): menu, lanterna e frase somem; o Voltar aparece" % caso, not tela.menu.visible
+			and not tela.lanterna.is_visible_in_tree() and not tela.frase.visible and tela.botao_voltar.visible
+			and tela.versao.visible)
+		tela.fechar_opcoes()
+		tela.cancelar_apagar()
+		r.checar("castelo (%s fechado): menu, lanterna e frase voltam" % caso, tela.menu.visible
+			and tela.lanterna.is_visible_in_tree() and tela.frase.visible and not tela.botao_voltar.visible)
+
+	# nada cortado nem encostando: 1280 e 1600, com e sem save, PC e celular
+	for celular in [false, true]:
+		for estado in ["ok", "sem_save"]:
+			save.estado_carga = estado
+			await _nova_tela(celular)
+			tela.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			for lado in [Vector2(1280, 720), Vector2(1600, 720)]:
+				tela.position = Vector2.ZERO
+				tela.size = lado
+				await r.process_frame
+				var nome := "castelo %dx%d %s %s" % [lado.x, lado.y, "celular" if celular else "PC",
+					"com save" if estado == "ok" else "sem save"]
+				var area := Rect2(tela.global_position, lado)
+				var p: Array = UiCabe.problemas(tela, area)
+				p.append_array(UiCabe.sobrepostos(tela))
+				for n in [tela.titulo, tela.lanterna]:
+					if not area.encloses(n.get_global_rect()):
+						p.append("%s fora da tela: %s" % [n.name, n.get_global_rect()])
+				var menu_fim := 0.0
+				for k in tela.itens:
+					if tela.itens[k].visible:
+						menu_fim = maxf(menu_fim, tela.itens[k].get_global_rect().end.y)
+						if tela.itens[k].get_global_rect().intersects(tela.versao.get_global_rect()):
+							p.append("%s encosta na versao" % k)
+				if tela.frase.get_global_rect().intersects(tela.versao.get_global_rect()):
+					p.append("frase encosta na versao")
+				if tela.titulo.get_global_rect().end.y >= tela.itens.novo.get_global_rect().position.y:
+					p.append("titulo encosta no menu")
+				r.checar(nome + ": nada cortado nem encostando", p.is_empty(), str(p))
+				r.checar(nome + ": todo botao com area de toque de 80 px ou mais", UiCabe.botoes_pequenos(tela).is_empty(),
+					str(UiCabe.botoes_pequenos(tela)))
+	save.estado_carga = "ok"
+	tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## Problemas da fila do menu (vazio = certo): so os itens visiveis, na ordem, no centro.
+func _fila() -> Array:
+	var p := []
+	var visiveis := _visiveis()
+	var fonte: Font = tela.FONTE
+	var inicio: float = tela.itens[visiveis[0]].position.x
+	var x := inicio
+	for k in visiveis:
+		var b: Button = tela.itens[k]
+		var texto: Label = tela.rotulo(k)
+		var largura := ceilf(fonte.get_string_size(texto.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x)
+		if b.position != Vector2(x, 584) or b.size != Vector2(largura + 92, 80):
+			p.append("%s em %s" % [k, Rect2(b.position, b.size)])
+		if texto.position.x != 68.0 or not is_equal_approx(b.size.x - texto.position.x - texto.size.x, 24.0) \
+				or texto.get_theme_font_size("font_size") != 44:
+			p.append("%s texto em %s" % [k, Rect2(texto.position, texto.size)])
+		x += b.size.x + 24
+	var fim := x - 24
+	if absf((inicio + fim) / 2.0 - tela.size.x / 2.0) > 1.0:
+		p.append("fila fora do centro: %s a %s" % [inicio, fim])
+	return p
