@@ -171,7 +171,7 @@ Arte dos 4 estágios do GDD (palha e estaca, madeira, pedra, fortificado), receb
 | degradê de cima | ui/inicial/degrade_cima.png | 4x150; esticado só na largura, no topo | 2026-12-27 | usado (lote inicio/castelo; recebido pronto) |
 | degradê de baixo | ui/inicial/degrade_baixo.png | 4x170; esticado só na largura, embaixo | 2026-12-27 | usado (lote inicio/castelo; recebido pronto) |
 | título Hollowstone | ui/inicial/titulo_hollowstone.png | 484x60; em x (L − 480) / 2, y 18 | 2026-12-27 | usado (lote inicio/castelo; recebido pronto; no lugar do título em texto) |
-| lanterna do menu | ui/inicial/marca_lanterna.png | 144x36: 6 quadros de 24x36, 110 ms, em ciclo; mostrada em dobro (48x72), y 588 | 2026-12-27 | usado (lote inicio/castelo; recebido pronto; no lugar da tocha) |
+| lanterna do menu | ui/inicial/marca_lanterna.png | 144x36: 6 quadros de 24x36, 110 ms, em ciclo; mostrada em dobro (48x72), y 588 | 2026-12-27 | usado (lote inicio/castelo; recebido pronto; no lugar da tocha). Também marca o item escolhido do menu de pausa (48x72 em x 32, topo da linha + 4) |
 | fundo da tela inicial (fogueira) | ui/inicial/inicial_fogueira.png | 1600x720 | 2026-12-21 | aprovado, não usado desde o lote inicio/castelo (recebido pronto do canvas "Criação de personagem", desenho "B: fogueira"; fica no projeto; não gerar de novo nem editar) |
 | tocha do menu | ui/inicial/chama_menu.png | 48x120 (desenho 24x60 em dobro) | 2026-12-21 | aprovado, não usado desde o lote inicio/castelo (recebido pronto do mesmo canvas; fica no projeto) |
 
@@ -179,8 +179,8 @@ Arte dos 4 estágios do GDD (palha e estaca, madeira, pedra, fortificado), receb
 
 | Nome | Arquivo | Tamanho | Data | Situação |
 |---|---|---|---|---|
-| engrenagem | ui/icones/engrenagem.png | 16x16 | 2026-12-27 | aprovado, ainda não usado (recebido pronto no commit `2a65203`, para a pausa) |
-| engrenagem apertada | ui/icones/engrenagem_apertada.png | 16x16 | 2026-12-27 | aprovado, ainda não usado (recebido pronto no mesmo commit) |
+| engrenagem | ui/icones/engrenagem.png | 16x16; mostrada em 32x32 (dobro), Nearest | 2026-12-27 | usado (lote pausa/menu): o botão da pausa no canto de cima à esquerda do HUD (recebido pronto no commit `2a65203`) |
+| engrenagem apertada | ui/icones/engrenagem_apertada.png | 16x16; mostrada em 32x32 (dobro), Nearest | 2026-12-27 | usado (lote pausa/menu): com o dedo em cima e com a pausa aberta (recebido pronto no mesmo commit) |
 
 ### Tela de nome (recebida pronta)
 

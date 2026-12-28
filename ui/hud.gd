@@ -10,6 +10,10 @@ extends CanvasLayer
 ## - mundo (configurar_cena("mundo"), lote M5e): como a rua, com o titulo do heroi ao lado do
 ##   nome ("Sobrevivente" ou "Rei") e, antes de fundar, o botao "Fundar vila" embaixo a
 ##   direita (longe do joystick, que nasce na metade esquerda, e da barra de cima).
+## Pausa (ui/menu_pausa.gd, lote pausa/menu): a engrenagem no canto de cima a esquerda (o que
+## fica a esquerda na barra anda MARGEM_ENGRENAGEM px) e o menu que ela abre. Esc e o Voltar do
+## Android fecham antes a loja, o quartel e o que o mapa tiver aberto (fechar_aberto); no mapa o
+## Voltar nao fecha mais o jogo.
 ## Recursos no topo (atualizam na hora, pelo sinal Jogo.recursos_mudaram) e aviso de
 ## ataque embaixo deles. Os paineis e botoes estao no grupo "hud_bloqueia": a camera e
 ## o joystick ignoram toques que comecam neles.
@@ -21,6 +25,8 @@ signal fundar_pedido  ## tocou em "Fundar vila" (mundo grande): o mapa abre a pr
 const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 const Loja := preload("res://construir/loja.gd")
 const PainelQuartel := preload("res://quartel/painel_quartel.gd")
+const MenuPausa := preload("res://ui/menu_pausa.gd")
+const MARGEM_ENGRENAGEM := 72.0  ## o que fica a esquerda na barra de cima anda isto (lugar da engrenagem)
 const TEXTO_NIVEL_CASTELO := "Castelo nível %d"
 const TEXTO_FUNDAR := "Fundar vila"
 const TAMANHO_BOTAO := Vector2(170, 80)  ## botoes de texto de baixo (como o "Subir na torre")
@@ -60,6 +66,10 @@ var painel_quartel: PanelContainer  ## quartel/painel_quartel.gd (botao Tropas e
 var titulo_heroi: Label  ## "Sobrevivente" ou "Rei" ao lado do nome (so no mundo grande)
 var fundar: Button       ## "Fundar vila" (so no mundo grande, antes de fundar e sem a previa)
 var previa_aberta := false  ## a previa de fundar esta na tela (o mapa avisa): o botao some
+var pausa: CanvasLayer     ## ui/menu_pausa.gd: a engrenagem e o menu de pausa (criado aqui)
+## O mapa poe aqui quem fecha a previa, o construir e o mover (true se fechou algo): o Esc e o
+## Voltar do Android fecham isso antes de abrir a pausa.
+var fechar_aberto: Callable = func() -> bool: return false
 var _perto_torre := false
 var _cena := "base"
 var _tween_em_breve: Tween
@@ -109,12 +119,38 @@ func _ready() -> void:
 	tropas.pressed.connect(painel_quartel.abrir)
 	loja.escolheu.connect(func(tipo: String): construcao_escolhida.emit(tipo))
 	loja.escolheu_guardada.connect(func(id: int): guardada_escolhida.emit(id))
+	var topo: PanelContainer = $Raiz/Topo
+	var fundo_topo: StyleBox = topo.get_theme_stylebox("panel").duplicate()
+	fundo_topo.content_margin_left += MARGEM_ENGRENAGEM
+	topo.add_theme_stylebox_override("panel", fundo_topo)
+	pausa = MenuPausa.new()
+	pausa.name = "Pausa"
+	pausa.fechar_outro = _fechar_outro
+	pausa.previa_aberta = func() -> bool: return previa_aberta
+	add_child(pausa)
+	get_tree().quit_on_go_back = false  # no mapa o Voltar do Android abre a pausa
 	_atualizar()
 	_atualizar_aviso()
 	_atualizar_heroi()
 	_aplicar_modo(Jogo.modo_camera)
 	get_viewport().size_changed.connect(_ajustar_area_segura)
 	_ajustar_area_segura()
+
+
+func _exit_tree() -> void:
+	get_tree().quit_on_go_back = true
+
+
+## Esc e Voltar do Android, antes de abrir a pausa: fecha a loja, o painel do quartel ou o que o
+## mapa tiver aberto (previa, construir, mover). true se fechou algo.
+func _fechar_outro() -> bool:
+	if loja != null and loja.visible:
+		loja.fechar()
+		return true
+	if painel_quartel != null and painel_quartel.visible:
+		painel_quartel.fechar()
+		return true
+	return fechar_aberto.call()
 
 
 ## O mapa diz em que cena o HUD esta ("base" ou "rua") e o HUD se arruma.
@@ -258,6 +294,8 @@ func _ajustar_area_segura() -> void:
 	_raiz.offset_top = maxf(m.position.y, 0.0)
 	_raiz.offset_right = -maxf(m.size.x, 0.0)
 	_raiz.offset_bottom = -maxf(m.size.y, 0.0)
+	if pausa:
+		pausa.definir_margens(_raiz.offset_left, _raiz.offset_top, -_raiz.offset_right, -_raiz.offset_bottom)
 
 
 ## Nome e vida do heroi ao lado do retrato e o saque no selo (rua).
