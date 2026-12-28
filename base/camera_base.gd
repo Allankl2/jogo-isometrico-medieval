@@ -353,3 +353,8 @@ func _distancia_pinca() -> float:
 func _meio_pinca() -> Vector2:
 	var p: Array = _dedos.values()
 	return ((p[0] as Vector2) + (p[1] as Vector2)) / 2.0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		soltar_gestos()

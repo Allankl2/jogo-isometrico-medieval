@@ -140,6 +140,11 @@ func definir_margens(esquerda: float, cima: float, direita: float, baixo: float)
 	raiz.offset_top = cima
 	raiz.offset_right = -direita
 	raiz.offset_bottom = -baixo
+	for n in [$Raiz/Menu/Veu, $Raiz/Menu/Faixa]:
+		n.offset_left = -esquerda
+		n.offset_top = -cima
+		n.offset_bottom = baixo
+	$Raiz/Menu/Veu.offset_right = direita
 
 
 func aberto() -> bool:
@@ -270,7 +275,7 @@ func voltar_ao_menu() -> void:
 	get_tree().paused = false
 	_atualizar_engrenagem()
 	if navegar:
-		Telas.ir_para("inicio")
+		Telas.ir_para("inicio", "salvo")
 	else:
 		foi_para_inicio.emit()
 
@@ -349,7 +354,7 @@ func _desenhar_volume(canal: String) -> void:
 		DESCE_BARRA + (TAMANHO_BARRA.y - TAMANHO_PINO.y) / 2.0)
 	var numero: Label = linha.get_node("Numero")
 	numero.text = str(v)
-	numero.size = numero.get_minimum_size()
+	numero.size = Vector2(0, TAMANHO_LINHA.y)
 
 
 func _desenhar_chave() -> void:
@@ -362,7 +367,7 @@ func _desenhar_chave() -> void:
 		(TAMANHO_CHAVE.y - LADO_PINO_CHAVE) / 2.0)
 	var texto: Label = linha.get_node("Estado")
 	texto.text = TEXTO_LIGADA if tela_cheia else TEXTO_DESLIGADA
-	texto.size = texto.get_minimum_size()
+	texto.size = Vector2(0, TAMANHO_LINHA.y)
 
 
 # ---------------------------------------------------------------- montagem
@@ -377,6 +382,7 @@ func _texto(t: String, tamanho: int, cor: Color) -> Label:
 	l.add_theme_constant_override("shadow_offset_x", SOMBRA)
 	l.add_theme_constant_override("shadow_offset_y", SOMBRA)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return l
 
 
@@ -465,6 +471,7 @@ func _montar_menu() -> void:
 		painel.add_child(_linha(k))
 	frase = _texto(FRASE, LETRA_FRASE, COR_FRASE)
 	frase.name = "Frase"
+	frase.remove_theme_color_override("font_shadow_color")
 	painel.add_child(frase)
 	var marca := AtlasTexture.new()
 	marca.atlas = LANTERNA
@@ -506,10 +513,10 @@ func _linha(item: String) -> Button:
 		barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(barra)
 		_retangulo(barra, Rect2(Vector2(BORDA, BORDA), Vector2.ZERO), COR_CHEIO, "Cheio")
-		_retangulo(b, Rect2(Vector2.ZERO, TAMANHO_PINO), COR_PINO, "Pino")
-		var numero := _texto("", LETRA_NUMERO, COR_ITEM)
+		_retangulo(_retangulo(b, Rect2(Vector2.ZERO, TAMANHO_PINO), COR_BARRA, "Pino"), Rect2(3, 3, 14, 30), COR_PINO)
+		var numero := _texto("", LETRA_NUMERO, COR_TITULO)
 		numero.name = "Numero"
-		numero.position = Vector2(X_NUMERO - X_LINHA, (TAMANHO_LINHA.y - numero.get_minimum_size().y) / 2.0)
+		numero.position = Vector2(X_NUMERO - X_LINHA, 0)
 		b.add_child(numero)
 		var toque := Control.new()   # toque e arrasto na barra (80 de altura)
 		toque.name = "Toque"
@@ -528,9 +535,9 @@ func _linha(item: String) -> Button:
 		chave.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(chave)
 		_retangulo(chave, Rect2(Vector2.ZERO, Vector2(LADO_PINO_CHAVE, LADO_PINO_CHAVE)), COR_PINO, "Pino")
-		var estado := _texto("", LETRA_PEQUENA, COR_ITEM)
+		var estado := _texto("", LETRA_NUMERO, COR_TITULO)
 		estado.name = "Estado"
-		estado.position = Vector2(X_TEXTO_CHAVE - X_LINHA, (TAMANHO_LINHA.y - estado.get_minimum_size().y) / 2.0)
+		estado.position = Vector2(X_TEXTO_CHAVE - X_LINHA, 0)
 		b.add_child(estado)
 	b.mouse_entered.connect(func(): escolher(item))
 	b.pressed.connect(func():

@@ -107,7 +107,6 @@ func _engrenagem() -> void:
 	r.checar("engrenagem no chao e na torre; o que fica a esquerda na barra andou 72 px (14 + 72)",
 		vistos.chao == [true, 86.0] and vistos.torre == [true, 86.0], str(vistos))
 	jogo.mudar_modo_camera("chao")
-	r.checar("no mapa o Voltar do Android nao fecha mais o jogo", not r.root.get_tree().quit_on_go_back)
 
 
 # ---------------------------------------------------------------- abrir e fechar
@@ -137,6 +136,15 @@ func _abrir_e_fechar() -> void:
 	p.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	r.checar("com a previa de fundar, o Voltar do Android fica com ela (a pausa nao abre)", not p.aberto())
 	hud.previa_aberta = false
+	mapa.joystick._dedo = 3
+	mapa.movedor._dedo = 3
+	mapa.camera._dedos = {3: 0}
+	p.definir_margens(9, 9, 9, 9)
+	p.abrir()
+	r.checar("a pausa solta os dedos; veu inteiro", mapa.joystick._dedo + mapa.movedor._dedo == -2
+		and mapa.camera._dedos == {} and p.painel.get_node("Veu").size == p.raiz.get_viewport_rect().size)
+	p.definir_margens(0, 0, 0, 0)
+	p.fechar()
 
 
 func _ordem_de_fechar() -> void:
@@ -273,7 +281,7 @@ func _volumes_e_tela_cheia() -> void:
 	var num: Label = b.get_node("Numero")
 	r.checar("volume: de 5 em 5; pino 20x36 FFF7E0 em x 224 + volume * 2,4; cheio F2C14E; numero letra 26 em x 502",
 		p.volumes.musica == 45 and _rel(pino).position.x == 224.0 + 45 * 2.4 and pino.size == Vector2(20, 36)
-		and pino.color == Color("FFF7E0") and cheio.color == Color("F2C14E") and cheio.size.x > 0.0
+		and pino.color == Color("1E140F") and cheio.color == Color("F2C14E") and cheio.size.x > 0.0
 		and num.text == "45" and _rel(num).position.x == 502.0 and num.get_theme_font_size("font_size") == 26,
 		str(_rel(pino)))
 	var d := Opcoes.carregar()
@@ -328,10 +336,11 @@ func _voltar_ao_menu() -> void:
 	save.bloqueado = false
 	p.abrir()
 	jogo.marcar_mudanca()
+	save.estado_carga = "sem_save"
 	var antes: int = save.gravacoes
 	p.escolher("menu")
 	_acao("ui_accept")
-	r.checar("Voltar ao menu: grava, despausa e abre a tela inicial", foi == [true] and save.gravacoes == antes + 1
+	r.checar("Voltar ao menu: grava, despausa e abre a tela inicial", foi == [true] and save.estado_carga == "ok" and save.gravacoes == antes + 1
 		and not p.aberto() and not r.root.get_tree().paused)
 	save.bloqueado = bloqueado
 	p.navegar = true

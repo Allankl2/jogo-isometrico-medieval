@@ -123,6 +123,7 @@ func _ready() -> void:
 	var fundo_topo: StyleBox = topo.get_theme_stylebox("panel").duplicate()
 	fundo_topo.content_margin_left += MARGEM_ENGRENAGEM
 	topo.add_theme_stylebox_override("panel", fundo_topo)
+	topo.custom_minimum_size.y = 60.0
 	pausa = MenuPausa.new()
 	pausa.name = "Pausa"
 	pausa.fechar_outro = _fechar_outro

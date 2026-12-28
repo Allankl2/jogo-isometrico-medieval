@@ -115,6 +115,7 @@ func salvar() -> bool:
 		push_warning("Save: nao consegui renomear %s (%s)" % [tmp, error_string(err)])
 		return false
 	gravacoes += 1
+	estado_carga = "ok"
 	_sujo = false
 	_ultima_gravacao_ms = Time.get_ticks_msec()
 	falta_copia_do_mundo = false  # gravou (com ou sem a copia): o save.json ja e outro
