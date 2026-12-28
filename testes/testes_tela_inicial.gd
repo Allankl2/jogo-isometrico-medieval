@@ -439,6 +439,15 @@ func _desenho_castelo() -> void:
 			and tela.rotulo("novo").get_theme_constant("shadow_offset_y") == 3
 			and tela.COR_ITEM == Color("CFC4B8") and tela.COR_ITEM_MARCADO == Color("E8B04A"))
 
+	tela.size = Vector2(1280, 800)
+	await r.process_frame
+	r.checar("castelo 1280x800 (16:10): menu, frase e versao descem com a borda de baixo",
+		[tela.menu.position.y, tela.frase.position.y, tela.versao.position.y] == [80.0, 746.0, 752.0])
+	tela._quadro_fundo = -1
+	await r.process_frame
+	tela.itens.opcoes.mouse_entered.emit()
+	r.checar("castelo: anima sozinho, o mouse leva a lanterna, degrade por cima do fundo", tela._quadro_fundo >= 0
+		and tela.marcado == "opcoes" and tela.fundo.get_index() < tela.degrade_baixo.get_index())
 	# a fila recentraliza quando um item some
 	tela.size = Vector2(1280, 720)
 	await r.process_frame
@@ -446,8 +455,8 @@ func _desenho_castelo() -> void:
 	save.estado_carga = "sem_save"
 	tela.atualizar_menu()
 	var sem := _fila()
-	r.checar("castelo: sem Continuar a fila recentraliza (Novo jogo anda para a direita e a lanterna vai com ele)",
-		sem.is_empty() and tela.itens.novo.position.x > com_continuar and tela.marcado == "novo"
+	r.checar("castelo: sem Continuar a fila recentraliza (Novo jogo anda para a esquerda e a lanterna vai com ele)",
+		sem.is_empty() and tela.itens.novo.position.x < com_continuar and tela.marcado == "novo"
 		and tela.lanterna.position.x == tela.itens.novo.position.x, str(sem))
 	save.estado_carga = "ok"
 	tela.atualizar_menu()

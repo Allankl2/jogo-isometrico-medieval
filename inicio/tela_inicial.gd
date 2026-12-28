@@ -138,18 +138,19 @@ func quadros() -> Vector2i:
 func arrumar() -> void:
 	var lado := size
 	var zoom := maxf(ZOOM, maxf(lado.x / QUADRO_FUNDO.x, lado.y / QUADRO_FUNDO.y))  # cobre a tela
-	fundo.size = (QUADRO_FUNDO * zoom).ceil()
+	fundo.size = QUADRO_FUNDO * zoom
 	fundo.position = ((lado - fundo.size) / 2.0).round()
 	degrade_cima.position = Vector2.ZERO
 	degrade_cima.size = Vector2(lado.x, ALTURA_DEGRADE_CIMA)
 	degrade_baixo.position = Vector2(0, lado.y - ALTURA_DEGRADE_BAIXO)
 	degrade_baixo.size = Vector2(lado.x, ALTURA_DEGRADE_BAIXO)
 	titulo.position = Vector2(roundf((lado.x - LARGURA_TITULO) / 2.0), Y_TITULO)
+	menu.position.y = lado.y - 720.0  # janela mais alta que 16:9: o de baixo desce junto
 	_arrumar_fila()
 	frase.size = frase.get_minimum_size()
-	frase.position = Vector2(roundf((lado.x - frase.size.x) / 2.0), Y_FRASE)
+	frase.position = Vector2(roundf((lado.x - frase.size.x) / 2.0), Y_FRASE + menu.position.y)
 	versao.size = versao.get_minimum_size()
-	versao.position = Vector2(lado.x - MARGEM_VERSAO - versao.size.x, Y_VERSAO)
+	versao.position = Vector2(lado.x - MARGEM_VERSAO - versao.size.x, Y_VERSAO + menu.position.y)
 	for p in [painel_confirmar, painel_opcoes]:
 		if p.visible:
 			_centralizar(p)
