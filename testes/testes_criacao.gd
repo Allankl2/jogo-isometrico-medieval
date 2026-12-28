@@ -500,7 +500,6 @@ func _nome_no_hud_e_no_save() -> void:
 			await r.process_frame
 		var area := Rect2(Vector2.ZERO, Vector2(lado))
 		var nome_r: Rect2 = UiCabe.retangulo_texto(mapa.hud.nome_heroi, mapa.hud.nome_heroi.size.x)
-		nome_r.position += mapa.hud.nome_heroi.global_position
 		var cobre := []
 		for outro in [mapa.hud.vida, mapa.hud.nivel_castelo, mapa.hud.selo, mapa.hud.saque]:
 			if outro.is_visible_in_tree() and nome_r.intersects(outro.get_global_rect()):

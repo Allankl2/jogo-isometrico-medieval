@@ -136,6 +136,18 @@ func nos_da_vila() -> Array:
 
 # ---------------------------------------------------------------- ferramentas do modo torre
 
+## Esc e Voltar do Android (pausa, ui/menu_pausa.gd): fecha o construir ou o mover, se um
+## estiver aberto. true se fechou algo (o mapa do mundo tambem fecha a previa de fundar).
+func fechar_o_aberto() -> bool:
+	if posicionador != null and posicionador.ativo:
+		posicionador.cancelar()
+		return true
+	if movedor != null and movedor.movendo:
+		movedor.cancelar()
+		return true
+	return false
+
+
 ## Cria a previa de construir, o mover, o desenho da area e o aviso do patio (o _ready da base
 ## e do mundo grande chamam, depois de criar o heroi).
 func _criar_ferramentas_da_vila() -> void:
@@ -147,6 +159,7 @@ func _criar_ferramentas_da_vila() -> void:
 	posicionador.devolveu.connect(por_de_volta)
 	hud.construcao_escolhida.connect(posicionador.comecar)
 	hud.guardada_escolhida.connect(posicionador.comecar_guardada)
+	hud.fechar_aberto = fechar_o_aberto  # Esc e Voltar do Android fecham antes da pausa
 	movedor = Movedor.new()
 	movedor.name = "Movedor"
 	add_child(movedor)

@@ -232,6 +232,14 @@ func abrir_previa() -> void:
 	_pedir_longe("previa")
 
 
+## Esc (pausa): a previa de fundar fecha antes do construir e do mover (mapa_vila).
+func fechar_o_aberto() -> bool:
+	if previa != null:
+		fechar_previa()
+		return true
+	return super()
+
+
 ## Fecha a previa (Cancelar, Voltar do Android, depois de fundar ou ao desmaiar): o toque volta
 ## a atacar e a camera volta ao zoom 2.
 func fechar_previa() -> void:

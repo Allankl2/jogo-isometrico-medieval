@@ -49,7 +49,7 @@ game/
 ├── combate/    Regras dos golpes (gesto, área, dano), o número de dano e as regras da luta das tropas
 ├── tropas/     Script da tropa, fichas (fichas/*.tres), animações (animacoes/) e as tropas no pátio
 ├── caminho/    Busca de caminho das tropas na base (AStarGrid2D)
-├── ui/         HUD, joystick e tema visual
+├── ui/         HUD, joystick, tema visual e o menu de pausa (engrenagem)
 ├── noite/      Dia e noite: o escuro da noite (camada com shader), a luz do herói, as luzes da vila e os goblins da noite
 ├── natureza/   O herói bate em árvore e pedra no mundo grande (batidas e tremida)
 ├── medidor/    Medidor de lag e passeio automático, só no APK de teste (docs/medir-lag.md)

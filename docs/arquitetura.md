@@ -756,6 +756,19 @@ Também atrás da chave (`Jogo.mundo_grande`; ligar de vez fica para o M5h2). De
 - **Somem:** quem sai da área montada; no amanhecer (e de dia) todos os vivos, mesmo na torre (o nó do bando da noite não para com o bando).
 - **Resolver a noite:** `Jogo.resolver_noite(n)` (nunca volta para trás) quando a rolagem dá não, quando nasce o primeiro e no desmaio de noite (`mapa_mundo._ao_desmaiar`), sempre com `Save.salvar_agora()`. Noite resolvida não rola nem faz nascer de novo ao reabrir. O save não mudou de versão (`noite_resolvida` já existia desde o D1).
 
+## Menu de pausa (lote pausa/menu)
+
+- **Onde:** `ui/menu_pausa.gd`, um CanvasLayer próprio (`CAMADA` 20: acima do HUD e dos botões da prévia, abaixo do "Carregando…" do Telas) que o HUD cria (`hud.pausa`). Anda com a árvore pausada (`PROCESS_MODE_ALWAYS`). A `Raiz` dele usa as mesmas margens da área segura do HUD (`definir_margens`, chamado no `_ajustar_area_segura`).
+- **Engrenagem:** no chão e na torre (e na rua), toque 80x80 em (0, 0), no grupo `hud_bloqueia`; quadrado 48x48 em (14, 6) nas cores do `Estilo.aplicar_cartao()`; ícone `engrenagem.png` 32x32 em (22, 14), Nearest (`engrenagem_apertada.png` com o dedo em cima e com a pausa aberta). Para dar lugar a ela, a barra de cima ganha `MARGEM_ENGRENAGEM` (72 px) a mais na margem da esquerda.
+- **Abrir e fechar:** engrenagem, Esc (`ui_cancel`) e Voltar do Android (`voltar()`). Antes de abrir, o Esc e o Voltar fecham o que estiver aberto (`fechar_outro` do HUD): loja, painel do quartel e o que o mapa põe em `hud.fechar_aberto` (`mapa_vila.fechar_o_aberto()`: construir e mover; no mundo, antes, a prévia de fundar). Com a prévia de fundar aberta, o Voltar do Android fica com ela (ela já cancela). No mapa o Voltar não fecha mais o jogo: o HUD põe `quit_on_go_back = false` ao entrar e `true` ao sair.
+- **Aberto:** `get_tree().paused`. O relógio do dia para (ele já para com a árvore pausada); obras, produção e treino continuam pela hora do sistema (`Jogo.agora()`), só a tela para de atualizar.
+- **Desenho:** véu 050407 a 60% na tela toda (pega o toque); faixa de x 0 a 600, 08060B a 94%, com borda direita de 3 px 5C402E; "Pausa" letra 64 em (100, 40), FFF7E0; riscos 180x6 em (100, 123) C8602E e (100, 129) 5A2A20. Linhas 560x80 em x 32: no PC Continuar 157, Música 237, Efeitos 317, Tela cheia 397 e Voltar ao menu 477, e a frase "O jogo é salvo antes de sair." em y 557 (letra 18, A79DB8, em x 100). No celular não há Tela cheia e tudo desce 40 px (197, 277, 357, 437; frase 517). Nomes em x 100, letra 44 (Continuar, Voltar ao menu) ou 30, sombra de 3 px. O escolhido fica E8B04A com a lanterna (`marca_lanterna.png`, 6 quadros de 110 ms) 48x72 em x 32, topo + 4; os outros CFC4B8.
+- **Volume:** barra 260x16 em x 224, topo + 32 (fundo 1E140F, borda 3 px 5C402E, cheio F2C14E); pino 20x36 FFF7E0 em x 224 + volume × 2,4; número letra 26 em x 502. De 0 a 100, de 5 em 5; o toque e o arrasto na barra pegam os 80 de altura da linha.
+- **Tela cheia:** chave 72x36 em x 272, topo + 22, pino 30x30 (à direita e fundo F2C14E quando ligada); "ligada"/"desligada" em x 362.
+- **Escolha:** abre sempre no Continuar; mouse em cima escolhe; setas cima e baixo andam (sem dar a volta), esquerda e direita mudam o volume ou a tela cheia; Enter (ou o toque) faz o item.
+- **Opções:** volumes e tela cheia por `inicio/opcoes.gd` (o mesmo `user://opcoes.cfg` da tela inicial), gravados e aplicados na hora.
+- **Voltar ao menu:** `Save.salvar_agora()` (se o save não estiver bloqueado), despausa e `Telas.ir_para("inicio")`.
+
 ## Medidor de lag (lote M0 do mapa novo)
 
 Pasta `medidor/`, só no APK de teste (preset "Android medidor", marca `medidor`). O `Telas.ligar_medidor()` só cria o nó com a marca (`OS.has_feature`) e com a pasta presente; no jogo normal, no PC e nos testes devolve `null`. Nada do jogo fora do `Telas` aponta para `medidor/` (teste).

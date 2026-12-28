@@ -156,6 +156,8 @@ func _rodar() -> void:
 	_script_de_teste("testes_fonte").new().rodar(self)
 	_titulo("HUD, TORRE E DESEMPENHO")
 	await _script_de_teste("testes_hud").new().rodar(self, jogo, mapa, root.get_node("Save"))
+	_titulo("MENU DE PAUSA (lote pausa/menu)")
+	await _script_de_teste("testes_pausa").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("CONSTRUIR (loja, posicionar, obra)")
 	await _script_de_teste("testes_construir").new().rodar(self, jogo, mapa, root.get_node("Save"))
 	_titulo("AREA DA BASE E PATIO DO QUARTEL")
@@ -1178,8 +1180,8 @@ func _testes_criacao_de_verdade() -> void:
 			and jogo.recursos.ouro == ouro and not telas.novo_pendente)
 		antes = current_scene
 	var ok_base: bool = telas.ir_para("base", "salvo") and await _esperar_troca(antes)
-	checar("de volta na base o Voltar do Android fecha o jogo de novo (como antes)",
-		ok_base and current_scene.has_method("nome_cena") and current_scene.nome_cena() == "base" and quit_on_go_back)
+	checar("de volta na base o Voltar do Android nao fecha o jogo (abre a pausa)",
+		ok_base and current_scene.has_method("nome_cena") and current_scene.nome_cena() == "base" and not quit_on_go_back)
 
 
 # ============================================ CRIACAO INTEIRA (lote P4, troca de cena de verdade)
@@ -1319,8 +1321,8 @@ func _testes_p4_de_verdade() -> void:
 	if not base.has_method("nome_cena"):
 		telas.cena_trocada.disconnect(contar)
 		return
-	checar("na base o nome aparece no HUD e o Voltar do Android fecha o jogo de novo",
-		base.hud.nome_heroi.visible and base.hud.nome_heroi.text == "Lia Mara" and quit_on_go_back)
+	checar("na base o nome aparece no HUD e o Voltar do Android nao fecha o jogo (abre a pausa)",
+		base.hud.nome_heroi.visible and base.hud.nome_heroi.text == "Lia Mara" and not quit_on_go_back)
 	checar("o heroi novo nasce na casa dele, perto da torre e sem nada na frente",
 		base.casa_da_posicao(base.heroi.position) == base.casa_inicial_heroi() and base.objetos_na_frente_do_heroi().is_empty()
 		and base.perto_da_torre())

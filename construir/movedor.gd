@@ -90,7 +90,7 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	# perdeu o foco no meio (Alt+Tab, outro app por cima): o soltar pode nunca chegar
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _dedo != -1:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED] and _dedo != -1:
 		cancelar()
 
 
