@@ -189,6 +189,12 @@ func _aviso_e_recursos() -> void:
 func _desempenho() -> void:
 	var d: Label = hud.get_node("Desempenho")
 	r.checar("contador de desempenho comeca escondido", not d.visible)
+	var topo: Control = hud.get_node("Raiz/Topo")
+	r.checar("contador de desempenho fica abaixo da barra de cima",
+		d.get_global_rect().position.y >= topo.get_global_rect().end.y)
+	var resto := [topo, hud.get_node("Raiz/Botoes"), hud.subir, hud.descer, hud.aviso, hud.em_breve]
+	r.checar("loja e painel do quartel ficam por cima do resto do HUD", resto.all(func(c):
+		return c.get_index() < mini(hud.loja.get_index(), hud.painel_quartel.get_index())))
 	r.checar("versao de teste (debug) para o contador funcionar (teste valido)", OS.is_debug_build())
 	_tecla(KEY_F3)
 	await _quadros(1)
