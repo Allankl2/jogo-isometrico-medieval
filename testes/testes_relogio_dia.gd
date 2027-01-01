@@ -35,7 +35,7 @@ const PASSO := 0.25
 const V10 := 10
 const V11 := 11
 const V12 := 12
-const V13 := 13  ## lote F2: a versao que o jogo grava agora (a v12 continua abrindo)
+const V13 := 14  ## a versao que o jogo grava agora (v14 desde o lote L1; o nome ficou do F2)
 const COPIA_V11 := ".antes_mundo_v11.json"
 ## hora -> [fase, escuro]
 const LINHA_DO_TEMPO := [
@@ -439,7 +439,7 @@ func _save_v12() -> void:
 	_apagar_copia()
 	var gravou: bool = save.salvar()
 	var d := _no_disco()
-	r.checar("D1 f: jogo novo grava a versao do mundo (v13 desde o F2) no dia 1, de manha (hora 0, noite resolvida 0)",
+	r.checar("D1 f: jogo novo grava a versao do mundo (v14 desde o L1) no dia 1, de manha (hora 0, noite resolvida 0)",
 		gravou and int(d.get("versao", 0)) == V13 and d.get("dia") == 1.0 and d.get("hora_do_dia") == 0.0
 		and d.get("noite_resolvida") == 0.0, str([d.get("versao"), d.get("dia"), d.get("hora_do_dia"), d.get("noite_resolvida")]))
 	jogo.dia = 7
@@ -462,7 +462,7 @@ func _gravar_v11(extra := {}) -> Dictionary:
 	jogo.recursos["ouro"] = OURO
 	jogo.adicionar_construcao("serraria", Vector2i(26, 26), true)
 	var d: Dictionary = jogo.exportar_estado()
-	for k in ["dia", "hora_do_dia", "noite_resolvida"]:
+	for k in ["dia", "hora_do_dia", "noite_resolvida", "inventario", "senhor"]:  # lote L1: a v11 nao tem a mochila nem o senhor
 		d.erase(k)
 	var foto := d.duplicate(true)
 	d["versao"] = V11
@@ -482,7 +482,7 @@ func _erros_v11(s: Node, extra := {}) -> Array:
 	var agora: Dictionary = jogo.exportar_estado()
 	if jogo.dia != 1 or jogo.hora_do_dia != 0.0 or jogo.noite_resolvida != 0:
 		p.append("relogio: dia %d, hora %.1f, noite %d (era 1, 0, 0)" % [jogo.dia, jogo.hora_do_dia, jogo.noite_resolvida])
-	for k in ["dia", "hora_do_dia", "noite_resolvida"]:
+	for k in ["dia", "hora_do_dia", "noite_resolvida", "inventario", "senhor"]:  # lote L1: a conversao poe os dois
 		agora.erase(k)
 	if agora != foto or int(jogo.recursos.ouro) != OURO:
 		p.append("perdeu algo da v11")

@@ -15,7 +15,7 @@ extends RefCounted
 const T0 := 1_800_000_000
 const V10 := 10
 const V11 := 11
-const V_GRAVA := 13  ## lote F2: com a chave ligada o jogo grava a v13 (lote D1: v12, a v11 com o relogio do dia)
+const V_GRAVA := 14  ## lote L1: com a chave ligada o jogo grava a v14 (F2: v13; D1: v12, a v11 com o relogio do dia)
 const NOME_COPIA := ".antes_mundo_v11.json"  ## save.antes_mundo_v11.json, ao lado do save
 const CENTRO_PADRAO := Vector2i(32, 32)
 const VILA_PADRAO := {"centro": [32, 32], "portao": [44, 31], "fundada_em": 0}  ## portao = chegada da ponte
@@ -584,7 +584,7 @@ func _v11_estragada() -> void:
 	var bom: Dictionary = jogo.exportar_estado()
 	bom["versao"] = V11
 	var casos := {
-		"versao 14": {"versao": 14},
+		"versao 15": {"versao": 15},  # lote L1: a v14 agora e a do jogo; a do futuro e a 15
 		"semente do mundo com letras": {"semente_mundo": "abc"},
 		"semente do mundo como numero": {"semente_mundo": 5},
 		"vila lista": {"vila": [32, 32]},
@@ -606,7 +606,7 @@ func _v11_estragada() -> void:
 				or FileAccess.get_file_as_string(save.caminho) != texto:
 			ruins.append(nome)
 		save.bloqueado = false
-	r.checar("chave ligada: v11 estragada e recusada sem gravar por cima (versao 14, semente invalida, vila ou marca de tipo errado, vila sem centro, portao ou hora)",
+	r.checar("chave ligada: v11 estragada e recusada sem gravar por cima (versao 15, semente invalida, vila ou marca de tipo errado, vila sem centro, portao ou hora)",
 		ruins.is_empty(), str(ruins))
 	jogo.novo_jogo()
 

@@ -30,7 +30,7 @@ const TELA := Vector2i(1280, 720)
 const BATIDAS := 3
 const RENDE := 15
 const TEXTO_MADEIRA := "+15 madeira"
-const VERSAO_SAVE := 13  ## lote F2: o save sobe para a v13
+const VERSAO_SAVE := 14  ## lote L1: o save sobe para a v14 (era a v13 do lote F2)
 const MAXIMO_CASAS := 49   ## 7x7 em volta do heroi
 const LONGE_MIN := 16      ## a arvore testada fica fora da vila que vai ser fundada no nascimento
 const LONGE_MAX := 22
@@ -251,7 +251,7 @@ func _erros_derrubar(nome: String, sm: GDScript) -> Array:
 	if _textos_numero(m) != numeros:
 		p.append("sem numero: a batida mostrou numero de dano")
 	if _foto() != foto or save.VERSAO_MUNDO != VERSAO_SAVE:
-		p.append("fora do save: a batida mudou a foto do Jogo (ou o save nao e mais v13)")
+		p.append("fora do save: a batida mudou a foto do Jogo (ou o save nao e mais v14)")
 	# 2a batida
 	_golpe(m, Golpes.HORIZONTAL, "direita")
 	if int(m.batidas.get(k, 0)) != 2 or m.ocupacao.get(k) != obj:

@@ -33,7 +33,7 @@ const MUITO := {"ouro": 500, "madeira": 200, "pedra": 100, "comida": 50}
 const DEPOIS_DE_VIRAR := {"ouro": 500, "madeira": 140, "pedra": 70, "comida": 50}
 const POUCO := {"ouro": 999, "madeira": 40, "pedra": 20, "comida": 50}
 const TEXTO_FALTA := "Falta 20 madeira, 10 pedra"
-const VERSAO := 13
+const VERSAO := 14  ## lote L1: o save do mundo sobe para a v14 (era a v13 do F2)
 
 var r
 var jogo: Node
@@ -325,7 +325,7 @@ func _erros_save(sv: Node) -> Array:
 	v12["versao"] = 12
 	_gravar(v12)
 	jogo.novo_jogo()
-	if not sv.carregar() or jogo.exportar_estado() != com_vila or jogo.contar("castelo") != 1:
+	if not sv.carregar() or _sem_l1(jogo.exportar_estado()) != _sem_l1(com_vila) or jogo.contar("castelo") != 1:
 		p.append("v12 com vila: abriu %s, %d construcoes" % [sv.estado_carga, jogo.construcoes.size()])
 	sv.bloqueado = false
 	# v12 sem vila: mantem os recursos
@@ -341,12 +341,20 @@ func _erros_save(sv: Node) -> Array:
 	return p
 
 
+## Lote L1: a foto sem a mochila e o senhor (a v12 convertida ganha o machado velho e fica sem senhor).
+func _sem_l1(d: Dictionary) -> Dictionary:
+	var c := d.duplicate(true)
+	c.erase("inventario")
+	c.erase("senhor")
+	return c
+
+
 func _save() -> void:
 	var p := _erros_save(save)
 	r.checar("F2 e: save v13: a fogueira grava e volta; no meio da obra reabre com a torre e sem cobrar de novo; v12 com vila abre igual; v12 sem vila mantem os recursos; fogueira fora do meio recusa",
 		p.is_empty(), str(p))
 	var copias := [
-		["const VERSAO_MUNDO := 13", "const VERSAO_MUNDO := 12", "fogueira no save", "o save continua v12"],
+		["const VERSAO_MUNDO := 14", "const VERSAO_MUNDO := 12", "fogueira no save", "o save continua v12"],
 		["\t\tif c is Dictionary and c.get(\"tipo\") == Jogo.TIPO_FOGUEIRA and _casa(c.get(\"casa\")):", "\t\tif false:", "fogueira no save", "a vila com fogueira e recusada"],
 		["\t\t\treturn Vector2i(int(c.casa[0]), int(c.casa[1])) == canto_fogueira", "\t\t\treturn true", "fora do lugar", "aceita a fogueira em qualquer lugar"],
 	]

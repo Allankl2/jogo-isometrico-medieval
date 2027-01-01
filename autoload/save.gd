@@ -20,6 +20,9 @@ extends Node
 ## 13: a vila comeca pela fogueira (lote F2): construcao "fogueira" e vila com a fogueira no
 ## meio (sem castelo). Nada se converte: a v12 abre igual. Sobe para um APK antigo nao abrir a
 ## vila com fogueira como save invalido (ele diz que e de versao mais nova).
+## 14: a mochila e o senhor da floresta (lote L1): inventario {id: quantidade} e senhor {estado,
+## desde_dia}. A v13 ganha o machado velho (ela nunca viu o senhor, e sem ele nao ha como juntar
+## madeira) e fica sem senhor. Valor estranho nos dois se conserta (nunca recusa o save por eles).
 const Direcoes := preload("res://heroi/direcoes.gd")
 ## Lote M5h1: a vila do save v11 precisa caber no mundo grande (o 26x26 dela dentro do mundo e
 ## fora do mar) e ter o castelo no lugar do centro; o portao errado se recalcula.
@@ -27,7 +30,7 @@ const Fundacao := preload("res://mundo/fundacao.gd")
 const MundoGrande := preload("res://mundo/mundo_grande.gd")
 const DadosMundo := preload("res://mundo/dados_mundo.gd")
 const VERSAO := 10        ## versao gravada com a chave do mundo grande desligada (so nos testes)
-const VERSAO_MUNDO := 13  ## versao gravada com a chave ligada (13 desde o lote F2)
+const VERSAO_MUNDO := 14  ## versao gravada com a chave ligada (14 desde o lote L1)
 ## A primeira versao do mundo grande: save abaixo dela e "de antes do mundo" (vai para o mundo e
 ## ganha a copia de antes, com este numero no nome). Fixa: a v11 nunca e copiada de novo.
 const VERSAO_PRIMEIRO_MUNDO := 11
@@ -190,6 +193,7 @@ func apagar_e_recomecar() -> bool:
 	if Jogo.mundo_grande:
 		Jogo.comecar_no_mundo()  # lote M5d: no mundo grande, sem vila (o jogador funda)
 		Jogo.recursos_do_novo_jogo_no_mundo()  # lote F2: so a comida
+		Jogo.comecar_acampamento()  # lote L1: acorda no acampamento do senhor da floresta
 	_sujo = false
 	return true
 
@@ -420,7 +424,35 @@ func _validar_mundo(d: Dictionary) -> Dictionary:
 			portao = Fundacao.portao(MundoGrande.gerar(sm.to_int()), centro)
 		vila = {"centro": [centro.x, centro.y], "portao": [portao.x, portao.y], "fundada_em": int(v.fundada_em)}
 	var relogio := _validar_relogio(d)
-	return {"semente_mundo": sm.to_int(), "vila": vila, "mudar_para_mundo": marca}.merged(relogio)
+	return {"semente_mundo": sm.to_int(), "vila": vila, "mudar_para_mundo": marca,
+		"inventario": _validar_inventario(d.get("inventario")),
+		"senhor": _validar_senhor(d.get("senhor"), int(relogio.dia))}.merged(relogio)
+
+
+## Lote L1 (v14): a mochila limpa, sem recusar o save. Item que o jogo nao conhece ou quantidade
+## estranha sai; a quantidade fica entre 1 e o maximo do item. Sem o campo: vazia.
+func _validar_inventario(v) -> Dictionary:
+	var limpo := {}
+	if not (v is Dictionary):
+		return limpo
+	for id in v:
+		var q = v[id]
+		if not (id is String) or not Jogo.Itens.existe(id) or not _numero(q) or is_nan(float(q)) or float(q) < 1.0:
+			continue
+		limpo[id] = int(minf(float(q), Jogo.Itens.maximo(id)))
+	return limpo
+
+
+## Lote L1 (v14): o senhor limpo, sem recusar o save. Estado desconhecido ou campo estranho:
+## sem senhor ({}). O dia em que acordou vai de 1 ate o dia do relogio.
+func _validar_senhor(v, o_dia: int) -> Dictionary:
+	if not (v is Dictionary) or not (v.get("estado") in Jogo.ESTADOS_SENHOR):
+		return {}
+	var desde := o_dia
+	var dv = v.get("desde_dia")
+	if _numero(dv) and not is_nan(float(dv)) and float(dv) >= 1.0:
+		desde = int(minf(float(dv), o_dia))
+	return {"estado": v.estado, "desde_dia": desde}
 
 
 ## Campos do relogio do dia (v12), sempre validos: valor estranho se conserta (dia 1 ou mais,
@@ -582,6 +614,12 @@ func _converter(d: Dictionary) -> Dictionary:
 		# v12 -> v13 (lote F2): nada muda; a vila de antes fica com o castelo, a sem vila mantem
 		# os recursos e funda com a fogueira
 		d["versao"] = 13
+	if int(d.versao) == 13 and Jogo.mundo_grande:
+		# v13 -> v14 (lote L1): a mochila com o machado velho (o save de antes nunca viu o senhor;
+		# sem machado nao ha como juntar madeira) e sem senhor (o acampamento nao aparece)
+		d["inventario"] = {Jogo.Itens.MACHADO_VELHO: 1}
+		d["senhor"] = {"estado": Jogo.SENHOR_FOI, "desde_dia": 1}
+		d["versao"] = 14
 	return d
 
 

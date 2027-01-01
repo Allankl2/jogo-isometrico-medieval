@@ -31,7 +31,7 @@ const TELA := Vector2i(1280, 720)
 const TELAS_TESTE := [Vector2i(1280, 720), Vector2i(1600, 720)]
 const T0 := 1_800_000_000
 const QUADROS_PARADO := 5
-const V11 := 13  ## a versao que o save do mundo grava (v13 desde o lote F2; o nome ficou do M5h2)
+const V11 := 14  ## a versao que o save do mundo grava (v14 desde o lote L1; o nome ficou do M5h2)
 const FIM_SEM_COPIA := "Libere espaço no celular e tente de novo."
 ## A tela de nome sem o Telas de verdade: o Comecar "nao deu" por falta da copia do jogo antigo.
 const SEM_TELAS := ["\tif navegar and not Telas.comecou(n):\n", "\tif not _comecou_no_teste(n):\n"]

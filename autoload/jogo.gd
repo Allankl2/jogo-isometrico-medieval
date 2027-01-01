@@ -35,6 +35,7 @@ var mundo_grande := MUNDO_GRANDE
 const VIDA_BASE_HEROI := 100  ## vida maxima com Vigor 1 (provisorio; o Vigor soma, ver personagem/status.gd)
 const Status := preload("res://personagem/status.gd")
 const Nome := preload("res://personagem/nome.gd")
+const Itens := preload("res://inventario/itens.gd")
 
 var recursos := {}
 ## Lista de {id_unico, tipo, casa: [x, y], fim_obra, ultima_coleta}; tempos em segundos Unix.
@@ -97,6 +98,13 @@ var relogio_teste := -1
 var dia := 1
 var hora_do_dia := 0.0
 var noite_resolvida := 0
+## Lote L1 (save v14, so com a chave do mundo grande): a mochila do heroi, id do item ->
+## quantidade (inventario/itens.gd diz o que cada um e). Nada tira item dela por enquanto.
+var inventario := {}
+## Lote L1: o senhor da floresta. {} = sem senhor (partida de teste ou save de antes dele);
+## senao {estado, desde_dia}: estado e um de ESTADOS_SENHOR e desde_dia o dia em que o heroi
+## acordou no acampamento. Quem mostra o acampamento, o senhor e o bilhete e o mapa do mundo.
+var senhor := {}
 ## O mundo grande aberto (ele se registra no _ready): o relogio do dia so anda com ele.
 var mapa_do_dia: Node = null
 ## false nos testes: o relogio do dia so anda quando o teste manda (avancar_relogio).
@@ -150,6 +158,8 @@ func novo_jogo(centro := Mapa.CENTRO_PADRAO) -> void:
 	hora_do_dia = 0.0
 	noite_resolvida = 0
 	_desde_marca = 0.0
+	inventario = {}
+	senhor = {}
 	semente_rua = sortear_semente()
 	semente_mundo = semente_rua
 	vila = vila_em(centro_vila, hora_maxima)
@@ -223,10 +233,115 @@ func fundar(centro: Vector2i, portao: Vector2i, limpas: Array = []) -> bool:
 		adicionar_construcao("torre_comando", Mapa.no_centro_em(Mapa.CASA_TORRE_COMANDO, centro), true)
 	else:
 		adicionar_construcao(TIPO_FOGUEIRA, Mapa.no_centro_em(Mapa.CANTO_FOGUEIRA, centro), true)
+	if estado_senhor() == SENHOR_GUIANDO:
+		senhor["estado"] = SENHOR_PARTINDO  # lote L1: fundou antes dos 3 dias
 	if saque_saida > 0:
 		var qtd := saque_saida
 		saque_saida = 0
 		adicionar("ouro", qtd)
+	estado_mudou.emit()
+	return true
+
+
+# ---------------------------------------------------------------- mochila (lote L1)
+
+## Quantos "id" a mochila tem (0 se nenhum).
+func quantidade_item(id: String) -> int:
+	return int(inventario.get(id, 0))
+
+
+## true se a mochila tem pelo menos 1 "id".
+func tem_item(id: String) -> bool:
+	return quantidade_item(id) > 0
+
+
+## Poe "qtd" de "id" na mochila, ate Itens.maximo (o unico fica com 1). Devolve quantos
+## entraram (0 se o item nao existe ou ja esta no maximo). Mudou: emite estado_mudou.
+func dar_item(id: String, qtd := 1) -> int:
+	if not Itens.existe(id) or qtd <= 0:
+		return 0
+	var tinha := quantidade_item(id)
+	var fica := mini(tinha + qtd, Itens.maximo(id))
+	if fica == tinha:
+		return 0
+	inventario[id] = fica
+	estado_mudou.emit()
+	return fica - tinha
+
+
+## true se a mochila tem um item que e a ferramenta "ferramenta" ("machado", "picareta").
+func tem_ferramenta(ferramenta: String) -> bool:
+	if ferramenta == "":
+		return false
+	for id in inventario:
+		if Itens.ferramenta(id) == ferramenta and int(inventario[id]) > 0:
+			return true
+	return false
+
+
+# ---------------------------------------------------------------- senhor da floresta (lote L1)
+
+## GDD rev 287: o senhor guia por 3 dias e, no fim, da o machado velho.
+const DIAS_DO_SENHOR := 3
+const SENHOR_GUIANDO := "guiando"      ## no acampamento, guiando o heroi
+const SENHOR_DESPEDIDA := "despedida"  ## os 3 dias acabaram e ele deu o machado: some ao sair da tela
+const SENHOR_PARTINDO := "partindo"    ## fundou antes dos 3 dias: some ao sair da tela e deixa o bilhete
+const SENHOR_BILHETE := "bilhete"      ## ja sumiu; o bilhete ficou no chao do acampamento
+const SENHOR_FOI := "foi"              ## acabou (ou partida sem senhor)
+const ESTADOS_SENHOR := [SENHOR_GUIANDO, SENHOR_DESPEDIDA, SENHOR_PARTINDO, SENHOR_BILHETE, SENHOR_FOI]
+
+
+## Novo jogo do mundo grande (quem chama e o Save, no Novo jogo, depois de comecar_no_mundo()):
+## o heroi acorda no acampamento, com o senhor guiando desde hoje.
+func comecar_acampamento() -> void:
+	senhor = {"estado": SENHOR_GUIANDO, "desde_dia": dia}
+	estado_mudou.emit()
+
+
+## Estado do senhor (um de ESTADOS_SENHOR; sem senhor e SENHOR_FOI).
+func estado_senhor() -> String:
+	return String(senhor.get("estado", SENHOR_FOI))
+
+
+## true enquanto o acampamento e o senhor estao no mundo (guiando, despedida ou partindo).
+func senhor_no_acampamento() -> bool:
+	return estado_senhor() in [SENHOR_GUIANDO, SENHOR_DESPEDIDA, SENHOR_PARTINDO]
+
+
+## Dia do guia (1, 2 ou 3; mais que isso depois do fim), contado do dia em que acordou.
+func dia_com_senhor() -> int:
+	return dia - int(senhor.get("desde_dia", dia)) + 1
+
+
+## Os 3 dias acabaram (o dia DIAS_DO_SENHOR + 1 comecou) com o senhor guiando: ele se despede
+## e o machado velho vai para a mochila. true se aconteceu agora.
+func conferir_senhor() -> bool:
+	if estado_senhor() != SENHOR_GUIANDO or dia_com_senhor() <= DIAS_DO_SENHOR:
+		return false
+	senhor["estado"] = SENHOR_DESPEDIDA
+	dar_item(Itens.MACHADO_VELHO)
+	estado_mudou.emit()
+	return true
+
+
+## O mapa avisa que o senhor saiu da tela: na despedida ele vai de vez; partindo, deixa o bilhete.
+func senhor_saiu_da_tela() -> void:
+	match estado_senhor():
+		SENHOR_DESPEDIDA:
+			senhor["estado"] = SENHOR_FOI
+		SENHOR_PARTINDO:
+			senhor["estado"] = SENHOR_BILHETE
+		_:
+			return
+	estado_mudou.emit()
+
+
+## O heroi leu o bilhete: o machado velho vai para a mochila e o senhor acaba. true se leu agora.
+func ler_bilhete() -> bool:
+	if estado_senhor() != SENHOR_BILHETE:
+		return false
+	senhor["estado"] = SENHOR_FOI
+	dar_item(Itens.MACHADO_VELHO)
 	estado_mudou.emit()
 	return true
 
@@ -828,6 +943,8 @@ func exportar_estado() -> Dictionary:
 		d["dia"] = dia  # lote D1 (save v12): o relogio do dia, em segundos inteiros
 		d["hora_do_dia"] = int(hora_do_dia)
 		d["noite_resolvida"] = noite_resolvida
+		d["inventario"] = inventario.duplicate()  # lote L1 (save v14)
+		d["senhor"] = senhor.duplicate()
 	return d
 
 
@@ -864,6 +981,8 @@ func aplicar_estado(d: Dictionary) -> void:
 	dia = int(d.get("dia", 1))  # sem os campos (v10, chave desligada): dia 1, de manha
 	hora_do_dia = float(d.get("hora_do_dia", 0))
 	noite_resolvida = int(d.get("noite_resolvida", 0))
+	inventario = d.get("inventario", {}).duplicate()  # lote L1: sem o campo (chave desligada), vazia
+	senhor = d.get("senhor", {}).duplicate()
 	_desde_marca = 0.0
 	atualizar_treino()
 	recursos_mudaram.emit()
@@ -1348,6 +1467,7 @@ func avancar_relogio(seg: float) -> void:
 	if hora_do_dia >= DURACAO_DIA_TOTAL:
 		hora_do_dia -= DURACAO_DIA_TOTAL
 		dia += 1  # o dia vira quando a manha comeca
+		conferir_senhor()  # lote L1: no fim dos 3 dias o senhor da o machado
 	_desde_marca += passo
 	if fase() != antes or _desde_marca >= MARCAR_DIA_A_CADA:
 		_marcar_relogio()
