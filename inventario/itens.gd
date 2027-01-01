@@ -16,13 +16,20 @@ const FERRAMENTA_PICARETA := "picareta"
 
 const ITENS := {
 	MACHADO_VELHO: {"nome": "Machado velho", "ferramenta": FERRAMENTA_MACHADO,
-		"vendivel": false, "perde_no_desmaio": false, "unico": true},
+		"vendivel": false, "perde_no_desmaio": false, "unico": true,
+		"icone": "res://assets/ui/icones/machado_velho_32.png"},
 	PICARETA: {"nome": "Picareta", "ferramenta": FERRAMENTA_PICARETA,
 		"vendivel": true, "perde_no_desmaio": false, "unico": true},
 }
 
 ## Ferramenta que cada natureza pede para render (o nome vem de Jogo.RENDE_LIMPAR).
 const FERRAMENTA_DA_NATUREZA := {"Árvore": FERRAMENTA_MACHADO, "Pedra": FERRAMENTA_PICARETA}
+
+
+## Icone 32x32 do item para a mochila (null se nao tem: a picareta ainda nao tem arte).
+static func icone(id: String) -> Texture2D:
+	var caminho := String(ITENS.get(id, {}).get("icone", ""))
+	return load(caminho) as Texture2D if caminho != "" else null
 
 
 ## true se "id" e um item conhecido.

@@ -15,6 +15,8 @@ const LARGURA := 440.0
 const TAMANHO_FECHAR := Vector2(160, 80)
 const TAMANHO_TITULO := 22
 const TAMANHO_TEXTO := 16
+const LADO_ICONE := 32.0           ## icone do item (Itens.icone), a esquerda do nome
+const ESPACO_ICONE := 44.0         ## margem do texto quando a linha tem icone
 
 var lista: VBoxContainer      ## uma linha por item (ou o texto de vazia)
 var fechar_botao: Button
@@ -74,17 +76,30 @@ func atualizar() -> void:
 			continue
 		var nome := Itens.nome(id) if q == 1 else "%s (%d)" % [Itens.nome(id), q]
 		var fica := not Itens.pode_vender(id) and not Itens.perde_no_desmaio(id)
-		_linha(nome, TEXTO_FICA if fica else TEXTO_FERRAMENTA)
+		_linha(nome, TEXTO_FICA if fica else TEXTO_FERRAMENTA, Itens.icone(id))
 	if lista.get_child_count() == 0:
 		_linha(TEXTO_VAZIA, "")
 
 
-func _linha(nome: String, detalhe: String) -> void:
+## Uma linha: o texto e, se tiver, o icone a esquerda (filho do Label, que guarda a margem).
+func _linha(nome: String, detalhe: String, icone: Texture2D = null) -> void:
 	var l := Label.new()
 	l.text = nome if detalhe == "" else "%s\n%s" % [nome, detalhe]
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = LARGURA - 40.0
 	l.add_theme_font_size_override("font_size", TAMANHO_TEXTO)
+	if icone != null:
+		var margem := StyleBoxEmpty.new()
+		margem.content_margin_left = ESPACO_ICONE
+		l.add_theme_stylebox_override("normal", margem)
+		l.custom_minimum_size.y = LADO_ICONE
+		var t := TextureRect.new()
+		t.name = "Icone"
+		t.texture = icone
+		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t.size = Vector2(LADO_ICONE, LADO_ICONE)
+		l.add_child(t)
 	lista.add_child(l)
 
 

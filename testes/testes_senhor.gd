@@ -2,8 +2,10 @@ extends RefCounted
 ## Testes do lote L1, parte 3: o acampamento do senhor da floresta no mundo grande
 ## (senhor/acampamento.gd). Os numeros e textos decididos estao escritos a mao. Cada regra tem uma
 ## copia quebrada que tem que reprovar:
-## a) Novo jogo: o heroi acorda no ponto de nascer de sempre, com a fogueira do senhor (2x2) e o
-##    senhor ao lado, em terra, sem arvore, barrando o passo; a fogueira nao e construcao do Jogo;
+## a) Novo jogo: o heroi acorda no ponto de nascer de sempre, com a fogueira do senhor (2x2), a
+##    barraca (2x2) e o senhor ao lado, em terra, sem arvore, barrando o passo; a arte do L1b
+##    (fogueira de 6 quadros, pe 32,104, chao queimado embaixo, barraca pe 32,88); a fogueira nao e
+##    construcao do Jogo;
 ##    perto do senhor aparece a fala, e a do dia 1 aponta a vila a leste; reabrir poe tudo no mesmo
 ##    lugar; partida sem senhor nao tem acampamento (e ele nem processa);
 ## b) fim dos 3 dias com o mundo aberto: "+ Machado velho", o machado na mochila, a despedida; o
@@ -164,7 +166,7 @@ func _erros_acampamento(s: GDScript) -> Array:
 	await _pisar(m, NASCIMENTO_2027)
 	var a: Node = m.acampamento
 	var casas: Array = a.casas()
-	if a.lugar.is_empty() or casas.size() != 5:
+	if a.lugar.is_empty() or casas.size() != 9:
 		_fechar(m)
 		return ["lugar: o acampamento nao coube perto do nascimento (%s)" % [a.lugar]]
 	if m.casa_inicial_heroi() != NASCIMENTO_2027 or NASCIMENTO_2027 in casas:
@@ -181,6 +183,11 @@ func _erros_acampamento(s: GDScript) -> Array:
 		p.append("fogueira: do senhor %s, senhor %s, do Jogo %s" % [_no(m, "FogueiraSenhor"), _no(m, "Senhor"), jogo.construcoes])
 	if m.perto_da_fogueira():
 		p.append("fogueira: a do senhor da o botao Construir")
+	var barraca: Node = _no(m, "BarracaSenhor")
+	var chao: Node = m.camada_chao.get_node_or_null("ChaoFogueiraSenhor") if m.camada_chao != null else null
+	if barraca == null or chao == null or a.fogueira.hframes != 6 or a.fogueira.offset != -Vector2(32, 104) \
+			or barraca.offset != -Vector2(32, 88) or chao.position != a.fogueira.position:
+		p.append("arte: barraca %s, chao %s, fogueira %d quadros" % [barraca, chao, a.fogueira.hframes])
 	var casa_senhor: Vector2i = a.lugar[1]
 	await _pisar(m, casa_senhor + Vector2i(0, 3))
 	if not a.fala.visible or a.fala.position.y < 60.0 or not (a.fala.text in Falas.GUIANDO[0]):
@@ -211,8 +218,8 @@ func _acampamento() -> void:
 	r.checar("L1 a: o heroi acorda no nascimento com a fogueira do senhor e ele ao lado (terra, sem arvore, barrando); fala perto; reabre igual; sem senhor, nada",
 		p.is_empty(), str(p))
 	var copias := [
-		["\t\tif casas_de(canto, casa_senhor).all(func(k): return k != casa_nascer and not m.chao_bloqueia(k)):\n",
-			"\t\tif true:\n\t\t\treturn [casa_nascer, casa_nascer]\n", "nascer", "o acampamento em cima do heroi"],
+		["\t\tif casas_de(canto, casa_senhor, canto_barraca).all(func(k): return k != casa_nascer and not m.chao_bloqueia(k)):\n",
+			"\t\tif true:\n\t\t\treturn [casa_nascer, casa_nascer, casa_nascer]\n", "nascer", "o acampamento em cima do heroi"],
 		["\t\tmapa.ocupacao[k] = senhor if i == l.size() - 1 else fogueira\n", "\t\tpass\n", "casas", "o acampamento nao barra o passo"],
 		["\tvar perto: bool = mapa.heroi.pos_mapa.distance_to(Vector2(lugar[1])) <= DISTANCIA_FALA\n",
 			"\tvar perto := true\n", "fala", "a fala aparece longe"],

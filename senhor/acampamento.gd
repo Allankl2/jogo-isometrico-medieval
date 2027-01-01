@@ -2,9 +2,9 @@ extends Node
 ## Lote L1: o acampamento do senhor da floresta no mundo grande (GDD rev 287). O estado e do Jogo
 ## (Jogo.senhor, no save); aqui so os desenhos e o que acontece na tela. O mapa do mundo cria
 ## este no no _ready, logo depois de montar a vila (as casas do acampamento ficam sem arvore).
-## - Lugar: em volta do ponto de nascer (o heroi acorda ao lado do senhor), a fogueira 2x2 e o
-##   senhor numa casa (LUGARES, o primeiro que cabe em terra; nada na casa do heroi). Sempre o
-##   mesmo lugar para o mesmo mundo: nao vai para o save.
+## - Lugar: em volta do ponto de nascer (o heroi acorda ao lado do senhor), a fogueira 2x2, a
+##   barraca 2x2 ao lado dela e o senhor numa casa (LUGARES, o primeiro que cabe em terra; nada na
+##   casa do heroi). Sempre o mesmo lugar para o mesmo mundo: nao vai para o save.
 ## - A fogueira do acampamento nao e a da vila: nao e construcao do Jogo, nao tem botao Construir
 ##   e nao ilumina a noite (a luz da noite e so da vila).
 ## - Perto do senhor (DISTANCIA_FALA) aparece a fala dele (senhor/falas.gd), trocando a cada
@@ -15,8 +15,9 @@ extends Node
 ##   do bilhete le (o texto aparece) e da o machado velho.
 ## - Fundar a vila em cima do acampamento: ele some na hora e o bilhete e lido ali mesmo (a vila
 ##   cobre o lugar do bilhete).
-## Arte provisoria: o senhor e o desenho do heroi tingido (COR_SENHOR) e a fogueira e a da vila; o
-## bilhete e desenhado em codigo (senhor/bilhete.gd). Ver assets/LISTA.md.
+## Arte (lote L1b, do desenho-do-game): a fogueira do acampamento (6 quadros) com o chao queimado
+## embaixo (na camada do chao), a barraca e o bilhete (senhor/bilhete.gd). O senhor ainda e o
+## desenho do heroi tingido (COR_SENHOR), provisorio. Ver assets/LISTA.md.
 ## Numeros provisorios (o GDD nao define): as constantes marcadas.
 
 const Falas := preload("res://senhor/falas.gd")
@@ -28,11 +29,21 @@ const ANIM_SENHOR := preload("res://heroi/heroi_cima.tres")  ## provisorio: o de
 const ANIMACAO_SENHOR := "parado_baixo"
 const PE_SENHOR := Vector2(32, 55)          ## pe do desenho do heroi (como no heroi.tscn)
 const COR_SENHOR := Color(0.72, 0.62, 0.48) ## provisorio: tinge o heroi ate ter a arte do senhor
+const TEXTURA_FOGUEIRA := preload("res://assets/construcoes/topdown/acampamento/fogueira_acampamento.png")
+const TEXTURA_CHAO := preload("res://assets/construcoes/topdown/acampamento/fogueira_acampamento_chao.png")
+const TEXTURA_BARRACA := preload("res://assets/construcoes/topdown/acampamento/barraca.png")
+const ICONE_GANHO := preload("res://assets/ui/icones/machado_velho.png")  ## 16x16, ao lado do "+ Machado velho"
+const QUADROS_FOGUEIRA := 6             ## tira de 384x112: 6 quadros de 64x112
+const MS_QUADRO_FOGUEIRA := 110         ## como a fogueira da vila (provisorio)
+const PE_FOGUEIRA := Vector2(32, 104)   ## pe no quadro (base do 2x2); o chao queimado tem o mesmo encaixe
+const PE_BARRACA := Vector2(32, 88)
 const TAMANHO_FOGUEIRA := Vector2i(2, 2)
-## [canto da fogueira, casa do senhor], em casas a partir do ponto de nascer (provisorio).
+const TAMANHO_BARRACA := Vector2i(2, 2)
+## [canto da fogueira, casa do senhor, canto da barraca], em casas a partir do ponto de nascer
+## (provisorio).
 const LUGARES := [
-	[Vector2i(-1, -3), Vector2i(-2, 0)], [Vector2i(-1, 2), Vector2i(2, 0)],
-	[Vector2i(-1, -3), Vector2i(2, 0)], [Vector2i(-1, 2), Vector2i(-2, 0)],
+	[Vector2i(-1, -3), Vector2i(-2, 0), Vector2i(-3, -3)], [Vector2i(-1, 2), Vector2i(2, 0), Vector2i(1, 2)],
+	[Vector2i(-1, -3), Vector2i(2, 0), Vector2i(1, -3)], [Vector2i(-1, 2), Vector2i(-2, 0), Vector2i(-3, 2)],
 ]
 const DISTANCIA_FALA := 3.0       ## casas do heroi ao senhor para a fala aparecer (provisorio)
 const DISTANCIA_BILHETE := 1.0    ## casas do heroi ao bilhete para ler (provisorio)
@@ -47,8 +58,10 @@ const QUADROS_SEM_CONFERIR := 2   ## ao abrir, a camera ainda nao chegou: nao co
 
 var mapa: Node2D                  ## mundo/mapa_mundo.gd
 var nascimento := Vector2i.ZERO
-var lugar: Array = []             ## [canto da fogueira, casa do senhor] no mundo ([] = nao coube)
+var lugar: Array = []             ## [canto da fogueira, casa do senhor, canto da barraca] no mundo ([] = nao coube)
 var fogueira: Sprite2D = null
+var chao: Sprite2D = null         ## o chao queimado embaixo da fogueira (camada do chao do mapa)
+var barraca: Sprite2D = null
 var senhor: AnimatedSprite2D = null
 var bilhete: Node2D = null
 var camada: CanvasLayer = null    ## por cima do escuro: a fala e o texto do bilhete
@@ -73,23 +86,28 @@ func configurar(m: Node2D, casa_nascer: Vector2i) -> void:
 	Jogo.segundo_passou.connect(_a_cada_segundo)
 
 
-## O primeiro de LUGARES em que a fogueira e o senhor ficam em terra (fora da agua e do mar) e fora
-## da casa de nascer; [] se nenhum cabe.
+## O primeiro de LUGARES em que a fogueira, a barraca e o senhor ficam em terra (fora da agua e do
+## mar) e fora da casa de nascer; [] se nenhum cabe.
 static func escolher_lugar(m: Node, casa_nascer: Vector2i) -> Array:
 	for l in LUGARES:
 		var canto: Vector2i = casa_nascer + l[0]
 		var casa_senhor: Vector2i = casa_nascer + l[1]
-		if casas_de(canto, casa_senhor).all(func(k): return k != casa_nascer and not m.chao_bloqueia(k)):
-			return [canto, casa_senhor]
+		var canto_barraca: Vector2i = casa_nascer + l[2]
+		if casas_de(canto, casa_senhor, canto_barraca).all(func(k): return k != casa_nascer and not m.chao_bloqueia(k)):
+			return [canto, casa_senhor, canto_barraca]
 	return []
 
 
-## As casas da fogueira (2x2 a partir de "canto") e a do senhor.
-static func casas_de(canto: Vector2i, casa_senhor: Vector2i) -> Array[Vector2i]:
+## As casas da fogueira (2x2 a partir de "canto"), as da barraca (2x2 a partir de "canto_barraca")
+## e, por ultimo, a do senhor.
+static func casas_de(canto: Vector2i, casa_senhor: Vector2i, canto_barraca: Vector2i) -> Array[Vector2i]:
 	var l: Array[Vector2i] = []
 	for y in TAMANHO_FOGUEIRA.y:
 		for x in TAMANHO_FOGUEIRA.x:
 			l.append(canto + Vector2i(x, y))
+	for y in TAMANHO_BARRACA.y:
+		for x in TAMANHO_BARRACA.x:
+			l.append(canto_barraca + Vector2i(x, y))
 	l.append(casa_senhor)
 	return l
 
@@ -99,7 +117,7 @@ func casas() -> Array[Vector2i]:
 	if lugar.is_empty():
 		var vazia: Array[Vector2i] = []
 		return vazia
-	return casas_de(lugar[0], lugar[1])
+	return casas_de(lugar[0], lugar[1], lugar[2])
 
 
 ## Poe ou tira o acampamento e o bilhete pelo estado do Jogo.
@@ -125,7 +143,7 @@ func _ligar_process() -> void:
 
 
 ## As casas do acampamento ficam sem arvore nem pedra e barram o passo (o mapa chama de novo
-## depois de montar a vila, que refaz o sem_objeto).
+## depois de montar a vila, que refaz o sem_objeto). As da barraca apontam para a fogueira.
 func marcar_casas() -> void:
 	if senhor == null:
 		return
@@ -140,15 +158,14 @@ func marcar_casas() -> void:
 
 
 func _por_acampamento() -> void:
-	var f: DadosConstrucao = Jogo.ficha(Jogo.TIPO_FOGUEIRA)
-	fogueira = Sprite2D.new()
-	fogueira.name = "FogueiraSenhor"
-	fogueira.texture = f.textura
-	fogueira.hframes = maxi(1, f.quadros)
-	fogueira.centered = false
-	fogueira.offset = -f.ponto_apoio
-	fogueira.position = mapa.pe_da_area(lugar[0], TAMANHO_FOGUEIRA)
+	var pe: Vector2 = mapa.pe_da_area(lugar[0], TAMANHO_FOGUEIRA)
+	chao = _sprite("ChaoFogueiraSenhor", TEXTURA_CHAO, PE_FOGUEIRA, pe)
+	mapa._camada_do_chao().add_child(chao)
+	fogueira = _sprite("FogueiraSenhor", TEXTURA_FOGUEIRA, PE_FOGUEIRA, pe)
+	fogueira.hframes = QUADROS_FOGUEIRA
 	mapa.objetos.add_child(fogueira)
+	barraca = _sprite("BarracaSenhor", TEXTURA_BARRACA, PE_BARRACA, mapa.pe_da_area(lugar[2], TAMANHO_BARRACA))
+	mapa.objetos.add_child(barraca)
 	senhor = AnimatedSprite2D.new()
 	senhor.name = "Senhor"
 	senhor.sprite_frames = ANIM_SENHOR
@@ -161,16 +178,29 @@ func _por_acampamento() -> void:
 	_criar_camada()
 
 
+## Um Sprite2D parado com o pe "pe" (no quadro) em "posicao" (no mapa).
+func _sprite(nome: String, textura: Texture2D, pe: Vector2, posicao: Vector2) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.name = nome
+	s.texture = textura
+	s.centered = false
+	s.offset = -pe
+	s.position = posicao
+	return s
+
+
 func _tirar_acampamento() -> void:
 	for k in casas():
 		if mapa.ocupacao.get(k) in [senhor, fogueira]:
 			mapa.ocupacao.erase(k)
-	for n in [fogueira, senhor]:
+	for n in [fogueira, senhor, chao, barraca]:
 		if n != null and is_instance_valid(n):
 			n.get_parent().remove_child(n)
 			n.queue_free()
 	fogueira = null
 	senhor = null
+	chao = null
+	barraca = null
 	if fala != null:
 		fala.hide()
 
@@ -219,9 +249,8 @@ func _rotulo(nome: String) -> Label:
 func _process(delta: float) -> void:
 	_quadros += 1
 	if fogueira != null and fogueira.hframes > 1:
-		var f: DadosConstrucao = Jogo.ficha(Jogo.TIPO_FOGUEIRA)
 		_tempo_quadro += delta
-		fogueira.frame = int(_tempo_quadro * 1000.0 / float(maxi(1, f.ms_quadro))) % fogueira.hframes
+		fogueira.frame = int(_tempo_quadro * 1000.0 / float(MS_QUADRO_FOGUEIRA)) % fogueira.hframes
 	if mapa == null or mapa.heroi == null:
 		return
 	if senhor != null:
@@ -289,6 +318,7 @@ func _mostrar_bilhete() -> void:
 	_por_acima(texto_bilhete, mapa.heroi.global_position + Vector2(0, ALTURA_FALA))
 	set_process(true)
 	mapa._mostrar_ganho(mapa.heroi.position + Vector2(0, ALTURA_GANHO), Falas.GANHOU_MACHADO)
+	_icone_no_ganho()
 
 
 ## Depois de fundar com o centro em "centro" (o mapa ja montou a vila): acampamento dentro da
@@ -318,6 +348,22 @@ func _ao_mudar_estado() -> void:
 	if e == Jogo.SENHOR_DESPEDIDA and antes == Jogo.SENHOR_GUIANDO and mapa != null and mapa.heroi != null:
 		mapa._mostrar_ganho(mapa.heroi.position + Vector2(0, ALTURA_GANHO), Falas.GANHOU_MACHADO)
 		Save.salvar_agora.call_deferred()  # ganhar o machado e mudanca importante
+		_icone_no_ganho()
+
+
+## Poe o icone do machado velho (16x16) a esquerda do "+ Machado velho" que acabou de subir (o
+## ultimo filho dos Objetos do mapa).
+func _icone_no_ganho() -> void:
+	var n: Node = mapa.objetos.get_child(-1) if mapa.objetos.get_child_count() > 0 else null
+	if not (n is Label) or n.text != Falas.GANHOU_MACHADO:
+		return
+	var icone := TextureRect.new()
+	icone.name = "Icone"
+	icone.texture = ICONE_GANHO
+	icone.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icone.position = Vector2(-ICONE_GANHO.get_width() - 2.0, (n.get_minimum_size().y - ICONE_GANHO.get_height()) / 2.0)
+	n.add_child(icone)
 
 
 func _a_cada_segundo() -> void:

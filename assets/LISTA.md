@@ -146,16 +146,20 @@ Arte recebida pronta na branch `claude/project-thread-fogueira-tocha-j2pbao` (co
 
 As artes antigas (as duas seções abaixo) continuam no projeto até o ok do Allan no celular.
 
-## Senhor da floresta (lote L1: tudo provisório, falta a arte)
+## Acampamento do senhor da floresta (recebido pronto, lote L1b)
 
-Por enquanto o jogo usa o que já existe. Nada disso é arte nova: é para trocar quando a arte chegar (pedido ao desenho-do-game).
+Arte recebida pronta na branch `claude/project-thread-urko9i` (commit `ca0f074`, do desenho-do-game), trazida sem mudar nenhum byte. Feita por código por quem desenhou, sem IA de imagem. **Não gerar de novo nem editar.**
 
-| Arte | Hoje (provisório) | Falta | Onde entra |
-|---|---|---|---|
-| senhor da floresta | o herói de cima (`heroi/heroi_cima.tres`, `parado_baixo`) tingido de marrom (`COR_SENHOR` em `senhor/acampamento.gd`), pé em (32, 55) | o senhor parado (4 direções ou só de frente), se der falando; quadro 64x64 como o herói, pé em (32, 55) | `senhor/acampamento.gd` (`ANIM_SENHOR`) |
-| fogueira do acampamento | a fogueira da vila (`construcoes/topdown/fogueira/fogueira.png`, 6 quadros) | fogueira com uma barraca, diferente da fogueira da vila (GDD); 2x2 + a barraca | `senhor/acampamento.gd` (`_por_acampamento`) |
-| bilhete no chão | um papel 12x9 desenhado em código (`senhor/bilhete.gd`) | o bilhete no chão (1 casa) | `senhor/bilhete.gd` |
-| machado velho | sem ícone (a mochila mostra só o nome) | ícone do machado velho para a mochila (e o herói com o machado no golpe, se quiser) | `ui/mochila.gd` |
+| Arte | Arquivo | Área | Tamanho / quadro | Ponto de apoio | Situação |
+|---|---|---|---|---|---|
+| fogueira do acampamento | construcoes/topdown/acampamento/fogueira_acampamento.png | 2x2 | 384x112 / 64x112, 6 quadros (110 ms, em ciclo) | x 32, y 104 (base do 2x2); base do fogo em (32, 80), centro da luz | usado (lote L1b) |
+| chão queimado | construcoes/topdown/acampamento/fogueira_acampamento_chao.png | 2x2 | 64x112 | o mesmo encaixe da fogueira | usado (lote L1b): na camada do chão, embaixo de quem anda |
+| barraca | construcoes/topdown/acampamento/barraca.png | 2x2 | 64x96 | x 32, y 88 | usado (lote L1b): ao lado da fogueira |
+| bilhete no chão | construcoes/topdown/acampamento/bilhete.png | 1x1 | 32x32 | x 16, y 32 | usado (lote L1b) |
+| machado velho (ícone) | ui/icones/machado_velho.png | | 16x16 | | usado (lote L1b): ao lado do "+ Machado velho" no mundo |
+| machado velho (ícone grande) | ui/icones/machado_velho_32.png | | 32x32 | | usado (lote L1b): na linha do item, na mochila |
+
+Ainda provisório: o **senhor** é o herói de cima (`heroi/heroi_cima.tres`, `parado_baixo`) tingido de marrom (`COR_SENHOR` em `senhor/acampamento.gd`), pé em (32, 55). Falta o senhor parado (4 direções ou só de frente), quadro 64x64 como o herói, pé em (32, 55). Falta também o herói golpeando com o machado (hoje usa os golpes da espada).
 
 ## Evolução das construções (4 estágios, recebida pronta, isométrica, não usada no jogo)
 
