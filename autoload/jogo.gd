@@ -223,6 +223,8 @@ func titulo_heroi() -> String:
 func fundar(centro: Vector2i, portao: Vector2i, limpas: Array = []) -> bool:
 	if not mundo_grande or vila_fundada() or cena_atual != CENA_MUNDO:
 		return false
+	if senhor_segura_a_vila():
+		return false  # lote L1b: nao funda enquanto o senhor guia
 	for k in limpas:
 		if not _removida(k):
 			removidos.append([k.x, k.y])
@@ -233,8 +235,6 @@ func fundar(centro: Vector2i, portao: Vector2i, limpas: Array = []) -> bool:
 		adicionar_construcao("torre_comando", Mapa.no_centro_em(Mapa.CASA_TORRE_COMANDO, centro), true)
 	else:
 		adicionar_construcao(TIPO_FOGUEIRA, Mapa.no_centro_em(Mapa.CANTO_FOGUEIRA, centro), true)
-	if estado_senhor() == SENHOR_GUIANDO:
-		senhor["estado"] = SENHOR_PARTINDO  # lote L1: fundou antes dos 3 dias
 	if saque_saida > 0:
 		var qtd := saque_saida
 		saque_saida = 0
@@ -285,7 +285,7 @@ func tem_ferramenta(ferramenta: String) -> bool:
 const DIAS_DO_SENHOR := 3
 const SENHOR_GUIANDO := "guiando"      ## no acampamento, guiando o heroi
 const SENHOR_DESPEDIDA := "despedida"  ## os 3 dias acabaram e ele deu o machado: some ao sair da tela
-const SENHOR_PARTINDO := "partindo"    ## fundou antes dos 3 dias: some ao sair da tela e deixa o bilhete
+const SENHOR_PARTINDO := "partindo"    ## fundou antes dos 3 dias (so saves de antes do L1b): some ao sair da tela e deixa o bilhete
 const SENHOR_BILHETE := "bilhete"      ## ja sumiu; o bilhete ficou no chao do acampamento
 const SENHOR_FOI := "foi"              ## acabou (ou partida sem senhor)
 const ESTADOS_SENHOR := [SENHOR_GUIANDO, SENHOR_DESPEDIDA, SENHOR_PARTINDO, SENHOR_BILHETE, SENHOR_FOI]
@@ -322,6 +322,11 @@ func conferir_senhor() -> bool:
 	dar_item(Itens.MACHADO_VELHO)
 	estado_mudou.emit()
 	return true
+
+
+## Lote L1b: true enquanto o senhor guia (os 3 dias): ate ele se despedir, nao da para fundar a vila.
+func senhor_segura_a_vila() -> bool:
+	return estado_senhor() == SENHOR_GUIANDO
 
 
 ## O mapa avisa que o senhor saiu da tela: na despedida ele vai de vez; partindo, deixa o bilhete.

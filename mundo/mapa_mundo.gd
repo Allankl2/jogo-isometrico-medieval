@@ -78,6 +78,7 @@ const Bater := preload("res://natureza/bater.gd")
 const Itens := preload("res://inventario/itens.gd")
 const Acampamento := preload("res://senhor/acampamento.gd")
 const TEXTO_SEM_FERRAMENTA := {"machado": "Precisa de um machado", "picareta": "Precisa de uma picareta"}
+const TEXTO_ESPERE_SENHOR := "Espere o senhor da floresta"  ## lote L1b: "Fundar vila" enquanto ele guia
 const MapaBase := preload("res://base/mapa_base.gd")
 const RAIO_FORA_DO_CASTELO := 8  ## casas olhadas para tirar alguem do 4x4 do castelo (lote F2)
 const DISTANCIA_CONSTRUIR_FOGUEIRA := 1.5  ## casas da borda da fogueira em que aparece "Construir" (Allan)
@@ -229,9 +230,13 @@ func tocar_na_vila(pos_mundo: Vector2) -> bool:
 # ---------------------------------------------------------------- fundar a vila (M5e)
 
 ## Abre a previa de fundar (botao "Fundar vila"). Ja fundada, desmaiado ou ja aberta: nada.
+## Lote L1b: com o senhor guiando (os 3 dias) nao abre; so o aviso em cima do heroi.
 ## A camera vai para o zoom 1 quando a janela de 5x5 ficar pronta.
 func abrir_previa() -> void:
 	if previa != null or Jogo.vila_fundada() or heroi == null or heroi.desmaiado:
+		return
+	if Jogo.senhor_segura_a_vila():
+		_aviso_em_cima(TEXTO_ESPERE_SENHOR)
 		return
 	previa = PreviaFundar.new()
 	previa.name = "PreviaFundar"
@@ -243,6 +248,12 @@ func abrir_previa() -> void:
 	entrada_ataque.definir_ativo(false)  # com a previa o toque nao ataca (o joystick anda)
 	hud.mostrar_previa(true)
 	_pedir_longe("previa")
+
+
+## Um aviso curto subindo em cima do heroi, um de cada vez (o mesmo texto nao repete na tela).
+func _aviso_em_cima(texto: String) -> void:
+	if heroi != null and not objetos.get_children().any(func(c): return c is Label and c.text == texto):
+		_mostrar_ganho(heroi.position + Vector2(0, ALTURA_TEXTO_SAQUE), texto)
 
 
 ## Esc (pausa): a previa de fundar fecha antes do construir e do mover (mapa_vila).

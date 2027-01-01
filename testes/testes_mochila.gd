@@ -6,9 +6,10 @@ extends RefCounted
 ##    arvore pede machado e a pedra pede picareta;
 ## b) dar_item: item que nao existe nao entra; o unico fica com 1; tem_ferramenta ve o machado;
 ## c) Novo jogo no mundo: mochila vazia e o senhor guiando desde o dia em que acordou;
-## d) o senhor: guia 3 dias; no comeco do 4o dia se despede e da o machado; fundar antes deixa ele
-##    "partindo"; sair da tela: despedida vira "foi", partindo vira "bilhete"; ler o bilhete da o
-##    machado; o relogio do dia virando o dia confere sozinho;
+## d) o senhor: guia 3 dias; no comeco do 4o dia se despede e da o machado; lote L1b: com ele
+##    guiando nao funda (na despedida funda); "partindo" (so save de antes do L1b); sair da tela:
+##    despedida vira "foi", partindo vira "bilhete"; ler o bilhete da o machado; o relogio do dia
+##    virando o dia confere sozinho;
 ## e) save v14: vai e volta igual; a v13 ganha o machado velho e fica sem senhor; valor estranho na
 ##    mochila ou no senhor se conserta sem recusar o save.
 ## So confere se compila no lote; quem roda e o qa.
@@ -195,13 +196,22 @@ func _erros_senhor(j: Node) -> Array:
 	j.avancar_relogio(0.2)
 	if j.dia != DIAS + 1 or j.estado_senhor() != "despedida" or not j.tem_item(MACHADO):
 		p.append("relogio: no dia %d o senhor esta %s, machado %s" % [j.dia, j.estado_senhor(), j.tem_item(MACHADO)])
-	# fundar antes
+	# lote L1b: com o senhor guiando nao funda; na despedida funda
 	_novo(j)
 	j.comecar_acampamento()
-	if not j.fundar(CENTRO, PORTAO):
-		return p + ["fundar: nao fundou (teste invalido)"]
-	if j.estado_senhor() != "partindo" or j.tem_item(MACHADO) or not j.senhor_no_acampamento():
-		p.append("fundar antes: ficou %s, machado %s" % [j.estado_senhor(), j.tem_item(MACHADO)])
+	if j.fundar(CENTRO, PORTAO) or j.vila_fundada() or j.estado_senhor() != "guiando" or not j.senhor_segura_a_vila():
+		p.append("fundar antes: fundou com o senhor guiando (ficou %s)" % j.estado_senhor())
+	j.senhor["estado"] = "despedida"
+	if j.senhor_segura_a_vila() or not j.fundar(CENTRO, PORTAO):
+		return p + ["fundar: nao fundou na despedida"]
+	if j.estado_senhor() != "despedida":
+		p.append("fundar: na despedida o senhor ficou %s" % j.estado_senhor())
+	# "partindo" (save de antes do L1b): some ao sair da tela e deixa o bilhete
+	_novo(j)
+	j.comecar_acampamento()
+	j.senhor["estado"] = "partindo"
+	if j.tem_item(MACHADO) or not j.senhor_no_acampamento():
+		p.append("partindo: machado %s, no acampamento %s" % [j.tem_item(MACHADO), j.senhor_no_acampamento()])
 	j.dia = 1 + DIAS
 	if j.conferir_senhor() or j.tem_item(MACHADO):
 		p.append("fundar antes: partindo ainda se despediu no fim dos 3 dias")
@@ -217,10 +227,10 @@ func _erros_senhor(j: Node) -> Array:
 
 
 func _senhor() -> void:
-	_com_copias_jogo("L1 d: o senhor guia 3 dias e da o machado no 4o; fundar antes: some ao sair da tela e deixa o bilhete, que da o machado",
+	_com_copias_jogo("L1 d: o senhor guia 3 dias e da o machado no 4o; com ele guiando nao funda (L1b); partindo: some ao sair da tela e deixa o bilhete, que da o machado",
 		_erros_senhor, [
 			["const DIAS_DO_SENHOR := 3\n", "const DIAS_DO_SENHOR := 2\n", "3 dias", "guia so 2 dias"],
-			["\t\tsenhor[\"estado\"] = SENHOR_PARTINDO  # lote L1: fundou antes dos 3 dias\n", "\t\tpass\n", "fundar antes", "fundar nao mexe no senhor"],
+			["\tif senhor_segura_a_vila():\n\t\treturn false  # lote L1b: nao funda enquanto o senhor guia\n", "", "fundar antes", "funda com o senhor guiando"],
 			["\t\tconferir_senhor()  # lote L1: no fim dos 3 dias o senhor da o machado\n", "", "relogio", "o relogio nao confere o senhor"],
 			["\tsenhor[\"estado\"] = SENHOR_FOI\n\tdar_item(Itens.MACHADO_VELHO)\n", "\tsenhor[\"estado\"] = SENHOR_FOI\n", "bilhete", "o bilhete nao da o machado"],
 		])

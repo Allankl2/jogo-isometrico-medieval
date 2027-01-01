@@ -10,16 +10,20 @@ extends RefCounted
 ##    lugar; partida sem senhor nao tem acampamento (e ele nem processa);
 ## b) fim dos 3 dias com o mundo aberto: "+ Machado velho", o machado na mochila, a despedida; o
 ##    senhor e a fogueira so somem quando o senhor sai da tela, e o save grava "foi";
-## c) fundou antes (partindo): some so fora da tela e deixa o bilhete no lugar dele; pisar perto
-##    do bilhete mostra o texto e da o machado velho; o save grava;
-## d) fundar em cima do acampamento: ele some na hora e o bilhete e lido ali (machado na mochila);
+## c) fundou antes (partindo, so save de antes do L1b): some so fora da tela e deixa o bilhete no
+##    lugar dele; pisar perto do bilhete mostra o texto e da o machado velho; o save grava;
+## d) fundar em cima do acampamento na despedida (lote L1b: guiando nao funda): ele some na hora e o
+##    senhor vai de vez, com o machado na mochila;
 ## e) a mochila na tela (ui/mochila.gd): o botao "Mochila" no mundo, no chao (80 px, dentro da tela,
 ##    sem cobrir outro botao), abre a lista (vazia ou com o machado velho, que nao se vende nem se
-##    perde) e o Esc fecha.
+##    perde) e o Esc fecha;
+## f) lote L1b: com o senhor guiando, "Fundar vila" nao abre a previa e mostra "Espere o senhor da
+##    floresta" em cima do heroi (um so, mesmo tocando de novo); fundar_aqui nao funda.
 ## So confere se compila no lote; quem roda e o qa.
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
 const UiCabe := preload("res://testes/ui_cabe.gd")
+const TEXTO_ESPERE := "Espere o senhor da floresta"  ## lote L1b
 const Falas := preload("res://senhor/falas.gd")
 const ACAMPAMENTO := "res://senhor/acampamento.gd"
 const CENA_MUNDO := "res://mundo/mundo.tscn"
@@ -53,7 +57,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var texto_save := FileAccess.get_file_as_string(save.caminho)
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
-	for parte in [_acampamento, _fim_dos_dias, _partindo, _fundar_em_cima, _mochila_na_tela]:
+	for parte in [_acampamento, _fim_dos_dias, _partindo, _fundar_em_cima, _mochila_na_tela, _espere_o_senhor]:
 		await parte.call()
 		_sair()
 	r.root.size = tam_antes
@@ -344,18 +348,23 @@ func _partindo() -> void:
 
 # ---------------------------------------------------------------- d) fundar em cima
 
+## Abre o mundo com o script do mapa trocado por "sm" (copia quebrada), ou o de verdade.
+func _abrir_com_mapa(sm: GDScript) -> Node:
+	if sm == null:
+		return _abrir()
+	r.root.size = TELA
+	r.root.content_scale_size = TELA
+	var m: Node = load(CENA_MUNDO).instantiate()
+	m.set_script(sm)
+	r.root.add_child(m)
+	return m
+
+
 func _erros_em_cima(sm: GDScript) -> Array:
 	var p := []
-	_partida("guiando")
-	var m: Node
-	if sm != null:
-		r.root.size = TELA
-		r.root.content_scale_size = TELA
-		m = load(CENA_MUNDO).instantiate()
-		m.set_script(sm)
-		r.root.add_child(m)
-	else:
-		m = _abrir()
+	_partida("despedida")  # lote L1b: guiando nao funda
+	jogo.dar_item(MACHADO)
+	var m := _abrir_com_mapa(sm)
 	await _pisar(m, NASCIMENTO_2027)
 	if not m.fundar_aqui():
 		_fechar(m)
@@ -373,7 +382,7 @@ func _erros_em_cima(sm: GDScript) -> Array:
 
 func _fundar_em_cima() -> void:
 	var p: Array = await _erros_em_cima(null)
-	r.checar("L1 d: fundar em cima do acampamento: ele some na hora e o bilhete e lido ali (machado na mochila)",
+	r.checar("L1 d: fundar em cima do acampamento na despedida: ele some na hora e o senhor vai de vez (machado na mochila)",
 		p.is_empty(), str(p))
 	var s := CopiaMapa.copia("res://mundo/mapa_mundo.gd",
 		"\tif acampamento != null:\n\t\tacampamento.depois_de_fundar(lugar)  # lote L1: a vila em cima do acampamento tira ele\n", "")
@@ -426,3 +435,45 @@ func _mochila_na_tela() -> void:
 	_fechar(m)
 	r.checar("L1 e: o botao Mochila no mundo (80 px, cabe, sem cobrir outro) abre a lista (vazia ou com o machado velho, que fica) e o Esc fecha",
 		p.is_empty(), str(p))
+
+
+# ---------------------------------------------------------------- f) espere o senhor (lote L1b)
+
+func _erros_espere(sm: GDScript) -> Array:
+	var p := []
+	_partida("guiando")
+	var m := _abrir_com_mapa(sm)
+	await _pisar(m, NASCIMENTO_2027)
+	m.hud.fundar.pressed.emit()
+	await r.process_frame
+	m.hud.fundar.pressed.emit()
+	await r.process_frame
+	var avisos: int = m.objetos.get_children().filter(func(c): return c is Label and c.text == TEXTO_ESPERE).size()
+	if m.previa != null:
+		p.append("guiando: a previa de fundar abriu")
+	if avisos != 1:
+		p.append("aviso: %d \"%s\" na tela (era 1)" % [avisos, TEXTO_ESPERE])
+	if m.fundar_aqui() or jogo.vila_fundada() or jogo.estado_senhor() != "guiando":
+		p.append("guiando: fundou (o senhor ficou %s)" % jogo.estado_senhor())
+	if m.previa != null:
+		m.fechar_previa()
+	_fechar(m)
+	return p
+
+
+func _espere_o_senhor() -> void:
+	var p: Array = await _erros_espere(null)
+	r.checar("L1b f: com o senhor guiando, Fundar vila nao abre a previa, avisa \"%s\" (um so) e nao funda" % TEXTO_ESPERE,
+		p.is_empty(), str(p))
+	var copias := [
+		["\tif Jogo.senhor_segura_a_vila():\n\t\t_aviso_em_cima(TEXTO_ESPERE_SENHOR)\n\t\treturn\n", "", "guiando", "a previa abre com o senhor guiando"],
+		["\t\t_aviso_em_cima(TEXTO_ESPERE_SENHOR)\n", "\t\tpass\n", "aviso", "sem o aviso"],
+		["\tif heroi != null and not objetos.get_children().any(func(c): return c is Label and c.text == texto):\n",
+			"\tif heroi != null:\n", "aviso", "o aviso repete"],
+	]
+	for c in copias:
+		var s := CopiaMapa.copia("res://mundo/mapa_mundo.gd", c[0], c[1])
+		var quebrou := false
+		if s != null:
+			quebrou = (await _erros_espere(s)).any(func(x): return x.begins_with(c[2]))
+		r.checar("L1b f: copia quebrada (%s): o teste REPROVA" % c[3], quebrou)
