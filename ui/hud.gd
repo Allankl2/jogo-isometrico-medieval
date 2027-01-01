@@ -14,6 +14,8 @@ extends CanvasLayer
 ## fica a esquerda na barra anda MARGEM_ENGRENAGEM px) e o menu que ela abre. Esc e o Voltar do
 ## Android fecham antes a loja, o quartel e o que o mapa tiver aberto (fechar_aberto); no mapa o
 ## Voltar nao fecha mais o jogo.
+## Mochila (ui/mochila.gd, lote L1): no mundo grande, no chao, o botao "Mochila" embaixo da barra
+## de cima, a direita, abre o painel com o que o heroi tem (so para ver). Esc e o Voltar fecham.
 ## Recursos no topo (atualizam na hora, pelo sinal Jogo.recursos_mudaram) e aviso de
 ## ataque embaixo deles. Os paineis e botoes estao no grupo "hud_bloqueia": a camera e
 ## o joystick ignoram toques que comecam neles.
@@ -26,6 +28,10 @@ const TEMPO_EM_BREVE := 1.2  ## s que o aviso "Em breve" fica na tela
 const Loja := preload("res://construir/loja.gd")
 const PainelQuartel := preload("res://quartel/painel_quartel.gd")
 const MenuPausa := preload("res://ui/menu_pausa.gd")
+const Mochila := preload("res://ui/mochila.gd")
+const TEXTO_MOCHILA := "Mochila"
+const TAMANHO_BOTAO_MOCHILA := Vector2(140, 80)  ## lote L1: 80 px de toque, como os outros
+const Y_BOTAO_MOCHILA := 104.0                   ## px do topo: embaixo da barra de cima e do aviso de ataque (72 a 98)
 const MARGEM_ENGRENAGEM := 72.0  ## o que fica a esquerda na barra de cima anda isto (lugar da engrenagem)
 const TEXTO_NIVEL_CASTELO := "Castelo nível %d"
 const TEXTO_FUNDAR := "Fundar vila"
@@ -67,6 +73,8 @@ var titulo_heroi: Label  ## "Sobrevivente" ou "Rei" ao lado do nome (so no mundo
 var fundar: Button       ## "Fundar vila" (so no mundo grande, antes de fundar e sem a previa)
 var previa_aberta := false  ## a previa de fundar esta na tela (o mapa avisa): o botao some
 var pausa: CanvasLayer     ## ui/menu_pausa.gd: a engrenagem e o menu de pausa (criado aqui)
+var mochila: PanelContainer  ## ui/mochila.gd (lote L1): o que o heroi tem (criado aqui)
+var botao_mochila: Button    ## "Mochila" (so no mundo grande, no chao)
 ## O mapa poe aqui quem fecha a previa, o construir e o mover (true se fechou algo): o Esc e o
 ## Voltar do Android fecham isso antes de abrir a pausa.
 var fechar_aberto: Callable = func() -> bool: return false
@@ -117,6 +125,11 @@ func _ready() -> void:
 	painel_quartel.name = "PainelQuartel"
 	_raiz.add_child(painel_quartel)
 	tropas.pressed.connect(painel_quartel.abrir)
+	mochila = Mochila.new()
+	mochila.name = "Mochila"
+	_raiz.add_child(mochila)
+	botao_mochila = _criar_botao_mochila()
+	botao_mochila.pressed.connect(mochila.abrir)
 	loja.escolheu.connect(func(tipo: String): construcao_escolhida.emit(tipo))
 	loja.escolheu_guardada.connect(func(id: int): guardada_escolhida.emit(id))
 	var topo: PanelContainer = $Raiz/Topo
@@ -151,7 +164,26 @@ func _fechar_outro() -> bool:
 	if painel_quartel != null and painel_quartel.visible:
 		painel_quartel.fechar()
 		return true
+	if mochila != null and mochila.visible:
+		mochila.fechar()
+		return true
 	return fechar_aberto.call()
+
+
+## Lote L1: o botao "Mochila", como o "Subir na torre", no canto de cima a direita, logo embaixo
+## da barra (longe dos botoes de baixo e do joystick).
+func _criar_botao_mochila() -> Button:
+	var b := criar_botao("BotaoMochila", TEXTO_MOCHILA, 0.0)
+	b.custom_minimum_size = TAMANHO_BOTAO_MOCHILA
+	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	b.offset_right = -MARGEM
+	b.offset_left = b.offset_right - TAMANHO_BOTAO_MOCHILA.x
+	b.offset_top = Y_BOTAO_MOCHILA
+	b.offset_bottom = Y_BOTAO_MOCHILA + TAMANHO_BOTAO_MOCHILA.y
+	b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	b.grow_vertical = Control.GROW_DIRECTION_END
+	b.visible = false
+	return b
 
 
 ## O mapa diz em que cena o HUD esta ("base" ou "rua") e o HUD se arruma.
@@ -203,7 +235,8 @@ func _atualizar_fundar() -> void:
 ## true se a loja ou o painel do quartel esta aberto: enquanto isso o mapa nao reage a
 ## toque nem a segurar (nada de mover construcao por baixo do painel).
 func painel_aberto() -> bool:
-	return (loja != null and loja.visible) or (painel_quartel != null and painel_quartel.visible)
+	return (loja != null and loja.visible) or (painel_quartel != null and painel_quartel.visible) \
+		or (mochila != null and mochila.visible)
 
 
 ## Lote F2: com a fogueira (sem torre) o mesmo botao diz "Construir" e abre a mesma visao de
@@ -260,6 +293,10 @@ func _aplicar_modo(modo: String) -> void:
 		loja.fechar()
 	if painel_quartel:
 		painel_quartel.fechar()
+	if botao_mochila:
+		botao_mochila.visible = _cena == Jogo.CENA_MUNDO and no_chao
+	if mochila:
+		mochila.fechar()
 
 
 func _ao_subir() -> void:

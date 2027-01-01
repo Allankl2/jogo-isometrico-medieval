@@ -10,10 +10,14 @@ extends RefCounted
 ##    senhor e a fogueira so somem quando o senhor sai da tela, e o save grava "foi";
 ## c) fundou antes (partindo): some so fora da tela e deixa o bilhete no lugar dele; pisar perto
 ##    do bilhete mostra o texto e da o machado velho; o save grava;
-## d) fundar em cima do acampamento: ele some na hora e o bilhete e lido ali (machado na mochila).
+## d) fundar em cima do acampamento: ele some na hora e o bilhete e lido ali (machado na mochila);
+## e) a mochila na tela (ui/mochila.gd): o botao "Mochila" no mundo, no chao (80 px, dentro da tela,
+##    sem cobrir outro botao), abre a lista (vazia ou com o machado velho, que nao se vende nem se
+##    perde) e o Esc fecha.
 ## So confere se compila no lote; quem roda e o qa.
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
+const UiCabe := preload("res://testes/ui_cabe.gd")
 const Falas := preload("res://senhor/falas.gd")
 const ACAMPAMENTO := "res://senhor/acampamento.gd"
 const CENA_MUNDO := "res://mundo/mundo.tscn"
@@ -47,7 +51,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var texto_save := FileAccess.get_file_as_string(save.caminho)
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
-	for parte in [_acampamento, _fim_dos_dias, _partindo, _fundar_em_cima]:
+	for parte in [_acampamento, _fim_dos_dias, _partindo, _fundar_em_cima, _mochila_na_tela]:
 		await parte.call()
 		_sair()
 	r.root.size = tam_antes
@@ -365,3 +369,48 @@ func _fundar_em_cima() -> void:
 	if s != null:
 		quebrou = (await _erros_em_cima(s)).any(func(x): return x.begins_with("em cima"))
 	r.checar("L1 d: copia quebrada (fundar nao confere o acampamento): o teste REPROVA", quebrou)
+
+
+
+# ---------------------------------------------------------------- e) a mochila na tela
+
+func _textos_da_mochila(hud: Node) -> String:
+	return "\n".join(hud.mochila.lista.get_children().map(func(c): return c.text))
+
+
+func _mochila_na_tela() -> void:
+	_partida("")
+	var m := _abrir()
+	await _pisar(m, NASCIMENTO_2027)
+	var hud: Node = m.hud
+	var b: Button = hud.botao_mochila
+	var p := []
+	for lado in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		r.root.size = lado
+		for i in 3:
+			await r.process_frame
+		var raizes := [hud]
+		var nome := "mundo %dx%d" % [lado.x, lado.y]
+		if not b.is_visible_in_tree():
+			p.append("%s: sem o botao Mochila" % nome)
+		p.append_array(UiCabe.problemas(raizes, Rect2(Vector2.ZERO, Vector2(lado))))
+		p.append_array(UiCabe.botoes_pequenos(raizes))
+		p.append_array(UiCabe.sobrepostos(raizes))
+	r.root.size = TELA
+	b.pressed.emit()
+	await r.process_frame
+	if not hud.mochila.visible or _textos_da_mochila(hud) != "A mochila está vazia.":
+		p.append("vazia: aberta %s, \"%s\"" % [hud.mochila.visible, _textos_da_mochila(hud)])
+	jogo.dar_item(MACHADO)
+	await r.process_frame
+	var texto := _textos_da_mochila(hud)
+	if not ("Machado velho" in texto) or not ("Não se vende" in texto):
+		p.append("com o machado: \"%s\"" % texto)
+	p.append_array(UiCabe.problemas([hud.mochila], Rect2(Vector2.ZERO, Vector2(TELA))))
+	if not hud.painel_aberto():
+		p.append("aberta: o mapa nao sabe que a mochila esta aberta")
+	if not hud._fechar_outro() or hud.mochila.visible:
+		p.append("Esc: nao fechou a mochila")
+	_fechar(m)
+	r.checar("L1 e: o botao Mochila no mundo (80 px, cabe, sem cobrir outro) abre a lista (vazia ou com o machado velho, que fica) e o Esc fecha",
+		p.is_empty(), str(p))

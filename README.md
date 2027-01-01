@@ -49,9 +49,11 @@ game/
 ├── combate/    Regras dos golpes (gesto, área, dano), o número de dano e as regras da luta das tropas
 ├── tropas/     Script da tropa, fichas (fichas/*.tres), animações (animacoes/) e as tropas no pátio
 ├── caminho/    Busca de caminho das tropas na base (AStarGrid2D)
-├── ui/         HUD, joystick, tema visual e o menu de pausa (engrenagem)
+├── ui/         HUD, joystick, tema visual, o menu de pausa (engrenagem) e a mochila
 ├── noite/      Dia e noite: o escuro da noite (camada com shader), a luz do herói, as luzes da vila e os goblins da noite
 ├── natureza/   O herói bate em árvore e pedra no mundo grande (batidas e tremida)
+├── inventario/ A mochila do herói: os itens (machado velho, picareta) e o que cada um é
+├── senhor/     O senhor da floresta: o acampamento do começo, as falas e o bilhete
 ├── medidor/    Medidor de lag e passeio automático, só no APK de teste (docs/medir-lag.md)
 ├── assets/     Arte final usada pelo jogo (situação de cada peça em assets/LISTA.md)
 ├── testes/     Testes automáticos, cenas de teste e roteiro manual do celular

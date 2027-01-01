@@ -146,6 +146,17 @@ Arte recebida pronta na branch `claude/project-thread-fogueira-tocha-j2pbao` (co
 
 As artes antigas (as duas seções abaixo) continuam no projeto até o ok do Allan no celular.
 
+## Senhor da floresta (lote L1: tudo provisório, falta a arte)
+
+Por enquanto o jogo usa o que já existe. Nada disso é arte nova: é para trocar quando a arte chegar (pedido ao desenho-do-game).
+
+| Arte | Hoje (provisório) | Falta | Onde entra |
+|---|---|---|---|
+| senhor da floresta | o herói de cima (`heroi/heroi_cima.tres`, `parado_baixo`) tingido de marrom (`COR_SENHOR` em `senhor/acampamento.gd`), pé em (32, 55) | o senhor parado (4 direções ou só de frente), se der falando; quadro 64x64 como o herói, pé em (32, 55) | `senhor/acampamento.gd` (`ANIM_SENHOR`) |
+| fogueira do acampamento | a fogueira da vila (`construcoes/topdown/fogueira/fogueira.png`, 6 quadros) | fogueira com uma barraca, diferente da fogueira da vila (GDD); 2x2 + a barraca | `senhor/acampamento.gd` (`_por_acampamento`) |
+| bilhete no chão | um papel 12x9 desenhado em código (`senhor/bilhete.gd`) | o bilhete no chão (1 casa) | `senhor/bilhete.gd` |
+| machado velho | sem ícone (a mochila mostra só o nome) | ícone do machado velho para a mochila (e o herói com o machado no golpe, se quiser) | `ui/mochila.gd` |
+
 ## Evolução das construções (4 estágios, recebida pronta, isométrica, não usada no jogo)
 
 Arte dos 4 estágios do GDD (palha e estaca, madeira, pedra, fortificado), recebida pronta nos branches `claude/project-thread-0zs14u` (castelo e quartel), `claude/project-thread-2p4zxt` (muralha, madeira estilo viking) e `claude/project-thread-lonn5q` (serraria, fazenda, pedreira e mina), juntados em 21/12/2026. **Ainda não é usada no jogo**: o jogo continua com as imagens de cima. Não gerar de novo nem editar. Os pontos de apoio são os mesmos das imagens de hoje do mesmo tamanho, a conferir no chão quando os estágios entrarem no jogo.
