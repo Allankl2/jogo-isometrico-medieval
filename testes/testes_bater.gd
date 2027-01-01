@@ -738,7 +738,7 @@ func _erros_sem_ferramenta(sm: GDScript) -> Array:
 		var tinha: int = int(jogo.recursos.get(caso[2], 0))
 		for g in [Golpes.ESTOCADA, Golpes.HORIZONTAL, Golpes.VERTICAL, Golpes.ESTOCADA]:
 			_golpe(m, g, "direita")
-		var aviso: bool = m.objetos.get_children().any(func(c): return c is Label and c.text == caso[3])
+		var aviso: bool = m.objetos.get_children().filter(func(c): return c is Label and c.text == caso[3]).size() == 1
 		if m.ocupacao.get(k) != obj or m.batidas.has(k) or int(jogo.recursos.get(caso[2], 0)) != tinha or _removido(k):
 			p.append("%s sem a ferramenta: ficou %s, batidas %s, %s %d (era %d), removida %s" % [caso[0],
 				m.ocupacao.get(k) == obj, m.batidas.get(k), caso[2], int(jogo.recursos.get(caso[2], 0)), tinha, _removido(k)])

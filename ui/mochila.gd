@@ -24,7 +24,7 @@ func _ready() -> void:
 	add_to_group("hud_bloqueia")
 	add_theme_stylebox_override("panel", Estilo.painel())
 	custom_minimum_size.x = LARGURA
-	set_anchors_preset(Control.PRESET_CENTER)
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
 	var coluna := VBoxContainer.new()

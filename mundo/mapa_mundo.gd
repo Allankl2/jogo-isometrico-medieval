@@ -624,7 +624,7 @@ func bater_na_natureza(golpe: String, origem: Vector2, frente: Vector2) -> bool:
 ## aparece em cima do heroi.
 func _sem_ferramenta(obj: Sprite2D, precisa: String) -> void:
 	Bater.tremer(obj)
-	if heroi != null:
+	if heroi != null and not objetos.get_children().any(func(c): return c is Label and c.text == TEXTO_SEM_FERRAMENTA.get(precisa)):
 		_mostrar_ganho(heroi.position + Vector2(0, ALTURA_TEXTO_SAQUE), String(TEXTO_SEM_FERRAMENTA.get(precisa, "")))
 
 

@@ -179,6 +179,7 @@ func _por_bilhete() -> void:
 	bilhete = Bilhete.new()
 	bilhete.name = "BilheteSenhor"
 	bilhete.casa = lugar[1]
+	mapa.sem_objeto[lugar[1]] = true
 	bilhete.position = mapa.mundo_de(Vector2(lugar[1]))
 	mapa.objetos.add_child(bilhete)
 	_criar_camada()
@@ -254,7 +255,7 @@ func _por_acima(l: Label, p: Vector2) -> void:
 	l.size = Vector2(LARGURA_FALA, 0)
 	l.reset_size()
 	var na := mapa.get_viewport().get_canvas_transform() * p
-	l.position = na - Vector2(l.size.x / 2.0, l.size.y)
+	l.position = Vector2(na.x - l.size.x / 2.0, maxf(na.y - l.size.y, 68.0))
 
 
 ## O senhor sai de vez (fora da tela): some com a fogueira; partindo, fica o bilhete. Grava.

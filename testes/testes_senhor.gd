@@ -182,8 +182,8 @@ func _erros_acampamento(s: GDScript) -> Array:
 	if m.perto_da_fogueira():
 		p.append("fogueira: a do senhor da o botao Construir")
 	var casa_senhor: Vector2i = a.lugar[1]
-	await _pisar(m, casa_senhor + Vector2i(0, 2))
-	if not a.fala.visible or not (a.fala.text in Falas.GUIANDO[0]):
+	await _pisar(m, casa_senhor + Vector2i(0, 3))
+	if not a.fala.visible or a.fala.position.y < 60.0 or not (a.fala.text in Falas.GUIANDO[0]):
 		p.append("fala: perto do senhor, visivel %s, \"%s\"" % [a.fala.visible, a.fala.text])
 	await _pisar(m, casa_senhor + Vector2i(0, 8))
 	if a.fala.visible:
@@ -282,6 +282,11 @@ func _fim_dos_dias() -> void:
 
 func _erros_partindo(s: GDScript) -> Array:
 	var p := []
+	_partida("bilhete")
+	var n := _abrir(s)
+	if not n.sem_objeto.has(n.acampamento.lugar[1]):
+		p.append("bilhete: arvore pode cobrir")
+	_fechar(n)
 	_partida("partindo")
 	var m := _abrir(s)
 	await _pisar(m, NASCIMENTO_2027)
