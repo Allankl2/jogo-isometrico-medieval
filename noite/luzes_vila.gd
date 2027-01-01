@@ -5,6 +5,9 @@ extends Node
 ##   construcoes ficam escuras. Raio RAIO_FOGO_CASAS na fogueira e no castelo, RAIO_TOCHA_CASAS na
 ##   tocha. O castelo ja ilumina na obra (o castelo 1 nos 30 s, as melhorias): virar castelo nao
 ##   apaga a vila. A guardada nao ilumina. Sem vila, nenhuma.
+## - Lote L1b: a fogueira do acampamento do senhor da floresta (senhor/acampamento.gd) tambem
+##   ilumina, com vila ou sem, enquanto esta no mapa: raio RAIO_ACAMPAMENTO_CASAS, na base do fogo.
+##   Ela entra antes das tochas; com o castelo e 10 tochas sao 12, o maximo do shader.
 ## - O centro: no castelo, o meio da area; na fogueira e na tocha, a base do fogo do desenho
 ##   (FOGO_FOGUEIRA; FOGO_TOCHA_Y pelo estagio, que segue o nivel do castelo).
 ## - No maximo 1 + 10 (castelo ou fogueira e as 10 tochas do castelo 4) = 11, dentro das 12 do
@@ -18,6 +21,7 @@ extends Node
 
 const RAIO_FOGO_CASAS := 6.0        ## raio da luz da fogueira e do castelo, em casas
 const RAIO_TOCHA_CASAS := 4.0       ## raio da luz da tocha
+const RAIO_ACAMPAMENTO_CASAS := 4.0  ## lote L1b: a fogueira do acampamento do senhor (provisorio, "uns 4")
 const TIPOS_COM_LUZ := ["fogueira", "castelo", "tocha"]
 const TIPOS_PRIMEIRO := ["castelo", "fogueira"]  ## entram antes das tochas
 const TIPO_TOCHA := "tocha"
@@ -67,7 +71,7 @@ func conferir() -> void:
 ## O que decide as luzes: vila fundada, o estagio do desenho (a altura do fogo da tocha) e, de
 ## cada construcao, id, canto e se da luz.
 func assinatura() -> Array:
-	var a: Array = [Jogo.vila_fundada(), Jogo.estagio_desenho({}, TIPO_TOCHA)]
+	var a: Array = [Jogo.vila_fundada(), Jogo.estagio_desenho({}, TIPO_TOCHA), _acampamento() != null]
 	for c in Jogo.construcoes:
 		a.append([int(c.id_unico), int(c.casa[0]), int(c.casa[1]), tem_luz(c)])
 	return a
@@ -78,6 +82,9 @@ func refazer() -> void:
 	refeitas += 1
 	fontes = []
 	_proxima_obra = -1
+	var acampamento := _acampamento()
+	if acampamento != null:
+		fontes.append([mapa.to_global(acampamento.centro_da_luz()), RAIO_ACAMPAMENTO_CASAS, true])
 	if not Jogo.vila_fundada() or mapa == null:
 		return
 	for c in Jogo.construcoes:
@@ -91,6 +98,15 @@ func refazer() -> void:
 		if not tem_luz(c):
 			continue
 		fontes.append([mapa.to_global(centro_da_luz(c, f)), raio_casas(c.tipo), c.tipo in TIPOS_PRIMEIRO])
+
+
+## Lote L1b: o acampamento do senhor com a fogueira no mapa (null se nao tem: sem senhor, ja foi,
+## ou o mapa nao e o do mundo grande).
+func _acampamento() -> Node:
+	if mapa == null or not ("acampamento" in mapa):
+		return null
+	var a: Node = mapa.acampamento
+	return a if a != null and a.tem_luz() else null
 
 
 ## Centro da luz de "c" (ficha "f"), no mapa: o meio da area do castelo; na fogueira e na tocha, a

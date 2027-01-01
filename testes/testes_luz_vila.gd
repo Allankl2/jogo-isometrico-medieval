@@ -2,8 +2,9 @@ extends RefCounted
 ## Testes do lote D3 (dia e noite: a luz da vila). Os numeros decididos estao escritos a mao (nao
 ## lidos do codigo testado). Cada regra tem uma copia quebrada que reprova:
 ## a) a forca da borda do escuro e 0,15 (ficou sem teste no D2);
-## b) sem vila, nenhuma luz (nem com construcao no save); fundar acende o castelo na hora (lote F3:
-##    a torre fica escura);
+## b) sem vila, nenhuma luz (nem com construcao no save) alem da fogueira do acampamento do senhor
+##    (lote L1b: 4 casas, na base do fogo; sem o acampamento, nenhuma); fundar acende o castelo na
+##    hora (lote F3: a torre fica escura);
 ## c) quem da luz (lote F3): o castelo (6 casas, no meio da area), tambem na primeira obra e em
 ##    melhoria, e a tocha (4 casas, na base do fogo); a torre, o muro, as outras construcoes e a
 ##    guardada nao; so entram as que alcancam a tela (tambem a de centro fora da tela, se o circulo
@@ -43,6 +44,8 @@ const BORDA := 0.15
 const CASA_PX := 32.0
 const RAIO_CASTELO := 6.0   ## lote F3 (era 7)
 const RAIO_TOCHA := 4.0
+const RAIO_ACAMPAMENTO := 4.0                  ## lote L1b: a fogueira do senhor
+const FOGO_ACAMPAMENTO := Vector2(0, -24)      ## base do fogo (32, 80) menos o pe (32, 104) da fogueira do senhor
 const PE_TOCHA := Vector2(32, 88)
 const FOGO_TOCHA_Y := [42, 40, 38, 38]  ## base do fogo da tocha no quadro, por estagio (x 32)
 const MAXIMO := 12
@@ -299,9 +302,18 @@ func _borda() -> void:
 
 # ---------------------------------------------------------------- b) sem vila
 
-## Sem vila (com um castelo no save, que nao conta) nenhuma luz; fundar acende castelo e torre na hora.
+## A luz da fogueira do acampamento do senhor (lote L1b): [centro na tela, raio em px].
+func _luz_acampamento(m: Node) -> Array:
+	var ct: Transform2D = m.get_viewport().get_canvas_transform()
+	var f: Node2D = m.acampamento.fogueira
+	return [ct * m.to_global(f.position + FOGO_ACAMPAMENTO), RAIO_ACAMPAMENTO * CASA_PX * ct.get_scale().x]
+
+
+## Sem vila (com um castelo no save, que nao conta) so a luz do acampamento do senhor (lote L1b);
+## depois que o senhor vai, nenhuma; fundar acende castelo e torre na hora.
 func _erros_sem_vila(s: GDScript) -> Array:
 	_partida_no_mundo()
+	jogo.comecar_acampamento()  # lote L1b: o senhor guia e a fogueira dele esta acesa
 	var m := _abrir()
 	_pisar(m, NASCIMENTO_2027)
 	await r.process_frame
@@ -310,8 +322,15 @@ func _erros_sem_vila(s: GDScript) -> Array:
 	var p := []
 	_construcao("castelo", NASCIMENTO_2027)
 	_de_noite(e)
+	var com_senhor := _luzes(e)
+	if m.acampamento.fogueira == null or com_senhor.size() != 1 or not _tem(com_senhor, _luz_acampamento(m)):
+		p.append("sem vila: %d luzes (so a do acampamento)" % com_senhor.size())
+	jogo.senhor = {"estado": "foi", "desde_dia": 1}  # o senhor foi embora: o acampamento some
+	m.acampamento.refazer()
+	jogo.estado_mudou.emit()
+	_de_noite(e)
 	if not _luzes(e).is_empty():
-		p.append("sem vila: %d luzes" % _luzes(e).size())
+		p.append("sem vila: %d luzes sem o acampamento" % _luzes(e).size())
 	jogo.construcoes = []
 	jogo.hora_do_dia = HORA_DIA
 	if not m.fundar_aqui():
@@ -334,13 +353,20 @@ func _erros_sem_vila(s: GDScript) -> Array:
 
 func _sem_vila() -> void:
 	var p: Array = await _erros_sem_vila(null)
-	r.checar("D3 b: sem vila nenhuma luz (nem com construcao no save); fundar acende o castelo na hora e a torre fica escura (lote F3)",
+	r.checar("D3 b: sem vila nenhuma luz (nem com construcao no save) alem da fogueira do senhor (L1b); fundar acende o castelo na hora e a torre fica escura (lote F3)",
 		p.is_empty(), str(p))
 	var s := _copia(LUZES, "\tif not Jogo.vila_fundada() or mapa == null:\n\t\treturn\n", "\tif mapa == null:\n\t\treturn\n")
 	var quebrou := false
 	if s != null:
 		quebrou = (await _erros_sem_vila(s)).any(func(x): return x.begins_with("sem vila"))
 	r.checar("D3 b: copia quebrada (luz sem vila): o teste REPROVA", quebrou)
+	for c in [["\t\tfontes.append([mapa.to_global(acampamento.centro_da_luz()), RAIO_ACAMPAMENTO_CASAS, true])\n", "\t\tpass\n", "sem a luz do acampamento"],
+			["const RAIO_ACAMPAMENTO_CASAS := 4.0", "const RAIO_ACAMPAMENTO_CASAS := 6.0", "acampamento com raio 6"]]:
+		var sa := _copia(LUZES, c[0], c[1])
+		quebrou = false
+		if sa != null:
+			quebrou = (await _erros_sem_vila(sa)).any(func(x): return x.begins_with("sem vila"))
+		r.checar("L1b copia quebrada (%s): o teste REPROVA" % c[2], quebrou)
 	var st := _copia(LUZES, "const TIPOS_COM_LUZ := [\"fogueira\", \"castelo\", \"tocha\"]", "const TIPOS_COM_LUZ := [\"fogueira\", \"castelo\", \"tocha\", \"torre_comando\"]")
 	quebrou = false
 	if st != null:

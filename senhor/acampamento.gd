@@ -5,8 +5,8 @@ extends Node
 ## - Lugar: em volta do ponto de nascer (o heroi acorda ao lado do senhor), a fogueira 2x2, a
 ##   barraca 2x2 ao lado dela e o senhor numa casa (LUGARES, o primeiro que cabe em terra; nada na
 ##   casa do heroi). Sempre o mesmo lugar para o mesmo mundo: nao vai para o save.
-## - A fogueira do acampamento nao e a da vila: nao e construcao do Jogo, nao tem botao Construir
-##   e nao ilumina a noite (a luz da noite e so da vila).
+## - A fogueira do acampamento nao e a da vila: nao e construcao do Jogo e nao tem botao Construir.
+##   Lote L1b: ela ilumina a noite (noite/luzes_vila.gd pergunta tem_luz e centro_da_luz).
 ## - Perto do senhor (DISTANCIA_FALA) aparece a fala dele (senhor/falas.gd), trocando a cada
 ##   SEGUNDOS_POR_FALA; ela fica por cima do escuro da noite.
 ## - Fim dos 3 dias (Jogo.conferir_senhor, no relogio e a cada segundo): "+ Machado velho" em cima
@@ -37,6 +37,7 @@ const QUADROS_FOGUEIRA := 6             ## tira de 384x112: 6 quadros de 64x112
 const MS_QUADRO_FOGUEIRA := 110         ## como a fogueira da vila (provisorio)
 const PE_FOGUEIRA := Vector2(32, 104)   ## pe no quadro (base do 2x2); o chao queimado tem o mesmo encaixe
 const PE_BARRACA := Vector2(32, 88)
+const FOGO_FOGUEIRA := Vector2(32, 80)  ## base do fogo no quadro (medida na arte): o centro da luz
 const TAMANHO_FOGUEIRA := Vector2i(2, 2)
 const TAMANHO_BARRACA := Vector2i(2, 2)
 ## [canto da fogueira, casa do senhor, canto da barraca], em casas a partir do ponto de nascer
@@ -176,6 +177,16 @@ func _por_acampamento() -> void:
 	mapa.objetos.add_child(senhor)
 	senhor.play(ANIMACAO_SENHOR)
 	_criar_camada()
+
+
+## true se a fogueira do acampamento esta no mapa (ela ilumina a noite).
+func tem_luz() -> bool:
+	return fogueira != null
+
+
+## Centro da luz da fogueira (a base do fogo), em px do mapa. So vale com tem_luz().
+func centro_da_luz() -> Vector2:
+	return fogueira.position + FOGO_FOGUEIRA - PE_FOGUEIRA
 
 
 ## Um Sprite2D parado com o pe "pe" (no quadro) em "posicao" (no mapa).
