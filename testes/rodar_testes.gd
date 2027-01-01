@@ -253,6 +253,8 @@ func _rodar() -> void:
 	await _script_de_teste("testes_bando_noite").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("SENHOR DA FLORESTA: A MOCHILA E O SAVE (lote L1)")
 	_script_de_teste("testes_mochila").new().rodar(self, jogo, root.get_node("Save"))
+	_titulo("SENHOR DA FLORESTA: O ACAMPAMENTO E O BILHETE (lote L1)")
+	await _script_de_teste("testes_senhor").new().rodar(self, jogo, root.get_node("Save"))
 	_titulo("MUNDO GRANDE: CENA DO MUNDO SEM VILA (lote M5d; troca de cena de verdade, por ultimo)")
 	await _script_de_teste("testes_mundo_cena").new().rodar(self, jogo, root.get_node("Save"))
 

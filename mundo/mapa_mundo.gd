@@ -63,6 +63,8 @@ extends "res://combate/luta_no_mapa.gd"
 ## Lote L1: bater so rende com a ferramenta certa na mochila (machado na arvore, picareta na
 ## pedra; inventario/itens.gd). Sem ela a arvore ou a pedra so treme, nao conta batida e aparece
 ## "Precisa de um machado" (ou picareta) em cima do heroi.
+## Lote L1: o acampamento do senhor da floresta em volta do ponto de nascer (senhor/acampamento.gd,
+## criado logo depois de montar a vila; ao fundar ele confere se a vila cobriu o acampamento).
 
 const NOME_MUNDO := "mundo"      ## a mesma Jogo.CENA_MUNDO (posicao do heroi em Jogo.heroi.posicoes)
 const MARGEM_CAMERA := 0         ## casas alem do mundo que a camera pode mostrar
@@ -74,6 +76,7 @@ const Escuro := preload("res://noite/escuro.gd")
 const BandoNoite := preload("res://noite/bando_noite.gd")
 const Bater := preload("res://natureza/bater.gd")
 const Itens := preload("res://inventario/itens.gd")
+const Acampamento := preload("res://senhor/acampamento.gd")
 const TEXTO_SEM_FERRAMENTA := {"machado": "Precisa de um machado", "picareta": "Precisa de uma picareta"}
 const MapaBase := preload("res://base/mapa_base.gd")
 const RAIO_FORA_DO_CASTELO := 8  ## casas olhadas para tirar alguem do 4x4 do castelo (lote F2)
@@ -122,6 +125,7 @@ var golpes_na_natureza := 0  ## lote F1: quantas vezes a espada pediu para bater
 var fogueira: Node2D = null  ## lote F2: no da fogueira (null = sem fogueira; virou castelo ou sem vila)
 var terra_fogueira: Sprite2D = null  ## lote F2: a terra batida em volta da fogueira, na camada do chao
 var camada_chao: Node2D = null  ## lote F2: desenhos no chao, entre o Chao e os Objetos (embaixo de quem anda)
+var acampamento: Node = null  ## lote L1: senhor/acampamento.gd (o senhor da floresta, a fogueira dele e o bilhete)
 
 
 func _ready() -> void:
@@ -141,6 +145,10 @@ func _ready() -> void:
 	if mundo.tabelas_fundar.is_empty():
 		Fundacao.preparar_tabelas(mundo)  # a previa de fundar nao pode pesar (o Telas ja faz)
 	montar_vila()  # antes dos pedacos (as arvores limpas nem aparecem) e do heroi (nasce livre)
+	acampamento = Acampamento.new()  # lote L1: depois da vila (refaz o sem_objeto) e antes dos pedacos
+	acampamento.name = "Acampamento"
+	add_child(acampamento)
+	acampamento.configurar(self, casa_inicial_heroi())
 	if Jogo.modo_camera != "chao" and not Jogo.vila_fundada():
 		Jogo.mudar_modo_camera("chao")  # antes de fundar nao ha torre
 	if na_torre():
@@ -273,6 +281,8 @@ func fundar_aqui() -> bool:
 	if not Jogo.fundar(lugar, portao, Fundacao.casas_da_vila(mundo, lugar, portao)):
 		return false
 	montar_vila(false)  # a trilha sai aos poucos, sem travar a tela
+	if acampamento != null:
+		acampamento.depois_de_fundar(lugar)  # lote L1: a vila em cima do acampamento tira ele
 	_definir_area_camera()
 	_heroi_ao_lado_da_torre()
 	_soltar_presos()
