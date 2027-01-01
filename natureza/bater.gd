@@ -8,6 +8,8 @@ extends RefCounted
 ## - BATIDAS_PARA_DERRUBAR batidas derrubam: o limpar de sempre (recurso, "+15", Jogo.removidos,
 ##   grava). As batidas ficam na memoria do mapa, por casa (nao vao para o save).
 ## - Leve: so as casas em volta do heroi (casas_em_volta), so durante o golpe.
+## - Lote L1: so rende com a ferramenta certa na mochila (machado na arvore, picareta na pedra);
+##   quem confere e o mapa do mundo. Sem ela o desenho so treme e nao conta batida.
 ## Numeros provisorios (o GDD nao define): as constantes daqui.
 
 const Golpes := preload("res://combate/golpes.gd")

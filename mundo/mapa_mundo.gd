@@ -60,6 +60,9 @@ extends "res://combate/luta_no_mapa.gd"
 ## fundar (natureza/bater.gd; a espada chama bater_na_natureza). As batidas ficam em "batidas",
 ## por casa, so na memoria. Derrubar e o limpar de sempre; o que foi derrubado entra em
 ## Jogo.removidos e nao volta ao desmontar o pedaco, ao reabrir nem ao fundar depois.
+## Lote L1: bater so rende com a ferramenta certa na mochila (machado na arvore, picareta na
+## pedra; inventario/itens.gd). Sem ela a arvore ou a pedra so treme, nao conta batida e aparece
+## "Precisa de um machado" (ou picareta) em cima do heroi.
 
 const NOME_MUNDO := "mundo"      ## a mesma Jogo.CENA_MUNDO (posicao do heroi em Jogo.heroi.posicoes)
 const MARGEM_CAMERA := 0         ## casas alem do mundo que a camera pode mostrar
@@ -70,6 +73,8 @@ const PreviaFundar := preload("res://fundar/previa_fundar.gd")
 const Escuro := preload("res://noite/escuro.gd")
 const BandoNoite := preload("res://noite/bando_noite.gd")
 const Bater := preload("res://natureza/bater.gd")
+const Itens := preload("res://inventario/itens.gd")
+const TEXTO_SEM_FERRAMENTA := {"machado": "Precisa de um machado", "picareta": "Precisa de uma picareta"}
 const MapaBase := preload("res://base/mapa_base.gd")
 const RAIO_FORA_DO_CASTELO := 8  ## casas olhadas para tirar alguem do 4x4 do castelo (lote F2)
 const DISTANCIA_CONSTRUIR_FOGUEIRA := 1.5  ## casas da borda da fogueira em que aparece "Construir" (Allan)
@@ -590,6 +595,10 @@ func bater_na_natureza(golpe: String, origem: Vector2, frente: Vector2) -> bool:
 		return false
 	var obj: Sprite2D = alvos[i]
 	var casa := Vector2i(posicoes[i])
+	var precisa := Itens.ferramenta_para(String(obj.get_meta("nome", "")))
+	if not Jogo.tem_ferramenta(precisa):
+		_sem_ferramenta(obj, precisa)
+		return false
 	var n: int = int(batidas.get(casa, 0)) + 1
 	if n >= Bater.BATIDAS_PARA_DERRUBAR:
 		batidas.erase(casa)
@@ -599,6 +608,14 @@ func bater_na_natureza(golpe: String, origem: Vector2, frente: Vector2) -> bool:
 		batidas[casa] = n
 		Bater.tremer(obj)
 	return true
+
+
+## Lote L1: bateu sem a ferramenta "precisa": o desenho so treme (sem contar batida) e o aviso
+## aparece em cima do heroi.
+func _sem_ferramenta(obj: Sprite2D, precisa: String) -> void:
+	Bater.tremer(obj)
+	if heroi != null:
+		_mostrar_ganho(heroi.position + Vector2(0, ALTURA_TEXTO_SAQUE), String(TEXTO_SEM_FERRAMENTA.get(precisa, "")))
 
 
 func construir(tipo: String, canto: Vector2i) -> bool:

@@ -11,7 +11,10 @@ extends RefCounted
 ## d2) regras que faltavam (qa): a batida fica ao desmontar; bate para o lado do golpe; a tremida
 ##    volta a 0; so o forte alcanca 2 casas; goblin fora da area nao impede; so o ultimo quadro conta;
 ## e) leve: so as casas em volta do heroi (7x7) e so durante o golpe;
-## f) base e rua antigas iguais (a espada nao limpa la); tropas e goblins nao batem em arvore.
+## f) base e rua antigas iguais (a espada nao limpa la); tropas e goblins nao batem em arvore;
+## g) lote L1: so com a ferramenta certa. Sem machado a arvore nao cai, sem picareta a pedra nao
+##    quebra (nem batida, nem recurso), e aparece o aviso. Nos testes de a) a f) o heroi tem o
+##    machado velho e a picareta na mochila (antes do L1 batia com a mao).
 ## So confere se compila no lote; quem roda e o qa.
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
@@ -36,6 +39,8 @@ const LONGE_MIN := 16      ## a arvore testada fica fora da vila que vai ser fun
 const LONGE_MAX := 22
 const QUADROS := 3
 const PASTAS_SEM_BATER := ["res://inimigos", "res://tropas"]
+const TEXTO_SEM_MACHADO := "Precisa de um machado"     ## lote L1
+const TEXTO_SEM_PICARETA := "Precisa de uma picareta"
 
 var r
 var jogo: Node
@@ -56,7 +61,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
 	var da_base := _desligar_base()
-	for parte in [_derrubar, _um_alvo, _regras, _leve, _base_e_rua, _quem_bate]:
+	for parte in [_derrubar, _um_alvo, _regras, _leve, _base_e_rua, _quem_bate, _sem_ferramenta]:
 		await parte.call()
 		_sair()
 	r.root.size = tam_antes
@@ -122,6 +127,8 @@ func _partida_no_mundo() -> void:
 	jogo.comecar_no_mundo()
 	jogo.semente_mundo = SEMENTE
 	jogo.hora_do_dia = 100.0
+	jogo.dar_item("machado_velho")  # lote L1: bater so rende com a ferramenta
+	jogo.dar_item("picareta")
 
 
 func _abrir(s: GDScript = null) -> Node:
@@ -704,3 +711,55 @@ func _quem_bate() -> void:
 	r.checar("F1 f: tropas e goblins nao batem em arvore nem em pedra", p.is_empty(), str(p))
 	r.checar("F1 f: copia quebrada (o goblin chama bater_na_natureza): o teste REPROVA",
 		not _erros_quem("\nfunc _x(m):\n\tm.bater_na_natureza(\"estocada\", Vector2.ZERO, Vector2.RIGHT)\n").is_empty())
+
+
+# ---------------------------------------------------------------- g) sem a ferramenta (lote L1)
+
+## Sem machado, 4 golpes na arvore; so com o machado, 4 golpes na pedra: as duas ficam, sem
+## batida, sem recurso, fora de removidos, e o aviso aparece. Com o mapa do script "sm" (copia).
+func _erros_sem_ferramenta(sm: GDScript) -> Array:
+	var p := []
+	for caso in [["Árvore", [], "madeira", TEXTO_SEM_MACHADO], ["Pedra", ["machado_velho"], "pedra", TEXTO_SEM_PICARETA]]:
+		_partida_no_mundo()
+		jogo.inventario = {}
+		for id in caso[1]:
+			jogo.dar_item(id)
+		var m := _abrir(sm)
+		_pisar(m, NASCIMENTO_2027)
+		await r.process_frame
+		var k := _achar(m, caso[0])
+		if k.x < 0:
+			_fechar(m)
+			p.append("sem %s montada longe do nascimento (teste invalido)" % caso[0])
+			continue
+		_pisar(m, k - Vector2i(1, 0))
+		await r.process_frame
+		var obj = m.ocupacao[k]
+		var tinha: int = int(jogo.recursos.get(caso[2], 0))
+		for g in [Golpes.ESTOCADA, Golpes.HORIZONTAL, Golpes.VERTICAL, Golpes.ESTOCADA]:
+			_golpe(m, g, "direita")
+		var aviso: bool = m.objetos.get_children().any(func(c): return c is Label and c.text == caso[3])
+		if m.ocupacao.get(k) != obj or m.batidas.has(k) or int(jogo.recursos.get(caso[2], 0)) != tinha or _removido(k):
+			p.append("%s sem a ferramenta: ficou %s, batidas %s, %s %d (era %d), removida %s" % [caso[0],
+				m.ocupacao.get(k) == obj, m.batidas.get(k), caso[2], int(jogo.recursos.get(caso[2], 0)), tinha, _removido(k)])
+		if not aviso:
+			p.append("%s sem a ferramenta: sem o aviso \"%s\"" % [caso[0], caso[3]])
+		_fechar(m)
+	return p
+
+
+func _sem_ferramenta() -> void:
+	var p: Array = await _erros_sem_ferramenta(null)
+	r.checar("L1 g: sem machado a arvore nao cai e sem picareta a pedra nao quebra (sem batida nem recurso), com o aviso na tela",
+		p.is_empty(), str(p))
+	var copias := [
+		["\tif not Jogo.tem_ferramenta(precisa):\n", "\tif false:\n", "Árvore sem a ferramenta: ficou", "bate com a mao como antes"],
+		["\tif not Jogo.tem_ferramenta(precisa):\n", "\tif not Jogo.tem_ferramenta(\"machado\"):\n", "Pedra sem a ferramenta: ficou", "a pedra quebra com o machado"],
+		["\t\t_mostrar_ganho(heroi.position + Vector2(0, ALTURA_TEXTO_SAQUE), String(TEXTO_SEM_FERRAMENTA.get(precisa, \"\")))\n", "\t\tpass\n", "Árvore sem a ferramenta: sem o aviso", "sem o aviso"],
+	]
+	for c in copias:
+		var s: GDScript = CopiaMapa.copia(MUNDO, c[0], c[1])
+		var quebrou := false
+		if s != null:
+			quebrou = (await _erros_sem_ferramenta(s)).any(func(x): return x.begins_with(c[2]))
+		r.checar("L1 g: copia quebrada (%s): o teste REPROVA" % c[3], quebrou)
