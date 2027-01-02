@@ -105,6 +105,7 @@ var inventario := {}
 ## senao {estado, desde_dia}: estado e um de ESTADOS_SENHOR e desde_dia o dia em que o heroi
 ## acordou no acampamento. Quem mostra o acampamento, o senhor e o bilhete e o mapa do mundo.
 var senhor := {}
+var senhor_perto := false  ## lote L1b: o heroi esta perto do senhor agora (o acampamento diz; fora do save)
 ## O mundo grande aberto (ele se registra no _ready): o relogio do dia so anda com ele.
 var mapa_do_dia: Node = null
 ## false nos testes: o relogio do dia so anda quando o teste manda (avancar_relogio).
@@ -160,6 +161,7 @@ func novo_jogo(centro := Mapa.CENTRO_PADRAO) -> void:
 	_desde_marca = 0.0
 	inventario = {}
 	senhor = {}
+	senhor_perto = false
 	semente_rua = sortear_semente()
 	semente_mundo = semente_rua
 	vila = vila_em(centro_vila, hora_maxima)
@@ -285,7 +287,7 @@ func tem_ferramenta(ferramenta: String) -> bool:
 const DIAS_DO_SENHOR := 3
 const SENHOR_GUIANDO := "guiando"      ## no acampamento, guiando o heroi
 const SENHOR_DESPEDIDA := "despedida"  ## os 3 dias acabaram e ele deu o machado: some ao sair da tela
-const SENHOR_PARTINDO := "partindo"    ## fundou antes dos 3 dias (so saves de antes do L1b): some ao sair da tela e deixa o bilhete
+const SENHOR_PARTINDO := "partindo"    ## lote L1b: fim dos 3 dias com o heroi longe (antes do L1b: fundou antes); some ao sair da tela e deixa o bilhete
 const SENHOR_BILHETE := "bilhete"      ## ja sumiu; o bilhete ficou no chao do acampamento
 const SENHOR_FOI := "foi"              ## acabou (ou partida sem senhor)
 const ESTADOS_SENHOR := [SENHOR_GUIANDO, SENHOR_DESPEDIDA, SENHOR_PARTINDO, SENHOR_BILHETE, SENHOR_FOI]
@@ -315,11 +317,16 @@ func dia_com_senhor() -> int:
 
 ## Os 3 dias acabaram (o dia DIAS_DO_SENHOR + 1 comecou) com o senhor guiando: ele se despede
 ## e o machado velho vai para a mochila. true se aconteceu agora.
+## Lote L1b: com o heroi perto (senhor_perto) ele entrega o machado e se despede; longe, vai
+## embora sem entregar ("partindo"): some ao sair da tela e deixa o machado com o bilhete.
 func conferir_senhor() -> bool:
 	if estado_senhor() != SENHOR_GUIANDO or dia_com_senhor() <= DIAS_DO_SENHOR:
 		return false
-	senhor["estado"] = SENHOR_DESPEDIDA
-	dar_item(Itens.MACHADO_VELHO)
+	if senhor_perto:
+		senhor["estado"] = SENHOR_DESPEDIDA
+		dar_item(Itens.MACHADO_VELHO)
+	else:
+		senhor["estado"] = SENHOR_PARTINDO
 	estado_mudou.emit()
 	return true
 

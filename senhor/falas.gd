@@ -18,10 +18,11 @@ const GUIANDO := [
 ]
 const DESPEDIDA := ["Tome o meu machado velho. Com ele você corta árvore.",
 	"Adeus! Siga sempre para o leste."]
-const PARTINDO := ["Você já fundou a sua vila? Que bom!",
-	"Então eu sigo o meu caminho."]
-## O bilhete que ele deixa quando o jogador funda antes dos 3 dias (ler da o machado velho).
-const BILHETE := "Bilhete do senhor:\nVocê já tem a sua vila. Deixei o meu machado velho para você.\nA vila a leste é o Ermo da Fumaça."
+const PARTINDO := ["Os três dias acabaram. Preciso seguir o meu caminho.",
+	"Vou deixar o meu machado aqui, com um bilhete."]
+## O bilhete que ele deixa quando vai embora sem entregar o machado (lote L1b: o heroi estava longe
+## no fim dos 3 dias; ler da o machado velho).
+const BILHETE := "Bilhete do senhor:\nOs três dias acabaram e eu segui o meu caminho. Deixei o meu machado velho para você.\nA vila a leste é o Ermo da Fumaça."
 const GANHOU_MACHADO := "+ Machado velho"
 
 

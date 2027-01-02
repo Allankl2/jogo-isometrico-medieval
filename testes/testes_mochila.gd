@@ -7,7 +7,8 @@ extends RefCounted
 ## b) dar_item: item que nao existe nao entra; o unico fica com 1; tem_ferramenta ve o machado;
 ## c) Novo jogo no mundo: mochila vazia e o senhor guiando desde o dia em que acordou;
 ## d) o senhor: guia 3 dias; no comeco do 4o dia se despede e da o machado; lote L1b: com ele
-##    guiando nao funda (na despedida funda); "partindo" (so save de antes do L1b); sair da tela:
+##    guiando nao funda (na despedida funda); longe dele no fim dos 3 dias, "partindo" sem o
+##    machado; sair da tela:
 ##    despedida vira "foi", partindo vira "bilhete"; ler o bilhete da o machado; o relogio do dia
 ##    virando o dia confere sozinho;
 ## e) save v14: vai e volta igual; a v13 ganha o machado velho e fica sem senhor; valor estranho na
@@ -180,6 +181,7 @@ func _erros_senhor(j: Node) -> Array:
 		if j.conferir_senhor() or j.estado_senhor() != "guiando" or j.tem_item(MACHADO):
 			p.append("3 dias: no dia %d do relogio (dia %d do guia) ja se despediu" % [d, j.dia_com_senhor()])
 	j.dia = 2 + DIAS
+	j.senhor_perto = true  # lote L1b: so entrega o machado na mao com o heroi perto
 	var foi: bool = j.conferir_senhor()
 	if not foi or j.estado_senhor() != "despedida" or j.quantidade_item(MACHADO) != 1 or not j.senhor_no_acampamento():
 		p.append("fim: %s, %s, machado %d" % [foi, j.estado_senhor(), j.quantidade_item(MACHADO)])
@@ -188,9 +190,19 @@ func _erros_senhor(j: Node) -> Array:
 	j.senhor_saiu_da_tela()
 	if j.estado_senhor() != "foi" or j.senhor_no_acampamento():
 		p.append("sair da tela: na despedida ficou %s" % j.estado_senhor())
+	# lote L1b: longe no fim dos 3 dias, ele vai sem entregar o machado ("partindo")
+	_novo(j)
+	j.comecar_acampamento()
+	if j.senhor_perto:
+		p.append("longe: o Novo jogo comeca com o heroi perto do senhor")
+	j.dia = 1 + DIAS
+	var foi_longe: bool = j.conferir_senhor()
+	if not foi_longe or j.estado_senhor() != "partindo" or j.tem_item(MACHADO) or not j.senhor_no_acampamento():
+		p.append("longe: %s, ficou %s, machado %s" % [foi_longe, j.estado_senhor(), j.tem_item(MACHADO)])
 	# o relogio virando o dia confere sozinho
 	_novo(j)
 	j.comecar_acampamento()
+	j.senhor_perto = true
 	j.dia = DIAS
 	j.hora_do_dia = j.DURACAO_DIA_TOTAL - 0.1
 	j.avancar_relogio(0.2)
@@ -206,7 +218,7 @@ func _erros_senhor(j: Node) -> Array:
 		return p + ["fundar: nao fundou na despedida"]
 	if j.estado_senhor() != "despedida":
 		p.append("fundar: na despedida o senhor ficou %s" % j.estado_senhor())
-	# "partindo" (save de antes do L1b): some ao sair da tela e deixa o bilhete
+	# "partindo": some ao sair da tela e deixa o bilhete
 	_novo(j)
 	j.comecar_acampamento()
 	j.senhor["estado"] = "partindo"
@@ -230,6 +242,8 @@ func _senhor() -> void:
 	_com_copias_jogo("L1 d: o senhor guia 3 dias e da o machado no 4o; com ele guiando nao funda (L1b); partindo: some ao sair da tela e deixa o bilhete, que da o machado",
 		_erros_senhor, [
 			["const DIAS_DO_SENHOR := 3\n", "const DIAS_DO_SENHOR := 2\n", "3 dias", "guia so 2 dias"],
+			["\tif senhor_perto:\n\t\tsenhor[\"estado\"] = SENHOR_DESPEDIDA\n", "\tif true:\n\t\tsenhor[\"estado\"] = SENHOR_DESPEDIDA\n", "longe", "entrega o machado de longe"],
+			["\tsenhor_perto = false\n", "\tsenhor_perto = true\n", "longe", "o Novo jogo fica perto"],
 			["\tif senhor_segura_a_vila():\n\t\treturn false  # lote L1b: nao funda enquanto o senhor guia\n", "", "fundar antes", "funda com o senhor guiando"],
 			["\t\tconferir_senhor()  # lote L1: no fim dos 3 dias o senhor da o machado\n", "", "relogio", "o relogio nao confere o senhor"],
 			["\tsenhor[\"estado\"] = SENHOR_FOI\n\tdar_item(Itens.MACHADO_VELHO)\n", "\tsenhor[\"estado\"] = SENHOR_FOI\n", "bilhete", "o bilhete nao da o machado"],

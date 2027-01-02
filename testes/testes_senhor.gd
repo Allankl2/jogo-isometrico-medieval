@@ -10,20 +10,24 @@ extends RefCounted
 ##    lugar; partida sem senhor nao tem acampamento (e ele nem processa);
 ## b) fim dos 3 dias com o mundo aberto: "+ Machado velho", o machado na mochila, a despedida; o
 ##    senhor e a fogueira so somem quando o senhor sai da tela, e o save grava "foi";
-## c) fundou antes (partindo, so save de antes do L1b): some so fora da tela e deixa o bilhete no
-##    lugar dele; pisar perto do bilhete mostra o texto e da o machado velho; o save grava;
+## c) partindo (lote L1b: longe no fim dos 3 dias; antes: fundou antes): some so fora da tela e
+##    deixa o bilhete no lugar dele; pisar perto do bilhete mostra o texto e da o machado velho; o save grava;
 ## d) fundar em cima do acampamento na despedida (lote L1b: guiando nao funda): ele some na hora e o
 ##    senhor vai de vez, com o machado na mochila;
 ## e) a mochila na tela (ui/mochila.gd): o botao "Mochila" no mundo, no chao (80 px, dentro da tela,
 ##    sem cobrir outro botao), abre a lista (vazia ou com o machado velho, que nao se vende nem se
 ##    perde) e o Esc fecha;
 ## f) lote L1b: com o senhor guiando, "Fundar vila" nao abre a previa e mostra "Espere o senhor da
-##    floresta" em cima do heroi (um so, mesmo tocando de novo); fundar_aqui nao funda.
+##    floresta" em cima do heroi (um so, mesmo tocando de novo); fundar_aqui nao funda;
+## g) lote L1b: longe do senhor no fim dos 3 dias ele vai sem entregar o machado (sem "+ Machado
+##    velho") e deixa o bilhete; o save grava; fundar longe do bilhete avisa "O senhor deixou um
+##    bilhete no acampamento" e o machado continua no bilhete; fundar em cima do bilhete le ali.
 ## So confere se compila no lote; quem roda e o qa.
 
 const CopiaMapa := preload("res://testes/copia_mapa.gd")
 const UiCabe := preload("res://testes/ui_cabe.gd")
 const TEXTO_ESPERE := "Espere o senhor da floresta"  ## lote L1b
+const TEXTO_BILHETE_AVISO := "O senhor deixou um bilhete no acampamento"  ## lote L1b
 const Falas := preload("res://senhor/falas.gd")
 const ACAMPAMENTO := "res://senhor/acampamento.gd"
 const CENA_MUNDO := "res://mundo/mundo.tscn"
@@ -57,7 +61,7 @@ func rodar(executor, j: Node, s: Node) -> void:
 	var texto_save := FileAccess.get_file_as_string(save.caminho)
 	var tam_antes: Vector2i = r.root.size
 	var cs_antes: Vector2i = r.root.content_scale_size
-	for parte in [_acampamento, _fim_dos_dias, _partindo, _fundar_em_cima, _mochila_na_tela, _espere_o_senhor]:
+	for parte in [_acampamento, _fim_dos_dias, _partindo, _fundar_em_cima, _mochila_na_tela, _espere_o_senhor, _longe_no_fim]:
 		await parte.call()
 		_sair()
 	r.root.size = tam_antes
@@ -477,3 +481,65 @@ func _espere_o_senhor() -> void:
 		if s != null:
 			quebrou = (await _erros_espere(s)).any(func(x): return x.begins_with(c[2]))
 		r.checar("L1b f: copia quebrada (%s): o teste REPROVA" % c[3], quebrou)
+
+
+# ---------------------------------------------------------------- g) longe no fim (lote L1b)
+
+## "sa": copia do acampamento; "sm": copia do mapa (so uma das duas).
+func _erros_longe(sa: GDScript, sm: GDScript) -> Array:
+	var p := []
+	for em_cima in [false, true]:
+		_partida("guiando")
+		var m: Node = _abrir_com_mapa(sm) if sm != null else _abrir(sa)
+		await _pisar(m, NASCIMENTO_2027 + Vector2i(LONGE, 0))
+		var a: Node = m.acampamento
+		jogo.dia = 1 + DIAS
+		a._a_cada_segundo()
+		for i in 3:
+			await r.process_frame
+		if jogo.tem_item(MACHADO) or _ganhos(m, GANHOU):
+			p.append("longe: o machado veio na mao")
+		if jogo.estado_senhor() != "bilhete" or _no(m, "BilheteSenhor") == null or _no(m, "Senhor") != null:
+			p.append("longe: ficou %s, bilhete %s, senhor %s" % [jogo.estado_senhor(), _no(m, "BilheteSenhor"), _no(m, "Senhor")])
+		if _no_disco().get("senhor", {}).get("estado") != "bilhete":
+			p.append("save: no disco o senhor esta %s" % [_no_disco().get("senhor")])
+		if a.bilhete == null:
+			_fechar(m)
+			return p
+		if not em_cima:
+			a.bilhete.casa = NASCIMENTO_2027 + Vector2i(LONGE, 0)  # o bilhete fora da vila
+		await _pisar(m, NASCIMENTO_2027)
+		if not m.fundar_aqui():
+			_fechar(m)
+			return p + ["fundar: nao fundou no nascimento (teste invalido)"]
+		var avisos: int = m.objetos.get_children().filter(func(c): return c is Label and c.text == TEXTO_BILHETE_AVISO).size()
+		if em_cima:
+			if not jogo.tem_item(MACHADO) or jogo.estado_senhor() != "foi" or avisos != 0:
+				p.append("em cima do bilhete: machado %s, ficou %s, %d avisos" % [jogo.tem_item(MACHADO), jogo.estado_senhor(), avisos])
+		elif avisos != 1 or jogo.tem_item(MACHADO) or jogo.estado_senhor() != "bilhete":
+			p.append("aviso: %d \"%s\", machado %s, ficou %s" % [avisos, TEXTO_BILHETE_AVISO, jogo.tem_item(MACHADO), jogo.estado_senhor()])
+		_fechar(m)
+	return p
+
+
+func _longe_no_fim() -> void:
+	var p: Array = await _erros_longe(null, null)
+	r.checar("L1b g: longe no fim dos 3 dias o senhor vai sem entregar e deixa o bilhete; fundar longe dele avisa \"%s\"; em cima, le ali" % TEXTO_BILHETE_AVISO,
+		p.is_empty(), str(p))
+	var copias := [
+		["\t\tand mapa.heroi.pos_mapa.distance_to(Vector2(lugar[1])) <= DISTANCIA_ENTREGA)\n", "\t\tor true)\n", "longe", "entrega de longe"],
+		["\t\tif bilhete != null and area.has_point(bilhete.casa):\n\t\t\tler_bilhete()  # lote L1b: a vila cobre o bilhete: le ali\n",
+			"\t\tpass\n", "em cima do bilhete", "a vila cobre o bilhete sem ler"],
+	]
+	for c in copias:
+		var s := _copia(ACAMPAMENTO, c[0], c[1])
+		var quebrou := false
+		if s != null:
+			quebrou = (await _erros_longe(s, null)).any(func(x): return x.begins_with(c[2]))
+		r.checar("L1b g: copia quebrada (%s): o teste REPROVA" % c[3], quebrou)
+	var sm := CopiaMapa.copia("res://mundo/mapa_mundo.gd",
+		"\t\t_aviso_em_cima(TEXTO_BILHETE_NO_ACAMPAMENTO)  # lote L1b: o senhor foi sem entregar o machado\n", "\t\tpass\n")
+	var quebrou_aviso := false
+	if sm != null:
+		quebrou_aviso = (await _erros_longe(null, sm)).any(func(x): return x.begins_with("aviso"))
+	r.checar("L1b g: copia quebrada (fundar sem o aviso do bilhete): o teste REPROVA", quebrou_aviso)

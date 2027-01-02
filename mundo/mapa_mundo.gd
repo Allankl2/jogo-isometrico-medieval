@@ -79,6 +79,7 @@ const Itens := preload("res://inventario/itens.gd")
 const Acampamento := preload("res://senhor/acampamento.gd")
 const TEXTO_SEM_FERRAMENTA := {"machado": "Precisa de um machado", "picareta": "Precisa de uma picareta"}
 const TEXTO_ESPERE_SENHOR := "Espere o senhor da floresta"  ## lote L1b: "Fundar vila" enquanto ele guia
+const TEXTO_BILHETE_NO_ACAMPAMENTO := "O senhor deixou um bilhete no acampamento"  ## lote L1b: fundou sem o machado
 const MapaBase := preload("res://base/mapa_base.gd")
 const RAIO_FORA_DO_CASTELO := 8  ## casas olhadas para tirar alguem do 4x4 do castelo (lote F2)
 const DISTANCIA_CONSTRUIR_FOGUEIRA := 1.5  ## casas da borda da fogueira em que aparece "Construir" (Allan)
@@ -300,6 +301,8 @@ func fundar_aqui() -> bool:
 	fechar_previa()
 	hud.configurar_cena(NOME_MUNDO)  # com a vila: construir (na torre) e tropas (no chao)
 	conferir_botao_subir()  # lote F2: "Construir" ja aparece, sem esperar o proximo quadro
+	if Jogo.estado_senhor() == Jogo.SENHOR_BILHETE and not Jogo.tem_item(Itens.MACHADO_VELHO):
+		_aviso_em_cima(TEXTO_BILHETE_NO_ACAMPAMENTO)  # lote L1b: o senhor foi sem entregar o machado
 	atualizar_aviso_patio()
 	Save.salvar_agora()  # fundar e mudanca importante: grava na hora
 	return true

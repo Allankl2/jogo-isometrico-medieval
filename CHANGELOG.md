@@ -6,6 +6,15 @@ Versão no formato `MAIOR.MENOR.CORREÇÃO`: MENOR sobe a cada etapa do GDD; COR
 
 ## [Sem versão ainda]
 
+- **Acampamento do senhor, consertos (lote L1b):**
+  - **Arte nova** do desenho-do-game: a fogueira do acampamento (6 quadros) com o chão queimado embaixo, a barraca ao lado, o bilhete e o ícone do machado velho (na mochila e no "+ Machado velho"). O senhor continua provisório.
+  - **Luz:** a fogueira do acampamento ilumina a noite (4 casas), com vila ou sem, até o acampamento sumir.
+  - **Fundar:** enquanto o senhor guia (os 3 dias) não dá para fundar; "Fundar vila" só mostra "Espere o senhor da floresta".
+  - **Fim dos 3 dias longe do senhor:** ele vai embora sem entregar e deixa o machado com o bilhete no acampamento. Fundar sem ter lido mostra "O senhor deixou um bilhete no acampamento". Perto dele, entrega na mão como antes.
+  - **Limpar** (pela visão de cima) continua sem pedir ferramenta, até a picareta.
+  - **Save:** não mudou (v14). Save com o senhor "partindo" ou com bilhete abre igual.
+  - **Testes:** mudaram os do L1 que fundavam com o senhor guiando, o que contava 5 casas no acampamento e o do D3 "sem vila nenhuma luz" (agora aceita só a luz do acampamento). Novos em `testes/testes_senhor.gd` (partes f e g) e `testes/testes_luz_vila.gd`, com cópias quebradas.
+
 - **Senhor da floresta e machado (lote L1, GDD rev 287):** só no mundo grande.
   - **Sem bater com a mão:** madeira só com machado e pedra só com picareta. Sem a ferramenta, a árvore ou a pedra só treme e aparece "Precisa de um machado" (ou picareta). Com o machado, cada árvore dá 15 de madeira em 3 golpes. A picareta vem no próximo lote.
   - **Acampamento:** no Novo jogo o herói acorda no mesmo ponto de sempre, com o senhor ao lado e a fogueira do acampamento (não é a da vila: sem Construir e sem luz de noite). Perto dele aparece a fala, que aponta a vila a leste, sem mapa.

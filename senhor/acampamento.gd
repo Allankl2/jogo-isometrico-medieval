@@ -9,12 +9,14 @@ extends Node
 ##   Lote L1b: ela ilumina a noite (noite/luzes_vila.gd pergunta tem_luz e centro_da_luz).
 ## - Perto do senhor (DISTANCIA_FALA) aparece a fala dele (senhor/falas.gd), trocando a cada
 ##   SEGUNDOS_POR_FALA; ela fica por cima do escuro da noite.
-## - Fim dos 3 dias (Jogo.conferir_senhor, no relogio e a cada segundo): "+ Machado velho" em cima
-##   do heroi e a despedida. Na despedida e "partindo" (fundou antes), o senhor e a fogueira somem
-##   na primeira vez que o senhor sai da tela; partindo, fica o bilhete no lugar dele. Pisar perto
-##   do bilhete le (o texto aparece) e da o machado velho.
-## - Fundar a vila em cima do acampamento: ele some na hora e o bilhete e lido ali mesmo (a vila
-##   cobre o lugar do bilhete).
+## - Fim dos 3 dias (Jogo.conferir_senhor, no relogio e a cada segundo): com o heroi perto
+##   (DISTANCIA_ENTREGA, Jogo.senhor_perto), "+ Machado velho" em cima dele e a despedida; longe
+##   (lote L1b), "partindo": ele vai sem entregar. Na despedida e partindo, o senhor e a fogueira
+##   somem na primeira vez que o senhor sai da tela; partindo, fica o bilhete no lugar dele. Pisar
+##   perto do bilhete le (o texto aparece) e da o machado velho.
+## - Fundar a vila em cima do acampamento ou do bilhete: ele some na hora e o bilhete e lido ali
+##   mesmo (a vila cobre o lugar do bilhete).
+## - Sem lugar para o acampamento: o senhor entrega o machado de todo jeito (nunca fica sem).
 ## Arte (lote L1b, do desenho-do-game): a fogueira do acampamento (6 quadros) com o chao queimado
 ## embaixo (na camada do chao), a barraca e o bilhete (senhor/bilhete.gd). O senhor ainda e o
 ## desenho do heroi tingido (COR_SENHOR), provisorio. Ver assets/LISTA.md.
@@ -47,6 +49,7 @@ const LUGARES := [
 	[Vector2i(-1, -3), Vector2i(2, 0), Vector2i(1, -3)], [Vector2i(-1, 2), Vector2i(-2, 0), Vector2i(-3, 2)],
 ]
 const DISTANCIA_FALA := 3.0       ## casas do heroi ao senhor para a fala aparecer (provisorio)
+const DISTANCIA_ENTREGA := 3.0    ## lote L1b: casas do heroi ao senhor para ele entregar o machado na mao (provisorio)
 const DISTANCIA_BILHETE := 1.0    ## casas do heroi ao bilhete para ler (provisorio)
 const SEGUNDOS_POR_FALA := 4      ## a fala troca a cada N segundos (provisorio)
 const SEGUNDOS_BILHETE := 8.0     ## tempo do texto do bilhete na tela (provisorio)
@@ -82,6 +85,10 @@ func configurar(m: Node2D, casa_nascer: Vector2i) -> void:
 	nascimento = casa_nascer
 	lugar = escolher_lugar(m, casa_nascer)
 	_estado = Jogo.estado_senhor()
+	if lugar.is_empty() and Jogo.estado_senhor() in [Jogo.SENHOR_PARTINDO, Jogo.SENHOR_BILHETE]:
+		Jogo.senhor_saiu_da_tela()  # sem acampamento nao ha bilhete no chao: o machado vem assim
+		Jogo.ler_bilhete()
+		_estado = Jogo.estado_senhor()
 	refazer()
 	Jogo.estado_mudou.connect(_ao_mudar_estado)
 	Jogo.segundo_passou.connect(_a_cada_segundo)
@@ -265,6 +272,7 @@ func _process(delta: float) -> void:
 	if mapa == null or mapa.heroi == null:
 		return
 	if senhor != null:
+		_conferir_perto()
 		_atualizar_fala()
 		if Jogo.estado_senhor() in [Jogo.SENHOR_DESPEDIDA, Jogo.SENHOR_PARTINDO] \
 				and _quadros > QUADROS_SEM_CONFERIR and not na_tela(senhor.global_position):
@@ -335,9 +343,11 @@ func _mostrar_bilhete() -> void:
 ## Depois de fundar com o centro em "centro" (o mapa ja montou a vila): acampamento dentro da
 ## area da vila some na hora e o bilhete e lido ali; fora dela, as casas voltam a ser dele.
 func depois_de_fundar(centro: Vector2i) -> void:
-	if senhor == null:
-		return
 	var area := Fundacao.area(centro)
+	if senhor == null:
+		if bilhete != null and area.has_point(bilhete.casa):
+			ler_bilhete()  # lote L1b: a vila cobre o bilhete: le ali
+		return
 	if not casas().any(func(k): return area.has_point(k)):
 		marcar_casas()
 		return
@@ -360,6 +370,8 @@ func _ao_mudar_estado() -> void:
 		mapa._mostrar_ganho(mapa.heroi.position + Vector2(0, ALTURA_GANHO), Falas.GANHOU_MACHADO)
 		Save.salvar_agora.call_deferred()  # ganhar o machado e mudanca importante
 		_icone_no_ganho()
+	elif e == Jogo.SENHOR_PARTINDO and antes == Jogo.SENHOR_GUIANDO:
+		Save.salvar_agora.call_deferred()  # lote L1b: foi sem entregar, o machado fica no bilhete
 
 
 ## Poe o icone do machado velho (16x16) a esquerda do "+ Machado velho" que acabou de subir (o
@@ -377,7 +389,15 @@ func _icone_no_ganho() -> void:
 	n.add_child(icone)
 
 
+## Lote L1b: diz ao Jogo se o heroi esta perto do senhor (no fim dos 3 dias, perto ele entrega o
+## machado na mao). Sem lugar para o acampamento conta como perto.
+func _conferir_perto() -> void:
+	Jogo.senhor_perto = lugar.is_empty() or (senhor != null and mapa != null and mapa.heroi != null \
+		and mapa.heroi.pos_mapa.distance_to(Vector2(lugar[1])) <= DISTANCIA_ENTREGA)
+
+
 func _a_cada_segundo() -> void:
+	_conferir_perto()
 	Jogo.conferir_senhor()
 	_segundos += 1
 	if _segundos >= SEGUNDOS_POR_FALA:
